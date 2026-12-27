@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { buildCatalog, isAvailable } from "./catalog.js";
+import type { Probe } from "./catalog.js";
+
+function probe({ commands = ["claude"], files = [] }: { commands?: string[]; files?: string[] } = {}): Probe {
+  const commandSet = new Set(commands);
+  const fileSet = new Set(files);
+  return {
+    commandExists: (command) => commandSet.has(command),
+    fileExists: (path) => fileSet.has(path),
+  };
+}
+
+describe("isAvailable", () => {
+  it("requires command and every declared file", () => {
+    expect(isAvailable({ id: "a", kind: "claude-code", label: "A", command: "claude", args: [], files: [], preset: false }, probe())).toBe(true);
+    expect(isAvailable({ id: "a", kind: "claude-code", label: "A", command: "codex", args: [], files: [], preset: false }, probe())).toBe(false);
+    expect(isAvailable({ id: "a", kind: "claude-code", label: "A", command: "", args: [], files: [], preset: false }, probe())).toBe(false);
+    expect(
+      isAvailable({ id: "a", kind: "workbuddy", label: "A", command: "node", args: [], files: ["/missing.mjs"], preset: false }, probe({ commands: ["node"] })),
+    ).toBe(false);
+    expect(
+      isAvailable(
+        { id: "a", kind: "workbuddy", label: "A", command: "node", args: [], files: ["/cli.mjs"], preset: false },
+        probe({ commands: ["node"], files: ["/cli.mjs"] }),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("buildCatalog", () => {
+  it("lists builtin entries with availability and hides unavailable presets", () => {
+    const items = buildCatalog(undefined, probe());
+    expect(items.map((item) => item.id)).toEqual(["claude-code", "codex"]);
+    expect(items[0]).toEqual({
+      id: "claude-code",
+      kind: "claude-code",
+      label: "Claude Code",
+      available: true,
+      permissionModes: ["default", "acceptEdits", "plan", "bypassPermissions"],
+    });
+    expect(items[1]?.available).toBe(false);
+  });
+
+  it("shows presets once their command exists and includes custom entries", () => {
+    const items = buildCatalog([{ id: "my-acp", kind: "acp", label: "My ACP", command: "my-acp", args: [] }], probe({ commands: ["gemini", "my-acp"] }));
+    expect(items.map((item) => item.id)).toEqual(["claude-code", "codex", "acp-gemini", "my-acp"]);
+    const gemini = items.find((item) => item.id === "acp-gemini");
+    expect(gemini?.available).toBe(true);
+    expect(gemini?.permissionModes).toEqual([]);
+    expect(items.find((item) => item.id === "acp-opencode")).toBeUndefined();
+  });
+});

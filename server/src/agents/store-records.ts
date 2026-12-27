@@ -1,0 +1,117 @@
+import { createHash } from "node:crypto";
+import { isAbsolute, normalize } from "node:path";
+import { AGENT_KINDS } from "./config.js";
+
+const HEX64 = /^[0-9a-f]{64}$/;
+const ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const SAFE_CONVERSATION_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const CONVERSATION_STATUSES = new Set(["idle", "running", "error"]);
+export const EVENT_TYPES = ["user-message", "turn-start", "turn-end", "item-start", "item-update", "item-final"];
+const EVENT_TYPE_SET = new Set(EVENT_TYPES);
+const WORKSPACE_KEYS = new Set(["id", "path", "name", "addedAt"]);
+const CONVERSATION_KEYS = new Set([
+  "id",
+  "workspaceId",
+  "agentId",
+  "kind",
+  "title",
+  "createdAt",
+  "updatedAt",
+  "status",
+  "agentSessionRef",
+  "model",
+  "permissionMode",
+  "resolvedModel",
+]);
+const TRANSCRIPT_KEYS = new Set(["conversationId", "seq", "at", "event"]);
+
+export function isCount(value: unknown): boolean {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isName(value: unknown): boolean {
+  return typeof value === "string" && value.length > 0;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isIsoMs(value: unknown): boolean {
+  return typeof value === "string" && ISO_MS.test(value);
+}
+
+export function normalizeWorkspacePath(input: unknown): string | undefined {
+  if (typeof input !== "string" || input.length === 0 || input.includes("\0")) return undefined;
+  if (!isAbsolute(input)) return undefined;
+  const normalized = normalize(input);
+  if (normalized.length > 1 && normalized.endsWith("/")) return normalized.slice(0, -1);
+  return normalized;
+}
+
+export function workspaceId(path: string): string {
+  return createHash("sha256").update(`dsh-fleet\nworkspace\n${path}`).digest("hex");
+}
+
+// key 同时是 store-fs 的相对路径，先校验字符集防路径穿越
+export function transcriptKey(conversationId: string, seq: number): string {
+  if (!SAFE_CONVERSATION_ID.test(conversationId)) throw new Error("conversationId 不合法");
+  return `${conversationId}/${String(seq).padStart(10, "0")}`;
+}
+
+export function workspaceName(path: string): string {
+  const trimmed = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+  const index = trimmed.lastIndexOf("/");
+  if (index < 0 || index === trimmed.length - 1) return trimmed || "/";
+  return trimmed.slice(index + 1) || "/";
+}
+
+export function workspaceProblems(record: unknown): string[] {
+  if (!isRecord(record)) return ["工作区记录不是对象"];
+  const problems: string[] = [];
+  if (typeof record.id !== "string" || !HEX64.test(record.id)) problems.push("id 须为 64 位 hex");
+  if (typeof record.path !== "string" || normalizeWorkspacePath(record.path) !== record.path) {
+    problems.push("path 须为规范化绝对路径");
+  }
+  if (!isName(record.name)) problems.push("name 须为非空字符串");
+  if (!isIsoMs(record.addedAt)) problems.push("addedAt 须为 ISO 毫秒时间");
+  for (const key of Object.keys(record)) {
+    if (!WORKSPACE_KEYS.has(key)) problems.push(`未知字段 ${key}`);
+  }
+  return problems;
+}
+
+export function conversationProblems(record: unknown): string[] {
+  if (!isRecord(record)) return ["对话记录不是对象"];
+  const problems: string[] = [];
+  if (!isName(record.id)) problems.push("id 须为非空字符串");
+  if (typeof record.workspaceId !== "string" || !HEX64.test(record.workspaceId)) problems.push("workspaceId 须为 64 位 hex");
+  if (!isName(record.agentId)) problems.push("agentId 须为非空字符串");
+  if (typeof record.kind !== "string" || !(AGENT_KINDS as readonly string[]).includes(record.kind)) problems.push("kind 不合法");
+  if (typeof record.title !== "string") problems.push("title 须为字符串");
+  if (!isIsoMs(record.createdAt)) problems.push("createdAt 须为 ISO 毫秒时间");
+  if (!isIsoMs(record.updatedAt)) problems.push("updatedAt 须为 ISO 毫秒时间");
+  if (typeof record.status !== "string" || !CONVERSATION_STATUSES.has(record.status)) problems.push("status 不合法");
+  for (const key of ["agentSessionRef", "model", "permissionMode", "resolvedModel"]) {
+    if (record[key] !== undefined && !isName(record[key])) problems.push(`${key} 须为非空字符串`);
+  }
+  for (const key of Object.keys(record)) {
+    if (!CONVERSATION_KEYS.has(key)) problems.push(`未知字段 ${key}`);
+  }
+  return problems;
+}
+
+export function transcriptProblems(record: unknown): string[] {
+  if (!isRecord(record)) return ["事件记录不是对象"];
+  const problems: string[] = [];
+  if (!isName(record.conversationId)) problems.push("conversationId 须为非空字符串");
+  if (!isCount(record.seq)) problems.push("seq 须为非负整数");
+  if (!isIsoMs(record.at)) problems.push("at 须为 ISO 毫秒时间");
+  const event = record.event;
+  if (!isRecord(event)) problems.push("event 须为对象");
+  else if (typeof event.type !== "string" || !EVENT_TYPE_SET.has(event.type)) problems.push("event.type 不合法");
+  for (const key of Object.keys(record)) {
+    if (!TRANSCRIPT_KEYS.has(key)) problems.push(`未知字段 ${key}`);
+  }
+  return problems;
+}
