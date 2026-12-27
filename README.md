@@ -8,7 +8,16 @@ Flutter（编译 Web）UI + Node 服务 + 本机 `dsh` 引擎（不打包引擎�
 
 ## 现状
 
-M0 骨架：仓库、质量闸门 `make check`（typecheck + lint + test + 引擎装载冒烟 + Flutter analyze/test，CI 对应独立 job）与 `/api/healthz`。里程碑、架构与验证体系见 [docs/arch/00-总体设计.md](docs/arch/00-总体设计.md)。
+M1 引擎连接已交付：`server/src/engine/`（引擎 spawn/鉴权/停机，独立 `DSH_HOME`）+ `server/src/dsh-client/`（dsh web API 客户端库：RPC 信封、单条共享 WS 多路复用、会话与流式薄封装）。
+
+真机验收两步：
+
+```sh
+npx tsx scripts/chat-smoke.ts --configure   # 起引擎并打印 token URL，浏览器打开 Settings → Models 配一次模型凭据（落 ~/.dsh-fleet/dsh-home，永不碰 ~/.dsh）
+npx tsx scripts/chat-smoke.ts --text "你好"  # 终端流式打印回复，exit 0 即验收通过；--model provider/model 可指定非默认路由
+```
+
+里程碑、架构与验证体系见 [docs/arch/00-总体设计.md](docs/arch/00-总体设计.md)。
 
 ## 快速开始
 
