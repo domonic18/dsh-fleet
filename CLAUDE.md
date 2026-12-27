@@ -12,7 +12,8 @@
   - DSH 是 MIT、开发者预览，`DeepSeek Harness` 是注册商标：不用其名称与 logo 做产品名与图标。
   - 外部 Agent 子进程 `spawn(command, args, { cwd, env: process.env })` **原样继承环境/HOME**，不拼 shell、不改 env、不读不写 cc-switch 与各 Agent 自身配置。
   - 每个对话最多一个子进程，首次发消息才拉起；删除 / 配置变更 / 服务退出即杀。
-  - `make check` 是唯一质量闸门（server 侧 typecheck + lint + test；`app/` 就绪后加 Flutter analyze + test）。
+  - `make check` 是唯一质量闸门：server typecheck + lint + test + 引擎冒烟（`make engine-smoke`，需本机 dsh `0.3.0-rc.4`，隔离 `DSH_HOME`）+ Flutter analyze + test；CI 另有独立 `engine-smoke` job。三层验证体系见 `docs/arch/00` §6。
+  - **远程验收不映射服务端口**：dsh web 与 fleet 服务只绑 `127.0.0.1`，宿主 Host/Origin 双校验只放行回环地址（frp 直映必 403）；换机验收走 SSH 隧道（外网经 frp 只映射 SSH 端口），产品化远程是 M5 自建中继。
 
 ## 2. 工程结构
 
@@ -27,6 +28,7 @@ server/                Node + TypeScript 服务
   src/gates/          派工闸门与退避
   src/http/           对 UI 的 HTTP/WS API
 docs/                 现行文档（arch/00 等）
+scripts/              引擎装载冒烟 engine-smoke.ts（隔离 DSH_HOME 起引擎，断言版本与鉴权栅栏）
 Makefile              唯一质量闸门 make check
 ```
 
@@ -40,7 +42,7 @@ Makefile              唯一质量闸门 make check
 - 永远不要模拟、不要占位符、不要省略代码；对想法的好坏坦率诚实。
 - 默认不写注释：只在 WHY 不显然时写一行（隐藏约束、易踩的坑、surprising 行为）。
 - 安全：外部输入边界校验；不引入命令注入、XSS 等 OWASP 风险；服务只绑 `127.0.0.1`。
-- 单元测试就近放在被测文件旁（`server/src/**/*.test.ts`）；测试不连数据库、不依赖网络与真实引擎（引擎/Agent 集成验收走隔离环境手动脚本）。
+- 单元测试就近放在被测文件旁（`server/src/**/*.test.ts`）；测试不连数据库、不依赖网络与真实引擎。引擎集成只有两档：L2 冒烟 `scripts/engine-smoke.ts`（隔离 `DSH_HOME`，进 CI）；L3 真机验收手动做（需各 Agent 真实凭据），永不进 CI。
 - Flutter 侧（`app/`）：学 dsh-Go 的组织机制（`ui/` 按功能域分目录、`state/` 手写 Riverpod Notifier、无 codegen），代码一行不抄。
 
 ### CodeReview（每轮迭代完成后必须执行）

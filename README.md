@@ -8,7 +8,7 @@ Flutter（编译 Web）UI + Node 服务 + 本机 `dsh` 引擎（不打包引擎�
 
 ## 现状
 
-M0 骨架：仓库、server 侧质量闸门（typecheck + lint + test）与 `/api/healthz`。里程碑与架构见 [docs/arch/00-总体设计.md](docs/arch/00-总体设计.md)。
+M0 骨架：仓库、质量闸门 `make check`（typecheck + lint + test + 引擎装载冒烟 + Flutter analyze/test，CI 对应独立 job）与 `/api/healthz`。里程碑、架构与验证体系见 [docs/arch/00-总体设计.md](docs/arch/00-总体设计.md)。
 
 ## 快速开始
 
@@ -16,7 +16,7 @@ M0 骨架：仓库、server 侧质量闸门（typecheck + lint + test）与 `/ap
 
 ```sh
 pnpm install
-make check     # server 侧质量闸门
+make check     # 质量闸门（含引擎冒烟与 Flutter 检查）
 pnpm start     # 起服务，打印监听地址
 ```
 

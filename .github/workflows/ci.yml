@@ -50,3 +50,27 @@ jobs:
 
       - name: Check / analyze + test
         run: make app-check
+
+  engine-smoke:
+    name: Engine / dsh 装载冒烟
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install / 安装依赖与 dsh 引擎
+        run: |
+          pnpm install --frozen-lockfile
+          npm install -g "@deepseek-ai/dsh@$(node -p "require('./package.json').engines.dsh")"
+
+      - name: Smoke / 引擎装载冒烟（隔离 DSH_HOME）
+        run: make engine-smoke
