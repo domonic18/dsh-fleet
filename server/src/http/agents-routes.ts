@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { homeDirectory, listDirectories } from "../agents/fs-list.js";
 import type { AgentsService } from "../agents/service.js";
-import type { ConfigureConversationInput, CreateConversationInput } from "../agents/types.js";
+import type { ConfigureConversationInput, CreateConversationInput, WorkspaceUpdateInput } from "../agents/types.js";
 import { handleAgentsEvents } from "./agents-events.js";
-import { optionalString, readJsonBody, requireString } from "./body.js";
+import { optionalBool, optionalString, readJsonBody, requireBool, requireString } from "./body.js";
 import { HttpError, sendJson, sendResult } from "./errors.js";
 import type { RouteHandler } from "./route.js";
 
@@ -30,6 +30,17 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       },
     ],
     [
+      "POST /api/agents/models",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        const models = await service.models(requireString(body, "agentId"));
+        if (models === undefined) {
+          throw new HttpError(404, "Agent 不存在");
+        }
+        sendJson(response, 200, { ok: true, models });
+      },
+    ],
+    [
       "POST /api/agents/fs/list",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
@@ -52,6 +63,26 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       async ({ request, response }) => {
         const body = await readJsonBody(request);
         sendResult(response, await manager.removeWorkspace(requireString(body, "id")));
+      },
+    ],
+    [
+      "POST /api/agents/workspace/update",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        const input: WorkspaceUpdateInput = {};
+        const name = optionalString(body, "name");
+        if (name !== undefined) {
+          input.name = name;
+        }
+        const pinned = optionalBool(body, "pinned");
+        if (pinned !== undefined) {
+          input.pinned = pinned;
+        }
+        const group = optionalString(body, "group");
+        if (group !== undefined) {
+          input.group = group;
+        }
+        sendResult(response, await manager.updateWorkspace(requireString(body, "id"), input));
       },
     ],
     [
@@ -94,6 +125,13 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       async ({ request, response }) => {
         const body = await readJsonBody(request);
         sendResult(response, await manager.renameConversation(requireString(body, "conversationId"), requireString(body, "title")));
+      },
+    ],
+    [
+      "POST /api/agents/conversation/pin",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        sendResult(response, await manager.pinConversation(requireString(body, "conversationId"), requireBool(body, "pinned")));
       },
     ],
     [

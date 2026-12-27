@@ -4,6 +4,7 @@ import {
   APPROVAL_METHODS,
   APPROVAL_OPTIONS,
   buildAnswers,
+  codexInitializeParams,
   codexThreadParams,
   extractThreadId,
   normalizeQuestions,
@@ -234,12 +235,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     items.reset();
     const id = nextId++;
     pendingRequests.set(id, { kind: "initialize" });
-    sendLine(
-      request(id, "initialize", {
-        clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: "0.1.0" },
-        capabilities: { experimentalApi: true },
-      }),
-    );
+    sendLine(request(id, "initialize", codexInitializeParams()));
   }
 
   function prompt(text: string): void {

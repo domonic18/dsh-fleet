@@ -8,6 +8,17 @@ describe("normalizeAgents", () => {
     expect(ids).toEqual(["claude-code", "codex", "acp-gemini", "acp-opencode"]);
     expect(entries.find((entry) => entry.id === "workbuddy")).toBeUndefined();
     expect(entries.find((entry) => entry.id === "acp-gemini")?.preset).toBe(true);
+    expect(entries.find((entry) => entry.id === "claude-code")?.models).toEqual(["default", "opus", "sonnet", "haiku"]);
+    expect(entries.find((entry) => entry.id === "codex")?.models).toBeUndefined();
+  });
+
+  it("overrides builtin and custom models via config", () => {
+    const entries = normalizeAgents([
+      { id: "claude-code", models: ["opus", "sonnet"] },
+      { id: "my-acp", kind: "acp", command: "my-acp", models: ["m1", 2, "m2"] },
+    ]);
+    expect(entries.find((entry) => entry.id === "claude-code")?.models).toEqual(["opus", "sonnet"]);
+    expect(entries.find((entry) => entry.id === "my-acp")?.models).toEqual(["m1", "m2"]);
   });
 
   it("overrides a builtin entry by id and clears preset and files", () => {

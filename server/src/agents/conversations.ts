@@ -47,6 +47,7 @@ export interface ConversationCrud {
   createConversation(input: CreateConversationInput): Promise<ConversationResult>;
   configureConversation(conversationId: string, input?: ConfigureConversationInput): Promise<ConversationResult>;
   renameConversation(conversationId: string, title: string): Promise<ConversationResult>;
+  pinConversation(conversationId: string, pinned: boolean): Promise<ConversationResult>;
   deleteConversation(conversationId: string): Promise<MutationResult>;
 }
 
@@ -143,6 +144,16 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     return updateConversation(conversationId, updated, "对话写入失败");
   }
 
+  // 置顶不 bump updatedAt（防会话跳「今天」组），也不杀进程：运行中允许置顶
+  async function pinConversation(conversationId: string, pinned: boolean): Promise<ConversationResult> {
+    const conversation = store.getConversation(conversationId);
+    if (conversation === undefined) return { ok: false, error: "对话不存在", notFound: true };
+    const updated = { ...conversation };
+    if (pinned) updated.pinned = true;
+    else delete updated.pinned;
+    return updateConversation(conversationId, updated, "对话写入失败");
+  }
+
   async function deleteConversation(conversationId: string): Promise<MutationResult> {
     const conversation = store.getConversation(conversationId);
     if (conversation === undefined) return { ok: false, error: "对话不存在", notFound: true };
@@ -159,5 +170,12 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     return { ok: true };
   }
 
-  return { listConversations, createConversation, configureConversation, renameConversation, deleteConversation };
+  return {
+    listConversations,
+    createConversation,
+    configureConversation,
+    renameConversation,
+    pinConversation,
+    deleteConversation,
+  };
 }

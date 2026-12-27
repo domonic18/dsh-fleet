@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAgentsService } from "../server/src/agents/service.js";
-import type { ConversationRecord, TimelineItem } from "../server/src/agents/types.js";
+import type { ConversationRecord, TimelineItem, WorkspaceRecord } from "../server/src/agents/types.js";
 import { createFleetServer, listen } from "../server/src/server.js";
 
 const TURN_TIMEOUT_MS = 10_000;
@@ -137,7 +137,7 @@ async function main(): Promise<void> {
   const fixture = fileURLToPath(new URL("./fixtures/fake-claude.mjs", import.meta.url));
   const service = createAgentsService({
     dataDir: join(root, "agents"),
-    configAgents: [{ id: "fake-approve", kind: "claude-code", label: "Fake Approve", command: process.execPath, args: [fixture, "approve"] }],
+    configAgents: [{ id: "fake-approve", kind: "claude-code", label: "Fake Approve", command: process.execPath, args: [fixture, "approve"], models: ["fake-a", "fake-b"] }],
     cancelGraceMs: 300,
   });
   const bareServer = createFleetServer();
@@ -215,16 +215,38 @@ async function main(): Promise<void> {
     const assistant = items.find((item) => item.kind === "assistant");
     assert(assistant?.text === "已批准：审批一下" && assistant.status === "done", "⑭b 快照含 assistant 全文且 done");
 
-    // ⑮ rename + delete → notice
-    const renamed = json((await post(base, "/api/agents/conversation/rename", { conversationId, title: "冒烟对话" })).text);
-    assert((renamed.conversation as ConversationRecord).title === "冒烟对话", "⑮a rename 生效");
-    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId })).text).ok === true, "⑮b delete 受理");
-    await sse.waitFor((frame) => frame.kind === "notice" && frame.text === "对话已删除", "删除 notice");
-    assert((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversationId}`)).status === 404, "⑮c 删除后快照 404");
+    // ⑮ workspace update 排序 + conversation pin + models 静态目录
+    const second = json((await post(base, "/api/agents/workspace/add", { path: tmpdir() })).text);
+    const secondId = String((second.workspace as { id: string }).id);
+    const grouped = json((await post(base, "/api/agents/workspace/update", { id: secondId, group: "冒烟组" })).text);
+    assert((grouped.workspace as WorkspaceRecord).group === "冒烟组", "⑮a workspace/update 设置分组");
+    let state = json((await raw(base, "GET", "/api/agents/state")).text);
+    let order = (state.workspaces as WorkspaceRecord[]).map((record) => record.id);
+    assert(order[0] === secondId && order[1] === workspaceId, "⑮b 分组工作区排在未分组之前");
+    assert(json((await post(base, "/api/agents/workspace/update", { id: workspaceId, pinned: true })).text).ok === true, "⑮c workspace/update 置顶");
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
+    order = (state.workspaces as WorkspaceRecord[]).map((record) => record.id);
+    assert(order[0] === workspaceId, "⑮d 置顶工作区排在最前");
+    const beforePin = (state.conversations as ConversationRecord[]).find((record) => record.id === conversationId)?.updatedAt;
+    const pinned = json((await post(base, "/api/agents/conversation/pin", { conversationId, pinned: true })).text);
+    const pinnedRecord = pinned.conversation as ConversationRecord;
+    assert(pinnedRecord.pinned === true && pinnedRecord.updatedAt === beforePin, "⑮e conversation/pin 置顶且不动 updatedAt");
+    const models = json((await post(base, "/api/agents/models", { agentId: "fake-approve" })).text);
+    assert(
+      models.ok === true && JSON.stringify(models.models) === JSON.stringify([{ id: "fake-a" }, { id: "fake-b" }]),
+      "⑮f models 返回配置的静态目录",
+    );
 
-    // ⑯ healthz
+    // ⑯ rename + delete → notice
+    const renamed = json((await post(base, "/api/agents/conversation/rename", { conversationId, title: "冒烟对话" })).text);
+    assert((renamed.conversation as ConversationRecord).title === "冒烟对话", "⑯a rename 生效");
+    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId })).text).ok === true, "⑯b delete 受理");
+    await sse.waitFor((frame) => frame.kind === "notice" && frame.text === "对话已删除", "删除 notice");
+    assert((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversationId}`)).status === 404, "⑯c 删除后快照 404");
+
+    // ⑰ healthz
     const health = json((await raw(base, "GET", "/api/healthz")).text);
-    assert(health.ok === true, "⑯ healthz 正常");
+    assert(health.ok === true, "⑰ healthz 正常");
 
     console.log("fleet-smoke ok");
   } finally {

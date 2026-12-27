@@ -201,3 +201,78 @@ describe("agents manager prompt lifecycle", () => {
     });
   });
 });
+
+describe("agents manager pin and workspace update", () => {
+  it("pins and unpins a conversation without touching updatedAt or the runtime", async () => {
+    const ctx = setup();
+    const { conversation } = await workspaceAndConversation(ctx);
+    await ctx.manager.prompt(conversation.id, "hi");
+    const beforePin = ctx.store.getConversation(conversation.id)?.updatedAt;
+    const pinned = await ctx.manager.pinConversation(conversation.id, true);
+    expect(pinned).toMatchObject({ ok: true, conversation: { pinned: true } });
+    expect(pinned.conversation?.updatedAt).toBe(beforePin);
+    expect(ctx.store.getConversation(conversation.id)?.pinned).toBe(true);
+    expect(ctx.calls[0]?.driver.disposed).toBe(false);
+    const unpinned = await ctx.manager.pinConversation(conversation.id, false);
+    expect(unpinned.conversation?.pinned).toBeUndefined();
+    expect(ctx.store.getConversation(conversation.id)).not.toHaveProperty("pinned");
+    expect(await ctx.manager.pinConversation("nope", true)).toEqual({ ok: false, error: "对话不存在", notFound: true });
+  });
+
+  it("fails pin when the store write fails", async () => {
+    const ctx = setup();
+    const { conversation } = await workspaceAndConversation(ctx);
+    ctx.tables.conversations.put = async () => {
+      throw new Error("x");
+    };
+    expect(await ctx.manager.pinConversation(conversation.id, true)).toEqual({ ok: false, error: "对话写入失败" });
+  });
+
+  it("updates workspace name, pin and group with validation", async () => {
+    const ctx = setup();
+    const added = await ctx.manager.addWorkspace("/tmp/work");
+    if (added.workspace === undefined) throw new Error("workspace 未创建");
+    const id = added.workspace.id;
+    const renamed = await ctx.manager.updateWorkspace(id, { name: "  我的工作区  " });
+    expect(renamed.workspace?.name).toBe("我的工作区");
+    expect(await ctx.manager.updateWorkspace(id, { name: "  " })).toEqual({ ok: false, error: "工作区名称须为 1-200 字符" });
+    expect(await ctx.manager.updateWorkspace(id, { name: "x".repeat(201) })).toEqual({ ok: false, error: "工作区名称须为 1-200 字符" });
+    const pinned = await ctx.manager.updateWorkspace(id, { pinned: true });
+    expect(pinned.workspace?.pinned).toBe(true);
+    expect((await ctx.manager.updateWorkspace(id, { pinned: false })).workspace).not.toHaveProperty("pinned");
+    const grouped = await ctx.manager.updateWorkspace(id, { group: " fleet " });
+    expect(grouped.workspace?.group).toBe("fleet");
+    expect((await ctx.manager.updateWorkspace(id, { group: "" })).workspace).not.toHaveProperty("group");
+    expect(await ctx.manager.updateWorkspace(id, { group: "x".repeat(25) })).toEqual({ ok: false, error: "分组名须为 1-24 字符" });
+    expect(await ctx.manager.updateWorkspace("nope", { pinned: true })).toEqual({ ok: false, error: "工作区不存在", notFound: true });
+  });
+
+  it("fails workspace update when the store write fails", async () => {
+    const ctx = setup();
+    const added = await ctx.manager.addWorkspace("/tmp/work");
+    if (added.workspace === undefined) throw new Error("workspace 未创建");
+    ctx.tables.workspaces.put = async () => {
+      throw new Error("x");
+    };
+    expect(await ctx.manager.updateWorkspace(added.workspace.id, { pinned: true })).toEqual({ ok: false, error: "工作区写入失败" });
+  });
+
+  it("orders workspaces pinned first, then groups by first occurrence, then others", async () => {
+    const ctx = setup();
+    const add = async (path: string): Promise<string> => {
+      const added = await ctx.manager.addWorkspace(path);
+      if (added.workspace === undefined) throw new Error("workspace 未创建");
+      return added.workspace.id;
+    };
+    const a = await add("/tmp/a");
+    const b = await add("/tmp/b");
+    const c = await add("/tmp/c");
+    const d = await add("/tmp/d");
+    const e = await add("/tmp/e");
+    await ctx.manager.updateWorkspace(c, { group: "g2" });
+    await ctx.manager.updateWorkspace(a, { group: "g1" });
+    await ctx.manager.updateWorkspace(d, { pinned: true });
+    await ctx.manager.updateWorkspace(b, { group: "g2" });
+    expect(ctx.manager.listWorkspaces().map((w) => w.id)).toEqual([d, a, b, c, e]);
+  });
+});

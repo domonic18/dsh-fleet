@@ -14,6 +14,10 @@ async function startAgentsServer(): Promise<{ base: URL; ctx: SetupCtx }> {
   const service: AgentsService = {
     manager: ctx.manager,
     catalog: () => Object.values(AGENTS).map((agent) => agent.item),
+    models: async (agentId) => {
+      const agent = AGENTS[agentId];
+      return agent === undefined ? undefined : (agent.entry.models ?? []).map((id) => ({ id }));
+    },
     dataDir: "/tmp/fleet-agents-test",
   };
   const server = createFleetServer({ agents: service });
@@ -88,6 +92,41 @@ describe("agents routes", () => {
     expect((renamed.conversation as ConversationRecord).title).toBe("新标题");
     expect(json((await post(base, "/api/agents/conversation/delete", { conversationId: conversation.id })).text).ok).toBe(true);
     expect((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversation.id}`)).status).toBe(404);
+  });
+
+  it("conversation pin 与 workspace update 端点", async () => {
+    const { base } = await startAgentsServer();
+    const conversation = await createConversation(base);
+    const pinned = json((await post(base, "/api/agents/conversation/pin", { conversationId: conversation.id, pinned: true })).text);
+    expect((pinned.conversation as ConversationRecord).pinned).toBe(true);
+    const unpinned = json((await post(base, "/api/agents/conversation/pin", { conversationId: conversation.id, pinned: false })).text);
+    expect(unpinned.conversation).not.toHaveProperty("pinned");
+    const badPin = await post(base, "/api/agents/conversation/pin", { conversationId: conversation.id, pinned: "yes" });
+    expect(badPin.status).toBe(400);
+    expect(json(badPin.text).error).toBe("参数须为布尔：pinned");
+    expect((await post(base, "/api/agents/conversation/pin", { conversationId: "nope", pinned: true })).status).toBe(404);
+
+    const workspace = json((await post(base, "/api/agents/workspace/add", { path: "/tmp/work" })).text).workspace as WorkspaceRecord;
+    const updated = json(
+      (await post(base, "/api/agents/workspace/update", { id: workspace.id, name: " 重命名 ", pinned: true, group: "fleet" })).text,
+    );
+    expect(updated.ok).toBe(true);
+    expect(updated.workspace).toMatchObject({ name: "重命名", pinned: true, group: "fleet" });
+    const cleared = json((await post(base, "/api/agents/workspace/update", { id: workspace.id, pinned: false, group: "" })).text);
+    expect(cleared.workspace).not.toHaveProperty("pinned");
+    expect(cleared.workspace).not.toHaveProperty("group");
+    expect((await post(base, "/api/agents/workspace/update", { id: "nope", pinned: true })).status).toBe(404);
+    const badField = await post(base, "/api/agents/workspace/update", { id: workspace.id, pinned: 1 });
+    expect(badField.status).toBe(400);
+    expect(json(badField.text).error).toBe("参数须为布尔：pinned");
+  });
+
+  it("models 端点返回静态目录并对未知 Agent 404", async () => {
+    const { base } = await startAgentsServer();
+    const models = json((await post(base, "/api/agents/models", { agentId: "claude-code" })).text);
+    expect(models).toEqual({ ok: true, models: [] });
+    expect((await post(base, "/api/agents/models", { agentId: "nope" })).status).toBe(404);
+    expect((await post(base, "/api/agents/models", {})).status).toBe(400);
   });
 
   it("prompt/respond/cancel 驱动 fake driver", async () => {

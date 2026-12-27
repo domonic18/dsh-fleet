@@ -3,9 +3,40 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
+import 'list_groups.dart';
 
 Future<String?> showAddWorkspaceDialog(BuildContext context, String home) {
   return showDialog<String>(context: context, builder: (context) => _AddWorkspaceDialog(home: home));
+}
+
+Future<bool> confirmDeleteConversation(BuildContext context, ConversationRecord conversation) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('删除对话'),
+      content: Text('确定删除「${conversationTitle(conversation)}」？事件记录将一并删除。'),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('删除')),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
+Future<bool> confirmRemoveWorkspace(BuildContext context, WorkspaceRecord workspace) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('移除工作区'),
+      content: Text('确定移除「${workspace.name}」？该工作区下的对话将一并删除。'),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('移除')),
+      ],
+    ),
+  );
+  return confirmed == true;
 }
 
 class _AddWorkspaceDialog extends ConsumerStatefulWidget {
@@ -99,12 +130,12 @@ class _AddWorkspaceDialogState extends ConsumerState<_AddWorkspaceDialog> {
   }
 }
 
-Future<String?> showRenameDialog(BuildContext context, String initial) async {
+Future<String?> showRenameDialog(BuildContext context, String initial, {String title = '重命名对话'}) async {
   final controller = TextEditingController(text: initial);
   final result = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('重命名对话'),
+      title: Text(title),
       content: TextField(
         controller: controller,
         autofocus: true,
@@ -124,18 +155,49 @@ Future<String?> showRenameDialog(BuildContext context, String initial) async {
   return result;
 }
 
-// 返回 null = 清除模型配置
-Future<String?> showModelDialog(BuildContext context, String? current) async {
-  final controller = TextEditingController(text: current ?? '');
+// 返回 null = 取消，'' = 清除分组，其余 = 设为该分组（新建走顶部输入框）
+Future<String?> showGroupDialog(BuildContext context, {required Set<String> groups, String? current}) async {
+  final controller = TextEditingController();
   final result = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('设置模型'),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: '模型名', helperText: '留空恢复默认'),
-        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+      title: const Text('设置分组'),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: '新分组名', helperText: '最多 24 字符'),
+              onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+            ),
+            const SizedBox(height: 8),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.folder_off_outlined, size: 18),
+                    title: const Text('无分组', style: TextStyle(fontSize: 13)),
+                    trailing: current == null ? const Icon(Icons.check, size: 16) : null,
+                    onTap: () => Navigator.of(context).pop(''),
+                  ),
+                  for (final group in groups)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.folder_outlined, size: 18),
+                      title: Text(group, style: const TextStyle(fontSize: 13)),
+                      trailing: group == current ? const Icon(Icons.check, size: 16) : null,
+                      onTap: () => Navigator.of(context).pop(group),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
@@ -148,119 +210,4 @@ Future<String?> showModelDialog(BuildContext context, String? current) async {
   );
   controller.dispose();
   return result;
-}
-
-class CreateConversationRequest {
-  const CreateConversationRequest({required this.workspaceId, required this.agentId, this.model});
-
-  final String workspaceId;
-  final String agentId;
-  final String? model;
-}
-
-Future<CreateConversationRequest?> showCreateConversationDialog(
-  BuildContext context, {
-  required List<WorkspaceRecord> workspaces,
-  required List<CatalogItem> catalog,
-  required String? initialWorkspaceId,
-}) {
-  return showDialog<CreateConversationRequest>(
-    context: context,
-    builder: (context) => _CreateDialog(workspaces: workspaces, catalog: catalog, initialWorkspaceId: initialWorkspaceId),
-  );
-}
-
-class _CreateDialog extends StatefulWidget {
-  const _CreateDialog({
-    required this.workspaces,
-    required this.catalog,
-    required this.initialWorkspaceId,
-  });
-
-  final List<WorkspaceRecord> workspaces;
-  final List<CatalogItem> catalog;
-  final String? initialWorkspaceId;
-
-  @override
-  State<_CreateDialog> createState() => _CreateDialogState();
-}
-
-class _CreateDialogState extends State<_CreateDialog> {
-  late String? _workspaceId = widget.workspaces.any((item) => item.id == widget.initialWorkspaceId)
-      ? widget.initialWorkspaceId
-      : widget.workspaces.firstOrNull?.id;
-  late String? _agentId = widget.catalog.where((item) => item.available).firstOrNull?.id;
-  final _modelController = TextEditingController();
-
-  @override
-  void dispose() {
-    _modelController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.workspaces.isEmpty) {
-      return AlertDialog(
-        title: const Text('新建对话'),
-        content: const Text('请先添加工作区。'),
-        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('关闭'))],
-      );
-    }
-    return AlertDialog(
-      title: const Text('新建对话'),
-      content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: _workspaceId,
-              decoration: const InputDecoration(labelText: '工作区'),
-              items: [
-                for (final workspace in widget.workspaces)
-                  DropdownMenuItem(value: workspace.id, child: Text(workspace.name, overflow: TextOverflow.ellipsis)),
-              ],
-              onChanged: (value) => setState(() => _workspaceId = value),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _agentId,
-              decoration: const InputDecoration(labelText: 'Agent'),
-              items: [
-                for (final agent in widget.catalog)
-                  DropdownMenuItem(
-                    value: agent.id,
-                    enabled: agent.available,
-                    child: Text(agent.available ? agent.label : '${agent.label}（未检测到 CLI）'),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _agentId = value),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _modelController,
-              decoration: const InputDecoration(labelText: '模型（可选，留空用默认）'),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
-        FilledButton(
-          onPressed: _workspaceId == null || _agentId == null
-              ? null
-              : () => Navigator.of(context).pop(
-                  CreateConversationRequest(
-                    workspaceId: _workspaceId!,
-                    agentId: _agentId!,
-                    model: _modelController.text.trim().isEmpty ? null : _modelController.text.trim(),
-                  ),
-                ),
-          child: const Text('创建'),
-        ),
-      ],
-    );
-  }
 }

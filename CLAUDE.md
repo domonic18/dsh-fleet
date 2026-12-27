@@ -13,7 +13,9 @@
   - DSH 是 MIT、开发者预览，`DeepSeek Harness` 是注册商标：不用其名称与 logo 做产品名与图标。
   - 外部 Agent 子进程 `spawn(command, args, { cwd, env: process.env })` **原样继承环境/HOME**，不拼 shell、不改 env、不读不写 cc-switch 与各 Agent 自身配置。
   - 每个对话最多一个子进程，首次发消息才拉起；删除 / 配置变更 / 服务退出即杀。delta 与事件走同一条每对话串行链（`itemId` 跨回合复用，绕过链会乱序贴到旧条目）；数据落 `~/.dsh-fleet/data/agents`（per-record JSON 文件表）。
-  - `server/src/agents/` 不 import `dsh-client/` 与 `engine/`（外部 Agent 与 dsh 引擎无关），依赖单向：protocol→types；driver→protocol；manager→event-log/conversation/driver；store-fs→store-records；service 组合根。
+  - **模型与权限模式**（对齐 dsh-Go 机制，文案自写）：Claude 走内置静态目录（`default/opus/sonnet/haiku`，`FLEET_AGENTS_CONFIG` 可覆盖 `models`）+ UI 恒有「自定义…」兜底；Codex 经 `model-probe.ts` 动态探测（复用 app-server 握手 `codexInitializeParams()` 防漂移；TTL 缓存 10min + 单飞 + 5s 超时，**失败不缓存**并回退静态目录；响应形状无法识别视为失败，不缓存空数组）；ACP 驱动不消费 model 与权限模式，相关 UI（胶囊/下拉）一律隐藏。切换模型/权限模式 = 服务端杀进程惰性重建，自下一条消息生效，运行中 UI 禁用（服务端本就 409）。高危模式（`bypassPermissions`/`full-access`）选择前须二次确认，胶囊/列表/下拉用警示色。弹层与对话框返回值三态统一：`null`=取消、`''`=恢复默认/清除、其余=值。
+  - **工作区与会话列表**（对齐 dsh-Go）：工作区行菜单=在此新建对话/重命名/置顶/分组/移除，服务端排序 置顶→分组（组按首成员出现序）→其余；会话列表=标题搜索+日分组（今天/昨天/本周/更早，本地日历日周一起算）+置顶。**会话置顶不 bump updatedAt**（防跳「今天」组）且运行中允许（不杀进程）。
+  - `server/src/agents/` 不 import `dsh-client/` 与 `engine/`（外部 Agent 与 dsh 引擎无关），依赖单向：protocol→types；driver→protocol；model-probe→protocol/args（spawn 编排同 driver 放 agents/ 层，协议帧知识只在 protocol/）；manager→event-log/conversation/driver；store-fs→store-records；service 组合根。
   - **http/ API 层安全模型（无 token）**：只绑 `127.0.0.1` + Host 校验（只认 `127.0.0.1`/`localhost`，否则 403）+ POST 强制 `application/json`（415 挡跨域 simple request）+ 不发任何 CORS 头；命令走 JSON POST，事件走 SSE（握手时序：缓冲→快照→回放→实时）。**每条 SSE 独占一条 follow 连接**：`iterator.return()` 会卡在 transport 挂起的 `next()` 后面发不出 cancel 帧，断连只能 close 整条连接让引擎释放流。`FLEET_AGENTS_CONFIG` 可选 env 指向 Agents 目录 JSON 配置文件（缺省内置目录）。
   - `make check` 是唯一质量闸门：server typecheck + lint + test + Agent 冒烟（`make agents-smoke`）+ HTTP 冒烟（`make fleet-smoke`，零凭据）+ 引擎冒烟（`make engine-smoke`，需本机 dsh `0.3.0-rc.4`，隔离 `DSH_HOME`）+ Flutter analyze + test + build web；CI 另有独立 `engine-smoke` job。三层验证体系见 `docs/arch/00` §6。
   - **远程验收不映射服务端口**：dsh web 与 fleet 服务只绑 `127.0.0.1`，宿主 Host/Origin 双校验只放行回环地址（frp 直映必 403）；换机验收走 SSH 隧道（外网经 frp 只映射 SSH 端口），产品化远程是 M5 自建中继。
@@ -25,12 +27,12 @@
 ```
 app/                   Flutter 客户端（Web 优先）
   lib/client/         package:web fetch 封装（信封解包，不加 http 包——其 web 实现不支持流式）+ 手写 SSE（退避重连、收 snapshot 归零、4xx/5xx 握手不重连）+ 纯 Dart DTO；SseDecoder 单独成文件（package:web 在 VM 测试平台不可用，纯 Dart 部分必须可单测）
-  lib/state/          app_state（工作区/会话目录/catalog，动作成功后重拉不做乐观更新）、conversation（SSE 帧驱动时间线）、dsh_state（原生会话流式 text + 事件环形缓冲）、timeline（server/src/agents/conversation.ts 的 Dart 镜像，改动须两侧同步）
-  lib/ui/              shell（NavigationRail 双页 + IndexedStack）、agents/（工作台：会话列表/时间线/审批卡/提问卡/目录浏览器）、dsh/（原生会话：模型下拉/流式文本卡/事件折叠卡）、common/（StatusChip/JsonCard/BannerCard/PromptComposer/guardApi——guard 依赖 package:web，不得进纯 widget 文件）
+  lib/state/          app_state（工作区/会话目录/catalog，动作成功后重拉不做乐观更新）、conversation（SSE 帧驱动时间线）、agent_models（agentModelsProvider：按 Agent 拉动态模型目录）、dsh_state（原生会话流式 text + 事件环形缓冲）、timeline（server/src/agents/conversation.ts 的 Dart 镜像，改动须两侧同步）
+  lib/ui/              shell（NavigationRail 双页 + IndexedStack）、agents/（工作台：conversation_list 搜索+日分组+置顶、workspace_list 分组头+行菜单、list_groups 纯 Dart 分组逻辑、capsules+model_sheet+mode_sheet 模型/权限胶囊与底部弹层、sheet_scaffold 弹层骨架、conversation_actions 共用重命名/删除流程、create_dialog、cards、目录浏览器）、dsh/（原生会话：模型下拉/流式文本卡/事件折叠卡）、common/（StatusChip/JsonCard/BannerCard/SectionLabel/PromptComposer/guardApi——guard 依赖 package:web，不得进纯 widget 文件）
 server/                Node + TypeScript 服务
   src/dsh-client/     dsh web API 客户端（唯一直接调宿主 API 的层）：envelope（RPC 信封）、mux-protocol + transport（单条共享 WS 多路复用）、connect（token→cookie）、client（call / follow / createSession / selectModel / prompt / cancel / modelsCatalog 薄封装）
   src/engine/         引擎生命周期：home（DSH_HOME 隔离 + profile 幂等初始化）、launch（spawn + token URL 捕获 + SIGTERM→SIGKILL 停机）、engine（状态机 idle→starting→ready→stopping→stopped/error）
-  src/agents/         外部 Agent 服务：protocol（三协议编解码：Claude stream-json / Codex app-server / ACP）、manager + conversations + workspaces + driver + event-log（会话运行时：每对话一进程、串行链落库+广播、取消宽限）、store-records + store + store-fs（per-record JSON 表）、catalog + fs-list + config（内置目录与可用性探测）、service（组合根）；不依赖 dsh-client/ 与 engine/
+  src/agents/         外部 Agent 服务：protocol（三协议编解码：Claude stream-json / Codex app-server / ACP；codex-helpers 供驱动与探测共用的握手参数）、manager + conversations + workspaces + driver + model-probe（codex 模型探测：注入式 spawn，TTL 缓存+单飞+超时）+ event-log（会话运行时：每对话一进程、串行链落库+广播、取消宽限）、store-records + store + store-fs（per-record JSON 表，严格键校验）、catalog + fs-list + config（内置目录、models 覆盖与可用性探测）、service（组合根）；不依赖 dsh-client/ 与 engine/
   src/gates/          派工闸门与退避
   src/http/           对 UI 的 JSON POST + SSE API：errors（HttpError+信封）/ body（415/413/400）/ sse（data 帧+心跳+断连清理）/ agents-routes + agents-events（快照-回放-实时握手）/ dsh-bridge（领养 {port,token}、死亡重建并发共享 promise、会话注册表）/ dsh-routes + dsh-events（每 SSE 一条 follow 连接）/ static（content-type 表+SPA 兜底+防路径穿越）/ server.ts 组合根（Host 校验→healthz→/api/agents→/api/dsh→静态）；src/main.ts 接线（FLEET_AGENTS_CONFIG + Engine boot 不阻塞监听 + 停机序 closeAllConnections→server.close→agents.dispose→dsh.dispose→engine.stop）
 docs/                 现行文档（arch/00 等）

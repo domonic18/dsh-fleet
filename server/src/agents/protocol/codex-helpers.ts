@@ -26,6 +26,14 @@ export function extractThreadId(result: unknown): string | undefined {
   return undefined;
 }
 
+// 协议握手与 model-probe 探测共用，防止两处 clientInfo 漂移
+export function codexInitializeParams(): Record<string, unknown> {
+  return {
+    clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: "0.1.0" },
+    capabilities: { experimentalApi: true },
+  };
+}
+
 export interface CodexThreadParams {
   cwd?: string;
   model?: string;

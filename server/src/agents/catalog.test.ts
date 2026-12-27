@@ -38,8 +38,16 @@ describe("buildCatalog", () => {
       label: "Claude Code",
       available: true,
       permissionModes: ["default", "acceptEdits", "plan", "bypassPermissions"],
+      models: ["default", "opus", "sonnet", "haiku"],
     });
     expect(items[1]?.available).toBe(false);
+    expect(items[1]?.models).toBeUndefined();
+  });
+
+  it("passes config models through to catalog items", () => {
+    const items = buildCatalog([{ id: "claude-code", models: ["opus"] }, { id: "my-acp", kind: "acp", command: "my-acp", models: ["m1"] }], probe({ commands: ["claude", "my-acp"] }));
+    expect(items.find((item) => item.id === "claude-code")?.models).toEqual(["opus"]);
+    expect(items.find((item) => item.id === "my-acp")?.models).toEqual(["m1"]);
   });
 
   it("shows presets once their command exists and includes custom entries", () => {
