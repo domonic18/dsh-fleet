@@ -34,4 +34,19 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Check / 类型 + lint + 单测
-        run: make check
+        run: make typecheck lint test
+
+  app-check:
+    name: App / Flutter analyze 与单测
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          cache: true
+
+      - name: Check / analyze + test
+        run: make app-check
