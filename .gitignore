@@ -1,0 +1,19 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+.eslintcache
+
+# 运行时数据(独立 DSH_HOME 与服务自有数据,不入库)
+.dsh-fleet/
+
+# 本机过渡性文档
+docs/plan/
+
+# 环境变量与密钥
+.env
+.env.*

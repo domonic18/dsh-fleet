@@ -1,0 +1,29 @@
+{
+  "name": "dsh-fleet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "基于 DSH 引擎的 Agent 综合管理工具：Flutter Web UI + Node 服务",
+  "type": "module",
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=9.15.9",
+    "dsh": "0.3.0-rc.4"
+  },
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "start": "tsx server/src/main.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.13.0",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}
