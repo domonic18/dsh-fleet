@@ -1,0 +1,193 @@
+// server/src/agents/conversation.ts 的 Dart 镜像：客户端用 snapshot+实时帧增量重建时间线
+// 改动须与 server 侧同步（META_KEYS、switch 分支、finalize 语义）
+const metaKeys = [
+  'text',
+  'title',
+  'detail',
+  'toolName',
+  'input',
+  'requestId',
+  'options',
+  'questions',
+  'status',
+  'output',
+  'decision',
+  'answers',
+  'exitCode',
+];
+
+String normalizeStatus(dynamic status) => status is String && status.isNotEmpty ? status : 'running';
+
+class TimelineItem {
+  TimelineItem({required this.itemId, required this.kind, required this.status});
+
+  final String itemId;
+  final String kind;
+  String status;
+  bool finished = false;
+  String? text;
+  String? title;
+  String? detail;
+  String? toolName;
+  String? input;
+  String? requestId;
+  List<Map<String, dynamic>>? options;
+  List<Map<String, dynamic>>? questions;
+  String? output;
+  Map<String, dynamic>? decision;
+  Map<String, dynamic>? answers;
+  int? exitCode;
+
+  void patch(String key, dynamic value) {
+    switch (key) {
+      case 'text':
+        text = value as String;
+      case 'title':
+        title = value as String;
+      case 'detail':
+        detail = value as String;
+      case 'toolName':
+        toolName = value as String;
+      case 'input':
+        input = value as String;
+      case 'requestId':
+        requestId = value as String;
+      case 'options':
+        options = (value as List).cast<Map<String, dynamic>>();
+      case 'questions':
+        questions = (value as List).cast<Map<String, dynamic>>();
+      case 'status':
+        status = normalizeStatus(value);
+      case 'output':
+        output = value as String;
+      case 'decision':
+        decision = value as Map<String, dynamic>;
+      case 'answers':
+        answers = value as Map<String, dynamic>;
+      case 'exitCode':
+        exitCode = value as int;
+    }
+  }
+}
+
+sealed class TimelineEntry {
+  const TimelineEntry();
+}
+
+class UserEntry extends TimelineEntry {
+  const UserEntry(this.text);
+
+  final String text;
+}
+
+class ItemEntry extends TimelineEntry {
+  const ItemEntry(this.item);
+
+  final TimelineItem item;
+}
+
+class TimelineProjection {
+  const TimelineProjection({required this.entries, required this.turn});
+
+  final List<TimelineEntry> entries;
+  final String turn;
+}
+
+class Timeline {
+  final List<TimelineEntry> entries = [];
+  final Map<String, TimelineItem> items = {};
+  String _turn = 'idle';
+
+  String get turn => _turn;
+
+  TimelineItem? _patchItem(dynamic itemId, Map<String, dynamic> patch) {
+    if (itemId is! String) return null;
+    final item = items[itemId];
+    if (item == null) return null;
+    for (final key in metaKeys) {
+      if (patch[key] != null) item.patch(key, patch[key]);
+    }
+    if (patch['status'] != null) item.status = normalizeStatus(patch['status']);
+    return item;
+  }
+
+  void apply(dynamic raw) {
+    if (raw is! Map<String, dynamic>) return;
+    final type = raw['type'];
+    if (type is! String) return;
+    switch (type) {
+      case 'user-message':
+        entries.add(UserEntry(raw['text'] is String ? raw['text'] as String : ''));
+      case 'turn-start':
+        _turn = 'running';
+      case 'turn-end':
+        _turn = 'idle';
+      case 'item-start':
+        _applyItemStart(raw);
+      case 'item-update':
+        _patchItem(raw['itemId'], (raw['patch'] as Map<String, dynamic>?) ?? const {});
+      case 'item-final':
+        final patch = raw['patch'] is Map<String, dynamic> ? Map<String, dynamic>.from(raw['patch'] as Map<String, dynamic>) : <String, dynamic>{};
+        patch['status'] ??= 'done';
+        final item = _patchItem(raw['itemId'], patch);
+        if (item != null) item.finished = true;
+      case 'item-delta':
+        _applyDelta(raw);
+    }
+  }
+
+  void _applyItemStart(Map<String, dynamic> event) {
+    final itemId = event['itemId'];
+    if (itemId is! String || itemId.isEmpty) return;
+    final kind = event['kind'] is String ? event['kind'] as String : 'notice';
+    final item = TimelineItem(itemId: itemId, kind: kind, status: normalizeStatus(event['status']));
+    for (final key in metaKeys) {
+      if (key != 'status' && event[key] != null) item.patch(key, event[key]);
+    }
+    if (kind == 'assistant' || kind == 'reasoning') {
+      item.text ??= '';
+    }
+    if (kind == 'notice' || kind == 'error') {
+      item.text ??= '';
+      item.finished = true;
+    }
+    items[item.itemId] = item;
+    entries.add(ItemEntry(item));
+  }
+
+  void _applyDelta(Map<String, dynamic> event) {
+    final itemId = event['itemId'];
+    if (itemId is! String) return;
+    final item = items[itemId];
+    if (item == null) return;
+    final delta = event['delta'] is String ? event['delta'] as String : '';
+    if (event['field'] == 'input') {
+      item.input = '${item.input ?? ''}$delta';
+    } else {
+      item.text = '${item.text ?? ''}$delta';
+    }
+  }
+
+  // 未 final 的条目视为中断：approval/question 记 cancelled，其余记 interrupted
+  void finalize() {
+    for (final item in items.values) {
+      if (item.finished) continue;
+      item.finished = true;
+      if (item.kind == 'approval' || item.kind == 'question') {
+        if (item.status == 'pending') item.status = 'cancelled';
+      } else {
+        item.status = 'interrupted';
+      }
+    }
+    if (_turn == 'running') _turn = 'idle';
+  }
+}
+
+TimelineProjection projectEvents(Iterable<dynamic> events) {
+  final timeline = Timeline();
+  for (final event in events) {
+    timeline.apply(event);
+  }
+  timeline.finalize();
+  return TimelineProjection(entries: timeline.entries, turn: timeline.turn);
+}

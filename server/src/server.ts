@@ -1,22 +1,82 @@
 import { createServer } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import type { AgentsService } from "./agents/service.js";
+import { createAgentsRoutes } from "./http/agents-routes.js";
+import type { DshBridge } from "./http/dsh-bridge.js";
+import { createDshRoutes } from "./http/dsh-routes.js";
+import { HttpError, fail, sendJson } from "./http/errors.js";
+import { createStaticHandler } from "./http/static.js";
 
 const PACKAGE_VERSION = "0.1.0";
-const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } as const;
+const HOST_PATTERN = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 
-export function createFleetServer() {
-  return createServer((request, response) => {
-    const { pathname } = new URL(request.url ?? "/", "http://localhost");
-    if (pathname === "/api/healthz") {
-      response.writeHead(200, JSON_HEADERS);
-      response.end(JSON.stringify({ ok: true, version: PACKAGE_VERSION }));
-      return;
-    }
-    response.writeHead(404, JSON_HEADERS);
-    response.end(JSON.stringify({ ok: false, error: "not found" }));
-  });
+export interface FleetServerOptions {
+  agents?: AgentsService;
+  dsh?: DshBridge;
+  staticDir?: string;
 }
 
-export function listen(server: ReturnType<typeof createFleetServer>, port = 0) {
+export function createFleetServer(options: FleetServerOptions = {}): Server {
+  const staticHandler = createStaticHandler(options.staticDir);
+  const agentsRoutes = options.agents === undefined ? undefined : createAgentsRoutes(options.agents);
+  const dshRoutes = options.dsh === undefined ? undefined : createDshRoutes(options.dsh);
+  const server = createServer((request, response) => {
+    handle(request, response).catch((error: unknown) => {
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      if (error instanceof HttpError) {
+        fail(response, error.status, error.message);
+        return;
+      }
+      console.error("未处理异常：", error);
+      fail(response, 500, "服务器内部错误");
+    });
+  });
+  return server;
+
+  async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const method = request.method ?? "GET";
+    const url = new URL(request.url ?? "/", "http://localhost");
+    const { pathname } = url;
+    if (!HOST_PATTERN.test(String(request.headers.host ?? ""))) {
+      fail(response, 403, "Host 不被允许");
+      return;
+    }
+    if (pathname === "/api/healthz") {
+      sendJson(response, 200, { ok: true, version: PACKAGE_VERSION });
+      return;
+    }
+    if (pathname === "/api/agents" || pathname.startsWith("/api/agents/")) {
+      if (agentsRoutes === undefined) {
+        fail(response, 503, "外部 Agent 服务未启用");
+        return;
+      }
+      await agentsRoutes.handle(request, response, pathname, url.searchParams);
+      return;
+    }
+    if (pathname === "/api/dsh" || pathname.startsWith("/api/dsh/")) {
+      if (dshRoutes === undefined) {
+        fail(response, 503, "dsh 引擎未接入");
+        return;
+      }
+      await dshRoutes.handle(request, response, pathname, url.searchParams);
+      return;
+    }
+    if (pathname.startsWith("/api/")) {
+      fail(response, 404, "not found");
+      return;
+    }
+    if (method === "GET" || method === "HEAD") {
+      staticHandler.handle(request, response, pathname);
+      return;
+    }
+    fail(response, 404, "not found");
+  }
+}
+
+export function listen(server: Server, port = 0) {
   return new Promise<URL>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {

@@ -1,0 +1,218 @@
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../state/timeline.dart';
+import '../common/widgets.dart';
+
+typedef RespondCallback = void Function(String requestId, Map<String, dynamic> decision);
+
+class ApprovalCard extends StatelessWidget {
+  const ApprovalCard(this.item, {required this.onRespond, super.key});
+
+  final TimelineItem item;
+  final RespondCallback onRespond;
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = item.status == 'pending';
+    final requestId = item.requestId;
+    if (!pending || requestId == null) {
+      final decision = item.decision;
+      final label = decision == null ? item.status : (decision['label'] as String? ?? item.status);
+      return BannerCard(
+        icon: Icons.verified_user_outlined,
+        title: item.title ?? '审批',
+        body: item.detail,
+        trailing: Text(label, style: const TextStyle(fontSize: 12)),
+      );
+    }
+    final options = item.options ?? const [];
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.verified_user_outlined, size: 18),
+                const SizedBox(width: 8),
+                Expanded(child: Text(item.title ?? '请求审批', style: const TextStyle(fontWeight: FontWeight.bold))),
+                StatusChip(item.status),
+              ],
+            ),
+            if (item.detail != null && item.detail!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: SelectableText(item.detail!, style: const TextStyle(fontSize: 13)),
+              ),
+            if (item.input != null && item.input!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: SelectableText(
+                  item.input!,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                ),
+              ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final option in options)
+                  FilledButton.tonal(
+                    onPressed: () => onRespond(requestId, {'optionId': option['id']}),
+                    child: Text(option['label'] as String? ?? option['id'] as String? ?? ''),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class QuestionCard extends StatefulWidget {
+  const QuestionCard(this.item, {required this.onRespond, super.key});
+
+  final TimelineItem item;
+  final RespondCallback onRespond;
+
+  @override
+  State<QuestionCard> createState() => _QuestionCardState();
+}
+
+class _QuestionCardState extends State<QuestionCard> {
+  final _controllers = <String, TextEditingController>{};
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  // 输入变化要触发重建，否则提交按钮的可用性永远停在初次 build 的结果
+  TextEditingController _controllerFor(String id) {
+    return _controllers.putIfAbsent(id, () => TextEditingController()..addListener(_onInput));
+  }
+
+  void _onInput() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _allAnswered {
+    final questions = widget.item.questions ?? const [];
+    if (questions.isEmpty) return false;
+    for (final question in questions) {
+      final controller = _controllers[question['id']];
+      if (controller == null || controller.text.trim().isEmpty) return false;
+    }
+    return true;
+  }
+
+  void _submit() {
+    final requestId = widget.item.requestId;
+    if (requestId == null) return;
+    final answers = <String, dynamic>{
+      for (final question in widget.item.questions ?? const [])
+        question['id'] as String: _controllers[question['id']]?.text.trim() ?? '',
+    };
+    widget.onRespond(requestId, {'answers': answers});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final requestId = item.requestId;
+    if (item.status != 'pending' || requestId == null) {
+      return BannerCard(
+        icon: Icons.help_outline,
+        title: item.title ?? '提问',
+        body: JsonEncoder.withIndent('  ').convert(item.answers ?? {}),
+        trailing: StatusChip(item.status),
+      );
+    }
+    final questions = item.questions ?? const [];
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.help_outline, size: 18),
+                const SizedBox(width: 8),
+                Expanded(child: Text(item.title ?? 'Agent 提问', style: const TextStyle(fontWeight: FontWeight.bold))),
+                StatusChip(item.status),
+              ],
+            ),
+            for (final question in questions)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: _QuestionField(
+                  question: question,
+                  controller: _controllerFor(question['id'] as String),
+                ),
+              ),
+            const SizedBox(height: 10),
+            FilledButton(onPressed: _allAnswered ? _submit : null, child: const Text('提交回答')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuestionField extends StatefulWidget {
+  const _QuestionField({required this.question, required this.controller});
+
+  final Map<String, dynamic> question;
+  final TextEditingController controller;
+
+  @override
+  State<_QuestionField> createState() => _QuestionFieldState();
+}
+
+class _QuestionFieldState extends State<_QuestionField> {
+  String? _selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final header = widget.question['header'] as String?;
+    final text = widget.question['question'] as String? ?? '';
+    final options = (widget.question['options'] as List?)?.cast<Map<String, dynamic>>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (header != null && header.isNotEmpty)
+          Text(header, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+        Text(text, style: const TextStyle(fontSize: 13)),
+        if (options == null || options.isEmpty)
+          TextField(controller: widget.controller, decoration: const InputDecoration(isDense: true))
+        else
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final option in options)
+                ChoiceChip(
+                  label: Text(option['label'] as String? ?? ''),
+                  selected: _selected == option['label'],
+                  onSelected: (selected) {
+                    setState(() {
+                      _selected = selected ? option['label'] as String? : null;
+                      widget.controller.text = _selected ?? '';
+                    });
+                  },
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}

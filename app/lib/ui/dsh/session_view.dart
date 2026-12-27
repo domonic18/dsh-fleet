@@ -1,0 +1,221 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../client/sse.dart' show SseStatus;
+import '../../state/dsh_state.dart';
+import '../common/composer.dart';
+import '../common/guard.dart';
+import '../common/widgets.dart';
+
+class DshSessionView extends ConsumerStatefulWidget {
+  const DshSessionView({required this.sessionId, super.key});
+
+  final String sessionId;
+
+  @override
+  ConsumerState<DshSessionView> createState() => _DshSessionViewState();
+}
+
+class _DshSessionViewState extends ConsumerState<DshSessionView> {
+  final _inputController = TextEditingController();
+  final _scrollController = ScrollController();
+  int _lastCount = 0;
+
+  @override
+  void dispose() {
+    _inputController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _inputController.text.trim();
+    if (text.isEmpty) return;
+    _inputController.clear();
+    await guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).prompt(text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(dshSessionProvider(widget.sessionId));
+    if (state == null) return const Center(child: CircularProgressIndicator());
+    if (state.fatal != null) return EmptyView(state.fatal!, icon: Icons.cloud_off);
+    final count = state.events.length + (state.text.isEmpty ? 0 : 1);
+    if (count != _lastCount) {
+      _lastCount = count;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scrollController.hasClients) return;
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      });
+    }
+    return Column(
+      children: [
+        _Header(sessionId: widget.sessionId, running: state.running),
+        if (state.sseStatus == SseStatus.offline)
+          const _Banner(text: '连接已断开，正在重连…', icon: Icons.wifi_off),
+        if (state.notice != null) _Banner(text: state.notice!, icon: Icons.campaign_outlined),
+        if (state.turnError != null) _Banner(text: state.turnError!, icon: Icons.warning_amber, warning: true),
+        Expanded(
+          child: state.text.isEmpty && state.events.isEmpty
+              ? const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline)
+              : ListView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  children: [
+                    if (state.text.isNotEmpty) _TextCard(state.text, running: state.running),
+                    if (state.events.isNotEmpty) _EventsSection(state.events),
+                  ],
+                ),
+        ),
+        PromptComposer(
+          controller: _inputController,
+          running: state.running,
+          onSend: _send,
+          onCancel: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).cancel()),
+        ),
+      ],
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.sessionId, required this.running});
+
+  final String sessionId;
+  final bool running;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Row(
+        children: [
+          const Icon(Icons.psychology_outlined, size: 18, color: Colors.grey),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              sessionId,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontFamily: 'monospace'),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          StatusChip(running ? 'running' : 'idle'),
+        ],
+      ),
+    );
+  }
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({required this.text, required this.icon, this.warning = false});
+
+  final String text;
+  final IconData icon;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      color: warning ? Colors.amber.shade100 : null,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: warning ? Colors.amber.shade900 : null),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
+        ],
+      ),
+    );
+  }
+}
+
+class _TextCard extends StatelessWidget {
+  const _TextCard(this.text, {required this.running});
+
+  final String text;
+  final bool running;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SelectableText(text),
+          if (running) const Text('▌', style: TextStyle(fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+class _EventsSection extends StatelessWidget {
+  const _EventsSection(this.events);
+
+  final List<Map<String, dynamic>> events;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: ExpansionTile(
+        title: Text('会话事件（${events.length}）', style: const TextStyle(fontSize: 13)),
+        dense: true,
+        children: [for (final event in events) _EventCard(event)],
+      ),
+    );
+  }
+}
+
+class _EventCard extends StatefulWidget {
+  const _EventCard(this.event);
+
+  final Map<String, dynamic> event;
+
+  @override
+  State<_EventCard> createState() => _EventCardState();
+}
+
+class _EventCardState extends State<_EventCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = widget.event['type'] as String? ?? '?';
+    final seq = widget.event['seq'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _expanded = !_expanded),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: Row(
+              children: [
+                Icon(_expanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right, size: 16),
+                const SizedBox(width: 4),
+                Text(type, style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
+                const Spacer(),
+                Text('seq $seq', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+              ],
+            ),
+          ),
+        ),
+        // JSON 编码按需做：request/header 类事件体可达数十 KB，全量常驻编码会卡 UI
+        if (_expanded)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: JsonCard(widget.event),
+          ),
+      ],
+    );
+  }
+}

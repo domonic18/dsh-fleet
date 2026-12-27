@@ -1,0 +1,176 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:fleet/state/timeline.dart';
+
+TimelineItem? byId(Timeline timeline, String id) => timeline.items[id];
+
+void main() {
+  group('Timeline', () {
+    test('按序投影 user 气泡、assistant delta 累积与 final 覆盖', () {
+      final timeline = Timeline();
+      timeline.apply({'type': 'user-message', 'text': 'hi'});
+      timeline.apply({'type': 'turn-start'});
+      timeline.apply({'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant'});
+      timeline.apply({'type': 'item-delta', 'itemId': 'a1', 'field': 'text', 'delta': 'Hel'});
+      timeline.apply({'type': 'item-delta', 'itemId': 'a1', 'field': 'text', 'delta': 'lo'});
+      expect(timeline.turn, 'running');
+      expect(timeline.entries[0], isA<UserEntry>().having((e) => e.text, 'text', 'hi'));
+      final item = byId(timeline, 'a1');
+      expect(item?.kind, 'assistant');
+      expect(item?.text, 'Hello');
+      expect(item?.status, 'running');
+      expect(item?.finished, isFalse);
+      timeline.apply({
+        'type': 'item-final',
+        'itemId': 'a1',
+        'patch': {'text': 'Hello!'},
+      });
+      expect(item?.text, 'Hello!');
+      expect(item?.status, 'done');
+      expect(item?.finished, isTrue);
+      timeline.apply({'type': 'turn-end', 'status': 'ok'});
+      expect(timeline.turn, 'idle');
+    });
+
+    test('item-start 拷贝元字段，item-update 打补丁', () {
+      final timeline = Timeline();
+      timeline.apply({
+        'type': 'item-start',
+        'itemId': 't1',
+        'kind': 'tool',
+        'toolName': 'Bash',
+        'title': 'ls',
+        'status': 'running',
+        'input': '{}',
+      });
+      timeline.apply({
+        'type': 'item-update',
+        'itemId': 't1',
+        'patch': {'output': 'out', 'title': 'ls -la'},
+      });
+      final item = byId(timeline, 't1');
+      expect(item?.toolName, 'Bash');
+      expect(item?.title, 'ls -la');
+      expect(item?.input, '{}');
+      expect(item?.output, 'out');
+      expect(item?.status, 'running');
+      timeline.apply({
+        'type': 'item-final',
+        'itemId': 't1',
+        'patch': {'status': 'done', 'output': 'out2'},
+      });
+      expect(item?.status, 'done');
+      expect(item?.output, 'out2');
+      expect(item?.finished, isTrue);
+    });
+
+    test('item-final 缺省 status=done，approval 元数据保留', () {
+      final timeline = Timeline();
+      timeline.apply({
+        'type': 'item-start',
+        'itemId': 'p1',
+        'kind': 'approval',
+        'requestId': 'req-1',
+        'title': 'Run command',
+        'options': [
+          {'id': 'allow', 'label': '允许'},
+        ],
+        'status': 'pending',
+      });
+      timeline.apply({
+        'type': 'item-final',
+        'itemId': 'p1',
+        'patch': {
+          'status': 'resolved',
+          'decision': {'optionId': 'allow'},
+        },
+      });
+      final item = byId(timeline, 'p1');
+      expect(item?.kind, 'approval');
+      expect(item?.requestId, 'req-1');
+      expect(item?.title, 'Run command');
+      expect(item?.options, [
+        {'id': 'allow', 'label': '允许'},
+      ]);
+      expect(item?.status, 'resolved');
+      expect(item?.decision, {'optionId': 'allow'});
+      expect(item?.finished, isTrue);
+      timeline.apply({
+        'type': 'item-final',
+        'itemId': 'p-none',
+        'patch': {'text': 'x'},
+      });
+    });
+
+    test('notice/error 条目到达即 finished', () {
+      final timeline = Timeline();
+      timeline.apply({'type': 'item-start', 'itemId': 'n1', 'kind': 'notice', 'text': 'hello'});
+      timeline.apply({'type': 'item-start', 'itemId': 'e1', 'kind': 'error', 'text': 'boom', 'status': 'failed'});
+      expect(byId(timeline, 'n1')?.text, 'hello');
+      expect(byId(timeline, 'n1')?.finished, isTrue);
+      expect(byId(timeline, 'n1')?.status, 'running');
+      expect(byId(timeline, 'e1')?.text, 'boom');
+      expect(byId(timeline, 'e1')?.finished, isTrue);
+      expect(byId(timeline, 'e1')?.status, 'failed');
+    });
+
+    test('input delta 累积，未知条目/事件忽略', () {
+      final timeline = Timeline();
+      timeline.apply({'type': 'item-start', 'itemId': 't1', 'kind': 'tool', 'input': ''});
+      timeline.apply({'type': 'item-delta', 'itemId': 't1', 'field': 'input', 'delta': '{"a":'});
+      timeline.apply({'type': 'item-delta', 'itemId': 't1', 'field': 'input', 'delta': '1}'});
+      timeline.apply({'type': 'item-delta', 'itemId': 'missing', 'field': 'text', 'delta': 'x'});
+      timeline.apply({'type': 'mystery'});
+      timeline.apply(null);
+      timeline.apply({
+        'type': 'item-update',
+        'itemId': 'missing',
+        'patch': {'status': 'done'},
+      });
+      timeline.apply({'type': 'item-final', 'itemId': 'missing', 'patch': {}});
+      expect(byId(timeline, 't1')?.input, '{"a":1}');
+      expect(timeline.entries, hasLength(1));
+    });
+  });
+
+  group('projectEvents', () {
+    test('finalize 把未收尾条目标 interrupted/cancelled 并复位 turn', () {
+      final result = projectEvents([
+        {'type': 'user-message', 'text': 'hello'},
+        {'type': 'turn-start'},
+        {'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant'},
+        {'type': 'item-delta', 'itemId': 'a1', 'field': 'text', 'delta': 'partial'},
+        {'type': 'item-start', 'itemId': 't1', 'kind': 'tool', 'toolName': 'Bash', 'status': 'running'},
+        {'type': 'item-start', 'itemId': 'p1', 'kind': 'approval', 'status': 'pending'},
+        {'type': 'item-start', 'itemId': 'q1', 'kind': 'question', 'status': 'pending'},
+        {'type': 'item-start', 'itemId': 'd1', 'kind': 'assistant'},
+        {
+          'type': 'item-final',
+          'itemId': 'd1',
+          'patch': {'text': 'done'},
+        },
+      ]);
+      expect(result.turn, 'idle');
+      final items = {
+        for (final entry in result.entries)
+          if (entry is ItemEntry) entry.item.itemId: entry.item,
+      };
+      expect(items['a1']?.text, 'partial');
+      expect(items['a1']?.status, 'interrupted');
+      expect(items['a1']?.finished, isTrue);
+      expect(items['t1']?.status, 'interrupted');
+      expect(items['t1']?.finished, isTrue);
+      expect(items['p1']?.status, 'cancelled');
+      expect(items['q1']?.status, 'cancelled');
+      expect(items['d1']?.text, 'done');
+      expect(items['d1']?.status, 'done');
+      expect(items['d1']?.finished, isTrue);
+    });
+
+    test('空输入返回空时间线', () {
+      final result = projectEvents([]);
+      expect(result.entries, isEmpty);
+      expect(result.turn, 'idle');
+    });
+  });
+}

@@ -10,7 +10,9 @@ Flutter（编译 Web）UI + Node 服务 + 本机 `dsh` 引擎（不打包引擎�
 
 M1 引擎连接已交付：`server/src/engine/`（引擎 spawn/鉴权/停机，独立 `DSH_HOME`）+ `server/src/dsh-client/`（dsh web API 客户端库：RPC 信封、单条共享 WS 多路复用、会话与流式薄封装）。
 
-M2 外部 Agent 服务已交付：`server/src/agents/`（Claude stream-json / Codex app-server / ACP 三协议驱动 + 每对话一进程的会话运行时 + per-record JSON 存储），交付边界为库 + 脚本，HTTP/SSE 随 M3 与 UI 一起设计。
+M2 外部 Agent 服务已交付：`server/src/agents/`（Claude stream-json / Codex app-server / ACP 三协议驱动 + 每对话一进程的会话运行时 + per-record JSON 存储）。
+
+M3 API 层与工作台 UI 已交付：`server/src/http/`（JSON POST 命令 + SSE 事件流，无 token——只绑 127.0.0.1 + Host 校验 + 强制 application/json）+ `app/`（Flutter Web 双页工作台：外部 Agent 对话/审批/提问卡 + DeepSeek 原生流式会话）。
 
 真机验收两步：
 
@@ -29,13 +31,16 @@ npx tsx scripts/claude-smoke.ts   # 真实 claude 两回合全链路（进程复
 
 ## 快速开始
 
-需要 Node 24、pnpm 9.15.9、宿主 `dsh 0.3.0-rc.4`（`npm install -g @deepseek-ai/dsh@0.3.0-rc.4`）。
+需要 Node 24、pnpm 9.15.9、宿主 `dsh 0.3.0-rc.4`（`npm install -g @deepseek-ai/dsh@0.3.0-rc.4`）、Flutter SDK。
 
 ```sh
 pnpm install
-make check     # 质量闸门（含 Agent 冒烟、引擎冒烟与 Flutter 检查）
-pnpm start     # 起服务，打印监听地址
+make check       # 质量闸门（Agent/HTTP/引擎冒烟 + Flutter analyze/test/build）
+make app-build   # 构建 Flutter Web 产物到 app/build/web
+pnpm start       # 起服务（自动预热引擎），打印监听地址
 ```
+
+浏览器打开打印的地址即可使用工作台：外部 Agent 页完成带审批的对话，原生会话页流式对话 DeepSeek。
 
 ## 文档
 

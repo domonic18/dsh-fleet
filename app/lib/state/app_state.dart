@@ -1,0 +1,86 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../client/api.dart';
+import '../client/dto.dart';
+
+class AppStateNotifier extends AsyncNotifier<AgentsState> {
+  @override
+  Future<AgentsState> build() async => AgentsState.fromJson(await getJson('/api/agents/state'));
+
+  // 动作成功后重拉 state，不做乐观更新
+  Future<void> refresh() async {
+    state = await AsyncValue.guard(() async => AgentsState.fromJson(await getJson('/api/agents/state')));
+  }
+
+  Future<void> addWorkspace(String path) async {
+    await postJson('/api/agents/workspace/add', {'path': path});
+    await refresh();
+  }
+
+  Future<void> removeWorkspace(String id) async {
+    await postJson('/api/agents/workspace/remove', {'id': id});
+    await refresh();
+  }
+
+  Future<ConversationRecord> createConversation({
+    required String workspaceId,
+    required String agentId,
+    String? model,
+    String? permissionMode,
+  }) async {
+    final body = <String, dynamic>{'workspaceId': workspaceId, 'agentId': agentId};
+    if (model != null) body['model'] = model;
+    if (permissionMode != null) body['permissionMode'] = permissionMode;
+    final map = await postJson('/api/agents/conversation/create', body);
+    await refresh();
+    return ConversationRecord.fromJson(map['conversation'] as Map<String, dynamic>);
+  }
+
+  // 空串 = 清除配置，null = 不改（镜像 server configure 语义）
+  Future<void> configureConversation(String conversationId, {String? model, String? permissionMode}) async {
+    final body = <String, dynamic>{'conversationId': conversationId};
+    if (model != null) body['model'] = model;
+    if (permissionMode != null) body['permissionMode'] = permissionMode;
+    await postJson('/api/agents/conversation/configure', body);
+    await refresh();
+  }
+
+  Future<void> renameConversation(String conversationId, String title) async {
+    await postJson('/api/agents/conversation/rename', {'conversationId': conversationId, 'title': title});
+    await refresh();
+  }
+
+  Future<void> deleteConversation(String conversationId) async {
+    await postJson('/api/agents/conversation/delete', {'conversationId': conversationId});
+    await refresh();
+  }
+}
+
+final appStateProvider = AsyncNotifierProvider<AppStateNotifier, AgentsState>(AppStateNotifier.new);
+
+class DirEntry {
+  const DirEntry({required this.name, required this.path});
+
+  final String name;
+  final String path;
+}
+
+class DirListing {
+  const DirListing({required this.path, required this.dirs, this.parent});
+
+  final String path;
+  final String? parent;
+  final List<DirEntry> dirs;
+}
+
+// 空路径 = home；目录浏览每进一级换一个 path 重新 watch
+final fsListProvider = FutureProvider.autoDispose.family<DirListing, String>((ref, path) async {
+  final map = await postJson('/api/agents/fs/list', path.isEmpty ? <String, dynamic>{} : {'path': path});
+  return DirListing(
+    path: map['path'] as String,
+    parent: map['parent'] as String?,
+    dirs: (map['dirs'] as List)
+        .map((item) => DirEntry(name: item['name'] as String, path: item['path'] as String))
+        .toList(),
+  );
+});

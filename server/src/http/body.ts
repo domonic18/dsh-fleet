@@ -1,0 +1,50 @@
+import type { IncomingMessage } from "node:http";
+import { HttpError } from "./errors.js";
+
+const BODY_LIMIT_BYTES = 1_000_000;
+
+export async function readJsonBody(request: IncomingMessage): Promise<Record<string, unknown>> {
+  const contentType = String(request.headers["content-type"] ?? "");
+  if (!contentType.toLowerCase().startsWith("application/json")) {
+    throw new HttpError(415, "请求须为 application/json");
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = chunk as Buffer;
+    size += buffer.length;
+    if (size > BODY_LIMIT_BYTES) {
+      throw new HttpError(413, "请求体过大");
+    }
+    chunks.push(buffer);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new HttpError(400, "请求体不是合法 JSON");
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new HttpError(400, "请求体须为 JSON 对象");
+  }
+  return parsed as Record<string, unknown>;
+}
+
+export function requireString(record: Record<string, unknown>, key: string): string {
+  const value = record[key];
+  if (typeof value !== "string" || value.length === 0) {
+    throw new HttpError(400, `缺少参数：${key}`);
+  }
+  return value;
+}
+
+export function optionalString(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "string") {
+    throw new HttpError(400, `参数须为字符串：${key}`);
+  }
+  return value;
+}

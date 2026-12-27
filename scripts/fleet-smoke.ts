@@ -1,0 +1,242 @@
+// L2 冒烟：HTTP + SSE 全回路（假 Agent approve 模式，零凭据、无需真实 CLI）。
+import { mkdtempSync, rmSync } from "node:fs";
+import { request as httpRequest } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createAgentsService } from "../server/src/agents/service.js";
+import type { ConversationRecord, TimelineItem } from "../server/src/agents/types.js";
+import { createFleetServer, listen } from "../server/src/server.js";
+
+const TURN_TIMEOUT_MS = 10_000;
+
+type Frame = Record<string, unknown>;
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(`断言失败：${message}`);
+  console.log(`ok    ${message}`);
+}
+
+function raw(base: URL, method: string, path: string, headers: Record<string, string> = {}, body?: string): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest({ hostname: "127.0.0.1", port: base.port, method, path, headers }, (response) => {
+      let text = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk: string) => {
+        text += chunk;
+      });
+      response.on("end", () => {
+        resolve({ status: response.statusCode ?? 0, text });
+      });
+    });
+    request.on("error", reject);
+    request.end(body);
+  });
+}
+
+function post(base: URL, path: string, body: unknown, contentType = "application/json"): Promise<{ status: number; text: string }> {
+  return raw(base, "POST", path, { "content-type": contentType }, JSON.stringify(body));
+}
+
+function json(text: string): Record<string, unknown> {
+  return JSON.parse(text) as Record<string, unknown>;
+}
+
+function label(frame: Frame): string {
+  if (frame.kind === "event") {
+    const event = frame.event as Record<string, unknown>;
+    const parts = ["event", String(event.type)];
+    for (const key of ["itemId", "kind", "status"]) {
+      if (typeof event[key] === "string") parts.push(event[key]);
+    }
+    return parts.join(":");
+  }
+  if (frame.kind === "delta") return `delta:${String(frame.itemId)}`;
+  if (frame.kind === "status") return `status:${String((frame.conversation as { status: string }).status)}`;
+  if (frame.kind === "notice") return `notice:${String(frame.text)}`;
+  return String(frame.kind);
+}
+
+// 期望标签按相对顺序出现（允许中间夹无关帧，如 meta 引发的 status）
+function assertInOrder(labels: string[], expected: string[], message: string): void {
+  let cursor = 0;
+  for (const entry of labels) {
+    if (entry === expected[cursor]) cursor += 1;
+    if (cursor === expected.length) break;
+  }
+  assert(cursor === expected.length, message);
+}
+
+class SseClient {
+  private readonly frames: Frame[] = [];
+  private buffer = "";
+  private readonly decoder = new TextDecoder();
+  private readonly controller = new AbortController();
+  private reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+
+  private constructor(private readonly url: URL) {}
+
+  static async open(base: URL, conversationId: string): Promise<SseClient> {
+    const client = new SseClient(new URL(`/api/agents/events?conversationId=${encodeURIComponent(conversationId)}`, base));
+    const response = await fetch(client.url, { signal: client.controller.signal });
+    const reader = response.body?.getReader();
+    if (reader === undefined) throw new Error("SSE 无响应体");
+    client.reader = reader;
+    return client;
+  }
+
+  labels(): string[] {
+    return this.frames.map((frame) => label(frame));
+  }
+
+  stop(): void {
+    this.controller.abort();
+  }
+
+  async waitFor(predicate: (frame: Frame) => boolean, message: string): Promise<Frame> {
+    const existing = this.frames.find(predicate);
+    if (existing !== undefined) return existing;
+    const reader = this.reader;
+    if (reader === undefined) throw new Error("SSE 未连接");
+    const timer = setTimeout(() => this.controller.abort(), TURN_TIMEOUT_MS);
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done === true) throw new Error(`SSE 流提前结束：${message}`);
+        this.buffer += this.decoder.decode(value, { stream: true });
+        for (;;) {
+          const index = this.buffer.indexOf("\n\n");
+          if (index === -1) break;
+          const block = this.buffer.slice(0, index);
+          this.buffer = this.buffer.slice(index + 2);
+          const line = block.split("\n").find((candidate) => candidate.startsWith("data: "));
+          if (line === undefined) continue;
+          const frame = json(line.slice("data: ".length));
+          this.frames.push(frame);
+          if (predicate(frame)) return frame;
+        }
+      }
+    } catch (error) {
+      if (this.controller.signal.aborted && !String(error).includes("提前结束")) {
+        throw new Error(`等待 SSE 帧超时：${message}`, { cause: error });
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+function timelineItems(snapshot: Record<string, unknown>): TimelineItem[] {
+  const timeline = snapshot.timeline as { entries: { type: string; item?: TimelineItem }[] };
+  return timeline.entries.filter((entry) => entry.type === "item").map((entry) => entry.item as TimelineItem);
+}
+
+async function main(): Promise<void> {
+  const root = mkdtempSync(join(tmpdir(), "fleet-smoke-"));
+  const fixture = fileURLToPath(new URL("./fixtures/fake-claude.mjs", import.meta.url));
+  const service = createAgentsService({
+    dataDir: join(root, "agents"),
+    configAgents: [{ id: "fake-approve", kind: "claude-code", label: "Fake Approve", command: process.execPath, args: [fixture, "approve"] }],
+    cancelGraceMs: 300,
+  });
+  const bareServer = createFleetServer();
+  const server = createFleetServer({ agents: service });
+  let sse: SseClient | undefined;
+  try {
+    const bareBase = await listen(bareServer);
+
+    // ① 裸 server（未注入 agents）→ 503 信封
+    const bareState = await raw(bareBase, "GET", "/api/agents/state");
+    assert(bareState.status === 503 && json(bareState.text).error === "外部 Agent 服务未启用", "① 未注入 agents 时 /api/agents 返回 503");
+
+    // ② 无静态构建 → 提示文本
+    const index = await raw(bareBase, "GET", "/");
+    assert(index.status === 200 && index.text.includes("make app-build"), "② 无 Flutter 构建时首页返回构建提示");
+
+    // ③ 伪 Host → 403
+    const evil = await raw(bareBase, "GET", "/api/healthz", { host: "evil.example" });
+    assert(evil.status === 403, "③ 非本机 Host 头被 403 拒绝");
+
+    const base = await listen(server);
+
+    // ④⑤ body 守卫
+    assert((await post(base, "/api/agents/workspace/add", { path: root }, "text/plain")).status === 415, "④ text/plain 请求被 415 拒绝");
+    assert((await raw(base, "POST", "/api/agents/workspace/add", { "content-type": "application/json" }, "{bad")).status === 400, "⑤ 坏 JSON 被 400 拒绝");
+
+    // ⑥⑦⑧ workspace/fs/conversation
+    const added = json((await post(base, "/api/agents/workspace/add", { path: root })).text);
+    assert(added.ok === true, "⑥ workspace/add 登记工作区");
+    const workspaceId = String((added.workspace as { id: string }).id);
+    const listing = json((await post(base, "/api/agents/fs/list", { path: tmpdir() })).text);
+    assert(listing.ok === true && Array.isArray(listing.dirs), "⑦ fs/list 列出子目录");
+    const created = json(
+      (await post(base, "/api/agents/conversation/create", { workspaceId, agentId: "fake-approve" })).text,
+    );
+    const conversationId = String((created.conversation as ConversationRecord).id);
+    assert(created.ok === true, "⑧ conversation/create 建对话");
+
+    // ⑨ SSE 首帧 snapshot
+    sse = await SseClient.open(base, conversationId);
+    const first = await sse.waitFor((frame) => frame.kind === "snapshot", "首帧 snapshot");
+    assert(sse.labels()[0] === "snapshot" && first.lastSeq === 0, "⑨ SSE 首帧为 snapshot 且 lastSeq 为 0");
+
+    // ⑩ prompt → approval pending 帧序
+    assert(json((await post(base, "/api/agents/conversation/prompt", { conversationId, text: "审批一下" })).text).ok === true, "⑩a prompt 受理");
+    await sse.waitFor((frame) => label(frame) === "event:item-start:approval-approval-1:approval:pending", "approval pending");
+    assertInOrder(
+      sse.labels(),
+      ["status:running", "event:user-message", "event:turn-start", "event:item-start:approval-approval-1:approval:pending"],
+      "⑩ 帧序 status(running)→user-message→turn-start→item-start(approval,pending)",
+    );
+
+    // ⑪ respond allow → item-final resolved
+    const responded = json(
+      (await post(base, "/api/agents/conversation/respond", { conversationId, requestId: "approval-1", decision: { optionId: "allow" } })).text,
+    );
+    assert(responded.ok === true, "⑪a respond allow 受理");
+    await sse.waitFor((frame) => label(frame) === "event:item-final:approval-approval-1", "approval resolved");
+    assert(sse.labels().includes("event:item-final:approval-approval-1"), "⑪b 审批条目收尾 resolved");
+
+    // ⑫⑬ delta 保序 + 回合收尾
+    await sse.waitFor((frame) => frame.kind === "status" && label(frame) === "status:idle", "回合收尾 idle");
+    const labels = sse.labels();
+    const assistantStart = labels.findIndex((entry) => entry.startsWith("event:item-start:") && entry.endsWith(":assistant"));
+    const firstDelta = labels.findIndex((entry) => entry.startsWith("delta:"));
+    assert(assistantStart > 0 && firstDelta > assistantStart, "⑫ 流式 delta 晚于 assistant item-start（保序回归）");
+    assertInOrder(labels, ["event:turn-end:ok", "status:idle"], "⑬ turn-end ok 后状态收尾 idle");
+
+    // ⑭ 快照含 resolved 审批 + assistant 全文
+    const snapshot = json((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversationId}`)).text);
+    const items = timelineItems(snapshot);
+    const approval = items.find((item) => item.kind === "approval");
+    const decision = approval?.decision as { optionId?: string } | undefined;
+    assert(approval?.status === "resolved" && decision?.optionId === "allow", "⑭a 快照含 resolved 审批与 allow 决定");
+    const assistant = items.find((item) => item.kind === "assistant");
+    assert(assistant?.text === "已批准：审批一下" && assistant.status === "done", "⑭b 快照含 assistant 全文且 done");
+
+    // ⑮ rename + delete → notice
+    const renamed = json((await post(base, "/api/agents/conversation/rename", { conversationId, title: "冒烟对话" })).text);
+    assert((renamed.conversation as ConversationRecord).title === "冒烟对话", "⑮a rename 生效");
+    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId })).text).ok === true, "⑮b delete 受理");
+    await sse.waitFor((frame) => frame.kind === "notice" && frame.text === "对话已删除", "删除 notice");
+    assert((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversationId}`)).status === 404, "⑮c 删除后快照 404");
+
+    // ⑯ healthz
+    const health = json((await raw(base, "GET", "/api/healthz")).text);
+    assert(health.ok === true, "⑯ healthz 正常");
+
+    console.log("fleet-smoke ok");
+  } finally {
+    sse?.stop();
+    service.manager.dispose();
+    await new Promise((resolve) => server.close(() => resolve(null)));
+    await new Promise((resolve) => bareServer.close(() => resolve(null)));
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});
