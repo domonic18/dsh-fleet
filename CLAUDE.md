@@ -23,7 +23,7 @@
 ```
 app/                   Flutter 客户端（Web 优先；lib/ui 按域分目录、lib/state 状态层、lib/client API 客户端）
 server/                Node + TypeScript 服务
-  src/dsh-client/     dsh web API 客户端（唯一直接调宿主 API 的层）：envelope（RPC 信封）、mux-protocol + transport（单条共享 WS 多路复用）、connect（token→cookie）、client（call / follow / createSession / prompt / cancel / modelsCatalog 薄封装）
+  src/dsh-client/     dsh web API 客户端（唯一直接调宿主 API 的层）：envelope（RPC 信封）、mux-protocol + transport（单条共享 WS 多路复用）、connect（token→cookie）、client（call / follow / createSession / selectModel / prompt / cancel / modelsCatalog 薄封装）
   src/engine/         引擎生命周期：home（DSH_HOME 隔离 + profile 幂等初始化）、launch（spawn + token URL 捕获 + SIGTERM→SIGKILL 停机）、engine（状态机 idle→starting→ready→stopping→stopped/error）
   src/agents/         外部 Agent 服务：协议编解码、会话管理、事件落库
   src/gates/          派工闸门与退避

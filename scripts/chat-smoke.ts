@@ -1,4 +1,4 @@
-import { DshClient, type FollowValue } from "../server/src/dsh-client/client.js";
+import { DshClient, type FollowValue, type ModelSelection } from "../server/src/dsh-client/client.js";
 import { DEFAULT_DSH_HOME } from "../server/src/engine/home.js";
 import { Engine } from "../server/src/engine/engine.js";
 
@@ -8,10 +8,11 @@ interface Options {
   cwd: string;
   configure: boolean;
   timeoutMs: number;
+  model: string | undefined;
 }
 
 function parseArgs(argv: string[]): Options {
-  const options: Options = { text: "你好", dshHome: DEFAULT_DSH_HOME, cwd: process.cwd(), configure: false, timeoutMs: 120_000 };
+  const options: Options = { text: "你好", dshHome: DEFAULT_DSH_HOME, cwd: process.cwd(), configure: false, timeoutMs: 120_000, model: undefined };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const value = argv[i + 1];
@@ -26,6 +27,9 @@ function parseArgs(argv: string[]): Options {
       i++;
     } else if (arg === "--timeout-s" && value !== undefined) {
       options.timeoutMs = Number(value) * 1000;
+      i++;
+    } else if (arg === "--model" && value !== undefined) {
+      options.model = value;
       i++;
     } else if (arg === "--configure") {
       options.configure = true;
@@ -55,12 +59,22 @@ function printChunk(frame: FollowValue): number {
   return 0;
 }
 
+function parseModel(spec: string): ModelSelection {
+  const slash = spec.indexOf("/");
+  if (slash <= 0 || slash === spec.length - 1) throw new Error(`--model 须为 provider/model：${spec}`);
+  return { provider: spec.slice(0, slash), model: spec.slice(slash + 1) };
+}
+
 async function runChat(engine: Engine, options: Options): Promise<number> {
   const { port, token } = await engine.start();
   const client = await DshClient.connect(port, token);
   try {
     const session = await client.createSession({ cwd: options.cwd });
     console.log(`会话 ${session.sessionId}（cwd ${session.cwd ?? options.cwd}）`);
+    if (options.model !== undefined) {
+      const selected = await client.selectModel(session.sessionId, parseModel(options.model));
+      console.log(`模型 ${selected.provider}/${selected.model}`);
+    }
     const follow = client.follow(session.sessionId);
     await follow.next();
     await client.prompt(session.sessionId, options.text);
@@ -82,7 +96,8 @@ async function runChat(engine: Engine, options: Options): Promise<number> {
     console.log(`turn/end: ${turnEnd?.kind ?? "无"}`);
     if (turnEnd?.kind === "error") {
       console.error(`\n回合失败：${turnEnd.message}`);
-      console.error(`请先配置模型凭据：npx tsx scripts/chat-smoke.ts --configure`);
+      console.error("请先配置模型凭据：npx tsx scripts/chat-smoke.ts --configure");
+      console.error("默认路由无凭据时可用 --model provider/model 指定已配置的路由");
       return 2;
     }
     return 0;

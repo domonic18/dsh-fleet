@@ -13,8 +13,8 @@ M1 引擎连接已交付：`server/src/engine/`（引擎 spawn/鉴权/停机，�
 真机验收两步：
 
 ```sh
-npx tsx scripts/chat-smoke.ts --configure   # 起引擎并打印 token URL，浏览器打开 Settings → Models 配一次 DeepSeek 凭据（落 ~/.dsh-fleet/dsh-home，永不碰 ~/.dsh）
-npx tsx scripts/chat-smoke.ts --text "你好"  # 终端流式打印回复，exit 0 即验收通过
+npx tsx scripts/chat-smoke.ts --configure   # 起引擎并打印 token URL，浏览器打开 Settings → Models 配一次模型凭据（落 ~/.dsh-fleet/dsh-home，永不碰 ~/.dsh）
+npx tsx scripts/chat-smoke.ts --text "你好"  # 终端流式打印回复，exit 0 即验收通过；--model provider/model 可指定非默认路由
 ```
 
 里程碑、架构与验证体系见 [docs/arch/00-总体设计.md](docs/arch/00-总体设计.md)。

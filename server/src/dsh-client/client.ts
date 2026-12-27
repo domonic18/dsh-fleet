@@ -11,6 +11,12 @@ export interface SessionRef {
   cwd?: string;
 }
 
+export interface ModelSelection {
+  provider: string;
+  model: string;
+  reasoningEffort?: string;
+}
+
 export class DshClient {
   static async connect(port: number, token: string): Promise<DshClient> {
     const cookie = await connectPeer(port, token);
@@ -65,6 +71,13 @@ export class DshClient {
     await this.call("session/prompt", {
       request: { requestId: randomUUID(), sessionId, mode: "queue", content: [{ type: "text", text }] },
     });
+  }
+
+  async selectModel(sessionId: string, selection: ModelSelection): Promise<ModelSelection> {
+    const value = (await this.call("session/selectModel", { request: { sessionId, ...selection } })) as {
+      selected: ModelSelection;
+    };
+    return value.selected;
   }
 
   async cancel(sessionId: string): Promise<void> {
