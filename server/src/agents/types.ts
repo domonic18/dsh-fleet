@@ -8,6 +8,7 @@ export interface AgentEntry {
   args: string[];
   files: string[];
   preset: boolean;
+  models?: string[];
 }
 
 export interface CatalogItem {
@@ -16,6 +17,12 @@ export interface CatalogItem {
   label: string;
   available: boolean;
   permissionModes: string[];
+  models?: string[];
+}
+
+export interface AgentModel {
+  id: string;
+  label?: string;
 }
 
 export interface ResolvedAgent {
@@ -28,6 +35,8 @@ export interface WorkspaceRecord {
   path: string;
   name: string;
   addedAt: string;
+  pinned?: boolean;
+  group?: string;
 }
 
 export type ConversationStatus = "idle" | "running" | "error";
@@ -45,6 +54,7 @@ export interface ConversationRecord {
   model?: string;
   permissionMode?: string;
   resolvedModel?: string;
+  pinned?: boolean;
 }
 
 export interface ApprovalOption {
@@ -250,6 +260,12 @@ export interface CreateConversationInput {
   agentId: string;
   model?: string;
   permissionMode?: string;
+}
+
+export interface WorkspaceUpdateInput {
+  name?: string;
+  pinned?: boolean;
+  group?: string;
 }
 
 export interface ConfigureConversationInput {

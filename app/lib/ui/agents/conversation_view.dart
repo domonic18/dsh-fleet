@@ -8,8 +8,11 @@ import '../../state/conversation.dart';
 import '../common/composer.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
+import 'capsules.dart';
 import 'cards.dart';
-import 'dialogs.dart';
+import 'conversation_actions.dart';
+import 'mode_sheet.dart';
+import 'model_sheet.dart';
 
 class ConversationView extends ConsumerStatefulWidget {
   const ConversationView({required this.conversationId, required this.onDeleted, super.key});
@@ -40,41 +43,25 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     await guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).prompt(text));
   }
 
-  Future<void> _rename(ConversationRecord conversation) async {
-    final title = await showRenameDialog(context, conversation.title);
-    if (title == null || title.isEmpty || title == conversation.title) return;
-    if (!mounted) return;
-    await guardApi(context, () => ref.read(appStateProvider.notifier).renameConversation(conversation.id, title));
-  }
-
-  Future<void> _configureModel(ConversationRecord conversation) async {
-    final model = await showModelDialog(context, conversation.model);
-    if (model == null || model == (conversation.model ?? '')) return;
+  // 弹层返回 null = 取消，'' = 恢复默认；服务端杀进程惰性重建，下条消息生效
+  Future<void> _pickModel(ConversationRecord conversation, CatalogItem agent) async {
+    final selection = await showModelSheet(context, agent: agent, current: conversation.model);
+    if (selection == null || selection == (conversation.model ?? '')) return;
     if (!mounted) return;
     await guardApi(
       context,
-      () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, model: model),
+      () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, model: selection),
     );
   }
 
-  Future<void> _delete(ConversationRecord conversation) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除对话'),
-        content: Text('确定删除「${conversation.title}」？事件记录将一并删除。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('删除')),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+  Future<void> _pickMode(ConversationRecord conversation, CatalogItem agent) async {
+    final selection = await showModeSheet(context, agent: agent, current: conversation.permissionMode);
+    if (selection == null || selection == (conversation.permissionMode ?? '')) return;
     if (!mounted) return;
-    await guardApi(context, () async {
-      await ref.read(appStateProvider.notifier).deleteConversation(conversation.id);
-      widget.onDeleted();
-    });
+    await guardApi(
+      context,
+      () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, permissionMode: selection),
+    );
   }
 
   void _scrollToBottom() {
@@ -107,10 +94,8 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
         _Header(
           conversation: conversation,
           agent: agent,
-          running: running,
-          onRename: () => _rename(conversation),
-          onDelete: () => _delete(conversation),
-          onModel: () => _configureModel(conversation),
+          onRename: () => renameConversationFlow(context, ref, conversation),
+          onDelete: () => deleteConversationFlow(context, ref, conversation, onDeleted: widget.onDeleted),
         ),
         if (state.sseStatus == SseStatus.offline)
           MaterialBanner(
@@ -141,6 +126,17 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                   ),
                 ),
         ),
+        if (agent != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: AgentCapsules(
+              conversation: conversation,
+              agent: agent,
+              running: running,
+              onModel: () => _pickModel(conversation, agent),
+              onMode: () => _pickMode(conversation, agent),
+            ),
+          ),
         PromptComposer(
           controller: _inputController,
           running: running,
@@ -156,21 +152,12 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.conversation,
-    required this.agent,
-    required this.running,
-    required this.onRename,
-    required this.onDelete,
-    required this.onModel,
-  });
+  const _Header({required this.conversation, required this.agent, required this.onRename, required this.onDelete});
 
   final ConversationRecord conversation;
   final CatalogItem? agent;
-  final bool running;
   final void Function() onRename;
   final void Function() onDelete;
-  final void Function() onModel;
 
   @override
   Widget build(BuildContext context) {
@@ -196,20 +183,7 @@ class _Header extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Text(agent?.label ?? conversation.agentId, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(width: 12),
-                    TextButton(
-                      onPressed: running ? null : onModel,
-                      style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero),
-                      child: Text(
-                        conversation.model == null ? '模型：默认' : '模型：${conversation.model}',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
+                Text(agent?.label ?? conversation.agentId, style: const TextStyle(fontSize: 12, color: Colors.grey)),
               ],
             ),
           ),

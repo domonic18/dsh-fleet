@@ -5,8 +5,11 @@ import '../../client/dto.dart';
 import '../../state/app_state.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
+import 'conversation_list.dart';
 import 'conversation_view.dart';
+import 'create_dialog.dart';
 import 'dialogs.dart';
+import 'workspace_list.dart';
 
 class AgentsPage extends ConsumerStatefulWidget {
   const AgentsPage({super.key});
@@ -27,23 +30,6 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     await guardApi(context, () => ref.read(appStateProvider.notifier).addWorkspace(path));
   }
 
-  Future<void> _removeWorkspace(WorkspaceRecord workspace) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('移除工作区'),
-        content: Text('确定移除「${workspace.name}」？该工作区下的对话将一并删除。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('移除')),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    if (!mounted) return;
-    await guardApi(context, () => ref.read(appStateProvider.notifier).removeWorkspace(workspace.id));
-  }
-
   Future<void> _createConversation(String? workspaceId) async {
     final appState = ref.read(appStateProvider).value;
     if (appState == null) return;
@@ -58,7 +44,12 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     await guardApi(context, () async {
       final conversation = await ref
           .read(appStateProvider.notifier)
-          .createConversation(workspaceId: request.workspaceId, agentId: request.agentId, model: request.model);
+          .createConversation(
+            workspaceId: request.workspaceId,
+            agentId: request.agentId,
+            model: request.model,
+            permissionMode: request.permissionMode,
+          );
       if (!mounted) return;
       setState(() {
         _workspaceId = conversation.workspaceId;
@@ -81,13 +72,17 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final workspaceId = appState.workspaces.any((item) => item.id == _workspaceId)
         ? _workspaceId
         : appState.workspaces.firstOrNull?.id;
-    final conversations = appState.conversations.where((item) => item.workspaceId == workspaceId).toList()
-      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final conversations = appState.conversations.where((item) => item.workspaceId == workspaceId).toList();
     final conversationId = conversations.any((item) => item.id == _conversationId) ? _conversationId : null;
+    final conversationCounts = <String, int>{};
+    for (final conversation in appState.conversations) {
+      conversationCounts[conversation.workspaceId] = (conversationCounts[conversation.workspaceId] ?? 0) + 1;
+    }
     return Row(
       children: [
         _Sidebar(
-          appState: appState,
+          workspaces: appState.workspaces,
+          conversationCounts: conversationCounts,
           workspaceId: workspaceId,
           conversations: conversations,
           conversationId: conversationId,
@@ -96,9 +91,11 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
             _conversationId = null;
           }),
           onSelectConversation: (id) => setState(() => _conversationId = id),
+          onConversationDeleted: (id) {
+            if (id == _conversationId) setState(() => _conversationId = null);
+          },
           onAddWorkspace: _addWorkspace,
-          onRemoveWorkspace: _removeWorkspace,
-          onCreateConversation: () => _createConversation(workspaceId),
+          onCreateConversation: (id) => _createConversation(id),
         ),
         const VerticalDivider(width: 1),
         Expanded(
@@ -117,26 +114,28 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
 
 class _Sidebar extends StatelessWidget {
   const _Sidebar({
-    required this.appState,
+    required this.workspaces,
+    required this.conversationCounts,
     required this.workspaceId,
     required this.conversations,
     required this.conversationId,
     required this.onSelectWorkspace,
     required this.onSelectConversation,
+    required this.onConversationDeleted,
     required this.onAddWorkspace,
-    required this.onRemoveWorkspace,
     required this.onCreateConversation,
   });
 
-  final AgentsState appState;
+  final List<WorkspaceRecord> workspaces;
+  final Map<String, int> conversationCounts;
   final String? workspaceId;
   final List<ConversationRecord> conversations;
   final String? conversationId;
   final void Function(String id) onSelectWorkspace;
   final void Function(String id) onSelectConversation;
+  final void Function(String id) onConversationDeleted;
   final VoidCallback onAddWorkspace;
-  final void Function(WorkspaceRecord workspace) onRemoveWorkspace;
-  final VoidCallback onCreateConversation;
+  final void Function(String? workspaceId) onCreateConversation;
 
   @override
   Widget build(BuildContext context) {
@@ -146,43 +145,24 @@ class _Sidebar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _SectionHeader(label: '工作区', onAdd: onAddWorkspace),
-          for (final workspace in appState.workspaces)
-            ListTile(
-              dense: true,
-              selected: workspace.id == workspaceId,
-              leading: const Icon(Icons.folder_outlined, size: 18),
-              title: Text(workspace.name, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis),
-              trailing: PopupMenuButton<String>(
-                tooltip: '工作区操作',
-                iconSize: 18,
-                padding: EdgeInsets.zero,
-                onSelected: (action) {
-                  if (action == 'remove') onRemoveWorkspace(workspace);
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'remove', child: Text('移除工作区')),
-                ],
-              ),
-              onTap: () => onSelectWorkspace(workspace.id),
+          // 工作区多时最多占一半，余下留给对话列表
+          Flexible(
+            child: WorkspaceList(
+              workspaces: workspaces,
+              conversationCounts: conversationCounts,
+              selectedId: workspaceId,
+              onSelect: onSelectWorkspace,
+              onCreateConversation: (id) => onCreateConversation(id),
             ),
+          ),
           const Divider(height: 17),
-          _SectionHeader(label: '对话', onAdd: onCreateConversation),
+          _SectionHeader(label: '对话', onAdd: () => onCreateConversation(workspaceId)),
           Expanded(
-            child: ListView(
-              children: [
-                for (final conversation in conversations)
-                  ListTile(
-                    dense: true,
-                    selected: conversation.id == conversationId,
-                    leading: StatusDot(conversation.status),
-                    title: Text(
-                      conversation.title.isEmpty ? '新对话' : conversation.title,
-                      style: const TextStyle(fontSize: 13),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => onSelectConversation(conversation.id),
-                  ),
-              ],
+            child: ConversationList(
+              conversations: conversations,
+              selectedId: conversationId,
+              onSelect: onSelectConversation,
+              onDeleted: onConversationDeleted,
             ),
           ),
         ],

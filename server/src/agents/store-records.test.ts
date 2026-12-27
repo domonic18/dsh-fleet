@@ -78,6 +78,12 @@ describe("workspaceProblems", () => {
     expect(workspaceProblems({ ...workspace(), extra: 1 })).toContain("未知字段 extra");
     expect(workspaceProblems(null)).toEqual(["工作区记录不是对象"]);
   });
+
+  it("accepts optional pinned/group and rejects invalid values", () => {
+    expect(workspaceProblems(workspace({ pinned: true, group: "fleet" }))).toEqual([]);
+    expect(workspaceProblems(workspace({ pinned: "yes" }))).toContain("pinned 须为布尔");
+    expect(workspaceProblems(workspace({ group: "" }))).toContain("group 须为非空字符串");
+  });
 });
 
 describe("conversationProblems", () => {
@@ -86,6 +92,7 @@ describe("conversationProblems", () => {
     expect(conversationProblems(conversation({ agentSessionRef: "s1", model: "m", resolvedModel: "m2", permissionMode: "plan" }))).toEqual(
       [],
     );
+    expect(conversationProblems(conversation({ pinned: true }))).toEqual([]);
   });
 
   it("reports invalid values", () => {
@@ -96,6 +103,7 @@ describe("conversationProblems", () => {
     expect(conversationProblems(conversation({ createdAt: "x" }))).toContain("createdAt 须为 ISO 毫秒时间");
     expect(conversationProblems(conversation({ title: undefined }))).toContain("title 须为字符串");
     expect(conversationProblems(conversation({ agentSessionRef: "" }))).toContain("agentSessionRef 须为非空字符串");
+    expect(conversationProblems(conversation({ pinned: 1 }))).toContain("pinned 须为布尔");
     expect(conversationProblems({ ...conversation(), seen: true })).toContain("未知字段 seen");
   });
 });

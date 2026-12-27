@@ -48,3 +48,22 @@ export function optionalString(record: Record<string, unknown>, key: string): st
   }
   return value;
 }
+
+export function requireBool(record: Record<string, unknown>, key: string): boolean {
+  const value = record[key];
+  if (typeof value !== "boolean") {
+    throw new HttpError(400, `参数须为布尔：${key}`);
+  }
+  return value;
+}
+
+export function optionalBool(record: Record<string, unknown>, key: string): boolean | undefined {
+  const value = record[key];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "boolean") {
+    throw new HttpError(400, `参数须为布尔：${key}`);
+  }
+  return value;
+}

@@ -1,18 +1,29 @@
 // 纯 Dart DTO：镜像 server 端 /api 响应形状，不 import Flutter
 class WorkspaceRecord {
-  const WorkspaceRecord({required this.id, required this.path, required this.name, required this.addedAt});
+  const WorkspaceRecord({
+    required this.id,
+    required this.path,
+    required this.name,
+    required this.addedAt,
+    this.pinned,
+    this.group,
+  });
 
   factory WorkspaceRecord.fromJson(Map<String, dynamic> json) => WorkspaceRecord(
     id: json['id'] as String,
     path: json['path'] as String,
     name: json['name'] as String,
     addedAt: json['addedAt'] as String,
+    pinned: json['pinned'] as bool?,
+    group: json['group'] as String?,
   );
 
   final String id;
   final String path;
   final String name;
   final String addedAt;
+  final bool? pinned;
+  final String? group;
 }
 
 class ConversationRecord {
@@ -29,6 +40,7 @@ class ConversationRecord {
     this.permissionMode,
     this.agentSessionRef,
     this.resolvedModel,
+    this.pinned,
   });
 
   factory ConversationRecord.fromJson(Map<String, dynamic> json) => ConversationRecord(
@@ -44,6 +56,7 @@ class ConversationRecord {
     permissionMode: json['permissionMode'] as String?,
     agentSessionRef: json['agentSessionRef'] as String?,
     resolvedModel: json['resolvedModel'] as String?,
+    pinned: json['pinned'] as bool?,
   );
 
   final String id;
@@ -58,6 +71,17 @@ class ConversationRecord {
   final String? permissionMode;
   final String? agentSessionRef;
   final String? resolvedModel;
+  final bool? pinned;
+}
+
+class AgentModel {
+  const AgentModel({required this.id, this.label});
+
+  factory AgentModel.fromJson(Map<String, dynamic> json) =>
+      AgentModel(id: json['id'] as String, label: json['label'] as String?);
+
+  final String id;
+  final String? label;
 }
 
 class CatalogItem {
@@ -67,6 +91,7 @@ class CatalogItem {
     required this.label,
     required this.available,
     required this.permissionModes,
+    this.models,
   });
 
   factory CatalogItem.fromJson(Map<String, dynamic> json) => CatalogItem(
@@ -75,6 +100,7 @@ class CatalogItem {
     label: json['label'] as String,
     available: json['available'] as bool,
     permissionModes: (json['permissionModes'] as List).cast<String>(),
+    models: json['models'] == null ? null : (json['models'] as List).cast<String>(),
   );
 
   final String id;
@@ -82,7 +108,11 @@ class CatalogItem {
   final String label;
   final bool available;
   final List<String> permissionModes;
+  final List<String>? models;
 }
+
+// ACP 驱动不消费 model 与权限模式，相关 UI 一律隐藏
+const acpKind = 'acp';
 
 class AgentsState {
   const AgentsState({required this.workspaces, required this.conversations, required this.catalog, required this.home});

@@ -22,6 +22,16 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
     await refresh();
   }
 
+  // group 传空串 = 清除分组，不传 = 不改（镜像 server update 语义）
+  Future<void> updateWorkspace(String id, {String? name, bool? pinned, String? group}) async {
+    final body = <String, dynamic>{'id': id};
+    if (name != null) body['name'] = name;
+    if (pinned != null) body['pinned'] = pinned;
+    if (group != null) body['group'] = group;
+    await postJson('/api/agents/workspace/update', body);
+    await refresh();
+  }
+
   Future<ConversationRecord> createConversation({
     required String workspaceId,
     required String agentId,
@@ -47,6 +57,11 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
 
   Future<void> renameConversation(String conversationId, String title) async {
     await postJson('/api/agents/conversation/rename', {'conversationId': conversationId, 'title': title});
+    await refresh();
+  }
+
+  Future<void> pinConversation(String conversationId, bool pinned) async {
+    await postJson('/api/agents/conversation/pin', {'conversationId': conversationId, 'pinned': pinned});
     await refresh();
   }
 

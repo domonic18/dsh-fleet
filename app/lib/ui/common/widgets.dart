@@ -106,6 +106,20 @@ class BannerCard extends StatelessWidget {
   }
 }
 
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+      child: Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.grey)),
+    );
+  }
+}
+
 class EmptyView extends StatelessWidget {
   const EmptyView(this.text, {super.key, this.icon = Icons.inbox_outlined});
 

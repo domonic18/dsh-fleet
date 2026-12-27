@@ -10,7 +10,16 @@ export const PERMISSION_MODES: Record<AgentKind, string[]> = {
 };
 
 const BUILTIN_ENTRIES: AgentEntry[] = [
-  { id: "claude-code", kind: "claude-code", label: "Claude Code", command: "claude", args: [], files: [], preset: false },
+  {
+    id: "claude-code",
+    kind: "claude-code",
+    label: "Claude Code",
+    command: "claude",
+    args: [],
+    files: [],
+    preset: false,
+    models: ["default", "opus", "sonnet", "haiku"],
+  },
   { id: "codex", kind: "codex", label: "Codex", command: "codex", args: [], files: [], preset: false },
   { id: "acp-gemini", kind: "acp", label: "Gemini CLI (ACP)", command: "gemini", args: ["--experimental-acp"], files: [], preset: true },
   { id: "acp-opencode", kind: "acp", label: "OpenCode (ACP)", command: "opencode", args: ["acp"], files: [], preset: true },
@@ -31,7 +40,11 @@ function isAgentKind(value: string): value is AgentKind {
 }
 
 export function normalizeAgents(configAgents: unknown): AgentEntry[] {
-  const entries: AgentEntry[] = BUILTIN_ENTRIES.map((entry) => ({ ...entry, args: [...entry.args], files: [...entry.files] }));
+  const entries: AgentEntry[] = BUILTIN_ENTRIES.map((entry) => {
+    const copy: AgentEntry = { ...entry, args: [...entry.args], files: [...entry.files] };
+    if (entry.models !== undefined) copy.models = [...entry.models];
+    return copy;
+  });
   const byId = new Map(entries.map((entry) => [entry.id, entry] as const));
   if (!Array.isArray(configAgents)) return entries;
   for (const raw of configAgents as unknown[]) {
@@ -44,6 +57,8 @@ export function normalizeAgents(configAgents: unknown): AgentEntry[] {
       if (nonEmpty(record.command)) existing.command = record.command;
       const args = stringList(record.args);
       if (args !== undefined) existing.args = args;
+      const models = stringList(record.models);
+      if (models !== undefined) existing.models = models;
       existing.preset = false;
       existing.files = [];
       continue;
@@ -61,6 +76,8 @@ export function normalizeAgents(configAgents: unknown): AgentEntry[] {
       files: [],
       preset: false,
     };
+    const models = stringList(record.models);
+    if (models !== undefined) entry.models = models;
     entries.push(entry);
     byId.set(entry.id, entry);
   }

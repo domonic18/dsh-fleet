@@ -1,0 +1,227 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../client/dto.dart';
+import '../../state/agent_models.dart';
+import 'mode_sheet.dart' show confirmDangerousMode, dangerousModes, modeNotes;
+
+// 下拉里的哨兵值：'' = 默认，_customModelTag = 展开自由输入框，其余为禁用的状态占位项
+const _customModelTag = '__custom__';
+const _loadingTag = '__loading__';
+const _errorTag = '__error__';
+
+class CreateConversationRequest {
+  const CreateConversationRequest({required this.workspaceId, required this.agentId, this.model, this.permissionMode});
+
+  final String workspaceId;
+  final String agentId;
+  final String? model;
+  final String? permissionMode;
+}
+
+Future<CreateConversationRequest?> showCreateConversationDialog(
+  BuildContext context, {
+  required List<WorkspaceRecord> workspaces,
+  required List<CatalogItem> catalog,
+  required String? initialWorkspaceId,
+}) {
+  return showDialog<CreateConversationRequest>(
+    context: context,
+    builder: (context) => _CreateDialog(workspaces: workspaces, catalog: catalog, initialWorkspaceId: initialWorkspaceId),
+  );
+}
+
+class _CreateDialog extends ConsumerStatefulWidget {
+  const _CreateDialog({
+    required this.workspaces,
+    required this.catalog,
+    required this.initialWorkspaceId,
+  });
+
+  final List<WorkspaceRecord> workspaces;
+  final List<CatalogItem> catalog;
+  final String? initialWorkspaceId;
+
+  @override
+  ConsumerState<_CreateDialog> createState() => _CreateDialogState();
+}
+
+class _CreateDialogState extends ConsumerState<_CreateDialog> {
+  late String? _workspaceId = widget.workspaces.any((item) => item.id == widget.initialWorkspaceId)
+      ? widget.initialWorkspaceId
+      : widget.workspaces.firstOrNull?.id;
+  late String? _agentId = widget.catalog.where((item) => item.available).firstOrNull?.id;
+  String _model = '';
+  String _permissionMode = '';
+  // 拒绝高危确认后 FormField 内部仍停在刚选项，须换 key 重建回滚显示
+  int _modeFieldEpoch = 0;
+  final _customModelController = TextEditingController();
+
+  @override
+  void dispose() {
+    _customModelController.dispose();
+    super.dispose();
+  }
+
+  CatalogItem? get _agent => widget.catalog.where((item) => item.id == _agentId).firstOrNull;
+
+  // 换 Agent 后模型目录与可用权限模式都变了，选择一律回落默认
+  void _selectAgent(String? value) {
+    setState(() {
+      _agentId = value;
+      _model = '';
+      _permissionMode = '';
+      _customModelController.clear();
+    });
+  }
+
+  List<DropdownMenuItem<String>> _modelItems(CatalogItem agent) {
+    final models = ref.watch(agentModelsProvider(agent.id));
+    final greyStyle = TextStyle(fontSize: 13, color: Colors.grey[600]);
+    final middle = models.when(
+      loading: () => [DropdownMenuItem(enabled: false, value: _loadingTag, child: Text('目录加载中…', style: greyStyle))],
+      error: (_, _) => [DropdownMenuItem(enabled: false, value: _errorTag, child: Text('目录拉取失败', style: greyStyle))],
+      data: (items) => [
+        for (final model in items) DropdownMenuItem(value: model.id, child: Text(model.label ?? model.id)),
+      ],
+    );
+    return [
+      const DropdownMenuItem(value: '', child: Text('默认')),
+      ...middle,
+      const DropdownMenuItem(value: _customModelTag, child: Text('自定义…')),
+    ];
+  }
+
+  List<DropdownMenuItem<String>> _permissionModeItems(CatalogItem agent) {
+    final error = Theme.of(context).colorScheme.error;
+    return [
+      const DropdownMenuItem(value: '', child: Text('默认')),
+      for (final mode in agent.permissionModes)
+        DropdownMenuItem(
+          value: mode,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(mode, style: TextStyle(fontSize: 13, color: dangerousModes.contains(mode) ? error : null)),
+              Text(modeNotes[mode] ?? '', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  String? get _requestModel {
+    if (_model == _customModelTag) {
+      final text = _customModelController.text.trim();
+      return text.isEmpty ? null : text;
+    }
+    return _model == '' ? null : _model;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.workspaces.isEmpty) {
+      return AlertDialog(
+        title: const Text('新建对话'),
+        content: const Text('请先添加工作区。'),
+        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('关闭'))],
+      );
+    }
+    final agent = _agent;
+    // ACP 驱动不消费 model 与权限模式，两个下拉都隐藏
+    final showModel = agent != null && agent.kind != acpKind;
+    final showMode = agent != null && agent.permissionModes.isNotEmpty;
+    return AlertDialog(
+      title: const Text('新建对话'),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: _workspaceId,
+              decoration: const InputDecoration(labelText: '工作区'),
+              items: [
+                for (final workspace in widget.workspaces)
+                  DropdownMenuItem(value: workspace.id, child: Text(workspace.name, overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (value) => setState(() => _workspaceId = value),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _agentId,
+              decoration: const InputDecoration(labelText: 'Agent'),
+              items: [
+                for (final item in widget.catalog)
+                  DropdownMenuItem(
+                    value: item.id,
+                    enabled: item.available,
+                    child: Text(item.available ? item.label : '${item.label}（未检测到 CLI）'),
+                  ),
+              ],
+              onChanged: _selectAgent,
+            ),
+            if (showModel) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _model,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: '模型（可选）'),
+                items: _modelItems(agent),
+                onChanged: (value) => setState(() => _model = value ?? ''),
+              ),
+              if (_model == _customModelTag) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _customModelController,
+                  decoration: const InputDecoration(labelText: '模型名', isDense: true),
+                ),
+              ],
+            ],
+            if (showMode) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                key: ValueKey(_modeFieldEpoch),
+                initialValue: _permissionMode,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: '权限模式（可选）'),
+                items: _permissionModeItems(agent),
+                onChanged: (value) async {
+                  if (value == null) return;
+                  // 高危模式与弹层一致：选中前二次确认，拒绝则回滚选择
+                  if (dangerousModes.contains(value) && value != _permissionMode) {
+                    final confirmed = await confirmDangerousMode(context, value);
+                    if (!mounted) return;
+                    if (!confirmed) {
+                      setState(() => _modeFieldEpoch++);
+                      return;
+                    }
+                  }
+                  setState(() => _permissionMode = value);
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
+        FilledButton(
+          onPressed: _workspaceId == null || _agentId == null
+              ? null
+              : () => Navigator.of(context).pop(
+                  CreateConversationRequest(
+                    workspaceId: _workspaceId!,
+                    agentId: _agentId!,
+                    model: _requestModel,
+                    permissionMode: _permissionMode == '' ? null : _permissionMode,
+                  ),
+                ),
+          child: const Text('创建'),
+        ),
+      ],
+    );
+  }
+}

@@ -17,13 +17,15 @@ export function buildCatalog(configAgents: unknown, probe: Probe): CatalogItem[]
   for (const entry of normalizeAgents(configAgents)) {
     const available = isAvailable(entry, probe);
     if (entry.preset && !available) continue;
-    items.push({
+    const item: CatalogItem = {
       id: entry.id,
       kind: entry.kind,
       label: entry.label,
       available,
       permissionModes: [...PERMISSION_MODES[entry.kind]],
-    });
+    };
+    if (entry.models !== undefined) item.models = [...entry.models];
+    items.push(item);
   }
   return items;
 }

@@ -1,0 +1,92 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../client/dto.dart';
+import 'sheet_scaffold.dart';
+
+// 权限模式的一句中文说明（自写措辞，不照搬 dsh-Go 文案）
+const modeNotes = {
+  'default': '每次敏感操作前询问确认',
+  'acceptEdits': '自动接受文件编辑，其余操作仍询问',
+  'plan': '只读规划，不执行任何修改',
+  'bypassPermissions': '跳过全部权限确认，任何操作直接执行',
+  'read-only': '只读，不修改任何文件',
+  'auto': '自动执行，敏感操作按需确认',
+  'full-access': '完全访问：无沙箱、无确认，风险最高',
+};
+
+// 高危模式：选择前须二次确认，胶囊与列表项用警示色
+const dangerousModes = {'bypassPermissions', 'full-access'};
+
+// 返回 null = 取消，'' = 恢复默认，其余 = 模式 id
+Future<String?> showModeSheet(BuildContext context, {required CatalogItem agent, required String? current}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    builder: (context) => _ModeSheet(agent: agent, current: current),
+  );
+}
+
+Future<bool> confirmDangerousMode(BuildContext context, String mode) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.error),
+      title: const Text('启用高风险模式'),
+      content: Text(
+        '${modeNotes[mode] ?? mode}\n该模式会绕过权限确认，Agent 的操作将无法被拦截，可能造成不可逆的修改。确定启用？',
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('仍要启用'),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
+class _ModeSheet extends StatelessWidget {
+  const _ModeSheet({required this.agent, required this.current});
+
+  final CatalogItem agent;
+  final String? current;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = Theme.of(context).colorScheme.error;
+    return PickerSheet(
+      title: '权限模式',
+      children: [
+        DefaultTile(
+          icon: Icons.shield_outlined,
+          current: current,
+          onTap: () => Navigator.of(context).pop(''),
+        ),
+        for (final mode in agent.permissionModes)
+          ListTile(
+            dense: true,
+            leading: Icon(
+              dangerousModes.contains(mode) ? Icons.warning_amber_rounded : Icons.shield_outlined,
+              size: 18,
+              color: dangerousModes.contains(mode) ? error : null,
+            ),
+            title: Text(
+              mode,
+              style: TextStyle(fontSize: 13, color: dangerousModes.contains(mode) ? error : null),
+            ),
+            subtitle: Text(modeNotes[mode] ?? '', style: const TextStyle(fontSize: 11)),
+            trailing: current == mode ? const Icon(Icons.check, size: 16) : null,
+            onTap: () async {
+              if (dangerousModes.contains(mode) && mode != current) {
+                final confirmed = await confirmDangerousMode(context, mode);
+                if (!confirmed || !context.mounted) return;
+              }
+              if (context.mounted) Navigator.of(context).pop(mode);
+            },
+          ),
+      ],
+    );
+  }
+}
