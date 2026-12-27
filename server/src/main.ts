@@ -1,6 +1,48 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { createAgentsService } from "./agents/service.js";
+import { Engine } from "./engine/engine.js";
+import { createDshBridge } from "./http/dsh-bridge.js";
 import { createFleetServer, listen } from "./server.js";
 
+function loadAgentsConfig(): unknown {
+  const path = process.env.FLEET_AGENTS_CONFIG ?? "";
+  if (path.length === 0) return undefined;
+  return JSON.parse(readFileSync(path, "utf8")) as unknown;
+}
+
+const agents = createAgentsService({ configAgents: loadAgentsConfig() });
+const engine = new Engine();
+const dsh = createDshBridge({ engine, warn: (message) => console.warn(message) });
+const staticDir = fileURLToPath(new URL("../../app/build/web", import.meta.url));
+const server = createFleetServer({ agents, dsh, staticDir });
+
 const requested = Number(process.env.PORT ?? 0);
-const server = createFleetServer();
 const url = await listen(server, Number.isInteger(requested) && requested >= 0 ? requested : 0);
 console.log(`dsh-fleet server listening on ${url.href}`);
+
+// 引擎预热不阻塞监听：没装 dsh 的机器照常服务 agents/静态，首个 /api/dsh 请求会重试启动
+void dsh.client().catch(() => undefined);
+
+let stopping = false;
+async function shutdown(): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(() => resolve(null)));
+  agents.manager.dispose();
+  dsh.dispose();
+  await engine.stop();
+}
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => {
+    void shutdown().then(
+      () => process.exit(0),
+      (error: unknown) => {
+        console.error("停机异常：", error);
+        process.exit(1);
+      },
+    );
+  });
+}

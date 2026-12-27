@@ -1,0 +1,240 @@
+// 测试夹具：最小假 DSH 引擎（/connect 换 cookie + 信封 JSON + WS mux），只为桥接层单测服务
+import { createHash } from "node:crypto";
+import { createServer, type IncomingMessage, type Server } from "node:http";
+import type { Duplex } from "node:stream";
+
+const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+
+interface WsFrame {
+  opcode: number;
+  payload: Buffer;
+}
+
+interface FollowStream {
+  streamId: string;
+  socket: Duplex;
+}
+
+export interface FakeDsh {
+  endpoint: { port: number; token: string };
+  connects: number;
+  apiCalls: { method: string; args: unknown }[];
+  followStreams: FollowStream[];
+  cancels: string[];
+  sessionList: "array" | "error" | "absent";
+  push(streamIndex: number, value: unknown): void;
+  endStream(streamIndex: number): void;
+  killSockets(): void;
+  revokeCookies(): void;
+  close(): Promise<void>;
+}
+
+function encodeText(text: string): Buffer {
+  const payload = Buffer.from(text, "utf8");
+  if (payload.length < 126) return Buffer.concat([Buffer.from([0x81, payload.length]), payload]);
+  const header = Buffer.alloc(4);
+  header[0] = 0x81;
+  header[1] = 126;
+  header.writeUInt16BE(payload.length, 2);
+  return Buffer.concat([header, payload]);
+}
+
+function decodeFrames(buffer: Buffer): { frames: WsFrame[]; rest: Buffer } {
+  const frames: WsFrame[] = [];
+  let offset = 0;
+  while (offset + 2 <= buffer.length) {
+    const opcode = buffer.readUInt8(offset) & 0x0f;
+    const masked = (buffer.readUInt8(offset + 1) & 0x80) !== 0;
+    let length = buffer.readUInt8(offset + 1) & 0x7f;
+    let headerSize = 2;
+    if (length === 126) {
+      if (offset + 4 > buffer.length) break;
+      length = buffer.readUInt16BE(offset + 2);
+      headerSize = 4;
+    } else if (length === 127) {
+      if (offset + 10 > buffer.length) break;
+      length = Number(buffer.readBigUInt64BE(offset + 2));
+      headerSize = 10;
+    }
+    const maskSize = masked ? 4 : 0;
+    if (offset + headerSize + maskSize + length > buffer.length) break;
+    const mask = masked ? buffer.subarray(offset + headerSize, offset + headerSize + 4) : undefined;
+    const payload = Buffer.from(buffer.subarray(offset + headerSize + maskSize, offset + headerSize + maskSize + length));
+    if (mask !== undefined) {
+      for (let i = 0; i < payload.length; i += 1) payload.writeUInt8(payload.readUInt8(i) ^ mask.readUInt8(i % 4), i);
+    }
+    frames.push({ opcode, payload });
+    offset += headerSize + maskSize + length;
+  }
+  return { frames, rest: buffer.subarray(offset) };
+}
+
+function readBody(request: IncomingMessage): Promise<string> {
+  return new Promise((resolve) => {
+    let text = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk: string) => {
+      text += chunk;
+    });
+    request.on("end", () => resolve(text));
+  });
+}
+
+export async function startFakeDsh(): Promise<FakeDsh> {
+  const token = `fake-token-${String(process.pid)}`;
+  const cookies = new Set<string>();
+  const sockets = new Set<Duplex>();
+  const apiCalls: { method: string; args: unknown }[] = [];
+  const followStreams: FollowStream[] = [];
+  const cancels: string[] = [];
+  let connects = 0;
+  let sessionCounter = 0;
+  const state = { sessionList: "array" as "array" | "error" | "absent" };
+
+  function sendFrame(socket: Duplex, frame: unknown): void {
+    if (socket.destroyed) return;
+    socket.write(encodeText(JSON.stringify(frame)));
+  }
+
+  const server: Server = createServer((request, response) => {
+    void (async () => {
+      const url = new URL(request.url ?? "/", "http://fake");
+      if (url.pathname === "/connect") {
+        if (url.searchParams.get("token") !== token) {
+          response.writeHead(403).end();
+          return;
+        }
+        connects += 1;
+        const cookie = `dshfake=${String(connects)}`;
+        cookies.add(cookie);
+        response.writeHead(302, { "set-cookie": `${cookie}; Path=/; HttpOnly`, location: "/" }).end();
+        return;
+      }
+      if (url.pathname.startsWith("/api/")) {
+        const cookie = String(request.headers.cookie ?? "");
+        if (!cookies.has(cookie)) {
+          response.writeHead(401).end();
+          return;
+        }
+        const method = url.pathname.slice("/api/".length);
+        const body = JSON.parse(await readBody(request)) as { rpcId: string; method: string; payload: { args: unknown } };
+        apiCalls.push({ method: body.method, args: body.payload.args });
+        const envelope = (value: unknown) => {
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end(JSON.stringify({ type: "server-response", rpcId: body.rpcId, result: { ok: true, value } }));
+        };
+        if (method === "session/list") {
+          if (state.sessionList === "absent") {
+            response.writeHead(404).end();
+            return;
+          }
+          if (state.sessionList === "error") {
+            response.writeHead(200, { "content-type": "application/json" });
+            response.end(
+              JSON.stringify({
+                type: "server-response",
+                rpcId: body.rpcId,
+                result: { ok: false, error: { code: "method/not-found", message: "session/list 不存在" } },
+              }),
+            );
+            return;
+          }
+          envelope([{ sessionId: "s-engine-1", cwd: "/engine" }]);
+          return;
+        }
+        if (method === "models/catalog") {
+          envelope({ default: { provider: "fake-provider", model: "fake-1" }, routableProviders: ["fake-provider"], groups: [], failures: [] });
+          return;
+        }
+        if (method === "session/create") {
+          sessionCounter += 1;
+          const cwd = (body.payload.args as { request?: { cwd?: string } }).request?.cwd;
+          envelope(typeof cwd === "string" && cwd.length > 0 ? { sessionId: `s-${String(sessionCounter)}`, cwd } : { sessionId: `s-${String(sessionCounter)}` });
+          return;
+        }
+        if (method === "session/selectModel") {
+          const { sessionId, ...selection } = (body.payload.args as { request: Record<string, string> }).request;
+          void sessionId;
+          envelope({ selected: selection });
+          return;
+        }
+        envelope(null);
+        return;
+      }
+      response.writeHead(404).end();
+    })().catch(() => {
+      response.destroy();
+    });
+  });
+
+  server.on("upgrade", (request, socket) => {
+    const url = new URL(request.url ?? "/", "http://fake");
+    if (url.pathname !== "/api/remote.mux" || !cookies.has(String(request.headers.cookie ?? ""))) {
+      socket.destroy();
+      return;
+    }
+    const key = String(request.headers["sec-websocket-key"] ?? "");
+    const accept = createHash("sha1").update(key + WS_GUID).digest("base64");
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    sockets.add(socket);
+    let pending: Buffer = Buffer.alloc(0);
+    socket.on("data", (chunk: Buffer) => {
+      const { frames, rest } = decodeFrames(Buffer.concat([pending, chunk]));
+      pending = rest;
+      for (const frame of frames) {
+        if (frame.opcode === 8) {
+          socket.end();
+          return;
+        }
+        if (frame.opcode !== 1) continue;
+        const message = JSON.parse(frame.payload.toString("utf8")) as { type: string; streamId: string; endpoint?: string };
+        if (message.type === "open" && message.endpoint === "session/follow") {
+          followStreams.push({ streamId: message.streamId, socket });
+          sendFrame(socket, { type: "item", streamId: message.streamId, value: { type: "snapshot", session: { sessionId: `follow-${String(followStreams.length)}` } } });
+        } else if (message.type === "cancel") {
+          cancels.push(message.streamId);
+        }
+      }
+    });
+    socket.on("close", () => sockets.delete(socket));
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("假引擎未取得端口");
+
+  return {
+    endpoint: { port: address.port, token },
+    get connects() {
+      return connects;
+    },
+    apiCalls,
+    followStreams,
+    cancels,
+    get sessionList() {
+      return state.sessionList;
+    },
+    set sessionList(value: "array" | "error" | "absent") {
+      state.sessionList = value;
+    },
+    push(streamIndex, value) {
+      const stream = followStreams[streamIndex];
+      if (stream !== undefined) sendFrame(stream.socket, { type: "item", streamId: stream.streamId, value });
+    },
+    endStream(streamIndex) {
+      const stream = followStreams[streamIndex];
+      if (stream !== undefined) sendFrame(stream.socket, { type: "end", streamId: stream.streamId });
+    },
+    killSockets() {
+      for (const socket of sockets) socket.destroy();
+      sockets.clear();
+    },
+    revokeCookies() {
+      cookies.clear();
+    },
+    close: () => new Promise((resolve) => {
+      for (const socket of sockets) socket.destroy();
+      server.close(() => resolve());
+    }),
+  };
+}

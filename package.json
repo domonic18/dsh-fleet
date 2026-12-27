@@ -16,6 +16,7 @@
     "test": "vitest run",
     "engine-smoke": "tsx scripts/engine-smoke.ts",
     "agents-smoke": "tsx scripts/agents-smoke.ts",
+    "fleet-smoke": "tsx scripts/fleet-smoke.ts",
     "start": "tsx server/src/main.ts"
   },
   "devDependencies": {
