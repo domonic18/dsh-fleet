@@ -9,6 +9,7 @@
   - **仓库是公开的**：文档与示例不写真实 IP、域名、主机名、端口与密钥；密钥只走 env，不入库、不进命令行与日志。
   - **不 fork DSH、不打包引擎**：引擎经 spawn 本机 `dsh` 起独立 profile，**独立 `DSH_HOME`（默认 `~/.dsh-fleet/dsh-home`），永不碰 `~/.dsh` 与 `desktop` profile**。
   - DSH 宿主 API（`v1alpha1`）是易变面：**对 dsh web API 的直接调用只允许出现在 `server/src/dsh-client/`**，业务代码不散落调用；升级宿主是单独 PR + 冒烟。
+  - **dsh web 客户端约束**（实证 `0.3.0-rc.4`，细则见 `docs/arch/00` §6 协议事实）：同 authority 只允许一条 API socket → 客户端单条共享 WS 多路复用；v2 cookie 与 peer socket 同生命周期，WS 断开后整个客户端作废须重建；程序化调用不带 Origin、必带 `content-type: application/json`；`{request}` 包装仅 `session/*`（含流端点）需要，`models/catalog` 不包。
   - DSH 是 MIT、开发者预览，`DeepSeek Harness` 是注册商标：不用其名称与 logo 做产品名与图标。
   - 外部 Agent 子进程 `spawn(command, args, { cwd, env: process.env })` **原样继承环境/HOME**，不拼 shell、不改 env、不读不写 cc-switch 与各 Agent 自身配置。
   - 每个对话最多一个子进程，首次发消息才拉起；删除 / 配置变更 / 服务退出即杀。
@@ -22,13 +23,13 @@
 ```
 app/                   Flutter 客户端（Web 优先；lib/ui 按域分目录、lib/state 状态层、lib/client API 客户端）
 server/                Node + TypeScript 服务
-  src/dsh-client/     dsh web API 客户端（唯一直接调宿主 API 的层）
-  src/engine/         引擎生命周期：DSH_HOME 隔离、profile init、spawn、token→cookie、停机
+  src/dsh-client/     dsh web API 客户端（唯一直接调宿主 API 的层）：envelope（RPC 信封）、mux-protocol + transport（单条共享 WS 多路复用）、connect（token→cookie）、client（call / follow / createSession / prompt / cancel / modelsCatalog 薄封装）
+  src/engine/         引擎生命周期：home（DSH_HOME 隔离 + profile 幂等初始化）、launch（spawn + token URL 捕获 + SIGTERM→SIGKILL 停机）、engine（状态机 idle→starting→ready→stopping→stopped/error）
   src/agents/         外部 Agent 服务：协议编解码、会话管理、事件落库
   src/gates/          派工闸门与退避
   src/http/           对 UI 的 HTTP/WS API
 docs/                 现行文档（arch/00 等）
-scripts/              引擎装载冒烟 engine-smoke.ts（隔离 DSH_HOME 起引擎，断言版本与鉴权栅栏）
+scripts/              engine-smoke.ts（L2 引擎冒烟：库全链路 + 鉴权栅栏，隔离 DSH_HOME，进 CI）、chat-smoke.ts（L3 真机验收：持久 DSH_HOME 流式收回复，--configure 引导配模型凭据）
 Makefile              唯一质量闸门 make check
 ```
 

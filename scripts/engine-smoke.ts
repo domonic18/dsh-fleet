@@ -1,13 +1,13 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DshClient, type FollowValue } from "../server/src/dsh-client/client.js";
+import { Engine } from "../server/src/engine/engine.js";
 
 const DSH_VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { engines: { dsh: string } }).engines.dsh;
-const PROFILE = "fleet-smoke";
-const BOOT_TIMEOUT_MS = 60_000;
-const TOKEN_URL = /http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9_-]+/;
+const TURN_END_TIMEOUT_MS = 30_000;
 
 interface Probe {
   status: number;
@@ -30,44 +30,16 @@ function assert(condition: unknown, message: string): asserts condition {
   console.log(`ok    ${message}`);
 }
 
-async function bootEngine(env: NodeJS.ProcessEnv): Promise<{ child: ReturnType<typeof spawn>; url: string }> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`引擎 ${BOOT_TIMEOUT_MS}ms 内未打印 token URL`)), BOOT_TIMEOUT_MS);
-    const child = spawn("dsh", ["--profile", PROFILE, "--no-open", "--host", "127.0.0.1", "--port", "0"], {
-      env,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let buffer = "";
-    const collect = (chunk: Buffer) => {
-      buffer += chunk.toString("utf8");
-      const matched = TOKEN_URL.exec(buffer);
-      if (matched) {
-        clearTimeout(timer);
-        resolve({ child, url: matched[0] });
-      }
-    };
-    child.stdout?.on("data", collect);
-    child.stderr?.on("data", collect);
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      reject(new Error(`引擎提前退出（code ${code}）`));
-    });
+async function nextWithin<T>(iterator: AsyncIterator<T>, ms: number): Promise<IteratorResult<T>> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${ms}ms 内未收到下一帧`)), ms);
   });
-}
-
-function stopEngine(child: ReturnType<typeof spawn>) {
-  return new Promise((resolve) => {
-    if (child.exitCode !== null) {
-      resolve(null);
-      return;
-    }
-    child.once("exit", () => resolve(null));
-    child.kill("SIGTERM");
-  });
+  try {
+    return await Promise.race([iterator.next(), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function main() {
@@ -75,20 +47,11 @@ async function main() {
   assert(version === DSH_VERSION, `dsh 版本 ${version}（期望 ${DSH_VERSION}）`);
 
   const home = mkdtempSync(join(tmpdir(), "dsh-fleet-smoke-"));
-  const env = { ...process.env, DSH_HOME: home };
-  let child: ReturnType<typeof spawn> | undefined;
+  const engine = new Engine({ dshHome: home });
+  let client: DshClient | undefined;
   try {
-    execFileSync("dsh", ["--profile", PROFILE, "--from-default-profile", "web", "--dump-config"], {
-      env,
-      stdio: "ignore",
-    });
-    console.log("ok    隔离 profile 就绪（独立 DSH_HOME，不碰 ~/.dsh）");
-
-    const booted = await bootEngine(env);
-    child = booted.child;
-    const port = Number(new URL(booted.url).port);
-    const token = new URL(booted.url).searchParams.get("token") ?? "";
-    console.log(`ok    引擎启动并打印 token URL（临时端口 ${port}）`);
+    const { port, token } = await engine.start();
+    console.log(`ok    引擎启动并打印 token URL（临时端口 ${port}，隔离 DSH_HOME）`);
 
     const exchange = await probe(port, `/?token=${token}`);
     assert(exchange.status === 303, "token 换 cookie 返回 303");
@@ -106,8 +69,37 @@ async function main() {
 
     const badToken = await probe(port, "/?token=invalid-token");
     assert(badToken.status !== 303 && badToken.setCookies.length === 0, "错误 token 不发 cookie");
+
+    client = await DshClient.connect(port, token);
+    assert(client.deadReason === undefined, "/connect 换 v2 API cookie 并建立复用 WS");
+
+    const catalog = await client.modelsCatalog();
+    const defaultModel = catalog.default?.model ?? "";
+    assert(defaultModel.length > 0, `models/catalog 有默认模型（${defaultModel}）`);
+
+    const session = await client.createSession({ cwd: home });
+    assert(session.sessionId.length > 0, `session/create 建会话（${session.sessionId}）`);
+
+    const follow = client.follow(session.sessionId);
+    const first = (await nextWithin(follow, TURN_END_TIMEOUT_MS)).value as FollowValue;
+    assert(first.type === "snapshot", "session/follow 流首帧为 snapshot");
+
+    await client.prompt(session.sessionId, "你好");
+    console.log("ok    session/prompt 被接受（隔离 home 无凭据，预期 turn 以 error 收尾）");
+
+    let sawTurnEnd = false;
+    for (let i = 0; i < 200 && !sawTurnEnd; i++) {
+      const { value, done } = await nextWithin(follow, TURN_END_TIMEOUT_MS);
+      if (done === true) break;
+      if (value.type === "event" && value.event.type === "turn/end") sawTurnEnd = true;
+    }
+    assert(sawTurnEnd, "无凭据 turn 以 turn/end 干净收尾（不挂死）");
+
+    await follow.return(undefined);
   } finally {
-    if (child !== undefined) await stopEngine(child);
+    client?.close();
+    await engine.stop();
+    assert(engine.state === "stopped", "引擎停机退出");
     rmSync(home, { recursive: true, force: true });
   }
   console.log("engine-smoke: 全部断言通过");
