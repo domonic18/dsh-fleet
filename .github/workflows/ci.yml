@@ -33,8 +33,8 @@ jobs:
       - name: Install / 安装依赖
         run: pnpm install --frozen-lockfile
 
-      - name: Check / 类型 + lint + 单测
-        run: make typecheck lint test
+      - name: Check / 类型 + lint + 单测 + Agent 冒烟
+        run: make typecheck lint test agents-smoke
 
   app-check:
     name: App / Flutter analyze 与单测

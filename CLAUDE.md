@@ -12,8 +12,9 @@
   - **dsh web 客户端约束**（实证 `0.3.0-rc.4`，细则见 `docs/arch/00` §6 协议事实）：同 authority 只允许一条 API socket → 客户端单条共享 WS 多路复用；v2 cookie 与 peer socket 同生命周期，WS 断开后整个客户端作废须重建；程序化调用不带 Origin、必带 `content-type: application/json`；`{request}` 包装仅 `session/*`（含流端点）需要，`models/catalog` 不包。
   - DSH 是 MIT、开发者预览，`DeepSeek Harness` 是注册商标：不用其名称与 logo 做产品名与图标。
   - 外部 Agent 子进程 `spawn(command, args, { cwd, env: process.env })` **原样继承环境/HOME**，不拼 shell、不改 env、不读不写 cc-switch 与各 Agent 自身配置。
-  - 每个对话最多一个子进程，首次发消息才拉起；删除 / 配置变更 / 服务退出即杀。
-  - `make check` 是唯一质量闸门：server typecheck + lint + test + 引擎冒烟（`make engine-smoke`，需本机 dsh `0.3.0-rc.4`，隔离 `DSH_HOME`）+ Flutter analyze + test；CI 另有独立 `engine-smoke` job。三层验证体系见 `docs/arch/00` §6。
+  - 每个对话最多一个子进程，首次发消息才拉起；删除 / 配置变更 / 服务退出即杀。delta 与事件走同一条每对话串行链（`itemId` 跨回合复用，绕过链会乱序贴到旧条目）；数据落 `~/.dsh-fleet/data/agents`（per-record JSON 文件表）。
+  - `server/src/agents/` 不 import `dsh-client/` 与 `engine/`（外部 Agent 与 dsh 引擎无关），依赖单向：protocol→types；driver→protocol；manager→event-log/conversation/driver；store-fs→store-records；service 组合根。
+  - `make check` 是唯一质量闸门：server typecheck + lint + test + Agent 冒烟（`make agents-smoke`，fixture 假 Agent 真实 spawn 全链路，零凭据）+ 引擎冒烟（`make engine-smoke`，需本机 dsh `0.3.0-rc.4`，隔离 `DSH_HOME`）+ Flutter analyze + test；CI 另有独立 `engine-smoke` job。三层验证体系见 `docs/arch/00` §6。
   - **远程验收不映射服务端口**：dsh web 与 fleet 服务只绑 `127.0.0.1`，宿主 Host/Origin 双校验只放行回环地址（frp 直映必 403）；换机验收走 SSH 隧道（外网经 frp 只映射 SSH 端口），产品化远程是 M5 自建中继。
 
 ## 2. 工程结构
@@ -25,11 +26,11 @@ app/                   Flutter 客户端（Web 优先；lib/ui 按域分目录�
 server/                Node + TypeScript 服务
   src/dsh-client/     dsh web API 客户端（唯一直接调宿主 API 的层）：envelope（RPC 信封）、mux-protocol + transport（单条共享 WS 多路复用）、connect（token→cookie）、client（call / follow / createSession / selectModel / prompt / cancel / modelsCatalog 薄封装）
   src/engine/         引擎生命周期：home（DSH_HOME 隔离 + profile 幂等初始化）、launch（spawn + token URL 捕获 + SIGTERM→SIGKILL 停机）、engine（状态机 idle→starting→ready→stopping→stopped/error）
-  src/agents/         外部 Agent 服务：协议编解码、会话管理、事件落库
+  src/agents/         外部 Agent 服务：protocol（三协议编解码：Claude stream-json / Codex app-server / ACP）、manager + conversations + workspaces + driver + event-log（会话运行时：每对话一进程、串行链落库+广播、取消宽限）、store-records + store + store-fs（per-record JSON 表）、catalog + fs-list + config（内置目录与可用性探测）、service（组合根）；不依赖 dsh-client/ 与 engine/
   src/gates/          派工闸门与退避
   src/http/           对 UI 的 HTTP/WS API
 docs/                 现行文档（arch/00 等）
-scripts/              engine-smoke.ts（L2 引擎冒烟：库全链路 + 鉴权栅栏，隔离 DSH_HOME，进 CI）、chat-smoke.ts（L3 真机验收：持久 DSH_HOME 流式收回复，--configure 引导配模型凭据）
+scripts/              engine-smoke.ts（L2 引擎冒烟：库全链路 + 鉴权栅栏，隔离 DSH_HOME，进 CI）、agents-smoke.ts（L2 Agent 冒烟：fixture 假 Agent 真实 spawn 全链路，mkdtemp 数据目录，进 CI）、fixtures/fake-claude.mjs（模拟 claude stream-json 帧）、chat-smoke.ts（L3 真机验收：持久 DSH_HOME 流式收回复，--configure 引导配模型凭据）、claude-smoke.ts（L3 真机验收：真实 claude CLI 两回合，持久数据目录，手动）
 Makefile              唯一质量闸门 make check
 ```
 
@@ -43,7 +44,7 @@ Makefile              唯一质量闸门 make check
 - 永远不要模拟、不要占位符、不要省略代码；对想法的好坏坦率诚实。
 - 默认不写注释：只在 WHY 不显然时写一行（隐藏约束、易踩的坑、surprising 行为）。
 - 安全：外部输入边界校验；不引入命令注入、XSS 等 OWASP 风险；服务只绑 `127.0.0.1`。
-- 单元测试就近放在被测文件旁（`server/src/**/*.test.ts`）；测试不连数据库、不依赖网络与真实引擎。引擎集成只有两档：L2 冒烟 `scripts/engine-smoke.ts`（隔离 `DSH_HOME`，进 CI）；L3 真机验收手动做（需各 Agent 真实凭据），永不进 CI。
+- 单元测试就近放在被测文件旁（`server/src/**/*.test.ts`）；测试不连数据库、不依赖网络与真实引擎。集成验证分档：L2 冒烟 `scripts/engine-smoke.ts`（隔离 `DSH_HOME`）与 `scripts/agents-smoke.ts`（fixture 假 Agent，零凭据）均进 CI；L3 真机验收手动做（`scripts/chat-smoke.ts` / `scripts/claude-smoke.ts`，需真实凭据），永不进 CI。
 - Flutter 侧（`app/`）：学 dsh-Go 的组织机制（`ui/` 按功能域分目录、`state/` 手写 Riverpod Notifier、无 codegen），代码一行不抄。
 
 ### CodeReview（每轮迭代完成后必须执行）

@@ -1,0 +1,201 @@
+import type { ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, RespondResult } from "../types.js";
+import { summarize, truncate } from "../text.js";
+import { createClaudeBlocks } from "./claude-blocks.js";
+import { APPROVAL_OPTIONS } from "./claude-content.js";
+import { parseJsonLine } from "./jsonrpc.js";
+
+interface PendingApproval {
+  itemId: string;
+  input: unknown;
+}
+
+// Claude 风格 stream-json(Claude Code 与 WorkBuddy 共用)：一轮 = 若干 assistant 消息 + tool_result + result。
+export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
+  const { write, emit, delta, meta } = hooks;
+  let lastSessionRef: string | undefined;
+  const startedItems = new Set<string>();
+  const pendingApprovals = new Map<string, PendingApproval>();
+  let cancelRequested = false;
+  let interruptCounter = 0;
+  let turnActive = false;
+
+  const blocks = createClaudeBlocks({
+    emit,
+    delta,
+    startItem(itemId, kind, extra = {}) {
+      if (startedItems.has(itemId)) return;
+      startedItems.add(itemId);
+      emit({ type: "item-start", itemId, kind, ...extra });
+    },
+  });
+
+  function sendLine(message: unknown): void {
+    try {
+      write(typeof message === "string" ? message : JSON.stringify(message));
+    } catch {
+      /* stdin 已关闭 */
+    }
+  }
+
+  function captureSession(ref: unknown): void {
+    if (typeof ref === "string" && ref.length > 0 && ref !== lastSessionRef) {
+      lastSessionRef = ref;
+      meta({ sessionRef: ref });
+    }
+  }
+
+  function handleControlRequest(message: Record<string, unknown>): void {
+    const request = message.request;
+    if (request === null || typeof request !== "object" || (request as Record<string, unknown>).subtype !== "can_use_tool") return;
+    const typed = request as Record<string, unknown>;
+    const requestId = typeof message.request_id === "string" ? message.request_id : String(message.request_id ?? "");
+    if (requestId.length === 0) return;
+    const itemId = `approval-${requestId}`;
+    const toolName = typeof typed.tool_name === "string" && typed.tool_name.length > 0 ? typed.tool_name : "tool";
+    const title = typeof typed.display_name === "string" && typed.display_name.length > 0 ? typed.display_name : toolName;
+    const input = summarize(typed.input);
+    pendingApprovals.set(requestId, { itemId, input: typed.input });
+    startedItems.add(itemId);
+    const metaFields: ItemPatch = {
+      requestId,
+      title,
+      options: APPROVAL_OPTIONS,
+      status: "pending",
+    };
+    if (typeof typed.description === "string" && typed.description.length > 0) metaFields.detail = truncate(typed.description, 1000);
+    if (input.length > 0) metaFields.input = input;
+    emit({ type: "item-start", itemId, kind: "approval", ...metaFields });
+  }
+
+  function pickError(message: Record<string, unknown>): string {
+    if (Array.isArray(message.errors)) {
+      const joined = (message.errors as unknown[])
+        .filter((item): item is string => typeof item === "string" && item.length > 0)
+        .join("; ");
+      if (joined.length > 0) return truncate(joined, 2000);
+    }
+    if (typeof message.result === "string" && message.result.length > 0) return truncate(message.result, 2000);
+    if (typeof message.subtype === "string" && message.subtype.length > 0) return message.subtype;
+    return "执行失败";
+  }
+
+  function handleResult(message: Record<string, unknown>): void {
+    captureSession(message.session_id);
+    blocks.finalizeOpenItems();
+    for (const pending of pendingApprovals.values()) {
+      emit({ type: "item-final", itemId: pending.itemId, patch: { status: "cancelled" } });
+    }
+    pendingApprovals.clear();
+    const cancelled = cancelRequested;
+    cancelRequested = false;
+    turnActive = false;
+    let status: "ok" | "error" | "cancelled" = "ok";
+    let error: string | undefined;
+    if (cancelled) {
+      status = "cancelled";
+    } else if (message.is_error === true || (typeof message.subtype === "string" && message.subtype !== "success")) {
+      status = "error";
+      error = pickError(message);
+    }
+    if (error === undefined) emit({ type: "turn-end", status });
+    else emit({ type: "turn-end", status, error });
+  }
+
+  function start(opts: ProtocolStartOptions): void {
+    lastSessionRef = undefined;
+    startedItems.clear();
+    pendingApprovals.clear();
+    cancelRequested = false;
+    interruptCounter = 0;
+    turnActive = false;
+    blocks.reset();
+    if (opts.sessionRef) lastSessionRef = opts.sessionRef;
+  }
+
+  function prompt(text: string): void {
+    turnActive = true;
+    cancelRequested = false;
+    sendLine({ type: "user", message: { role: "user", content: [{ type: "text", text }] } });
+  }
+
+  function respond(requestId: string, decision: Record<string, unknown>): RespondResult {
+    const pending = pendingApprovals.get(requestId);
+    if (pending === undefined) return { ok: false, error: "未知或已处理的审批请求" };
+    const optionId = decision.optionId;
+    const option = APPROVAL_OPTIONS.find((candidate) => candidate.id === optionId);
+    if (option === undefined) return { ok: false, error: "审批选项须为 allow 或 deny" };
+    if (option.id === "allow") {
+      sendLine({
+        type: "control_response",
+        response: {
+          subtype: "success",
+          request_id: requestId,
+          response: { behavior: "allow", updatedInput: pending.input ?? {} },
+        },
+      });
+    } else {
+      sendLine({
+        type: "control_response",
+        response: {
+          subtype: "success",
+          request_id: requestId,
+          response: { behavior: "deny", message: "用户拒绝" },
+        },
+      });
+    }
+    pendingApprovals.delete(requestId);
+    emit({ type: "item-final", itemId: pending.itemId, patch: { status: "resolved", decision: { optionId: option.id, label: option.label } } });
+    return { ok: true };
+  }
+
+  function cancel(): void {
+    cancelRequested = true;
+    if (!turnActive) return;
+    interruptCounter += 1;
+    sendLine({
+      type: "control_request",
+      request_id: `fleet-interrupt-${String(interruptCounter)}`,
+      request: { subtype: "interrupt" },
+    });
+  }
+
+  function handleLine(line: string): void {
+    const message = parseJsonLine(line);
+    if (message === undefined) return;
+    switch (message.type) {
+      case "system": {
+        if (message.subtype === "init") {
+          captureSession(message.session_id);
+          if (typeof message.model === "string" && message.model.length > 0) meta({ model: message.model });
+        }
+        return;
+      }
+      case "stream_event":
+        blocks.handleStreamEvent(message.event);
+        return;
+      case "assistant": {
+        captureSession(message.session_id);
+        const inner = message.message;
+        if (inner === null || typeof inner !== "object") return;
+        const record = inner as Record<string, unknown>;
+        if (typeof record.model === "string" && record.model.length > 0) meta({ model: record.model });
+        blocks.handleAssistantContent(record);
+        return;
+      }
+      case "user":
+        captureSession(message.session_id);
+        blocks.handleUserToolResults(message.message);
+        return;
+      case "control_request":
+        handleControlRequest(message);
+        return;
+      case "result":
+        handleResult(message);
+        return;
+      default:
+        return;
+    }
+  }
+
+  return { start, prompt, respond, cancel, handleLine };
+}
