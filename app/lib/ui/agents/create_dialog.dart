@@ -77,7 +77,8 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
 
   List<DropdownMenuItem<String>> _modelItems(CatalogItem agent) {
     final models = ref.watch(agentModelsProvider(agent.id));
-    final greyStyle = TextStyle(fontSize: 13, color: Colors.grey[600]);
+    final theme = Theme.of(context);
+    final greyStyle = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final middle = models.when(
       loading: () => [DropdownMenuItem(enabled: false, value: _loadingTag, child: Text('目录加载中…', style: greyStyle))],
       error: (_, _) => [DropdownMenuItem(enabled: false, value: _errorTag, child: Text('目录拉取失败', style: greyStyle))],

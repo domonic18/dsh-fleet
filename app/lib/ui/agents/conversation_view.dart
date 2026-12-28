@@ -7,16 +7,18 @@ import '../../client/file_picker.dart';
 import '../../client/sse.dart' show SseStatus;
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
-import '../common/composer.dart';
+import '../../state/timeline.dart';
+import '../../state/turn_groups.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
-import 'attachment_chips.dart';
-import 'capsules.dart';
 import 'cards.dart';
+import 'composer_area.dart';
 import 'conversation_actions.dart';
+import 'conversation_header.dart';
 import 'detail_dialog.dart';
 import 'mode_sheet.dart';
 import 'model_sheet.dart';
+import 'turn_summary_card.dart';
 
 class ConversationView extends ConsumerStatefulWidget {
   const ConversationView({required this.conversationId, required this.onDeleted, super.key});
@@ -102,6 +104,30 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     });
   }
 
+  void _respond(String requestId, Map<String, dynamic> decision) => guardApi(
+    context,
+    () => ref.read(conversationProvider(widget.conversationId).notifier).respond(requestId, decision),
+  );
+
+  // 回合 → 行：用户气泡、可见条目、末尾的过程摘要卡（展开才显示推理/工具/审批/提问）
+  List<Widget> _rows(Timeline timeline, bool running) {
+    Widget card(TimelineEntry entry) => TimelineCard(
+      entry,
+      conversationId: widget.conversationId,
+      onRespond: _respond,
+      conversationRunning: running,
+    );
+    final rows = <Widget>[];
+    for (final group in groupTurns(timeline.entries, conversationRunning: running)) {
+      if (group.user case final user?) rows.add(card(user));
+      rows.addAll(group.visible.map(card));
+      if (group.process.isNotEmpty) {
+        rows.add(TurnSummaryCard(group, conversationId: widget.conversationId, onRespond: _respond, conversationRunning: running));
+      }
+    }
+    return rows;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(conversationProvider(widget.conversationId));
@@ -118,11 +144,13 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
       _scrollToBottom();
     }
     final running = conversation.status == 'running';
+    final theme = Theme.of(context);
     final appState = ref.watch(appStateProvider).value;
     final agent = appState?.catalog.where((item) => item.id == conversation.agentId).firstOrNull;
+    final rows = _rows(timeline, running);
     return Column(
       children: [
-        _Header(
+        ConversationHeader(
           conversation: conversation,
           agent: agent,
           onRename: () => renameConversationFlow(context, ref, conversation),
@@ -136,122 +164,46 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
         ),
         if (state.sseStatus == SseStatus.offline)
           MaterialBanner(
-            content: const Text('连接已断开，正在重连…', style: TextStyle(fontSize: 13)),
+            content: Text('连接已断开，正在重连…', style: theme.textTheme.bodySmall),
             leading: const Icon(Icons.wifi_off, size: 18),
             actions: const [SizedBox.shrink()],
           ),
         if (state.notice != null)
           MaterialBanner(
-            content: Text(state.notice!, style: const TextStyle(fontSize: 13)),
+            content: Text(state.notice!, style: theme.textTheme.bodySmall),
             leading: const Icon(Icons.campaign_outlined, size: 18),
             actions: const [SizedBox.shrink()],
           ),
         Expanded(
-          child: entries.isEmpty
+          child: rows.isEmpty
               ? const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline)
-              : ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  itemCount: entries.length,
-                  itemBuilder: (context, index) => TimelineCard(
-                    entries[index],
-                    conversationId: widget.conversationId,
-                    onRespond: (requestId, decision) => guardApi(
-                      context,
-                      () => ref.read(conversationProvider(widget.conversationId).notifier).respond(requestId, decision),
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 840),
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      itemCount: rows.length,
+                      itemBuilder: (context, index) => rows[index],
                     ),
-                    conversationRunning: running,
                   ),
                 ),
         ),
-        if (agent != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: AgentCapsules(
-              conversation: conversation,
-              agent: agent,
-              running: running,
-              onModel: () => _pickModel(conversation, agent),
-              onMode: () => _pickMode(conversation, agent),
-            ),
-          ),
-        if (_pending.isNotEmpty || _uploading)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: _uploading
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : AttachmentChips(_pending, conversationId: widget.conversationId, onRemove: _removePending),
-            ),
-          ),
-        PromptComposer(
+        ComposerArea(
           controller: _inputController,
+          conversation: conversation,
+          agent: agent,
           running: running,
+          pending: _pending,
+          uploading: _uploading,
           onSend: _send,
+          onCancel: () => guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).cancel()),
+          onModel: (catalogItem) => _pickModel(conversation, catalogItem),
+          onMode: (catalogItem) => _pickMode(conversation, catalogItem),
+          onRemovePending: _removePending,
           onAttach: agent?.kind == 'codex' ? null : () => guardApi(context, _attach),
-          onCancel: () => guardApi(
-            context,
-            () => ref.read(conversationProvider(widget.conversationId).notifier).cancel(),
-          ),
         ),
       ],
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.conversation, required this.agent, required this.onRename, required this.onDetail, required this.onDelete});
-
-  final ConversationRecord conversation;
-  final CatalogItem? agent;
-  final void Function() onRename;
-  final void Function() onDetail;
-  final void Function() onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        conversation.title.isEmpty ? '新对话' : conversation.title,
-                        style: Theme.of(context).textTheme.titleMedium,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    StatusChip(conversation.status),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(agent?.label ?? conversation.agentId, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              ],
-            ),
-          ),
-          PopupMenuButton<String>(
-            tooltip: '对话操作',
-            onSelected: (action) {
-              if (action == 'rename') onRename();
-              if (action == 'detail') onDetail();
-              if (action == 'delete') onDelete();
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'rename', child: Text('重命名')),
-              PopupMenuItem(value: 'detail', child: Text('详情')),
-              PopupMenuItem(value: 'delete', child: Text('删除对话')),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

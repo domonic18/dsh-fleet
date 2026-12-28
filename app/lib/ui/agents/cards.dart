@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/timeline.dart';
+import '../../state/todo_list.dart';
 import '../common/copy_button.dart';
 import '../common/markdown_text.dart';
 import '../common/widgets.dart';
 import 'attachment_chips.dart';
 import 'request_cards.dart';
+import 'todo_card.dart';
 import 'tool_cards.dart';
 
 class TimelineCard extends StatelessWidget {
@@ -25,12 +27,15 @@ class TimelineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final current = entry;
+    final toolItem = current is ItemEntry ? current.item : null;
+    final todos = toolItem?.kind == 'tool' && toolItem?.toolName == 'TodoWrite' ? parseTodos(toolItem?.input) : null;
     return switch (entry) {
       UserEntry(:final text, :final attachments) => _UserBubble(text, attachments, conversationId: conversationId),
       ItemEntry(:final item) => switch (item.kind) {
-        'assistant' => _AssistantBubble(item, conversationRunning: conversationRunning),
+        'assistant' => _AssistantText(item, conversationRunning: conversationRunning),
         'reasoning' => ReasoningCard(item),
-        'tool' => ToolCard(item),
+        'tool' => todos == null ? ToolCard(item) : TodoCard(todos),
         'approval' => ApprovalCard(item, onRespond: onRespond),
         'question' => QuestionCard(item, onRespond: onRespond),
         'error' => _NoticeCard(item.text ?? '', error: true),
@@ -42,7 +47,7 @@ class TimelineCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.kind, style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(item.kind, style: Theme.of(context).textTheme.titleSmall),
                 JsonCard(_itemJson(item)),
               ],
             ),
@@ -72,19 +77,23 @@ class _UserBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.fromLTRB(10, 6, 6, 4),
-        constraints: const BoxConstraints(maxWidth: 560),
-        decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        constraints: const BoxConstraints(maxWidth: 620),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh,
+          borderRadius: const BorderRadius.all(Radius.circular(14)).copyWith(bottomRight: const Radius.circular(4)),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (attachments.isNotEmpty) AttachmentChips(attachments, conversationId: conversationId),
-            if (text.isNotEmpty) SelectableText(text),
+            if (text.isNotEmpty) SelectableText(text, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14)),
             if (text.isNotEmpty) Align(alignment: Alignment.centerRight, child: CopyButton(text, tooltip: '复制消息')),
           ],
         ),
@@ -93,8 +102,9 @@ class _UserBubble extends StatelessWidget {
   }
 }
 
-class _AssistantBubble extends StatelessWidget {
-  const _AssistantBubble(this.item, {required this.conversationRunning});
+// 助手文本不套气泡，直接铺在页面底色上；脚注左侧复制、右侧失败状态
+class _AssistantText extends StatelessWidget {
+  const _AssistantText(this.item, {required this.conversationRunning});
 
   final TimelineItem item;
   final bool conversationRunning;
@@ -106,37 +116,29 @@ class _AssistantBubble extends StatelessWidget {
         item.status == 'running' || (item.status == 'interrupted' && conversationRunning);
     final failed = !running && (item.status == 'failed' || item.status == 'error' || item.status == 'interrupted');
     final text = item.text ?? '';
-    final scheme = Theme.of(context).colorScheme;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.fromLTRB(10, 6, 6, 2),
-        constraints: const BoxConstraints(maxWidth: 640),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (running && text.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text('思考中…', style: TextStyle(color: scheme.outline, fontStyle: FontStyle.italic)),
-              )
-            else
-              MarkdownText(text, streaming: running),
-            if (running && text.isNotEmpty) const Text('▌', style: TextStyle(fontSize: 12)),
-            if (failed)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: StatusChip(item.status),
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (running && text.isEmpty)
+            Text('思考中…', style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline, fontStyle: FontStyle.italic))
+          else
+            MarkdownText(text, streaming: running),
+          if (running && text.isNotEmpty) Text('▌', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary)),
+          if (text.isNotEmpty || failed)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Row(
+                children: [
+                  if (text.isNotEmpty) CopyButton(text, tooltip: '复制回复'),
+                  const Spacer(),
+                  if (failed) StatusChip(item.status),
+                ],
               ),
-            if (text.isNotEmpty)
-              Align(alignment: Alignment.centerRight, child: CopyButton(text, tooltip: '复制回复')),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -154,7 +156,7 @@ class _NoticeCard extends StatelessWidget {
       icon: error ? Icons.error_outline : Icons.info_outline,
       title: error ? '出错了' : '提示',
       body: text,
-      color: error ? Colors.red : null,
+      color: error ? Theme.of(context).colorScheme.error : null,
     );
   }
 }

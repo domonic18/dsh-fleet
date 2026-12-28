@@ -21,13 +21,15 @@ const dangerousModes = {'bypassPermissions', 'full-access'};
 Widget modeLabel(String mode, Color error) =>
     Text(mode, style: TextStyle(fontSize: 13, color: dangerousModes.contains(mode) ? error : null));
 
-Widget modeWithNote(String mode, Color error) => Column(
-  mainAxisSize: MainAxisSize.min,
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    modeLabel(mode, error),
-    Text(modeNotes[mode] ?? '', style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-  ],
+Widget modeWithNote(String mode, Color error) => Builder(
+  builder: (context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      modeLabel(mode, error),
+      Text(modeNotes[mode] ?? '', style: Theme.of(context).textTheme.labelSmall),
+    ],
+  ),
 );
 
 // 返回 null = 取消，'' = 恢复默认，其余 = 模式 id
@@ -68,7 +70,8 @@ class _ModeSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final error = Theme.of(context).colorScheme.error;
+    final theme = Theme.of(context);
+    final error = theme.colorScheme.error;
     return PickerSheet(
       title: '权限模式',
       children: [
@@ -88,10 +91,10 @@ class _ModeSheet extends StatelessWidget {
             ),
             title: Text(
               mode,
-              style: TextStyle(fontSize: 13, color: dangerousModes.contains(mode) ? error : null),
+              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, color: dangerousModes.contains(mode) ? error : null),
             ),
-            subtitle: Text(modeNotes[mode] ?? '', style: const TextStyle(fontSize: 11)),
-            trailing: current == mode ? const Icon(Icons.check, size: 16) : null,
+            subtitle: Text(modeNotes[mode] ?? '', style: theme.textTheme.labelSmall),
+            trailing: current == mode ? Icon(Icons.check, size: 16, color: theme.colorScheme.primary) : null,
             onTap: () async {
               if (dangerousModes.contains(mode) && mode != current) {
                 final confirmed = await confirmDangerousMode(context, mode);

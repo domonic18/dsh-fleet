@@ -8,6 +8,7 @@ import '../../state/settings_state.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
 import '../agents/mode_sheet.dart' show dangerousModes;
+import '../theme/status_colors.dart';
 import 'agent_edit_dialog.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -147,16 +148,17 @@ class _AgentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final available = item?.available ?? false;
-    final grey = TextStyle(fontSize: 12, color: Colors.grey[600]);
+    final grey = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     final command = [agent.command, ...agent.args].join(' ');
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: Tooltip(
           message: available ? '可用' : '未检测到 CLI',
-          child: Icon(Icons.circle, size: 12, color: available ? Colors.green : scheme.error),
+          child: Icon(Icons.circle, size: 12, color: available ? AppStatusColors.of(context).ok : scheme.error),
         ),
         title: Text(agent.label),
         subtitle: Column(

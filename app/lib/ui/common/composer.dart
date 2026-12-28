@@ -8,7 +8,7 @@ class PromptComposer extends StatelessWidget {
     required this.onSend,
     required this.onCancel,
     this.onAttach,
-    this.hint = '输入消息，Enter 发送，Shift+Enter 换行',
+    this.hint = '输入消息，Shift+Enter 换行',
     super.key,
   });
 
@@ -23,16 +23,19 @@ class PromptComposer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(12),
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      padding: const EdgeInsets.fromLTRB(4, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (onAttach != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: IconButton(tooltip: '添加附件', icon: const Icon(Icons.attach_file), onPressed: onAttach),
-            ),
+          if (onAttach != null) IconButton(tooltip: '添加附件', icon: const Icon(Icons.add_rounded, size: 22), onPressed: onAttach),
           Expanded(
             child: CallbackShortcuts(
               // Web 多行 TextField 不触发 onSubmitted，用快捷键区分 Enter 发送 / Shift+Enter 换行
@@ -41,20 +44,24 @@ class PromptComposer extends StatelessWidget {
                 controller: controller,
                 enabled: !running,
                 minLines: 1,
-                maxLines: 5,
+                maxLines: 6,
+                style: TextStyle(fontSize: 14, height: 1.5, color: scheme.onSurface),
                 decoration: InputDecoration(
                   hintText: running ? '回合运行中…' : hint,
+                  hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.8)),
                   isDense: true,
-                  border: const OutlineInputBorder(),
+                  filled: false,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 2),
           if (running)
-            OutlinedButton(onPressed: onCancel, child: const Text('取消'))
+            IconButton.filledTonal(tooltip: '取消', icon: const Icon(Icons.stop_rounded, size: 18), onPressed: onCancel)
           else
-            FilledButton(onPressed: onSend, child: const Text('发送')),
+            IconButton.filled(tooltip: '发送（Enter）', icon: const Icon(Icons.arrow_upward_rounded, size: 18), onPressed: onSend),
         ],
       ),
     );

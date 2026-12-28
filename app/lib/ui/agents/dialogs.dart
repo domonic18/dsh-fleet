@@ -89,7 +89,10 @@ class _AddWorkspaceDialogState extends ConsumerState<_AddWorkspaceDialog> {
                   children: [
                     Row(
                       children: [
-                        Text(data.path, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                        Text(
+                          data.path,
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        ),
                         const Spacer(),
                         if (data.parent != null)
                           TextButton.icon(

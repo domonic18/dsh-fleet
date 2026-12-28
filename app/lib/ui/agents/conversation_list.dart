@@ -14,6 +14,7 @@ class ConversationList extends ConsumerStatefulWidget {
     required this.selectedId,
     required this.onSelect,
     required this.onDeleted,
+    this.agentLabel,
     super.key,
   });
 
@@ -21,6 +22,8 @@ class ConversationList extends ConsumerStatefulWidget {
   final String? selectedId;
   final void Function(String id) onSelect;
   final void Function(String id) onDeleted;
+  // 目录里查不到 Agent（已删条目）返回 null，副标题只显示时间
+  final String? Function(String agentId)? agentLabel;
 
   @override
   ConsumerState<ConversationList> createState() => _ConversationListState();
@@ -36,19 +39,35 @@ class _ConversationListState extends ConsumerState<ConversationList> {
     );
   }
 
+  // 「时刻 · Agent 名称」副标题；两者都缺就不占一行
+  Widget? _subtitle(ConversationRecord conversation, TextStyle style) {
+    final clock = formatClock(conversation.updatedAt);
+    final agent = widget.agentLabel?.call(conversation.agentId);
+    final parts = [if (clock.isNotEmpty) clock, if (agent != null && agent.isNotEmpty) agent];
+    if (parts.isEmpty) return null;
+    return Text(parts.join(' · '), style: style, overflow: TextOverflow.ellipsis);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final sections = buildSections(widget.conversations, query: _query);
+    final subtitleStyle = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant) ?? TextStyle(fontSize: 11, color: scheme.onSurfaceVariant);
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           child: TextField(
-            decoration: const InputDecoration(
+            style: theme.textTheme.bodySmall,
+            decoration: InputDecoration(
               labelText: '搜索对话',
+              floatingLabelBehavior: FloatingLabelBehavior.never,
               isDense: true,
-              prefixIcon: Icon(Icons.search, size: 18),
-              border: OutlineInputBorder(),
+              filled: true,
+              fillColor: scheme.surfaceContainerLow,
+              prefixIcon: Icon(Icons.search, size: 18, color: scheme.onSurfaceVariant),
+              border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(10)),
             ),
             onChanged: (value) => setState(() => _query = value),
           ),
@@ -60,6 +79,7 @@ class _ConversationListState extends ConsumerState<ConversationList> {
                   icon: widget.conversations.isEmpty ? Icons.forum_outlined : Icons.search_off,
                 )
               : ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 8),
                   itemCount: sections.length,
                   itemBuilder: (context, index) {
                     final section = sections[index];
@@ -71,22 +91,26 @@ class _ConversationListState extends ConsumerState<ConversationList> {
                           ListTile(
                             dense: true,
                             selected: conversation.id == widget.selectedId,
-                            leading: StatusDot(conversation.status),
+                            leading: Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: StatusDot(conversation.status),
+                            ),
                             title: Row(
                               children: [
                                 if (conversation.pinned == true) ...[
-                                  const Icon(Icons.push_pin, size: 12, color: Colors.grey),
+                                  Icon(Icons.push_pin, size: 12, color: scheme.onSurfaceVariant),
                                   const SizedBox(width: 4),
                                 ],
                                 Expanded(
                                   child: Text(
                                     conversationTitle(conversation),
-                                    style: const TextStyle(fontSize: 13),
+                                    style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ],
                             ),
+                            subtitle: _subtitle(conversation, subtitleStyle),
                             trailing: PopupMenuButton<String>(
                               tooltip: '对话操作',
                               iconSize: 16,

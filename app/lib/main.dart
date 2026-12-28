@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'ui/shell/workbench.dart';
+import 'ui/theme/fleet_theme.dart';
 
 void main() => runApp(const ProviderScope(child: FleetApp()));
 
@@ -12,7 +13,8 @@ class FleetApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'dsh-fleet',
-      theme: ThemeData(colorSchemeSeed: Colors.indigo),
+      theme: fleetTheme(),
+      themeMode: ThemeMode.dark,
       home: const WorkbenchShell(),
     );
   }

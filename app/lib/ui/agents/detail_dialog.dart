@@ -99,7 +99,8 @@ class _DetailDialogState extends State<_DetailDialog> {
     final conversation = widget.conversation;
     final agent = widget.agent;
     final stats = summarizeEvents(_events(snapshot));
-    final grey = TextStyle(fontSize: 12, color: Colors.grey[600]);
+    final theme = Theme.of(context);
+    final grey = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant) ?? TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant);
     final model = conversation.model ?? agent?.defaultModel ?? '默认';
     final permissionMode = conversation.permissionMode ?? agent?.defaultPermissionMode ?? '默认';
     return SingleChildScrollView(

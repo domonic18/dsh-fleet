@@ -67,19 +67,33 @@ class _Capsule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final error = Theme.of(context).colorScheme.error;
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 28),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        textStyle: const TextStyle(fontSize: 12),
-        foregroundColor: dangerous ? error : null,
-        side: BorderSide(color: dangerous ? error : Colors.grey),
-        shape: const StadiumBorder(),
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = dangerous ? scheme.error : scheme.onSurface;
+    final soft = dangerous ? scheme.error : scheme.onSurfaceVariant;
+    final shape = const StadiumBorder();
+    return Opacity(
+      opacity: onPressed == null ? 0.55 : 1,
+      child: Material(
+        color: scheme.surfaceContainerHigh,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 5, 8, 5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: soft),
+                const SizedBox(width: 6),
+                Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: foreground))),
+                const SizedBox(width: 2),
+                Icon(Icons.chevron_right_rounded, size: 14, color: soft),
+              ],
+            ),
+          ),
+        ),
       ),
-      icon: Icon(icon, size: 14),
-      label: Text(label, overflow: TextOverflow.ellipsis),
     );
   }
 }

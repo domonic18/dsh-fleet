@@ -9,18 +9,25 @@ class PickerSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(title, style: theme.textTheme.titleSmall),
+            ),
           ),
           ...children,
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Text('切换后自下一条消息起生效', style: TextStyle(fontSize: 11, color: Colors.grey)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Text(
+              '切换后自下一条消息起生效',
+              style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
           ),
         ],
       ),
@@ -39,12 +46,13 @@ class DefaultTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return ListTile(
       dense: true,
       leading: Icon(icon, size: 18),
-      title: const Text('默认', style: TextStyle(fontSize: 13)),
-      subtitle: fallback == null ? null : Text('默认（$fallback）', style: const TextStyle(fontSize: 11)),
-      trailing: current == null ? const Icon(Icons.check, size: 16) : null,
+      title: Text('默认', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
+      subtitle: fallback == null ? null : Text('默认（$fallback）', style: theme.textTheme.labelSmall),
+      trailing: current == null ? Icon(Icons.check, size: 16, color: theme.colorScheme.primary) : null,
       onTap: onTap,
     );
   }
