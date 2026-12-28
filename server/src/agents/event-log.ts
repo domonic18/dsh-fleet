@@ -1,3 +1,4 @@
+import { createTimeline } from "./conversation.js";
 import type { AgentsStore, BroadcastListener, BroadcastPayload, DeltaPayload, MetaPatch, TranscriptEvent, TurnEndEvent } from "./types.js";
 
 export interface EventLog {
@@ -72,18 +73,36 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string }): Eve
     broadcast(conversationId, { kind: "status", conversation: updated });
   }
 
-  function emitEvent(conversationId: string, event: TranscriptEvent): Promise<unknown> {
+  // 回合收尾前给未 final 的条目补终态，规则同投影 finalize：审批/提问 pending→cancelled，其余 interrupted。
+  // 驱动正常收尾时早已补过，这里兜的是进程崩溃/被杀、无运行时取消等驱动来不及收尾的路径
+  async function closeOpenItems(conversationId: string): Promise<void> {
+    const timeline = createTimeline();
+    for (const record of store.listEvents(conversationId)) timeline.apply(record.event);
+    for (const item of timeline.items.values()) {
+      if (item.finished) continue;
+      const request = item.kind === "approval" || item.kind === "question";
+      const status = request ? (item.status === "pending" ? "cancelled" : item.status) : "interrupted";
+      await append(conversationId, { type: "item-final", itemId: item.itemId, patch: { status } });
+    }
+  }
+
+  async function append(conversationId: string, event: TranscriptEvent): Promise<void> {
     const seq = nextSeq(conversationId);
     const at = iso();
+    let persisted = true;
+    try {
+      await store.appendEvent({ conversationId, seq, at, event });
+    } catch {
+      persisted = false;
+    }
+    broadcast(conversationId, { kind: "event", seq, at, event });
+    if (!persisted) notice(conversationId, "事件写入存储失败，刷新后可能缺失该条");
+  }
+
+  function emitEvent(conversationId: string, event: TranscriptEvent): Promise<unknown> {
     return enqueue(conversationId, async () => {
-      let persisted = true;
-      try {
-        await store.appendEvent({ conversationId, seq, at, event });
-      } catch {
-        persisted = false;
-      }
-      broadcast(conversationId, { kind: "event", seq, at, event });
-      if (!persisted) notice(conversationId, "事件写入存储失败，刷新后可能缺失该条");
+      if (event.type === "turn-end") await closeOpenItems(conversationId);
+      await append(conversationId, event);
       if (event.type === "turn-end") await applyTurnEnd(conversationId, event);
     });
   }
