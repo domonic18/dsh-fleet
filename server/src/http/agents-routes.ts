@@ -70,6 +70,21 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       },
     ],
     [
+      "POST /api/agents/install/start",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        sendResult(response, service.startInstall(requireString(body, "agentId")));
+      },
+    ],
+    [
+      "GET /api/agents/install/status",
+      async ({ response, query }) => {
+        const agentId = query.get("agentId") ?? "";
+        if (agentId.length === 0) throw new HttpError(400, "缺少参数：agentId");
+        sendJson(response, 200, service.installStatus(agentId));
+      },
+    ],
+    [
       "POST /api/agents/fs/list",
       async ({ request, response }) => {
         const body = await readJsonBody(request);

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/state/agent_install.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/settings_state.dart';
@@ -23,10 +26,14 @@ const _builtin = AgentEntry(
 
 const _custom = AgentEntry(id: 'mine', kind: 'acp', label: 'Mine', command: 'mine', args: ['acp'], preset: false);
 
+const _codex = AgentEntry(id: 'codex', kind: 'codex', label: 'Codex', command: 'codex', args: [], preset: false);
+
 const _catalog = [
   CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: ['default', 'plan', 'bypassPermissions'], defaultModel: 'sonnet', defaultPermissionMode: 'bypassPermissions'),
   CatalogItem(id: 'mine', kind: 'acp', label: 'Mine', available: false, permissionModes: []),
 ];
+
+const _codexInstallable = [CatalogItem(id: 'codex', kind: 'codex', label: 'Codex', available: false, installable: true, permissionModes: [])];
 
 class _FakeDirectory extends AgentDirectoryNotifier {
   _FakeDirectory(this.data);
@@ -50,8 +57,45 @@ class _FakeDirectory extends AgentDirectoryNotifier {
 }
 
 class _FakeApp extends AppStateNotifier {
+  _FakeApp([this._items = _catalog]);
+
+  List<CatalogItem> _items;
+
+  AgentsState get _state => AgentsState(workspaces: [], conversations: [], catalog: _items, home: '/home', dataDir: '/data');
+
   @override
-  Future<AgentsState> build() async => AgentsState(workspaces: [], conversations: [], catalog: _catalog, home: '/home', dataDir: '/data');
+  Future<AgentsState> build() async => _state;
+
+  // 镜像真实安装成功后的目录刷新
+  void markAvailable(String id) {
+    _items = [
+      for (final item in _items)
+        if (item.id == id) CatalogItem(id: item.id, kind: item.kind, label: item.label, available: true, permissionModes: item.permissionModes) else item,
+    ];
+    state = AsyncData(_state);
+  }
+}
+
+class _FakeInstalls extends AgentInstallsNotifier {
+  _FakeInstalls(this._app, {this.initial = const {}});
+
+  final _FakeApp _app;
+  final Map<String, AgentInstallProgress> initial;
+  final calls = <String>[];
+  final pending = Completer<void>();
+
+  @override
+  Map<String, AgentInstallProgress> build() => initial;
+
+  @override
+  Future<String?> install(String agentId) async {
+    calls.add(agentId);
+    state = {...state, agentId: const AgentInstallProgress(running: true, stage: 'installing', lines: ['npm install @openai/codex@0.180.0'])};
+    await pending.future;
+    state = {...state}..remove(agentId);
+    _app.markAvailable(agentId);
+    return null;
+  }
 }
 
 class _FakeDsh extends DshSessionsNotifier {
@@ -59,11 +103,12 @@ class _FakeDsh extends DshSessionsNotifier {
   Future<DshState> build() async => DshState(engine: 'dsh 0.3.0', sessions: [], source: 'test');
 }
 
-Widget _host(Widget page, AgentDirectory data) => ProviderScope(
+Widget _host(Widget page, AgentDirectory data, {AppStateNotifier? app, AgentInstallsNotifier? installs}) => ProviderScope(
   overrides: [
     agentDirectoryProvider.overrideWith(() => _FakeDirectory(data)),
-    appStateProvider.overrideWith(_FakeApp.new),
+    appStateProvider.overrideWith(() => app ?? _FakeApp()),
     dshSessionsProvider.overrideWith(_FakeDsh.new),
+    if (installs != null) agentInstallsProvider.overrideWith(() => installs),
   ],
   child: MaterialApp(home: Scaffold(body: page)),
 );
@@ -215,5 +260,52 @@ void main() {
     ));
     expect(find.text('sonnet'), findsOneWidget);
     expect(find.text('bypassPermissions'), findsOneWidget);
+  });
+
+  testWidgets('未安装的可装条目行尾「安装」：点击即装，运行中换成进度 spinner，完成后目录翻为可用', (tester) async {
+    final app = _FakeApp(_codexInstallable);
+    final installs = _FakeInstalls(app);
+    await tester.pumpWidget(_host(const AgentConfigSection(), AgentDirectory(agents: const [_codex], userIds: [], builtinIds: ['codex']), app: app, installs: installs));
+    await tester.pumpAndSettle();
+    expect(find.text('安装'), findsOneWidget);
+
+    await tester.tap(find.text('安装'));
+    // 运行中 spinner 常驻动画，不能 pumpAndSettle
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(installs.calls, ['codex']);
+    expect(find.text('开始安装「Codex」…'), findsOneWidget);
+    expect(find.text('安装'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byTooltip('npm install @openai/codex@0.180.0'), findsOneWidget);
+
+    installs.pending.complete();
+    // 完成提示排在「开始安装」snackbar 之后，先让前者超时退场
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('「Codex」安装完成，可以直接使用了'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('安装'), findsNothing);
+  });
+
+  testWidgets('安装失败：行尾红色图标可点开日志，关闭即清除', (tester) async {
+    final app = _FakeApp(_codexInstallable);
+    final installs = _FakeInstalls(
+      app,
+      initial: const {'codex': AgentInstallProgress(running: false, stage: 'failed', lines: ['npm ERR! code E404', 'npm ERR! 404 Not Found'], error: 'npm 安装失败（E404）')},
+    );
+    await tester.pumpWidget(_host(const AgentConfigSection(), AgentDirectory(agents: const [_codex], userIds: [], builtinIds: ['codex']), app: app, installs: installs));
+    await tester.pumpAndSettle();
+    // 失败态不挡「安装」重试入口
+    expect(find.text('安装'), findsOneWidget);
+    expect(find.byTooltip('安装日志'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('安装日志'));
+    await tester.pumpAndSettle();
+    expect(find.text('「Codex」安装日志'), findsOneWidget);
+    expect(find.textContaining('E404'), findsOneWidget);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('安装日志'), findsNothing);
   });
 }

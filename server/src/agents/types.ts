@@ -20,6 +20,7 @@ export interface CatalogItem {
   kind: AgentKind;
   label: string;
   available: boolean;
+  installable: boolean;
   permissionModes: string[];
   models?: string[];
   defaultModel?: string;

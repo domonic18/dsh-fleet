@@ -38,11 +38,23 @@ describe("buildCatalog", () => {
       kind: "claude-code",
       label: "Claude Code",
       available: true,
+      installable: true,
       permissionModes: ["default", "acceptEdits", "plan", "bypassPermissions"],
       models: ["default", "opus", "sonnet", "haiku"],
     });
     expect(items[1]?.available).toBe(false);
+    expect(items[1]?.installable).toBe(true);
     expect(items[1]?.models).toBeUndefined();
+  });
+
+  it("marks presets and custom entries as not installable", () => {
+    const items = buildCatalog(normalizeAgents([{ id: "my-acp", kind: "acp", command: "my-acp" }]), probe({ commands: ["claude", "gemini", "my-acp"] }));
+    expect(items.map((item) => [item.id, item.installable])).toEqual([
+      ["claude-code", true],
+      ["codex", true],
+      ["acp-gemini", false],
+      ["my-acp", false],
+    ]);
   });
 
   it("passes config models through to catalog items", () => {

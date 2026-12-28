@@ -1,4 +1,5 @@
 import { PERMISSION_MODES } from "./config.js";
+import { isInstallable } from "./install.js";
 import type { AgentEntry, CatalogItem } from "./types.js";
 
 export interface Probe {
@@ -22,6 +23,7 @@ export function buildCatalog(entries: readonly AgentEntry[], probe: Probe): Cata
       kind: entry.kind,
       label: entry.label,
       available,
+      installable: isInstallable(entry.id),
       permissionModes: [...PERMISSION_MODES[entry.kind]],
     };
     if (entry.models !== undefined) item.models = [...entry.models];

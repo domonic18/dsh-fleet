@@ -17,7 +17,7 @@ async function startAgentsServer(): Promise<{ base: URL; ctx: SetupCtx; service:
   const root = mkdtempSync(join(tmpdir(), "fleet-routes-"));
   const real = createAgentsService({ dataDir: root, warn: () => {} });
   cleanups.push(async () => {
-    real.manager.dispose();
+    real.dispose();
     rmSync(root, { recursive: true, force: true });
   });
   const service: AgentsService = {
@@ -29,6 +29,8 @@ async function startAgentsServer(): Promise<{ base: URL; ctx: SetupCtx; service:
       const agent = AGENTS[agentId];
       return agent === undefined ? undefined : (agent.entry.models ?? []).map((id) => ({ id }));
     },
+    startInstall: (agentId) => (agentId === "claude-code" ? { ok: true } : { ok: false, error: "该 Agent 不支持在此主机一键安装" }),
+    installStatus: (agentId) => ({ agentId, running: false, stage: "idle", lines: [] }),
     dataDir: "/tmp/fleet-agents-test",
   };
   const server = createFleetServer({ agents: service });
@@ -191,6 +193,17 @@ describe("agents routes", () => {
     expect(models).toEqual({ ok: true, models: [] });
     expect((await post(base, "/api/agents/models", { agentId: "nope" })).status).toBe(404);
     expect((await post(base, "/api/agents/models", {})).status).toBe(400);
+  });
+
+  it("install start/status 端点：可装 ok、不支持 400、缺参 400", async () => {
+    const { base } = await startAgentsServer();
+    expect(json((await post(base, "/api/agents/install/start", { agentId: "claude-code" })).text).ok).toBe(true);
+    const unsupported = await post(base, "/api/agents/install/start", { agentId: "acp-gemini" });
+    expect(unsupported.status).toBe(400);
+    expect(json(unsupported.text).error).toBe("该 Agent 不支持在此主机一键安装");
+    expect((await post(base, "/api/agents/install/start", {})).status).toBe(400);
+    expect(json((await raw(base, "GET", "/api/agents/install/status?agentId=claude-code")).text)).toEqual({ agentId: "claude-code", running: false, stage: "idle", lines: [] });
+    expect((await raw(base, "GET", "/api/agents/install/status")).status).toBe(400);
   });
 
   it("prompt/respond/cancel 驱动 fake driver", async () => {

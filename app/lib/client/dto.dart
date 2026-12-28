@@ -91,6 +91,7 @@ class CatalogItem {
     required this.label,
     required this.available,
     required this.permissionModes,
+    this.installable = false,
     this.models,
     this.defaultModel,
     this.defaultPermissionMode,
@@ -102,6 +103,7 @@ class CatalogItem {
     label: json['label'] as String,
     available: json['available'] as bool,
     permissionModes: (json['permissionModes'] as List).cast<String>(),
+    installable: json['installable'] as bool? ?? false,
     models: json['models'] == null ? null : (json['models'] as List).cast<String>(),
     defaultModel: json['defaultModel'] as String?,
     defaultPermissionMode: json['defaultPermissionMode'] as String?,
@@ -111,10 +113,42 @@ class CatalogItem {
   final String kind;
   final String label;
   final bool available;
+
+  // 服务端有钉版本 npm 一键安装通道（claude-code / codex）
+  final bool installable;
   final List<String> permissionModes;
   final List<String>? models;
   final String? defaultModel;
   final String? defaultPermissionMode;
+}
+
+// 镜像 GET /api/agents/install/status：stage 为 idle/starting/output/retrying/complete/failed
+class AgentInstallStatus {
+  const AgentInstallStatus({required this.agentId, required this.running, required this.stage, required this.lines, this.result});
+
+  factory AgentInstallStatus.fromJson(Map<String, dynamic> json) => AgentInstallStatus(
+    agentId: json['agentId'] as String,
+    running: json['running'] as bool,
+    stage: json['stage'] as String,
+    lines: (json['lines'] as List).cast<String>(),
+    result: json['result'] == null ? null : AgentInstallResult.fromJson(json['result'] as Map<String, dynamic>),
+  );
+
+  final String agentId;
+  final bool running;
+  final String stage;
+  final List<String> lines;
+  final AgentInstallResult? result;
+}
+
+class AgentInstallResult {
+  const AgentInstallResult({required this.ok, this.error});
+
+  factory AgentInstallResult.fromJson(Map<String, dynamic> json) =>
+      AgentInstallResult(ok: json['ok'] as bool, error: json['error'] as String?);
+
+  final bool ok;
+  final String? error;
 }
 
 // ACP 驱动不消费 model 与权限模式，相关 UI 一律隐藏

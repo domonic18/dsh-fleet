@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../../state/agent_install.dart';
 import '../../state/app_state.dart';
 import '../../state/settings_state.dart';
 import '../agents/agent_icons.dart';
+import '../agents/install_actions.dart';
 import '../agents/mode_picker.dart' show dangerousModes;
 import '../common/guard.dart';
 import '../common/widgets.dart';
@@ -53,6 +55,7 @@ class AgentConfigSection extends ConsumerWidget {
     final theme = Theme.of(context);
     final directory = ref.watch(agentDirectoryProvider);
     final appState = ref.watch(appStateProvider).value;
+    final installs = ref.watch(agentInstallsProvider);
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -84,10 +87,12 @@ class AgentConfigSection extends ConsumerWidget {
                     _AgentTile(
                       agent: agent,
                       item: appState?.catalog.where((item) => item.id == agent.id).firstOrNull,
+                      install: installs[agent.id],
                       userManaged: data.userIds.contains(agent.id),
                       builtin: data.builtinIds.contains(agent.id),
                       onEdit: () => _edit(context, ref, agent),
                       onRemove: () => _remove(context, ref, agent, builtin: data.builtinIds.contains(agent.id)),
+                      onInstall: () => _install(context, ref, agent),
                     ),
                 ],
               ),
@@ -96,6 +101,12 @@ class AgentConfigSection extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  // 未安装但有一键安装通道（钉版本 npm 包）的 Agent：行尾「安装」直接跑，无确认
+  Future<void> _install(BuildContext context, WidgetRef ref, AgentEntry agent) async {
+    final item = ref.read(appStateProvider).value?.catalog.where((candidate) => candidate.id == agent.id).firstOrNull;
+    if (item != null) await installAgentWithNotice(context, ref, item);
   }
 }
 
@@ -123,24 +134,29 @@ class _AgentTile extends StatelessWidget {
   const _AgentTile({
     required this.agent,
     required this.item,
+    required this.install,
     required this.userManaged,
     required this.builtin,
     required this.onEdit,
     required this.onRemove,
+    required this.onInstall,
   });
 
   final AgentEntry agent;
   final CatalogItem? item;
+  final AgentInstallProgress? install;
   final bool userManaged;
   final bool builtin;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
+  final VoidCallback onInstall;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final available = item?.available ?? false;
+    final installable = item?.installable ?? false;
     final grey = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     final command = [agent.command, ...agent.args].join(' ');
     return Card(
@@ -173,12 +189,20 @@ class _AgentTile extends StatelessWidget {
               ),
           ],
         ),
-        trailing: PopupMenuButton<String>(
-          tooltip: 'Agent 操作',
-          onSelected: (action) => action == 'edit' ? onEdit() : onRemove(),
-          itemBuilder: (context) => [
-            const PopupMenuItem(value: 'edit', child: Text('编辑')),
-            if (userManaged) PopupMenuItem(value: 'remove', child: Text(builtin ? '恢复默认' : '删除')),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InstallProgressGlyph(agentId: agent.id, label: agent.label, progress: install),
+            if (!available && installable && install?.running != true)
+              TextButton(onPressed: onInstall, child: const Text('安装')),
+            PopupMenuButton<String>(
+              tooltip: 'Agent 操作',
+              onSelected: (action) => action == 'edit' ? onEdit() : onRemove(),
+              itemBuilder: (context) => [
+                const PopupMenuItem(value: 'edit', child: Text('编辑')),
+                if (userManaged) PopupMenuItem(value: 'remove', child: Text(builtin ? '恢复默认' : '删除')),
+              ],
+            ),
           ],
         ),
       ),
