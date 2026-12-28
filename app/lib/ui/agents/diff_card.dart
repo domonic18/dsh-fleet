@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../state/diff_lines.dart';
 import '../../state/timeline.dart';
 import '../common/copy_button.dart';
+import '../theme/status_colors.dart';
 
 class DiffCard extends StatefulWidget {
   const DiffCard(this.diff, {super.key});
@@ -34,7 +35,7 @@ class _DiffCardState extends State<DiffCard> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final removeColor = scheme.error;
-    final addColor = scheme.primary;
+    final addColor = AppStatusColors.of(context).ok;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ExpansionTile(
@@ -58,7 +59,7 @@ class _DiffCardState extends State<DiffCard> {
             child: Container(
               clipBehavior: Clip.antiAlias,
               padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: scheme.surfaceContainerLowest, borderRadius: BorderRadius.circular(8)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -76,7 +77,7 @@ class _DiffCardState extends State<DiffCard> {
                             width: 32,
                             child: Text(
                               line.op == DiffOp.insert ? '' : '${line.oldNo ?? ''}',
-                              style: TextStyle(fontSize: 11, color: scheme.outline, fontFamily: 'monospace'),
+                              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant, fontFamily: 'monospace'),
                               textAlign: TextAlign.right,
                             ),
                           ),
@@ -88,7 +89,7 @@ class _DiffCardState extends State<DiffCard> {
                                 DiffOp.insert => '+',
                                 DiffOp.equal => ' ',
                               }}${line.text}',
-                              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                              style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: scheme.onSurface),
                             ),
                           ),
                         ],

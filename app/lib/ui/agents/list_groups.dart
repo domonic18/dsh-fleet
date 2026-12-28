@@ -32,6 +32,14 @@ class ConversationSection {
 String conversationTitle(ConversationRecord conversation) =>
     conversation.title.isEmpty ? '新对话' : conversation.title;
 
+// 侧栏副标题用的本地时刻；非法时间串回空串
+String formatClock(String iso) {
+  final time = DateTime.tryParse(iso)?.toLocal();
+  if (time == null) return '';
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${two(time.hour)}:${two(time.minute)}';
+}
+
 // 置顶块最前（不进日组），其余按 updatedAt 倒序后切日组；搜索命中标题（含「新对话」占位）
 List<ConversationSection> buildSections(
   List<ConversationRecord> conversations, {

@@ -7,6 +7,7 @@ import '../common/composer.dart';
 import '../common/guard.dart';
 import '../common/markdown_text.dart';
 import '../common/widgets.dart';
+import '../theme/status_colors.dart';
 
 class DshSessionView extends ConsumerStatefulWidget {
   const DshSessionView({required this.sessionId, super.key});
@@ -87,16 +88,18 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: theme.colorScheme.outlineVariant))),
       child: Row(
         children: [
-          const Icon(Icons.psychology_outlined, size: 18, color: Colors.grey),
+          Icon(Icons.psychology_outlined, size: 18, color: theme.colorScheme.onSurfaceVariant),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               sessionId,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontFamily: 'monospace'),
+              style: theme.textTheme.titleMedium?.copyWith(fontFamily: 'monospace', fontWeight: FontWeight.w600),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -116,21 +119,24 @@ class _Banner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tint = warning ? AppStatusColors.of(context).pending : null;
     return Container(
       width: double.infinity,
-      color: warning ? Colors.amber.shade100 : null,
+      color: tint?.withValues(alpha: 0.12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: warning ? Colors.amber.shade900 : null),
+          Icon(icon, size: 18, color: tint),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
+          Expanded(child: Text(text, style: theme.textTheme.bodySmall)),
         ],
       ),
     );
   }
 }
 
+// 助手文本不套气泡，与外部 Agent 对话页同风格
 class _TextCard extends StatelessWidget {
   const _TextCard(this.text, {required this.running});
 
@@ -139,19 +145,14 @@ class _TextCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(10),
-      ),
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           MarkdownText(text, streaming: running),
-          if (running) const Text('▌', style: TextStyle(fontSize: 12)),
+          if (running) Text('▌', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary)),
         ],
       ),
     );
@@ -168,7 +169,7 @@ class _EventsSection extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ExpansionTile(
-        title: Text('会话事件（${events.length}）', style: const TextStyle(fontSize: 13)),
+        title: Text('会话事件（${events.length}）', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
         dense: true,
         children: [for (final event in events) _EventCard(event)],
       ),
@@ -190,6 +191,8 @@ class _EventCardState extends State<_EventCard> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final type = widget.event['type'] as String? ?? '?';
     final seq = widget.event['seq'];
     return Column(
@@ -201,11 +204,11 @@ class _EventCardState extends State<_EventCard> {
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
             child: Row(
               children: [
-                Icon(_expanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right, size: 16),
+                Icon(_expanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right, size: 16, color: theme.colorScheme.onSurfaceVariant),
                 const SizedBox(width: 4),
-                Text(type, style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
+                Text(type, style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
                 const Spacer(),
-                Text('seq $seq', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                Text('seq $seq', style: muted),
               ],
             ),
           ),

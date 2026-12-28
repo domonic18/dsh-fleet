@@ -59,6 +59,9 @@ class _WorkspaceListState extends ConsumerState<WorkspaceList> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final mutedStyle = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     String? lastGroup;
     final rows = <Widget>[];
     for (final workspace in widget.workspaces) {
@@ -73,14 +76,11 @@ class _WorkspaceListState extends ConsumerState<WorkspaceList> {
           dense: true,
           selected: workspace.id == widget.selectedId,
           leading: Icon(workspace.pinned == true ? Icons.push_pin_outlined : Icons.folder_outlined, size: 18),
-          title: Text(workspace.name, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis),
+          title: Text(workspace.name, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13), overflow: TextOverflow.ellipsis),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                '${widget.conversationCounts[workspace.id] ?? 0}',
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
+              Text('${widget.conversationCounts[workspace.id] ?? 0}', style: mutedStyle),
               PopupMenuButton<String>(
                 tooltip: '工作区操作',
                 iconSize: 16,
@@ -107,9 +107,9 @@ class _WorkspaceListState extends ConsumerState<WorkspaceList> {
       );
     }
     if (rows.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
-        child: Text('暂无工作区', style: TextStyle(fontSize: 13, color: Colors.grey)),
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text('暂无工作区', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
       );
     }
     return ListView(shrinkWrap: true, children: rows);

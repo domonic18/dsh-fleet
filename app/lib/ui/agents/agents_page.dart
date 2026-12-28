@@ -78,6 +78,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     for (final conversation in appState.conversations) {
       conversationCounts[conversation.workspaceId] = (conversationCounts[conversation.workspaceId] ?? 0) + 1;
     }
+    final agentLabels = {for (final item in appState.catalog) item.id: item.label};
     return Row(
       children: [
         _Sidebar(
@@ -85,6 +86,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           conversationCounts: conversationCounts,
           workspaceId: workspaceId,
           conversations: conversations,
+          agentLabels: agentLabels,
           conversationId: conversationId,
           onSelectWorkspace: (id) => setState(() {
             _workspaceId = id;
@@ -118,6 +120,7 @@ class _Sidebar extends StatelessWidget {
     required this.conversationCounts,
     required this.workspaceId,
     required this.conversations,
+    required this.agentLabels,
     required this.conversationId,
     required this.onSelectWorkspace,
     required this.onSelectConversation,
@@ -130,6 +133,7 @@ class _Sidebar extends StatelessWidget {
   final Map<String, int> conversationCounts;
   final String? workspaceId;
   final List<ConversationRecord> conversations;
+  final Map<String, String> agentLabels;
   final String? conversationId;
   final void Function(String id) onSelectWorkspace;
   final void Function(String id) onSelectConversation;
@@ -139,33 +143,38 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
-      width: 280,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SectionHeader(label: '工作区', onAdd: onAddWorkspace),
-          // 工作区多时最多占一半，余下留给对话列表
-          Flexible(
-            child: WorkspaceList(
-              workspaces: workspaces,
-              conversationCounts: conversationCounts,
-              selectedId: workspaceId,
-              onSelect: onSelectWorkspace,
-              onCreateConversation: (id) => onCreateConversation(id),
+      width: 260,
+      child: Material(
+        color: scheme.surfaceContainerLowest,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SectionHeader(label: '工作区', onAdd: onAddWorkspace),
+            // 工作区多时最多占一半，余下留给对话列表
+            Flexible(
+              child: WorkspaceList(
+                workspaces: workspaces,
+                conversationCounts: conversationCounts,
+                selectedId: workspaceId,
+                onSelect: onSelectWorkspace,
+                onCreateConversation: (id) => onCreateConversation(id),
+              ),
             ),
-          ),
-          const Divider(height: 17),
-          _SectionHeader(label: '对话', onAdd: () => onCreateConversation(workspaceId)),
-          Expanded(
-            child: ConversationList(
-              conversations: conversations,
-              selectedId: conversationId,
-              onSelect: onSelectConversation,
-              onDeleted: onConversationDeleted,
+            const Divider(height: 17),
+            _SectionHeader(label: '对话', onAdd: () => onCreateConversation(workspaceId)),
+            Expanded(
+              child: ConversationList(
+                conversations: conversations,
+                selectedId: conversationId,
+                onSelect: onSelectConversation,
+                onDeleted: onConversationDeleted,
+                agentLabel: (agentId) => agentLabels[agentId],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

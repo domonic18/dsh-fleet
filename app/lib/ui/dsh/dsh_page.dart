@@ -75,46 +75,49 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final muted = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     return SizedBox(
-      width: 280,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                Expanded(child: Text('原生会话', style: Theme.of(context).textTheme.titleSmall)),
-                StatusChip(dshState.engine),
-              ],
+      width: 260,
+      child: Material(
+        color: scheme.surfaceContainerLowest,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
+              child: Row(
+                children: [
+                  Expanded(child: Text('原生会话', style: theme.textTheme.titleSmall)),
+                  StatusChip(dshState.engine),
+                ],
+              ),
             ),
-          ),
-          ListTile(
-            dense: true,
-            leading: const Icon(Icons.add, size: 18),
-            title: const Text('新建会话', style: TextStyle(fontSize: 13)),
-            onTap: onCreate,
-          ),
-          const Divider(height: 17),
-          Expanded(
-            child: ListView(
-              children: [
-                for (final session in dshState.sessions)
-                  ListTile(
-                    dense: true,
-                    selected: session.sessionId == sessionId,
-                    leading: const Icon(Icons.chat_bubble_outline, size: 18),
-                    title: Text(
-                      _shortSessionId(session.sessionId),
-                      style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.add, size: 18),
+              title: Text('新建会话', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
+              onTap: onCreate,
+            ),
+            const Divider(height: 17),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final session in dshState.sessions)
+                    ListTile(
+                      dense: true,
+                      selected: session.sessionId == sessionId,
+                      leading: const Icon(Icons.chat_bubble_outline, size: 18),
+                      title: Text(_shortSessionId(session.sessionId), style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, fontFamily: 'monospace')),
+                      subtitle: session.cwd == null ? null : Text(session.cwd!, style: muted, overflow: TextOverflow.ellipsis),
+                      onTap: () => onSelect(session.sessionId),
                     ),
-                    subtitle: session.cwd == null ? null : Text(session.cwd!, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
-                    onTap: () => onSelect(session.sessionId),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

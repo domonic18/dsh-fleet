@@ -15,6 +15,7 @@ class ApprovalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final pending = item.status == 'pending';
     final requestId = item.requestId;
     if (!pending || requestId == null) {
@@ -24,12 +25,12 @@ class ApprovalCard extends StatelessWidget {
         icon: Icons.verified_user_outlined,
         title: item.title ?? '审批',
         body: item.detail,
-        trailing: Text(label, style: const TextStyle(fontSize: 12)),
+        trailing: Text(label, style: theme.textTheme.labelSmall),
       );
     }
     final options = item.options ?? const [];
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
+    return AccentCard(
+      accent: theme.colorScheme.primary,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -37,23 +38,23 @@ class ApprovalCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.verified_user_outlined, size: 18),
+                Icon(Icons.verified_user_outlined, size: 18, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
-                Expanded(child: Text(item.title ?? '请求审批', style: const TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(child: Text(item.title ?? '请求审批', style: theme.textTheme.titleSmall)),
                 StatusChip(item.status),
               ],
             ),
             if (item.detail != null && item.detail!.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: SelectableText(item.detail!, style: const TextStyle(fontSize: 13)),
+                child: SelectableText(item.detail!, style: theme.textTheme.bodySmall),
               ),
             if (item.input != null && item.input!.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: SelectableText(
                   item.input!,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                  style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace', color: theme.colorScheme.onSurface),
                 ),
               ),
             const SizedBox(height: 10),
@@ -126,6 +127,7 @@ class _QuestionCardState extends State<QuestionCard> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final item = widget.item;
     final requestId = item.requestId;
     if (item.status != 'pending' || requestId == null) {
@@ -137,8 +139,8 @@ class _QuestionCardState extends State<QuestionCard> {
       );
     }
     final questions = item.questions ?? const [];
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
+    return AccentCard(
+      accent: theme.colorScheme.tertiary,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -146,9 +148,9 @@ class _QuestionCardState extends State<QuestionCard> {
           children: [
             Row(
               children: [
-                const Icon(Icons.help_outline, size: 18),
+                Icon(Icons.help_outline, size: 18, color: theme.colorScheme.tertiary),
                 const SizedBox(width: 8),
-                Expanded(child: Text(item.title ?? 'Agent 提问', style: const TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(child: Text(item.title ?? 'Agent 提问', style: theme.textTheme.titleSmall)),
                 StatusChip(item.status),
               ],
             ),
@@ -184,6 +186,7 @@ class _QuestionFieldState extends State<_QuestionField> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final header = widget.question['header'] as String?;
     final text = widget.question['question'] as String? ?? '';
     final options = (widget.question['options'] as List?)?.cast<Map<String, dynamic>>();
@@ -191,10 +194,10 @@ class _QuestionFieldState extends State<_QuestionField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (header != null && header.isNotEmpty)
-          Text(header, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-        Text(text, style: const TextStyle(fontSize: 13)),
+          Text(header, style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600)),
+        Text(text, style: theme.textTheme.bodySmall),
         if (options == null || options.isEmpty)
-          TextField(controller: widget.controller, decoration: const InputDecoration(isDense: true))
+          TextField(controller: widget.controller, style: theme.textTheme.bodySmall, decoration: const InputDecoration(isDense: true))
         else
           Wrap(
             spacing: 6,

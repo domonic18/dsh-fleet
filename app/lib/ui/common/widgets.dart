@@ -2,17 +2,30 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
-(String, Color) statusPresentation(String status) => switch (status) {
-  'running' => ('运行中', Colors.blue),
-  'pending' => ('待处理', Colors.orange),
-  'idle' => ('空闲', Colors.grey),
-  'ready' => ('就绪', Colors.green),
-  'done' || 'resolved' || 'answered' || 'ok' => ('完成', Colors.green),
-  'failed' || 'error' => ('失败', Colors.red),
-  'interrupted' => ('中断', Colors.grey),
-  'cancelled' => ('已取消', Colors.grey),
-  _ => (status, Colors.grey),
+import '../theme/status_colors.dart';
+
+String statusLabel(String status) => switch (status) {
+  'running' => '运行中',
+  'pending' => '待处理',
+  'idle' => '空闲',
+  'ready' => '就绪',
+  'done' || 'resolved' || 'answered' || 'ok' => '完成',
+  'failed' || 'error' => '失败',
+  'interrupted' => '中断',
+  'cancelled' => '已取消',
+  _ => status,
 };
+
+Color statusColor(BuildContext context, String status) {
+  final colors = AppStatusColors.of(context);
+  return switch (status) {
+    'running' => colors.running,
+    'pending' => colors.pending,
+    'done' || 'resolved' || 'answered' || 'ok' || 'ready' => colors.ok,
+    'failed' || 'error' => colors.failed,
+    _ => colors.muted,
+  };
+}
 
 class StatusChip extends StatelessWidget {
   const StatusChip(this.status, {super.key});
@@ -21,11 +34,11 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = statusPresentation(status);
+    final color = statusColor(context, status);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
-      child: Text(label, style: TextStyle(color: color, fontSize: 12)),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(999)),
+      child: Text(statusLabel(status), style: TextStyle(color: color, fontSize: 11, height: 1.3)),
     );
   }
 }
@@ -37,11 +50,16 @@ class StatusDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (_, color) = statusPresentation(status);
+    final color = statusColor(context, status);
+    final live = status == 'running' || status == 'pending';
     return Container(
       width: 8,
       height: 8,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        boxShadow: live ? [BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 5)] : null,
+      ),
     );
   }
 }
@@ -59,7 +77,7 @@ class JsonCard extends StatelessWidget {
         padding: const EdgeInsets.all(8),
         child: SelectableText(
           const JsonEncoder.withIndent('  ').convert(data),
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ),
     );
@@ -77,7 +95,8 @@ class BannerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = color ?? Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final tint = color ?? theme.colorScheme.primary;
     final body = this.body;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -90,17 +109,47 @@ class BannerCard extends StatelessWidget {
               children: [
                 Icon(icon, size: 18, color: tint),
                 const SizedBox(width: 8),
-                Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
                 ?trailing,
               ],
             ),
             if (body != null && body.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: SelectableText(body, style: const TextStyle(fontSize: 13)),
+                child: SelectableText(body, style: theme.textTheme.bodySmall),
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 左侧强调条的卡片：审批/提问等需要视觉上「凸出」的条目
+class AccentCard extends StatelessWidget {
+  const AccentCard({required this.accent, required this.child, this.margin = const EdgeInsets.symmetric(vertical: 6), super.key});
+
+  final Color accent;
+  final Widget child;
+  final EdgeInsetsGeometry margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: margin,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(width: 3, color: accent),
+          Expanded(child: child),
+        ],
       ),
     );
   }
@@ -113,9 +162,13 @@ class SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-      child: Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.grey)),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+      ),
     );
   }
 }

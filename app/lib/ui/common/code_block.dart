@@ -26,19 +26,22 @@ class CodeBlock extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: scheme.surfaceContainerLowest, borderRadius: BorderRadius.circular(10)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: scheme.surfaceContainer,
             padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+            ),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     label,
-                    style: TextStyle(fontSize: 11, color: scheme.outline, fontFamily: 'monospace'),
+                    style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant, fontFamily: 'monospace'),
                   ),
                 ),
                 CopyButton(code),
@@ -48,7 +51,7 @@ class CodeBlock extends StatelessWidget {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Text.rich(span, style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5, height: 1.45)),
+            child: Text.rich(span, style: TextStyle(fontFamily: 'monospace', fontSize: 12.5, height: 1.45, color: scheme.onSurface)),
           ),
         ],
       ),
