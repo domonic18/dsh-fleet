@@ -239,12 +239,17 @@ async function main(): Promise<void> {
       "⑮f models 返回配置的静态目录",
     );
 
-    // ⑯ rename + delete → notice
+    // ⑯ rename + 软删 → notice → 快照 404 → restore 撤销
     const renamed = json((await post(base, "/api/agents/conversation/rename", { conversationId, title: "冒烟对话" })).text);
     assert((renamed.conversation as ConversationRecord).title === "冒烟对话", "⑯a rename 生效");
-    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId })).text).ok === true, "⑯b delete 受理");
+    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId })).text).ok === true, "⑯b delete 受理（软删）");
     await sse.waitFor((frame) => frame.kind === "notice" && frame.text === "对话已删除", "删除 notice");
     assert((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversationId}`)).status === 404, "⑯c 删除后快照 404");
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
+    assert((state.conversations as ConversationRecord[]).every((record) => record.id !== conversationId), "⑯d 软删后 state 不含该对话");
+    const restoredConversation = json((await post(base, "/api/agents/conversation/restore", { conversationId })).text);
+    assert(restoredConversation.ok === true && (restoredConversation.conversation as ConversationRecord).title === "冒烟对话", "⑯e restore 撤销删除");
+    assert((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversationId}`)).status === 200, "⑯f 撤销后快照 200");
 
     // ⑰ healthz
     const health = json((await raw(base, "GET", "/api/healthz")).text);
@@ -291,7 +296,7 @@ async function main(): Promise<void> {
     const restoredCatalog = (state.catalog as { id: string; defaultModel?: string }[]).find((item) => item.id === "fake-approve");
     assert(restoredCatalog?.defaultModel === undefined, "⑱j 删除后目录恢复 env 配置");
 
-    // ⑲ 附件：上传 → GET 字节一致 → prompt 带 id → 驱动收到路径行 + 图片块 → 事件只落元数据 → 删除会话清目录
+    // ⑲ 附件：上传 → GET 字节一致 → prompt 带 id → 驱动收到路径行 + 图片块 → 事件只落元数据 → 软删保留目录 → 撤销恢复 → 到期清理硬删
     const attachmentConversation = String(
       (json((await post(base, "/api/agents/conversation/create", { workspaceId, agentId: "fake-approve" })).text).conversation as ConversationRecord).id,
     );
@@ -300,7 +305,8 @@ async function main(): Promise<void> {
       json((await post(base, "/api/agents/attachment/upload", { conversationId: attachmentConversation, name, mimeType, data: bytes.toString("base64") })).text).attachment as { id: string };
     const image = await upload("shot.png", "image/png", png);
     const file = await upload("notes.txt", "text/plain", Buffer.from("hi"));
-    const fetched = await fetch(new URL(`/api/agents/attachment?conversationId=${attachmentConversation}&id=${image.id}`, base));
+    const attachmentUrl = new URL(`/api/agents/attachment?conversationId=${attachmentConversation}&id=${image.id}`, base);
+    const fetched = await fetch(attachmentUrl);
     assert(fetched.status === 200 && Buffer.from(await fetched.arrayBuffer()).equals(png), "⑲a 上传后 GET 字节一致");
     sse?.stop();
     sse = await SseClient.open(base, attachmentConversation);
@@ -316,8 +322,16 @@ async function main(): Promise<void> {
     const blocks = logged.findLast((entry) => entry.content !== undefined)?.content ?? [];
     assert(blocks[0]?.text === `看看\nAttached file: ${join(root, "agents", "attachments", attachmentConversation, `${file.id}-notes.txt`)}`, "⑲e 文本块带暂存路径行");
     assert(blocks[1]?.type === "image" && blocks[1]?.source?.media_type === "image/png" && blocks[1]?.source?.data === png.toString("base64"), "⑲f 图片块 base64 内联");
-    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId: attachmentConversation })).text).ok === true, "⑲g 删除对话");
-    assert(!existsSync(join(root, "agents", "attachments", attachmentConversation)), "⑲h 删除后暂存目录已清");
+    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId: attachmentConversation })).text).ok === true, "⑲g 软删对话");
+    const attachmentDir = join(root, "agents", "attachments", attachmentConversation);
+    assert(existsSync(attachmentDir), "⑲h 软删后暂存目录保留给撤销窗");
+    assert((await fetch(attachmentUrl)).status === 404, "⑲i 软删后附件 GET 404");
+    assert(json((await post(base, "/api/agents/conversation/restore", { conversationId: attachmentConversation })).text).ok === true, "⑲j restore 撤销删除");
+    assert((await fetch(attachmentUrl)).status === 200, "⑲k 撤销后附件恢复可取");
+    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId: attachmentConversation })).text).ok === true, "⑲l 再次软删");
+    const purged = await service.manager.purgeExpired(0);
+    assert(purged === 1 && !existsSync(attachmentDir), "⑲m 到期清理硬删并清暂存目录");
+    assert((await post(base, "/api/agents/conversation/restore", { conversationId: attachmentConversation })).status === 404, "⑲n 硬删后不可撤销");
 
     console.log("fleet-smoke ok");
   } finally {

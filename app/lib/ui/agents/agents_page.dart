@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
+import '../../state/conversation.dart';
 import '../../state/detail_panel.dart';
 import '../../state/dsh_state.dart';
 import '../../state/shell_nav.dart';
@@ -16,6 +17,7 @@ import 'conversation_view.dart';
 import 'create_dialog.dart';
 import 'detail_panel.dart';
 import 'dialogs.dart';
+import 'list_groups.dart';
 
 // 快照里有对话在跑时轮询目录：没打开的对话回合结束没有 SSE 可听，靠轮询收敛
 const _runningSyncInterval = Duration(seconds: 3);
@@ -32,6 +34,8 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
   String? _workspaceId;
   String? _conversationId;
   String? _sessionId;
+  // 删除时正打开的对话：撤销删除后重新打开；期间切走别处就作废
+  String? _reopenOnRestore;
   Timer? _runningSync;
 
   @override
@@ -46,6 +50,51 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     } else if (!anyRunning && _runningSync != null) {
       _runningSync!.cancel();
       _runningSync = null;
+    }
+  }
+
+  // 切换选中（工作区/对话/原生会话/新建）的公共收尾：丢掉空草稿、作废撤销重开，再应用变更
+  void _switchSelection(VoidCallback update) {
+    _discardEmptyDraft();
+    setState(() {
+      _reopenOnRestore = null;
+      update();
+    });
+  }
+
+  void _forgetDeleted(String id) {
+    if (id != _conversationId) return;
+    setState(() {
+      _reopenOnRestore = id;
+      _conversationId = null;
+    });
+  }
+
+  void _restoreDeleted(String id) {
+    if (!mounted || _reopenOnRestore != id) return;
+    setState(() {
+      _reopenOnRestore = null;
+      _conversationId = id;
+    });
+  }
+
+  // 切走时丢掉没发过消息的空草稿（软删，可撤销）。目录快照可能落后于发送：
+  // 本地 SSE 已有回合在跑或已有条目就不删，避免把刚发出的消息连对话一起删掉
+  void _discardEmptyDraft() {
+    final id = _conversationId;
+    if (id == null) return;
+    final draft = ref.read(appStateProvider).value?.conversations.where((item) => item.id == id).firstOrNull;
+    if (draft == null || !isEmptyDraft(draft)) return;
+    final live = ref.read(conversationProvider(id));
+    if (live?.conversation?.status == 'running' || (live?.timeline?.entries.isNotEmpty ?? false)) return;
+    unawaited(_discard(id));
+  }
+
+  Future<void> _discard(String id) async {
+    try {
+      await ref.read(appStateProvider.notifier).deleteConversation(id);
+    } catch (_) {
+      /* 删不掉就留着：服务端一天后自动清理 */
     }
   }
 
@@ -75,7 +124,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         final model = request.dshModel;
         if (model != null) await notifier.selectModel(session.sessionId, model);
         if (!mounted) return;
-        setState(() {
+        _switchSelection(() {
           _workspaceId = request.workspaceId;
           _conversationId = null;
           _sessionId = session.sessionId;
@@ -91,7 +140,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
             permissionMode: request.permissionMode,
           );
       if (!mounted) return;
-      setState(() {
+      _switchSelection(() {
         _workspaceId = conversation.workspaceId;
         _conversationId = conversation.id;
         _sessionId = null;
@@ -122,9 +171,11 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     _syncRunning(appState.conversations.any((item) => item.status == 'running'));
     final workspaceId = appState.workspaces.any((item) => item.id == _workspaceId) ? _workspaceId : null;
     final workspace = appState.workspaces.where((item) => item.id == workspaceId).firstOrNull;
+    // 空草稿只显示当前选中的那个（切走即删；关页/崩溃残留的服务端一天后清），计数同理
+    final visible = appState.conversations.where((item) => !isEmptyDraft(item) || item.id == _conversationId).toList();
     final conversations = workspaceId == null
-        ? appState.conversations
-        : appState.conversations.where((item) => item.workspaceId == workspaceId).toList();
+        ? visible
+        : visible.where((item) => item.workspaceId == workspaceId).toList();
     final conversationId = conversations.any((item) => item.id == _conversationId) ? _conversationId : null;
     final allSessions = ref.watch(dshSessionsProvider).value?.sessions ?? const <SessionSummary>[];
     final sessions = workspace == null
@@ -132,7 +183,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         : allSessions.where((session) => _samePath(session.cwd, workspace.path)).toList();
     final sessionId = sessions.any((item) => item.sessionId == _sessionId) ? _sessionId : null;
     final conversationCounts = <String, int>{};
-    for (final conversation in appState.conversations) {
+    for (final conversation in visible) {
       conversationCounts[conversation.workspaceId] = (conversationCounts[conversation.workspaceId] ?? 0) + 1;
     }
     final agentLabels = {for (final item in appState.catalog) item.id: item.label};
@@ -156,22 +207,24 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
               home: appState.home,
               nativeSessions: sessions,
               selectedSessionId: sessionId,
-              onSelectWorkspace: (id) => setState(() {
+              onSelectWorkspace: (id) => _switchSelection(() {
                 _workspaceId = id;
                 _conversationId = null;
                 _sessionId = null;
               }),
-              onSelectConversation: (id) => setState(() {
-                _conversationId = id;
-                _sessionId = null;
-              }),
-              onSelectSession: (id) => setState(() {
+              onSelectConversation: (id) {
+                if (id == _conversationId) return;
+                _switchSelection(() {
+                  _conversationId = id;
+                  _sessionId = null;
+                });
+              },
+              onSelectSession: (id) => _switchSelection(() {
                 _sessionId = id;
                 _conversationId = null;
               }),
-              onConversationDeleted: (id) {
-                if (id == _conversationId) setState(() => _conversationId = null);
-              },
+              onConversationDeleted: _forgetDeleted,
+              onConversationRestored: _restoreDeleted,
               onAddWorkspace: _addWorkspace,
               onCreateConversation: _createConversation,
             ),
@@ -181,7 +234,8 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
                   ? ConversationView(
                       key: ValueKey(conversationId),
                       conversationId: conversationId,
-                      onDeleted: () => setState(() => _conversationId = null),
+                      onDeleted: () => _forgetDeleted(conversationId),
+                      onRestored: () => _restoreDeleted(conversationId),
                     )
                   : sessionId != null
                   ? DshSessionView(key: ValueKey(sessionId), sessionId: sessionId)

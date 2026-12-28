@@ -20,14 +20,16 @@ import 'conversation_header.dart';
 import 'detail_dialog.dart';
 import 'mode_picker.dart';
 import 'model_picker.dart';
+import 'retry_row.dart';
 import 'todo_bar.dart';
 import 'turn_summary_card.dart';
 
 class ConversationView extends ConsumerStatefulWidget {
-  const ConversationView({required this.conversationId, required this.onDeleted, super.key});
+  const ConversationView({required this.conversationId, required this.onDeleted, required this.onRestored, super.key});
 
   final String conversationId;
   final VoidCallback onDeleted;
+  final VoidCallback onRestored;
 
   @override
   ConsumerState<ConversationView> createState() => _ConversationViewState();
@@ -115,7 +117,20 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     () => ref.read(conversationProvider(widget.conversationId).notifier).respond(requestId, decision),
   );
 
-  // 回合 → 行：用户气泡、可见条目、末尾的过程摘要卡（展开才显示推理/工具/审批/提问）；回合统计挂在该回合最后一条助手消息脚注
+  // 重试 = 原样重发本回合用户消息；附件 id 指向仍在暂存目录的文件，缺失由服务端报错
+  Future<void> _retry(TurnGroup group) async {
+    final user = group.user;
+    if (user == null) return;
+    await guardApi(
+      context,
+      () => ref
+          .read(conversationProvider(widget.conversationId).notifier)
+          .prompt(user.text, attachmentIds: user.attachments.map((attachment) => attachment.id).toList()),
+    );
+  }
+
+  // 回合 → 行：用户气泡、可见条目、末尾的过程摘要卡（展开才显示推理/工具/审批/提问）；回合统计挂在该回合最后一条助手消息脚注；
+  // 可重试的失败/取消回合末尾追加「重试」
   List<Widget> _rows(List<TurnGroup> groups, bool running) {
     Widget card(TimelineEntry entry, {TurnUsage? usage, int toolCount = 0}) => TimelineCard(
       entry,
@@ -140,6 +155,8 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
         rows.add(TurnSummaryCard(group, conversationId: widget.conversationId, onRespond: _respond, conversationRunning: running));
       }
     }
+    final retry = retryableGroup(groups, conversationRunning: running);
+    if (retry != null) rows.add(RetryRow(onRetry: () => _retry(retry)));
     return rows;
   }
 
@@ -180,7 +197,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
             agent: agent,
             workspaceName: appState?.workspaces.where((workspace) => workspace.id == conversation.workspaceId).firstOrNull?.name,
           ),
-          onDelete: () => deleteConversationFlow(context, ref, conversation, onDeleted: widget.onDeleted),
+          onDelete: () => deleteConversationFlow(context, ref, conversation, onDeleted: widget.onDeleted, onRestored: widget.onRestored),
           onTogglePanel: () => ref.read(detailPanelProvider.notifier).toggle(),
         ),
         if (state.sseStatus == SseStatus.offline)

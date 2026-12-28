@@ -93,6 +93,7 @@ describe("conversationProblems", () => {
       [],
     );
     expect(conversationProblems(conversation({ pinned: true }))).toEqual([]);
+    expect(conversationProblems(conversation({ deletedAt: AT }))).toEqual([]);
   });
 
   it("reports invalid values", () => {
@@ -101,6 +102,7 @@ describe("conversationProblems", () => {
     expect(conversationProblems(conversation({ kind: "other" }))).toContain("kind 不合法");
     expect(conversationProblems(conversation({ status: "running2" }))).toContain("status 不合法");
     expect(conversationProblems(conversation({ createdAt: "x" }))).toContain("createdAt 须为 ISO 毫秒时间");
+    expect(conversationProblems(conversation({ deletedAt: "x" }))).toContain("deletedAt 须为 ISO 毫秒时间");
     expect(conversationProblems(conversation({ title: undefined }))).toContain("title 须为字符串");
     expect(conversationProblems(conversation({ agentSessionRef: "" }))).toContain("agentSessionRef 须为非空字符串");
     expect(conversationProblems(conversation({ pinned: 1 }))).toContain("pinned 须为布尔");

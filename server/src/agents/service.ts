@@ -13,6 +13,8 @@ import { createAgentsStoreFs, defaultAgentsDataDir } from "./store-fs.js";
 import type { AttachmentStore } from "./attachments.js";
 import type { AgentEntry, AgentModel, AgentResult, CatalogItem, ResolvedAgent } from "./types.js";
 
+const PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
 export interface AgentsServiceOptions {
   dataDir?: string;
   configAgents?: unknown;
@@ -58,7 +60,13 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
   const managerDeps: ManagerDeps = { store, attachments, startDriver, resolveAgent };
   if (options.cancelGraceMs !== undefined) managerDeps.cancelGraceMs = options.cancelGraceMs;
   const manager = createAgentsManager(managerDeps);
-  manager.repairStale().catch(() => undefined);
+  const purge = (): void => {
+    manager.purgeExpired().catch(() => undefined);
+  };
+  manager.repairStale().catch(() => undefined).then(purge);
+  // 常驻服务可能几周不重启，软删到期清理不能只靠启动时跑一次
+  const purgeTimer = setInterval(purge, PURGE_INTERVAL_MS);
+  purgeTimer.unref();
 
   // 安装成功的唯一落点：以当前生效条目为底只改 command，直指自有目录里的平台二进制（绝对路径，不再依赖 PATH）
   const installer = createInstaller({
@@ -121,6 +129,7 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
   }
 
   function dispose(): void {
+    clearInterval(purgeTimer);
     manager.dispose();
     installer.dispose();
   }

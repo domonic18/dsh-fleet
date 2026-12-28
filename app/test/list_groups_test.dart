@@ -46,6 +46,25 @@ void main() {
     });
   });
 
+  group('isEmptyDraft', () {
+    test('无标题、空闲、未置顶才是空草稿', () {
+      expect(isEmptyDraft(conversation('a', now)), isTrue);
+      expect(isEmptyDraft(conversation('b', now, title: '修 bug')), isFalse);
+      expect(isEmptyDraft(conversation('c', now, pinned: true)), isFalse);
+      final running = ConversationRecord(
+        id: 'd',
+        workspaceId: 'w1',
+        agentId: 'claude-code',
+        kind: 'claude-code',
+        title: '',
+        createdAt: now.toUtc().toIso8601String(),
+        updatedAt: now.toUtc().toIso8601String(),
+        status: 'running',
+      );
+      expect(isEmptyDraft(running), isFalse);
+    });
+  });
+
   group('abbreviateDir', () {
     test('home 下路径用 ~ 缩写，其它原样；尾部斜杠归一', () {
       expect(abbreviateDir('/Users/me', '/Users/me'), '~');

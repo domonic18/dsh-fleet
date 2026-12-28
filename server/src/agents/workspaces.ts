@@ -78,7 +78,8 @@ export function createWorkspaceCrud(deps: WorkspaceCrudDeps): WorkspaceCrud {
   async function removeWorkspace(id: string): Promise<MutationResult> {
     const workspace = store.getWorkspace(id);
     if (workspace === undefined) return { ok: false, error: "工作区不存在", notFound: true };
-    for (const conversation of store.listConversations()) {
+    // 软删待清理的也一并带走：工作区移除后它们无法再恢复
+    for (const conversation of [...store.listConversations(), ...store.listDeletedConversations()]) {
       if (conversation.workspaceId === id) await deleteConversation(conversation.id);
     }
     try {

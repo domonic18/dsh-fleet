@@ -4,6 +4,7 @@ import 'package:fleet/state/timeline.dart';
 import 'package:fleet/state/turn_groups.dart';
 import 'package:fleet/ui/agents/cards.dart';
 import 'package:fleet/ui/agents/request_cards.dart';
+import 'package:fleet/ui/agents/retry_row.dart';
 import 'package:fleet/ui/agents/turn_summary_card.dart';
 import 'package:fleet/ui/common/copy_button.dart';
 import 'package:fleet/ui/common/widgets.dart';
@@ -126,6 +127,17 @@ void main() {
     await tester.pumpWidget(_list(_cards(replayEvents(_allKinds(), turnLive: true)), controller));
     await tester.pump();
     expect(controller.position.maxScrollExtent.isFinite, isTrue);
+  });
+
+  testWidgets('重试行放进列表可点：滚动范围有限', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    var retries = 0;
+    await tester.pumpWidget(_list([RetryRow(onRetry: () => retries += 1)], controller));
+    await tester.pump();
+    expect(controller.position.maxScrollExtent.isFinite, isTrue);
+    await tester.tap(find.text('重试'));
+    expect(retries, 1);
   });
 
   testWidgets('待审批卡与待提问卡在列表里渲染出来并可点', (tester) async {

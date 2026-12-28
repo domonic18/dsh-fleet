@@ -206,4 +206,33 @@ void main() {
       expect(groupTurns(const [], conversationRunning: false), isEmpty);
     });
   });
+
+  group('retryableGroup', () {
+    TurnGroup? retryable(List<Map<String, dynamic>> events, {bool running = false, bool live = false}) =>
+        retryableGroup(groupTurns(live ? _live(events) : _entries(events), conversationRunning: running), conversationRunning: running);
+
+    test('最后一回合失败/取消/被中断且会话已停 → 可重试并带用户消息', () {
+      expect(retryable([{'type': 'user-message', 'text': 'x'}, _start('e1', 'error', status: 'failed'), _final('e1')])?.user?.text, 'x');
+      expect(retryable([{'type': 'user-message', 'text': 'x'}, {'type': 'turn-end', 'status': 'error'}]), isNotNull);
+      expect(retryable([{'type': 'user-message', 'text': 'x'}, {'type': 'turn-end', 'status': 'cancelled'}]), isNotNull);
+      expect(retryable([{'type': 'user-message', 'text': 'x'}, _start('t1', 'tool', toolName: 'Bash')]), isNotNull);
+    });
+
+    test('正常完成、运行中、没有用户消息（孤立条目回合）→ 不可重试；前面回合失败不算', () {
+      expect(retryable([{'type': 'user-message', 'text': 'x'}, {'type': 'turn-end', 'status': 'ok'}]), isNull);
+      expect(retryable([{'type': 'user-message', 'text': 'x'}, _start('t1', 'tool', toolName: 'Bash'), _final('t1')]), isNull);
+      expect(retryable([{'type': 'user-message', 'text': 'x'}, {'type': 'turn-end', 'status': 'error'}], running: true), isNull);
+      expect(retryable([_start('e1', 'error', status: 'failed')]), isNull);
+      expect(
+        retryable([
+          {'type': 'user-message', 'text': '一'},
+          {'type': 'turn-end', 'status': 'error'},
+          {'type': 'user-message', 'text': '二'},
+          {'type': 'turn-end', 'status': 'ok'},
+        ]),
+        isNull,
+      );
+      expect(retryable([{'type': 'user-message', 'text': 'x'}, _start('t1', 'tool', toolName: 'Bash')], live: true), isNull);
+    });
+  });
 }
