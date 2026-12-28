@@ -2,7 +2,7 @@ import 'package:fleet/client/dto.dart';
 import 'package:fleet/state/agent_models.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/settings_state.dart';
-import 'package:fleet/ui/settings/model_config_page.dart';
+import 'package:fleet/ui/settings/model_config_section.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +51,7 @@ Widget _host() => ProviderScope(
       ),
     ),
   ],
-  child: const MaterialApp(home: Scaffold(body: ModelConfigPage())),
+  child: const MaterialApp(home: Scaffold(body: ModelConfigSection())),
 );
 
 void main() {
@@ -76,7 +76,7 @@ void main() {
   testWidgets('模型配置页列出非 ACP Agent 默认模型与 DeepSeek 原生默认路由，可改/清默认模型', (tester) async {
     await tester.pumpWidget(_host());
     await tester.pumpAndSettle();
-    final titleStyle = Theme.of(tester.element(find.byType(ModelConfigPage))).textTheme.titleLarge;
+    final titleStyle = Theme.of(tester.element(find.byType(ModelConfigSection))).textTheme.titleLarge;
     expect(
       find.byWidgetPredicate((w) => w is Text && w.data == '模型配置' && w.style == titleStyle),
       findsOneWidget,
@@ -97,7 +97,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
-    final container = ProviderScope.containerOf(tester.element(find.byType(ModelConfigPage)));
+    final container = ProviderScope.containerOf(tester.element(find.byType(ModelConfigSection)));
     final notifier = container.read(agentDirectoryProvider.notifier) as _FakeDirectory;
     expect(notifier.saved.single, {
       'id': 'claude-code',

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
-import '../agents/mode_sheet.dart' show modeLabel, modeWithNote;
+import '../agents/mode_picker.dart' show modeLabel, modeWithNote;
 
 final _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 const _customModelTag = '__custom__';

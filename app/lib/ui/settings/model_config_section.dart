@@ -8,7 +8,6 @@ import '../../state/settings_state.dart';
 import '../agents/agent_icons.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
-import '../shell/sidebar_frame.dart';
 
 const _customModelTag = '__custom__';
 
@@ -29,8 +28,9 @@ Map<String, dynamic> agentDefaultModelPayload(AgentEntry agent, String defaultMo
   return payload;
 }
 
-class ModelConfigPage extends ConsumerWidget {
-  const ModelConfigPage({super.key});
+/// 设置页「模型配置」分区：各 Agent 默认模型 + DeepSeek 原生默认路由
+class ModelConfigSection extends ConsumerWidget {
+  const ModelConfigSection({super.key});
 
   Future<void> _pickDefaultModel(BuildContext context, WidgetRef ref, AgentEntry agent) async {
     final next = await showDialog<String>(context: context, builder: (_) => _DefaultModelDialog(agent: agent));
@@ -44,66 +44,58 @@ class ModelConfigPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final directory = ref.watch(agentDirectoryProvider);
     final catalog = ref.watch(dshModelsProvider);
-    return Row(
-      children: [
-        const WorkbenchSidebar(child: SizedBox.shrink()),
-        const VerticalDivider(width: 1),
-        Expanded(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+              child: Text('模型配置', style: theme.textTheme.titleLarge),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(
+                '各 Agent 的默认模型；单个对话里仍可在头部模型胶囊中覆盖',
+                style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+              child: Text('Agent 默认模型', style: theme.textTheme.titleMedium),
+            ),
+            directory.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
+              data: (data) => Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-                    child: Text('模型配置', style: theme.textTheme.titleLarge),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                    child: Text(
-                      '各 Agent 的默认模型；单个对话里仍可在头部模型胶囊中覆盖',
-                      style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-                    child: Text('Agent 默认模型', style: theme.textTheme.titleMedium),
-                  ),
-                  directory.when(
-                    loading: () => const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                    error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
-                    data: (data) => Column(
-                      children: [
-                        for (final agent in data.agents)
-                          if (agent.kind != acpKind)
-                            _AgentModelTile(agent: agent, onTap: () => _pickDefaultModel(context, ref, agent)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-                    child: Text('DeepSeek 原生', style: theme.textTheme.titleMedium),
-                  ),
-                  catalog.when(
-                    loading: () => const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                    error: (error, _) => EmptyView('引擎模型目录不可用：$error', icon: Icons.cloud_off),
-                    data: (catalog) => _DshModelCard(catalog),
-                  ),
+                  for (final agent in data.agents)
+                    if (agent.kind != acpKind)
+                      _AgentModelTile(agent: agent, onTap: () => _pickDefaultModel(context, ref, agent)),
                 ],
               ),
             ),
-          ),
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+              child: Text('DeepSeek 原生', style: theme.textTheme.titleMedium),
+            ),
+            catalog.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (error, _) => EmptyView('引擎模型目录不可用：$error', icon: Icons.cloud_off),
+              data: (catalog) => _DshModelCard(catalog),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

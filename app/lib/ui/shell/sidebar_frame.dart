@@ -6,7 +6,7 @@ import '../common/widgets.dart';
 
 const double sidebarWidth = 264;
 
-/// 全局左侧栏骨架：新建对话 + 配置导航 + 页面自有侧栏内容 + 底部设备/设置栏
+/// 全局左侧栏骨架：新建对话 + 页面自有侧栏内容 + 底部设备/设置栏
 class WorkbenchSidebar extends ConsumerWidget {
   const WorkbenchSidebar({required this.child, super.key});
 
@@ -31,20 +31,6 @@ class WorkbenchSidebar extends ConsumerWidget {
                 ref.read(newChatRequestProvider.notifier).request();
               },
             ),
-          ),
-          _NavRow(
-            icon: Icons.smart_toy_outlined,
-            selectedIcon: Icons.smart_toy,
-            label: 'Agent 配置',
-            selected: page == shellPageAgentConfig,
-            onTap: () => ref.read(shellPageProvider.notifier).select(shellPageAgentConfig),
-          ),
-          _NavRow(
-            icon: Icons.memory_outlined,
-            selectedIcon: Icons.memory,
-            label: '模型配置',
-            selected: page == shellPageModelConfig,
-            onTap: () => ref.read(shellPageProvider.notifier).select(shellPageModelConfig),
           ),
           const SidebarHairline(),
           Expanded(child: child),
@@ -92,13 +78,15 @@ class _NewChatButton extends StatelessWidget {
   }
 }
 
-class _NavRow extends StatelessWidget {
-  const _NavRow({
+/// 侧栏导航行：未选中灰字透明底，选中实底 + 主色描边；设置页的分区菜单也复用
+class SidebarNavRow extends StatelessWidget {
+  const SidebarNavRow({
     required this.icon,
     required this.selectedIcon,
     required this.label,
     required this.selected,
     required this.onTap,
+    super.key,
   });
 
   final IconData icon;

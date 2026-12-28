@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../common/anchored_menu.dart';
 import '../shell/sidebar_frame.dart';
 import 'conversation_list.dart';
 import 'workspace_menu.dart';
@@ -119,10 +120,8 @@ class _WorkspaceSwitcher extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () {
-              final box = anchorContext.findRenderObject() as RenderBox?;
-              final overlay = Overlay.maybeOf(anchorContext)?.context.findRenderObject() as RenderBox?;
-              if (box == null || overlay == null) return;
-              onTap(box.localToGlobal(Offset.zero, ancestor: overlay) & box.size);
+              final anchor = anchorRect(anchorContext);
+              if (anchor != null) onTap(anchor);
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../common/anchored_menu.dart';
 import '../common/widgets.dart';
 import 'capsules.dart';
 
@@ -25,8 +26,8 @@ class ConversationHeader extends StatelessWidget {
   final VoidCallback onDetail;
   final VoidCallback onDelete;
   final VoidCallback onTogglePanel;
-  // 为空（ACP / 无 Agent）时隐藏模型胶囊
-  final VoidCallback? onModel;
+  // 为空（ACP / 无 Agent）时隐藏模型胶囊；回调带胶囊锚点，菜单在其下方展开
+  final void Function(Rect anchor)? onModel;
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +115,7 @@ class _ModelPill extends StatelessWidget {
   const _ModelPill({required this.label, required this.onTap});
 
   final String label;
-  final VoidCallback onTap;
+  final void Function(Rect anchor) onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -124,7 +125,10 @@ class _ModelPill extends StatelessWidget {
       shape: const StadiumBorder(),
       child: InkWell(
         customBorder: const StadiumBorder(),
-        onTap: onTap,
+        onTap: () {
+          final anchor = anchorRect(context);
+          if (anchor != null) onTap(anchor);
+        },
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
           child: Row(
