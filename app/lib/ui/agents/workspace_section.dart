@@ -8,9 +8,11 @@ import '../common/widgets.dart';
 import '../shell/sidebar_frame.dart';
 import 'dialogs.dart';
 
-const double _workspaceListMaxHeight = 220;
+const int _visibleWorkspaceLimit = 4;
+const double _expandedListMaxHeight = 300;
 
 /// 侧栏常驻工作区区：可折叠头（标题 + 数量 + 添加/折叠）+「全部对话」行 + 工作区行（置顶/分组/对话数 + 行菜单）
+/// 默认只显示前 `_visibleWorkspaceLimit` 个工作区，其余收进「显示其余 N 个」，展开后限高内滚 + 「收起」
 class WorkspaceSection extends ConsumerStatefulWidget {
   const WorkspaceSection({
     required this.workspaces,
@@ -35,6 +37,7 @@ class WorkspaceSection extends ConsumerStatefulWidget {
 
 class _WorkspaceSectionState extends ConsumerState<WorkspaceSection> {
   bool _collapsed = false;
+  bool _showAll = false;
 
   Future<void> _rename(WorkspaceRecord workspace) async {
     final name = await showRenameDialog(context, workspace.name, title: '重命名工作区');
@@ -84,7 +87,10 @@ class _WorkspaceSectionState extends ConsumerState<WorkspaceSection> {
           SidebarIconButton(
             icon: _collapsed ? Icons.expand_more_rounded : Icons.expand_less_rounded,
             tooltip: _collapsed ? '展开工作区' : '折叠工作区',
-            onPressed: () => setState(() => _collapsed = !_collapsed),
+            onPressed: () => setState(() {
+              _collapsed = !_collapsed;
+              if (_collapsed) _showAll = false;
+            }),
           ),
         ],
       ),
@@ -142,29 +148,60 @@ class _WorkspaceSectionState extends ConsumerState<WorkspaceSection> {
     );
   }
 
+  Widget _moreTile(ThemeData theme, int hidden) {
+    final scheme = theme.colorScheme;
+    return ListTile(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+      leading: Icon(Icons.expand_more_rounded, size: 18, color: scheme.primary),
+      title: Text('显示其余 $hidden 个', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, color: scheme.primary)),
+      onTap: () => setState(() => _showAll = true),
+    );
+  }
+
+  Widget _lessTile(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    return ListTile(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+      leading: Icon(Icons.expand_less_rounded, size: 18, color: scheme.onSurfaceVariant),
+      title: Text('收起', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, color: scheme.onSurfaceVariant)),
+      onTap: () => setState(() => _showAll = false),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final current = widget.workspaces.where((workspace) => workspace.id == widget.selectedId).firstOrNull;
-    // server 已按 置顶→分组→其余 排好，组名变化处插分组头
+    final total = widget.workspaces.length;
+    final overflows = total > _visibleWorkspaceLimit;
+    final expanded = _showAll && overflows;
+    // server 已按 置顶→分组→其余 排好，组名变化处插分组头（只给看得见的行插头）
     final rows = <Widget>[_allTile(context, theme)];
     String? lastGroup;
-    for (final workspace in widget.workspaces) {
+    for (final workspace in widget.workspaces.take(expanded ? total : _visibleWorkspaceLimit)) {
       final group = workspace.pinned == true ? null : workspace.group;
       if (group != null && group != lastGroup) rows.add(SectionLabel(group));
       lastGroup = group;
       rows.add(_workspaceTile(workspace, theme));
     }
+    if (overflows && !expanded) rows.add(_moreTile(theme, total - _visibleWorkspaceLimit));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         _header(context, theme, current),
-        if (!_collapsed)
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: _workspaceListMaxHeight),
-            child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 4), children: rows),
-          ),
+        if (!_collapsed) ...[
+          if (expanded)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: _expandedListMaxHeight),
+              child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 4), children: rows),
+            )
+          else
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
+          if (expanded) _lessTile(theme),
+        ],
       ],
     );
   }
