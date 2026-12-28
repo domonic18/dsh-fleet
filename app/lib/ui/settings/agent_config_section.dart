@@ -5,15 +5,15 @@ import '../../client/dto.dart';
 import '../../state/app_state.dart';
 import '../../state/settings_state.dart';
 import '../agents/agent_icons.dart';
-import '../agents/mode_sheet.dart' show dangerousModes;
+import '../agents/mode_picker.dart' show dangerousModes;
 import '../common/guard.dart';
 import '../common/widgets.dart';
-import '../shell/sidebar_frame.dart';
 import '../theme/status_colors.dart';
 import 'agent_edit_dialog.dart';
 
-class AgentConfigPage extends ConsumerWidget {
-  const AgentConfigPage({super.key});
+/// 设置页「Agent 配置」分区：目录列表 + 增删改
+class AgentConfigSection extends ConsumerWidget {
+  const AgentConfigSection({super.key});
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final payload = await showAgentEditDialog(context);
@@ -50,47 +50,51 @@ class AgentConfigPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
     final directory = ref.watch(agentDirectoryProvider);
     final appState = ref.watch(appStateProvider).value;
-    return Row(
-      children: [
-        const WorkbenchSidebar(child: SizedBox.shrink()),
-        const VerticalDivider(width: 1),
-        Expanded(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+              child: Text('Agent 配置', style: theme.textTheme.titleLarge),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(
+                '管理可用 Agent 的启动命令、默认模型与权限；单个对话可在头部模型胶囊覆盖',
+                style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
+            _SectionHeader(label: 'Agent 目录', onAdd: () => _add(context, ref)),
+            directory.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
+              data: (data) => Column(
                 children: [
-                  _SectionHeader(label: 'Agent 目录', onAdd: () => _add(context, ref)),
-                  directory.when(
-                    loading: () => const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator()),
+                  for (final agent in data.agents)
+                    _AgentTile(
+                      agent: agent,
+                      item: appState?.catalog.where((item) => item.id == agent.id).firstOrNull,
+                      userManaged: data.userIds.contains(agent.id),
+                      builtin: data.builtinIds.contains(agent.id),
+                      onEdit: () => _edit(context, ref, agent),
+                      onRemove: () => _remove(context, ref, agent, builtin: data.builtinIds.contains(agent.id)),
                     ),
-                    error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
-                    data: (data) => Column(
-                      children: [
-                        for (final agent in data.agents)
-                          _AgentTile(
-                            agent: agent,
-                            item: appState?.catalog.where((item) => item.id == agent.id).firstOrNull,
-                            userManaged: data.userIds.contains(agent.id),
-                            builtin: data.builtinIds.contains(agent.id),
-                            onEdit: () => _edit(context, ref, agent),
-                            onRemove: () => _remove(context, ref, agent, builtin: data.builtinIds.contains(agent.id)),
-                          ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

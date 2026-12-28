@@ -6,7 +6,7 @@ import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/settings_state.dart';
 import 'package:fleet/ui/agents/capsules.dart';
-import 'package:fleet/ui/settings/agent_config_page.dart';
+import 'package:fleet/ui/settings/agent_config_section.dart';
 import 'package:fleet/ui/settings/agent_edit_dialog.dart';
 import 'package:fleet/ui/settings/settings_page.dart';
 
@@ -77,8 +77,8 @@ Future<void> _openMenu(WidgetTester tester, String agentLabel) async {
 }
 
 void main() {
-  testWidgets('Agent 配置页列出目录条目：可用性、默认值', (tester) async {
-    await tester.pumpWidget(_host(const AgentConfigPage(), _directory()));
+  testWidgets('Agent 配置分区列出目录条目：可用性、默认值', (tester) async {
+    await tester.pumpWidget(_host(const AgentConfigSection(), _directory()));
     await tester.pumpAndSettle();
     expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('claude-code · Claude Code · claude'), findsOneWidget);
@@ -91,10 +91,20 @@ void main() {
     expect(find.text('删除'), findsNothing);
   });
 
-  testWidgets('设置页关于卡显示引擎、数据目录与默认工作区目录', (tester) async {
+  testWidgets('设置页两栏：左侧分区菜单，默认 Agent 配置，切分区换内容', (tester) async {
     await tester.pumpWidget(_host(const SettingsPage(), _directory()));
     await tester.pumpAndSettle();
-    expect(find.text('关于'), findsOneWidget);
+    expect(find.text('Agent 目录'), findsOneWidget);
+    expect(find.text('Claude Code'), findsOneWidget);
+    expect(find.text('dsh 0.3.0'), findsNothing);
+
+    await tester.tap(find.text('模型配置'));
+    await tester.pumpAndSettle();
+    expect(find.text('Agent 默认模型'), findsOneWidget);
+    expect(find.text('Agent 目录'), findsNothing);
+
+    await tester.tap(find.text('关于'));
+    await tester.pumpAndSettle();
     expect(find.text('dsh 0.3.0'), findsOneWidget);
     expect(find.text('/data'), findsOneWidget);
     expect(find.text('/home'), findsOneWidget);
@@ -102,7 +112,7 @@ void main() {
 
   testWidgets('内置覆盖条目可恢复默认，自定义条目可删除', (tester) async {
     final data = _directory(userIds: ['claude-code', 'mine']);
-    await tester.pumpWidget(_host(const AgentConfigPage(), data));
+    await tester.pumpWidget(_host(const AgentConfigSection(), data));
     await tester.pumpAndSettle();
     await _openMenu(tester, 'Claude Code');
     await tester.tap(find.text('恢复默认'));
@@ -116,7 +126,7 @@ void main() {
     expect(find.text('删除 Agent？'), findsOneWidget);
     await tester.tap(find.text('删除').last);
     await tester.pumpAndSettle();
-    final container = ProviderScope.containerOf(tester.element(find.byType(AgentConfigPage)));
+    final container = ProviderScope.containerOf(tester.element(find.byType(AgentConfigSection)));
     final notifier = container.read(agentDirectoryProvider.notifier) as _FakeDirectory;
     expect(notifier.removed, ['claude-code', 'mine']);
   });
@@ -200,7 +210,7 @@ void main() {
     expect(effectivePermissionMode(pinned, agent), 'plan');
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: AgentCapsules(conversation: plain, agent: agent, running: false, onModel: () {}, onMode: () {}),
+        body: AgentCapsules(conversation: plain, agent: agent, running: false, onModel: (_) {}, onMode: (_) {}),
       ),
     ));
     expect(find.text('sonnet'), findsOneWidget);

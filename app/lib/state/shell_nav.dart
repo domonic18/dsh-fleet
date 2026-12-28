@@ -1,9 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const shellPageAgents = 0;
-const shellPageAgentConfig = 1;
-const shellPageModelConfig = 2;
-const shellPageSettings = 3;
+const shellPageSettings = 1;
 
 class ShellNavController extends Notifier<int> {
   @override

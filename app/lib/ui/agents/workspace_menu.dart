@@ -3,11 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
+import '../common/anchored_menu.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
 import 'dialogs.dart';
 
-/// 工作区下拉菜单：锚在上方切换行的弹出层（不走底部弹层），含「全部对话」、工作区管理与添加入口
+/// 工作区下拉菜单：锚在切换行下方，含「全部对话」、工作区管理与添加入口
 Future<void> showWorkspaceMenu(
   BuildContext context, {
   required Rect anchor,
@@ -18,47 +19,19 @@ Future<void> showWorkspaceMenu(
   required void Function(String workspaceId) onCreateConversation,
   required VoidCallback onAddWorkspace,
 }) {
-  final scrim = Theme.of(context).colorScheme.scrim;
-  return showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: '关闭工作区菜单',
-    barrierColor: scrim.withValues(alpha: 0.24),
-    transitionDuration: const Duration(milliseconds: 120),
-    pageBuilder: (context, _, _) {
-      final theme = Theme.of(context);
-      final media = MediaQuery.sizeOf(context);
-      final width = anchor.width < 240 ? 240.0 : anchor.width;
-      final left = anchor.left.clamp(8.0, (media.width - width - 8).clamp(8.0, double.infinity)).toDouble();
-      final maxHeight = (media.height - anchor.bottom - 16).clamp(160.0, 420.0).toDouble();
-      return Stack(
-        children: [
-          Positioned(
-            left: left,
-            top: anchor.bottom + 4,
-            width: width,
-            child: Material(
-              color: theme.colorScheme.surfaceContainerHigh,
-              elevation: 8,
-              borderRadius: BorderRadius.circular(12),
-              clipBehavior: Clip.antiAlias,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: maxHeight),
-                child: WorkspaceMenu(
-                  workspaces: workspaces,
-                  conversationCounts: conversationCounts,
-                  selectedId: selectedId,
-                  onSelect: onSelect,
-                  onCreateConversation: onCreateConversation,
-                  onAddWorkspace: onAddWorkspace,
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    },
-    transitionBuilder: (context, animation, _, child) => FadeTransition(opacity: animation, child: child),
+  return showAnchoredMenu<void>(
+    context,
+    anchor: anchor,
+    minWidth: 240,
+    dismissLabel: '关闭工作区菜单',
+    child: WorkspaceMenu(
+      workspaces: workspaces,
+      conversationCounts: conversationCounts,
+      selectedId: selectedId,
+      onSelect: onSelect,
+      onCreateConversation: onCreateConversation,
+      onAddWorkspace: onAddWorkspace,
+    ),
   );
 }
 

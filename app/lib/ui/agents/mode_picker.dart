@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
-import 'sheet_scaffold.dart';
+import 'anchored_picker.dart';
 
 // 权限模式的一句中文说明（自写措辞，不照搬 dsh-Go 文案）
 const modeNotes = {
@@ -33,11 +33,8 @@ Widget modeWithNote(String mode, Color error) => Builder(
 );
 
 // 返回 null = 取消，'' = 恢复默认，其余 = 模式 id
-Future<String?> showModeSheet(BuildContext context, {required CatalogItem agent, required String? current}) {
-  return showModalBottomSheet<String>(
-    context: context,
-    builder: (context) => _ModeSheet(agent: agent, current: current),
-  );
+Future<String?> showModePicker(BuildContext context, {required Rect anchor, required CatalogItem agent, required String? current}) {
+  return showAnchoredPicker<String>(context, anchor: anchor, title: '权限模式', children: [_ModeOptions(agent: agent, current: current)]);
 }
 
 Future<bool> confirmDangerousMode(BuildContext context, String mode) async {
@@ -62,8 +59,8 @@ Future<bool> confirmDangerousMode(BuildContext context, String mode) async {
   return confirmed == true;
 }
 
-class _ModeSheet extends StatelessWidget {
-  const _ModeSheet({required this.agent, required this.current});
+class _ModeOptions extends StatelessWidget {
+  const _ModeOptions({required this.agent, required this.current});
 
   final CatalogItem agent;
   final String? current;
@@ -72,8 +69,8 @@ class _ModeSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final error = theme.colorScheme.error;
-    return PickerSheet(
-      title: '权限模式',
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         DefaultTile(
           icon: Icons.shield_outlined,

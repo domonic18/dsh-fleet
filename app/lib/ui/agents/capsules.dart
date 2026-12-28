@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
-import 'mode_sheet.dart' show dangerousModes;
+import '../common/anchored_menu.dart';
+import 'mode_picker.dart' show dangerousModes;
 
 // 胶囊显示 prompt 时真正生效的值：对话自身配置 → Agent 默认 → CLI 默认
 String effectiveModel(ConversationRecord conversation, CatalogItem agent) =>
@@ -10,8 +11,8 @@ String effectiveModel(ConversationRecord conversation, CatalogItem agent) =>
 String effectivePermissionMode(ConversationRecord conversation, CatalogItem agent) =>
     conversation.permissionMode ?? agent.defaultPermissionMode ?? '默认权限';
 
-// 输入区上方的模型/权限胶囊：ACP 驱动不消费 model 不显示模型胶囊
-// 模型已并入对话头部胶囊，输入区只留权限胶囊时传 showModel: false
+// 模型/权限胶囊：点击在胶囊下方弹出锚定选择菜单（回调带胶囊锚点矩形）
+// 模型已并入对话头部胶囊，输入区只留权限胶囊时传 showModel: false；ACP 驱动不消费 model 不显示模型胶囊
 class AgentCapsules extends StatelessWidget {
   const AgentCapsules({
     required this.conversation,
@@ -27,8 +28,8 @@ class AgentCapsules extends StatelessWidget {
   final ConversationRecord conversation;
   final CatalogItem agent;
   final bool running;
-  final VoidCallback onModel;
-  final VoidCallback onMode;
+  final void Function(Rect anchor) onModel;
+  final void Function(Rect anchor) onMode;
   final bool showModel;
   final bool showPermission;
 
@@ -67,7 +68,7 @@ class _Capsule extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback? onPressed;
+  final void Function(Rect anchor)? onPressed;
   final bool dangerous;
 
   @override
@@ -83,7 +84,12 @@ class _Capsule extends StatelessWidget {
         shape: shape,
         child: InkWell(
           customBorder: shape,
-          onTap: onPressed,
+          onTap: onPressed == null
+              ? null
+              : () {
+                  final anchor = anchorRect(context);
+                  if (anchor != null) onPressed!(anchor);
+                },
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 5, 8, 5),
             child: Row(
@@ -93,7 +99,7 @@ class _Capsule extends StatelessWidget {
                 const SizedBox(width: 6),
                 Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: foreground))),
                 const SizedBox(width: 2),
-                Icon(Icons.chevron_right_rounded, size: 14, color: soft),
+                Icon(Icons.expand_more_rounded, size: 14, color: soft),
               ],
             ),
           ),

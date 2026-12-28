@@ -31,8 +31,8 @@ class ComposerArea extends StatelessWidget {
   final bool uploading;
   final VoidCallback onSend;
   final VoidCallback onCancel;
-  final ValueChanged<CatalogItem> onModel;
-  final ValueChanged<CatalogItem> onMode;
+  final void Function(CatalogItem agent, Rect anchor) onModel;
+  final void Function(CatalogItem agent, Rect anchor) onMode;
   final ValueChanged<AttachmentMeta> onRemovePending;
   final VoidCallback? onAttach;
 
@@ -55,8 +55,8 @@ class ComposerArea extends StatelessWidget {
                     conversation: conversation,
                     agent: agent,
                     running: running,
-                    onModel: () => onModel(agent),
-                    onMode: () => onMode(agent),
+                    onModel: (anchor) => onModel(agent, anchor),
+                    onMode: (anchor) => onMode(agent, anchor),
                     showModel: false,
                   ),
                 ),

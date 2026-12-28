@@ -3,14 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/agent_models.dart';
-import 'sheet_scaffold.dart';
+import 'anchored_picker.dart';
 
 // 返回 null = 取消，'' = 恢复默认，其余 = 模型 id 或自定义名
-Future<String?> showModelSheet(BuildContext context, {required CatalogItem agent, required String? current}) {
-  return showModalBottomSheet<String>(
-    context: context,
-    builder: (context) => _ModelSheet(agent: agent, current: current),
-  );
+Future<String?> showModelPicker(BuildContext context, {required Rect anchor, required CatalogItem agent, required String? current}) {
+  return showAnchoredPicker<String>(context, anchor: anchor, title: '模型', children: [_ModelOptions(agent: agent, current: current)]);
 }
 
 Future<String?> _showCustomModelDialog(BuildContext context, String? current) async {
@@ -38,8 +35,8 @@ Future<String?> _showCustomModelDialog(BuildContext context, String? current) as
   return result == null || result.isEmpty ? null : result;
 }
 
-class _ModelSheet extends ConsumerWidget {
-  const _ModelSheet({required this.agent, required this.current});
+class _ModelOptions extends ConsumerWidget {
+  const _ModelOptions({required this.agent, required this.current});
 
   final CatalogItem agent;
   final String? current;
@@ -47,8 +44,8 @@ class _ModelSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final models = ref.watch(agentModelsProvider(agent.id));
-    return PickerSheet(
-      title: '模型',
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         DefaultTile(
           icon: Icons.memory_outlined,

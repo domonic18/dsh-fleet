@@ -18,8 +18,8 @@ import 'composer_area.dart';
 import 'conversation_actions.dart';
 import 'conversation_header.dart';
 import 'detail_dialog.dart';
-import 'mode_sheet.dart';
-import 'model_sheet.dart';
+import 'mode_picker.dart';
+import 'model_picker.dart';
 import 'turn_summary_card.dart';
 
 class ConversationView extends ConsumerStatefulWidget {
@@ -78,9 +78,9 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     await guardApi(context, () => removeAttachment(widget.conversationId, attachment.id));
   }
 
-  // 弹层返回 null = 取消，'' = 恢复默认；服务端杀进程惰性重建，下条消息生效
-  Future<void> _pickModel(ConversationRecord conversation, CatalogItem agent) async {
-    final selection = await showModelSheet(context, agent: agent, current: conversation.model);
+  // 菜单返回 null = 取消，'' = 恢复默认；服务端杀进程惰性重建，下条消息生效
+  Future<void> _pickModel(ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
+    final selection = await showModelPicker(context, anchor: anchor, agent: agent, current: conversation.model);
     if (selection == null || selection == (conversation.model ?? '')) return;
     if (!mounted) return;
     await guardApi(
@@ -89,8 +89,8 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     );
   }
 
-  Future<void> _pickMode(ConversationRecord conversation, CatalogItem agent) async {
-    final selection = await showModeSheet(context, agent: agent, current: conversation.permissionMode);
+  Future<void> _pickMode(ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
+    final selection = await showModePicker(context, anchor: anchor, agent: agent, current: conversation.permissionMode);
     if (selection == null || selection == (conversation.permissionMode ?? '')) return;
     if (!mounted) return;
     await guardApi(
@@ -166,7 +166,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           conversation: conversation,
           agent: agent,
           panelOpen: panelOpen,
-          onModel: agent == null || conversation.kind == acpKind ? null : () => _pickModel(conversation, agent),
+          onModel: agent == null || conversation.kind == acpKind ? null : (anchor) => _pickModel(conversation, agent, anchor),
           onRename: () => renameConversationFlow(context, ref, conversation),
           onDetail: () => showConversationDetailDialog(
             context,
@@ -213,8 +213,8 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           uploading: _uploading,
           onSend: _send,
           onCancel: () => guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).cancel()),
-          onModel: (catalogItem) => _pickModel(conversation, catalogItem),
-          onMode: (catalogItem) => _pickMode(conversation, catalogItem),
+          onModel: (catalogItem, anchor) => _pickModel(conversation, catalogItem, anchor),
+          onMode: (catalogItem, anchor) => _pickMode(conversation, catalogItem, anchor),
           onRemovePending: _removePending,
           onAttach: agent?.kind == 'codex' ? null : () => guardApi(context, _attach),
         ),
