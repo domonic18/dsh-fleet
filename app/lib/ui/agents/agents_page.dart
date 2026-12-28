@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
+import '../../state/detail_panel.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
 import 'conversation_list.dart';
 import 'conversation_view.dart';
 import 'create_dialog.dart';
+import 'detail_panel.dart';
 import 'dialogs.dart';
 import 'workspace_list.dart';
 
@@ -79,37 +81,48 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       conversationCounts[conversation.workspaceId] = (conversationCounts[conversation.workspaceId] ?? 0) + 1;
     }
     final agentLabels = {for (final item in appState.catalog) item.id: item.label};
-    return Row(
-      children: [
-        _Sidebar(
-          workspaces: appState.workspaces,
-          conversationCounts: conversationCounts,
-          workspaceId: workspaceId,
-          conversations: conversations,
-          agentLabels: agentLabels,
-          conversationId: conversationId,
-          onSelectWorkspace: (id) => setState(() {
-            _workspaceId = id;
-            _conversationId = null;
-          }),
-          onSelectConversation: (id) => setState(() => _conversationId = id),
-          onConversationDeleted: (id) {
-            if (id == _conversationId) setState(() => _conversationId = null);
-          },
-          onAddWorkspace: _addWorkspace,
-          onCreateConversation: (id) => _createConversation(id),
-        ),
-        const VerticalDivider(width: 1),
-        Expanded(
-          child: conversationId == null
-              ? const EmptyView('选择或新建一个对话', icon: Icons.forum_outlined)
-              : ConversationView(
-                  key: ValueKey(conversationId),
-                  conversationId: conversationId,
-                  onDeleted: () => setState(() => _conversationId = null),
-                ),
-        ),
-      ],
+    final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 窄屏（<1100）挤压聊天区，自动隐藏右侧面板
+        final panelConversationId = panelOpen && constraints.maxWidth >= 1100 ? conversationId : null;
+        return Row(
+          children: [
+            _Sidebar(
+              workspaces: appState.workspaces,
+              conversationCounts: conversationCounts,
+              workspaceId: workspaceId,
+              conversations: conversations,
+              agentLabels: agentLabels,
+              conversationId: conversationId,
+              onSelectWorkspace: (id) => setState(() {
+                _workspaceId = id;
+                _conversationId = null;
+              }),
+              onSelectConversation: (id) => setState(() => _conversationId = id),
+              onConversationDeleted: (id) {
+                if (id == _conversationId) setState(() => _conversationId = null);
+              },
+              onAddWorkspace: _addWorkspace,
+              onCreateConversation: (id) => _createConversation(id),
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: conversationId == null
+                  ? const EmptyView('选择或新建一个对话', icon: Icons.forum_outlined)
+                  : ConversationView(
+                      key: ValueKey(conversationId),
+                      conversationId: conversationId,
+                      onDeleted: () => setState(() => _conversationId = null),
+                    ),
+            ),
+            if (panelConversationId != null) ...[
+              const VerticalDivider(width: 1),
+              SizedBox(width: 300, child: DetailPanel(conversationId: panelConversationId)),
+            ],
+          ],
+        );
+      },
     );
   }
 }

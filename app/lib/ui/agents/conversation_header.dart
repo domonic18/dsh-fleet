@@ -7,17 +7,21 @@ class ConversationHeader extends StatelessWidget {
   const ConversationHeader({
     required this.conversation,
     required this.agent,
+    required this.panelOpen,
     required this.onRename,
     required this.onDetail,
     required this.onDelete,
+    required this.onTogglePanel,
     super.key,
   });
 
   final ConversationRecord conversation;
   final CatalogItem? agent;
+  final bool panelOpen;
   final VoidCallback onRename;
   final VoidCallback onDetail;
   final VoidCallback onDelete;
+  final VoidCallback onTogglePanel;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +51,15 @@ class ConversationHeader extends StatelessWidget {
                   ],
                 ),
               ],
+            ),
+          ),
+          IconButton(
+            tooltip: '对话详情面板',
+            onPressed: onTogglePanel,
+            iconSize: 20,
+            icon: Icon(
+              panelOpen ? Icons.view_sidebar : Icons.view_sidebar_outlined,
+              color: panelOpen ? scheme.primary : null,
             ),
           ),
           PopupMenuButton<String>(
