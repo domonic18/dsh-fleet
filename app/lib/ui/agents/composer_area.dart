@@ -5,7 +5,7 @@ import '../common/composer.dart';
 import 'attachment_chips.dart';
 import 'capsules.dart';
 
-/// 输入区：模型/权限胶囊行 + 待发附件 + 输入框；与时间线同宽（840）居中
+/// 输入区：权限胶囊行 + 待发附件 + 输入框；与时间线同宽（720）居中
 class ComposerArea extends StatelessWidget {
   const ComposerArea({
     required this.controller,
@@ -41,7 +41,7 @@ class ComposerArea extends StatelessWidget {
     final agent = this.agent;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 840),
+        constraints: const BoxConstraints(maxWidth: 720),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -57,6 +57,7 @@ class ComposerArea extends StatelessWidget {
                     running: running,
                     onModel: () => onModel(agent),
                     onMode: () => onMode(agent),
+                    showModel: false,
                   ),
                 ),
               ),

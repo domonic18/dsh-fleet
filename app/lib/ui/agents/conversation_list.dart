@@ -39,11 +39,11 @@ class _ConversationListState extends ConsumerState<ConversationList> {
     );
   }
 
-  // 「时刻 · Agent 名称」副标题；两者都缺就不占一行
+  // 「今天 08:28 · Agent 名称」副标题；两者都缺就不占一行
   Widget? _subtitle(ConversationRecord conversation, TextStyle style) {
-    final clock = formatClock(conversation.updatedAt);
+    final when = formatUpdatedLabel(conversation.updatedAt);
     final agent = widget.agentLabel?.call(conversation.agentId);
-    final parts = [if (clock.isNotEmpty) clock, if (agent != null && agent.isNotEmpty) agent];
+    final parts = [if (when.isNotEmpty) when, if (agent != null && agent.isNotEmpty) agent];
     if (parts.isEmpty) return null;
     return Text(parts.join(' · '), style: style, overflow: TextOverflow.ellipsis);
   }
@@ -52,7 +52,9 @@ class _ConversationListState extends ConsumerState<ConversationList> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // dsh-Go 风格平铺：不分日组，置顶在前其余按 updatedAt 倒序（沿用 buildSections 的过滤与排序）
     final sections = buildSections(widget.conversations, query: _query);
+    final conversations = [for (final section in sections) ...section.conversations];
     final subtitleStyle = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant) ?? TextStyle(fontSize: 11, color: scheme.onSurfaceVariant);
     return Column(
       children: [
@@ -73,64 +75,54 @@ class _ConversationListState extends ConsumerState<ConversationList> {
           ),
         ),
         Expanded(
-          child: sections.isEmpty
+          child: conversations.isEmpty
               ? EmptyView(
                   widget.conversations.isEmpty ? '暂无对话' : '没有匹配的对话',
                   icon: widget.conversations.isEmpty ? Icons.forum_outlined : Icons.search_off,
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  itemCount: sections.length,
+                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+                  itemCount: conversations.length,
                   itemBuilder: (context, index) {
-                    final section = sections[index];
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SectionLabel(section.label),
-                        for (final conversation in section.conversations)
-                          ListTile(
-                            dense: true,
-                            selected: conversation.id == widget.selectedId,
-                            leading: Padding(
-                              padding: const EdgeInsets.only(bottom: 2),
-                              child: StatusDot(conversation.status),
+                    final conversation = conversations[index];
+                    return ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      selected: conversation.id == widget.selectedId,
+                      title: Row(
+                        children: [
+                          if (conversation.pinned == true) ...[
+                            Icon(Icons.push_pin, size: 12, color: scheme.onSurfaceVariant),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: Text(
+                              conversationTitle(conversation),
+                              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            title: Row(
-                              children: [
-                                if (conversation.pinned == true) ...[
-                                  Icon(Icons.push_pin, size: 12, color: scheme.onSurfaceVariant),
-                                  const SizedBox(width: 4),
-                                ],
-                                Expanded(
-                                  child: Text(
-                                    conversationTitle(conversation),
-                                    style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            subtitle: _subtitle(conversation, subtitleStyle),
-                            trailing: PopupMenuButton<String>(
-                              tooltip: '对话操作',
-                              iconSize: 16,
-                              padding: EdgeInsets.zero,
-                              onSelected: (action) {
-                                if (action == 'pin') _togglePin(conversation);
-                                if (action == 'rename') renameConversationFlow(context, ref, conversation);
-                                if (action == 'delete') {
-                                  deleteConversationFlow(context, ref, conversation, onDeleted: () => widget.onDeleted(conversation.id));
-                                }
-                              },
-                              itemBuilder: (context) => [
-                                PopupMenuItem(value: 'pin', child: Text(conversation.pinned == true ? '取消置顶' : '置顶')),
-                                const PopupMenuItem(value: 'rename', child: Text('重命名')),
-                                const PopupMenuItem(value: 'delete', child: Text('删除对话')),
-                              ],
-                            ),
-                            onTap: () => widget.onSelect(conversation.id),
                           ),
-                      ],
+                        ],
+                      ),
+                      subtitle: _subtitle(conversation, subtitleStyle),
+                      trailing: PopupMenuButton<String>(
+                        tooltip: '对话操作',
+                        iconSize: 16,
+                        padding: EdgeInsets.zero,
+                        onSelected: (action) {
+                          if (action == 'pin') _togglePin(conversation);
+                          if (action == 'rename') renameConversationFlow(context, ref, conversation);
+                          if (action == 'delete') {
+                            deleteConversationFlow(context, ref, conversation, onDeleted: () => widget.onDeleted(conversation.id));
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(value: 'pin', child: Text(conversation.pinned == true ? '取消置顶' : '置顶')),
+                          const PopupMenuItem(value: 'rename', child: Text('重命名')),
+                          const PopupMenuItem(value: 'delete', child: Text('删除对话')),
+                        ],
+                      ),
+                      onTap: () => widget.onSelect(conversation.id),
                     );
                   },
                 ),

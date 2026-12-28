@@ -37,6 +37,15 @@ void main() {
     });
   });
 
+  group('formatUpdatedLabel', () {
+    test('今天/昨天带前缀，更早给月-日与时刻；非法时间回空串', () {
+      expect(formatUpdatedLabel(DateTime(2026, 12, 23, 8, 28).toUtc().toIso8601String(), now: now), '今天 08:28');
+      expect(formatUpdatedLabel(DateTime(2026, 12, 22, 22, 23).toUtc().toIso8601String(), now: now), '昨天 22:23');
+      expect(formatUpdatedLabel(DateTime(2026, 12, 1, 9, 5).toUtc().toIso8601String(), now: now), '12-01 09:05');
+      expect(formatUpdatedLabel('not-a-date', now: now), '');
+    });
+  });
+
   group('buildSections', () {
     test('置顶块最前，其余按日组且组内 updatedAt 倒序', () {
       final sections = buildSections([

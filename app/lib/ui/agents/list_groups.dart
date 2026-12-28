@@ -40,6 +40,19 @@ String formatClock(String iso) {
   return '${two(time.hour)}:${two(time.minute)}';
 }
 
+// 侧栏副标题用的更新时间标签：「今天 HH:mm」「昨天 HH:mm」「MM-DD HH:mm」；非法时间串回空串
+String formatUpdatedLabel(String iso, {DateTime? now}) {
+  final time = DateTime.tryParse(iso)?.toLocal();
+  if (time == null) return '';
+  final clock = formatClock(iso);
+  final label = switch (daySection(time, now ?? DateTime.now())) {
+    DaySection.today => '今天',
+    DaySection.yesterday => '昨天',
+    _ => '${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')}',
+  };
+  return '$label $clock';
+}
+
 // 置顶块最前（不进日组），其余按 updatedAt 倒序后切日组；搜索命中标题（含「新对话」占位）
 List<ConversationSection> buildSections(
   List<ConversationRecord> conversations, {

@@ -7,13 +7,37 @@ import '../common/guard.dart';
 import '../common/widgets.dart';
 import 'dialogs.dart';
 
-class WorkspaceList extends ConsumerStatefulWidget {
-  const WorkspaceList({
+/// 工作区切换弹层：选择工作区、管理（重命名/置顶/分组/移除）与添加入口
+Future<void> showWorkspaceSheet(
+  BuildContext context, {
+  required List<WorkspaceRecord> workspaces,
+  required Map<String, int> conversationCounts,
+  required String? selectedId,
+  required void Function(String id) onSelect,
+  required void Function(String workspaceId) onCreateConversation,
+  required VoidCallback onAddWorkspace,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    builder: (context) => WorkspaceSheet(
+      workspaces: workspaces,
+      conversationCounts: conversationCounts,
+      selectedId: selectedId,
+      onSelect: onSelect,
+      onCreateConversation: onCreateConversation,
+      onAddWorkspace: onAddWorkspace,
+    ),
+  );
+}
+
+class WorkspaceSheet extends ConsumerStatefulWidget {
+  const WorkspaceSheet({
     required this.workspaces,
     required this.conversationCounts,
     required this.selectedId,
     required this.onSelect,
     required this.onCreateConversation,
+    required this.onAddWorkspace,
     super.key,
   });
 
@@ -22,17 +46,23 @@ class WorkspaceList extends ConsumerStatefulWidget {
   final String? selectedId;
   final void Function(String id) onSelect;
   final void Function(String workspaceId) onCreateConversation;
+  final VoidCallback onAddWorkspace;
 
   @override
-  ConsumerState<WorkspaceList> createState() => _WorkspaceListState();
+  ConsumerState<WorkspaceSheet> createState() => _WorkspaceSheetState();
 }
 
-class _WorkspaceListState extends ConsumerState<WorkspaceList> {
+class _WorkspaceSheetState extends ConsumerState<WorkspaceSheet> {
+  void _dismiss() {
+    if (mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _rename(WorkspaceRecord workspace) async {
     final name = await showRenameDialog(context, workspace.name, title: '重命名工作区');
     if (name == null || name.isEmpty || name == workspace.name) return;
     if (!mounted) return;
     await guardApi(context, () => ref.read(appStateProvider.notifier).updateWorkspace(workspace.id, name: name));
+    _dismiss();
   }
 
   Future<void> _togglePin(WorkspaceRecord workspace) async {
@@ -40,6 +70,7 @@ class _WorkspaceListState extends ConsumerState<WorkspaceList> {
       context,
       () => ref.read(appStateProvider.notifier).updateWorkspace(workspace.id, pinned: workspace.pinned != true),
     );
+    _dismiss();
   }
 
   Future<void> _setGroup(WorkspaceRecord workspace) async {
@@ -48,6 +79,7 @@ class _WorkspaceListState extends ConsumerState<WorkspaceList> {
     if (group == null || group == (workspace.group ?? '')) return;
     if (!mounted) return;
     await guardApi(context, () => ref.read(appStateProvider.notifier).updateWorkspace(workspace.id, group: group));
+    _dismiss();
   }
 
   Future<void> _remove(WorkspaceRecord workspace) async {
@@ -55,6 +87,7 @@ class _WorkspaceListState extends ConsumerState<WorkspaceList> {
     if (!confirmed) return;
     if (!mounted) return;
     await guardApi(context, () => ref.read(appStateProvider.notifier).removeWorkspace(workspace.id));
+    _dismiss();
   }
 
   @override
@@ -86,7 +119,10 @@ class _WorkspaceListState extends ConsumerState<WorkspaceList> {
                 iconSize: 16,
                 padding: EdgeInsets.zero,
                 onSelected: (action) {
-                  if (action == 'new-conversation') widget.onCreateConversation(workspace.id);
+                  if (action == 'new-conversation') {
+                    _dismiss();
+                    widget.onCreateConversation(workspace.id);
+                  }
                   if (action == 'rename') _rename(workspace);
                   if (action == 'pin') _togglePin(workspace);
                   if (action == 'group') _setGroup(workspace);
@@ -102,16 +138,46 @@ class _WorkspaceListState extends ConsumerState<WorkspaceList> {
               ),
             ],
           ),
-          onTap: () => widget.onSelect(workspace.id),
+          onTap: () {
+            _dismiss();
+            widget.onSelect(workspace.id);
+          },
         ),
       );
     }
-    if (rows.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text('暂无工作区', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-      );
-    }
-    return ListView(shrinkWrap: true, children: rows);
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            child: Row(
+              children: [
+                Expanded(child: Text('工作区', style: theme.textTheme.titleSmall)),
+                Text('${widget.workspaces.length} 个', style: mutedStyle),
+              ],
+            ),
+          ),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(bottom: 8),
+              children: [
+                ...rows,
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.add, size: 18),
+                  title: Text('添加工作区', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
+                  onTap: () {
+                    _dismiss();
+                    widget.onAddWorkspace();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
