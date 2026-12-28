@@ -148,6 +148,32 @@ void main() {
       );
     });
 
+    test('turn-end 收尾回合并携带 usage；cancelled 收尾落 cancelled', () {
+      final groups = groupTurns(
+        _entries([
+          {'type': 'user-message', 'text': '第一问'},
+          _start('t1', 'tool', toolName: 'Bash'),
+          _final('t1'),
+          _start('a1', 'assistant'),
+          _final('a1'),
+          {'type': 'turn-end', 'status': 'ok', 'usage': {'durationMs': 12000, 'inputTokens': 100, 'outputTokens': 20}},
+          {'type': 'user-message', 'text': '第二问'},
+          _start('a2', 'assistant'),
+          _final('a2'),
+          {'type': 'turn-end', 'status': 'cancelled'},
+        ]),
+        conversationRunning: false,
+      );
+      expect(groups, hasLength(2));
+      expect(groups[0].end?.status, 'ok');
+      expect(groups[0].usage?.formatSummary(groups[0].toolCount), '12 秒 · 1 步 · 120 tokens');
+      expect(groups[0].status, 'ok');
+      expect(groups[1].end?.status, 'cancelled');
+      expect(groups[1].usage, isNull);
+      expect(groups[1].status, 'cancelled');
+      expect(groups[1].finished, isTrue);
+    });
+
     test('空时间线返回空', () {
       expect(groupTurns(const [], conversationRunning: false), isEmpty);
     });

@@ -137,10 +137,12 @@ export interface TurnStartEvent {
 
 export type TurnStatus = "ok" | "error" | "cancelled";
 
+export interface TurnUsage {
+  durationMs?: number; inputTokens?: number; outputTokens?: number; cacheReadTokens?: number; cacheCreationTokens?: number; costUsd?: number;
+}
+
 export interface TurnEndEvent {
-  type: "turn-end";
-  status: TurnStatus;
-  error?: string;
+  type: "turn-end"; status: TurnStatus; error?: string; usage?: TurnUsage;
 }
 
 export interface ItemStartEvent extends ItemPatch {

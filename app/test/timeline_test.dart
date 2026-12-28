@@ -128,6 +128,22 @@ void main() {
       expect(byId(timeline, 'e1')?.status, 'failed');
     });
 
+    test('turn-end 生成 TurnEndEntry 并携带 usage', () {
+      final timeline = Timeline();
+      timeline.apply({'type': 'turn-start'});
+      timeline.apply({
+        'type': 'turn-end',
+        'status': 'ok',
+        'usage': {'durationMs': 12000, 'inputTokens': 100, 'outputTokens': 20},
+      });
+      final entry = timeline.entries.single as TurnEndEntry;
+      expect(entry.status, 'ok');
+      expect(entry.usage?.totalTokens, 120);
+      expect(entry.usage?.formatDuration(), '12 秒');
+      timeline.apply({'type': 'turn-end', 'status': 'cancelled'});
+      expect((timeline.entries.last as TurnEndEntry).usage, isNull);
+    });
+
     test('input delta 累积，未知条目/事件忽略', () {
       final timeline = Timeline();
       timeline.apply({'type': 'item-start', 'itemId': 't1', 'kind': 'tool', 'input': ''});

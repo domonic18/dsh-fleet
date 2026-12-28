@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/turn_usage.dart';
 import 'package:fleet/ui/agents/attachment_chips.dart';
 import 'package:fleet/ui/agents/cards.dart';
 import 'package:fleet/ui/agents/detail_dialog.dart';
@@ -260,6 +261,41 @@ void main() {
       await tester.tap(find.text('已完成 · 1 次工具调用 · 1 条消息'));
       await tester.pumpAndSettle();
       expect(find.text('Bash：ls'), findsOneWidget);
+    });
+  });
+
+  group('回合统计', () {
+    testWidgets('助手脚注右侧显示时长 · 步 · tokens', (tester) async {
+      final item = TimelineItem(itemId: 'a1', kind: 'assistant', status: 'done')..text = '好了';
+      await tester.pumpWidget(_host(TimelineCard(
+        ItemEntry(item),
+        conversationId: 'c1',
+        onRespond: (_, _) => fail('统计脚注不应回调'),
+        conversationRunning: false,
+        usage: const TurnUsage(durationMs: 12000, inputTokens: 120, outputTokens: 30),
+        toolCount: 2,
+      )));
+      expect(find.text('12 秒 · 2 步 · 150 tokens'), findsOneWidget);
+    });
+
+    testWidgets('回合摘要卡 trailing 显示同款统计', (tester) async {
+      final entries = projectEvents([
+        {'type': 'user-message', 'text': '跑一下'},
+        {'type': 'item-start', 'itemId': 't1', 'kind': 'tool', 'toolName': 'Bash'},
+        {'type': 'item-final', 'itemId': 't1', 'patch': {'status': 'done'}},
+        {'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant'},
+        {'type': 'item-final', 'itemId': 'a1', 'patch': {'text': '好了'}},
+        {'type': 'turn-end', 'status': 'ok', 'usage': {'durationMs': 104000, 'inputTokens': 10000, 'outputTokens': 2300}},
+      ]).entries;
+      final group = groupTurns(entries, conversationRunning: false).single;
+      await tester.pumpWidget(_host(TurnSummaryCard(
+        group,
+        conversationId: 'c1',
+        onRespond: (_, _) => fail('折叠条目不应回调'),
+        conversationRunning: false,
+      )));
+      expect(find.text('已完成 · 1 次工具调用 · 1 条消息'), findsOneWidget);
+      expect(find.text('1 分 44 秒 · 1 步 · 12.3k tokens'), findsOneWidget);
     });
   });
 }

@@ -273,6 +273,16 @@ describe("codex turn lifecycle", () => {
     expect(ctx.types("turn-end")[2]).toEqual({ type: "turn-end", status: "error", error: "boom" });
   });
 
+  it("attaches turn usage to turn-end when present", () => {
+    const ctx = setup().ready({ cwd: "/w" });
+    ctx.protocol.prompt({ text: "one" });
+    ctx.line({ method: "turn/completed", params: { turn: { status: "completed", usage: { input_tokens: 12, output_tokens: 34 } } } });
+    expect(ctx.types("turn-end")).toEqual([{ type: "turn-end", status: "ok", usage: { inputTokens: 12, outputTokens: 34 } }]);
+    ctx.protocol.prompt({ text: "two" });
+    ctx.line({ method: "turn/completed", params: { turn: { status: "completed", usage: { input_tokens: -5 } } } });
+    expect(ctx.types("turn-end")[1]).toEqual({ type: "turn-end", status: "ok" });
+  });
+
   it("closes open items and cancels pending approvals on turn end", () => {
     const ctx = setup().ready({ cwd: "/w" });
     ctx.protocol.prompt({ text: "one" });

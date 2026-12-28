@@ -139,6 +139,13 @@ async function main(): Promise<void> {
     const assistantItem = snap1?.timeline.entries.find((entry) => entry.type === "item" && entry.item.kind === "assistant");
     assert(assistantItem?.type === "item" && assistantItem.item.text === "回声：你好 fleet" && assistantItem.item.status === "done", "时间线含 assistant 全文且条目 done");
     assert(manager.snapshot(conversationId, 3)?.events.map((record) => record.seq).join(",") === "4,5", "snapshot since 过滤按 seq 生效");
+    const turnEnd = snap1?.events.find((record) => record.event.type === "turn-end")?.event;
+    assert(
+      turnEnd?.type === "turn-end" &&
+        JSON.stringify(turnEnd.usage) ===
+          JSON.stringify({ durationMs: 1200, inputTokens: 100, outputTokens: 20, cacheReadTokens: 30, cacheCreationTokens: 10, costUsd: 0.004 }),
+      "turn-end 携带 result 帧的 usage 统计",
+    );
 
     // ④ 二回合 pid 不变、dispose 后重建带 --resume、seq 续号
     const turn2 = watchTurnSettled(manager, conversationId);
