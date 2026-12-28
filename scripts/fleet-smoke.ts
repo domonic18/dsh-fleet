@@ -1,5 +1,5 @@
 // L2 冒烟：HTTP + SSE 全回路（假 Agent approve 模式，零凭据、无需真实 CLI）。
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -135,6 +135,8 @@ function timelineItems(snapshot: Record<string, unknown>): TimelineItem[] {
 async function main(): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), "fleet-smoke-"));
   const fixture = fileURLToPath(new URL("./fixtures/fake-claude.mjs", import.meta.url));
+  mkdirSync(join(root, "fake"));
+  process.env.FAKE_CLAUDE_DIR = join(root, "fake");
   const service = createAgentsService({
     dataDir: join(root, "agents"),
     configAgents: [{ id: "fake-approve", kind: "claude-code", label: "Fake Approve", command: process.execPath, args: [fixture, "approve"], models: ["fake-a", "fake-b"] }],
@@ -247,6 +249,75 @@ async function main(): Promise<void> {
     // ⑰ healthz
     const health = json((await raw(base, "GET", "/api/healthz")).text);
     assert(health.ok === true, "⑰ healthz 正常");
+
+    // ⑱ agent 目录：覆盖默认模型/权限 → 目录透传 → 驱动参数生效（对话记录不落默认值）→ 删除恢复
+    const directory = json((await raw(base, "GET", "/api/agents/directory")).text);
+    assert(directory.ok === true && Array.isArray(directory.userIds) && directory.userIds.length === 0, "⑱a directory 初始无自定义条目");
+    const savedAgent = json(
+      (
+        await post(base, "/api/agents/directory/save", {
+          id: "fake-approve",
+          label: "Fake Approve",
+          command: process.execPath,
+          args: [fixture, "approve"],
+          defaultModel: "sonnet",
+          defaultPermissionMode: "plan",
+        })
+      ).text,
+    );
+    assert(savedAgent.ok === true && (savedAgent.agent as { defaultModel?: string }).defaultModel === "sonnet", "⑱b directory/save 覆盖默认模型");
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
+    const savedCatalog = (state.catalog as { id: string; defaultModel?: string }[]).find((item) => item.id === "fake-approve");
+    assert(savedCatalog?.defaultModel === "sonnet" && state.dataDir === join(root, "agents"), "⑱c state.catalog 透传默认模型且含 dataDir");
+    const defaultConversation = String(
+      (json((await post(base, "/api/agents/conversation/create", { workspaceId, agentId: "fake-approve" })).text).conversation as ConversationRecord).id,
+    );
+    sse?.stop();
+    sse = await SseClient.open(base, defaultConversation);
+    await sse.waitFor((frame) => frame.kind === "snapshot", "默认模型对话 snapshot");
+    assert(json((await post(base, "/api/agents/conversation/prompt", { conversationId: defaultConversation, text: "默认模型" })).text).ok === true, "⑱d 默认模型对话 prompt 受理");
+    await sse.waitFor((frame) => frame.kind === "event" && label(frame).startsWith("event:item-start:approval"), "默认模型对话审批卡");
+    const spawns = readFileSync(join(root, "fake", "spawns.jsonl"), "utf8").trim().split("\n").map((line) => json(line) as { argv: string[] });
+    const argv = spawns[spawns.length - 1]?.argv ?? [];
+    assert(argv.includes("--model") && argv[argv.indexOf("--model") + 1] === "sonnet", "⑱e 驱动参数带 --model sonnet");
+    assert(argv.includes("--permission-mode") && argv[argv.indexOf("--permission-mode") + 1] === "plan", "⑱f 驱动参数带 --permission-mode plan");
+    assert(json((await post(base, "/api/agents/conversation/respond", { conversationId: defaultConversation, requestId: "approval-1", decision: { optionId: "allow" } })).text).ok === true, "⑱g 审批放行");
+    await sse.waitFor((frame) => frame.kind === "status" && label(frame) === "status:idle", "默认模型对话收尾 idle");
+    const defaultSnapshot = json((await raw(base, "GET", `/api/agents/conversation?conversationId=${defaultConversation}`)).text);
+    const defaultRecord = defaultSnapshot.conversation as ConversationRecord;
+    assert(defaultRecord.model === undefined && defaultRecord.permissionMode === undefined, "⑱h 默认值不写回对话记录");
+    assert(json((await post(base, "/api/agents/directory/remove", { id: "fake-approve" })).text).ok === true, "⑱i directory/remove 恢复默认");
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
+    const restoredCatalog = (state.catalog as { id: string; defaultModel?: string }[]).find((item) => item.id === "fake-approve");
+    assert(restoredCatalog?.defaultModel === undefined, "⑱j 删除后目录恢复 env 配置");
+
+    // ⑲ 附件：上传 → GET 字节一致 → prompt 带 id → 驱动收到路径行 + 图片块 → 事件只落元数据 → 删除会话清目录
+    const attachmentConversation = String(
+      (json((await post(base, "/api/agents/conversation/create", { workspaceId, agentId: "fake-approve" })).text).conversation as ConversationRecord).id,
+    );
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03]);
+    const upload = async (name: string, mimeType: string, bytes: Buffer) =>
+      json((await post(base, "/api/agents/attachment/upload", { conversationId: attachmentConversation, name, mimeType, data: bytes.toString("base64") })).text).attachment as { id: string };
+    const image = await upload("shot.png", "image/png", png);
+    const file = await upload("notes.txt", "text/plain", Buffer.from("hi"));
+    const fetched = await fetch(new URL(`/api/agents/attachment?conversationId=${attachmentConversation}&id=${image.id}`, base));
+    assert(fetched.status === 200 && Buffer.from(await fetched.arrayBuffer()).equals(png), "⑲a 上传后 GET 字节一致");
+    sse?.stop();
+    sse = await SseClient.open(base, attachmentConversation);
+    await sse.waitFor((frame) => frame.kind === "snapshot", "附件对话 snapshot");
+    assert(json((await post(base, "/api/agents/conversation/prompt", { conversationId: attachmentConversation, text: "看看", attachmentIds: [image.id, file.id] })).text).ok === true, "⑲b 带 attachmentIds 的 prompt 受理");
+    const userFrame = await sse.waitFor((frame) => label(frame) === "event:user-message", "附件对话 user-message");
+    const metas = (userFrame.event as { attachments: { id: string; kind: string }[] }).attachments;
+    assert(metas.map((meta) => `${meta.id}:${meta.kind}`).join() === `${image.id}:image,${file.id}:file`, "⑲c user-message 只落附件元数据");
+    await sse.waitFor((frame) => label(frame).startsWith("event:item-start:approval"), "附件对话审批卡");
+    assert(json((await post(base, "/api/agents/conversation/respond", { conversationId: attachmentConversation, requestId: "approval-1", decision: { optionId: "allow" } })).text).ok === true, "⑲d 审批放行");
+    await sse.waitFor((frame) => frame.kind === "status" && label(frame) === "status:idle", "附件对话收尾 idle");
+    const logged = readFileSync(join(root, "fake", "spawns.jsonl"), "utf8").trim().split("\n").map((line) => json(line) as { content?: { type: string; text?: string; source?: { media_type?: string; data?: string } }[] });
+    const blocks = logged.findLast((entry) => entry.content !== undefined)?.content ?? [];
+    assert(blocks[0]?.text === `看看\nAttached file: ${join(root, "agents", "attachments", attachmentConversation, `${file.id}-notes.txt`)}`, "⑲e 文本块带暂存路径行");
+    assert(blocks[1]?.type === "image" && blocks[1]?.source?.media_type === "image/png" && blocks[1]?.source?.data === png.toString("base64"), "⑲f 图片块 base64 内联");
+    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId: attachmentConversation })).text).ok === true, "⑲g 删除对话");
+    assert(!existsSync(join(root, "agents", "attachments", attachmentConversation)), "⑲h 删除后暂存目录已清");
 
     console.log("fleet-smoke ok");
   } finally {

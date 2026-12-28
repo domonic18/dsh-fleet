@@ -1,5 +1,6 @@
 import type { ApprovalOption, ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, Question, RespondResult } from "../types.js";
 import { summarize, truncate } from "../text.js";
+import type { PromptInput } from "../attachments.js";
 import {
   APPROVAL_METHODS,
   APPROVAL_OPTIONS,
@@ -38,7 +39,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   let cancelRequested = false;
   let interruptSent = false;
   const pendingRequests = new Map<number, { kind: string; params?: unknown }>();
-  const pendingPrompts: string[] = [];
+  const pendingPrompts: PromptInput[] = [];
   const pendingUserRequests = new Map<string, PendingUserRequest>();
   const items = createCodexItems({ emit, delta });
 
@@ -75,6 +76,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     else emit({ type: "turn-end", status, error });
   }
 
+  // 附件在 manager 层对 codex 直接拒绝，这里只消费文本
   function sendTurnStart(text: string): void {
     turnActive = true;
     interruptSent = false;
@@ -85,8 +87,8 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
 
   function flushPrompts(): void {
     while (ready && threadId !== undefined && pendingPrompts.length > 0) {
-      const text = pendingPrompts.shift();
-      if (text !== undefined) sendTurnStart(text);
+      const input = pendingPrompts.shift();
+      if (input !== undefined) sendTurnStart(input.text);
     }
   }
 
@@ -238,11 +240,11 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     sendLine(request(id, "initialize", codexInitializeParams()));
   }
 
-  function prompt(text: string): void {
+  function prompt(input: PromptInput): void {
     cancelRequested = false;
     turnActive = true;
-    if (ready && threadId !== undefined) sendTurnStart(text);
-    else pendingPrompts.push(text);
+    if (ready && threadId !== undefined) sendTurnStart(input.text);
+    else pendingPrompts.push(input);
   }
 
   function respond(requestId: string, decision: Record<string, unknown>): RespondResult {

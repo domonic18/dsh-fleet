@@ -1,3 +1,5 @@
+import type { AttachmentMeta, PromptInput } from "./attachments.js";
+
 export type AgentKind = "claude-code" | "codex" | "workbuddy" | "acp";
 
 export interface AgentEntry {
@@ -9,6 +11,8 @@ export interface AgentEntry {
   files: string[];
   preset: boolean;
   models?: string[];
+  defaultModel?: string;
+  defaultPermissionMode?: string;
 }
 
 export interface CatalogItem {
@@ -18,6 +22,22 @@ export interface CatalogItem {
   available: boolean;
   permissionModes: string[];
   models?: string[];
+  defaultModel?: string;
+  defaultPermissionMode?: string;
+}
+
+export interface AgentResult {
+  ok: boolean;
+  error?: string;
+  notFound?: boolean;
+  agent?: AgentEntry;
+}
+
+export interface AgentDirectoryListing {
+  ok: true;
+  agents: AgentEntry[];
+  userIds: string[];
+  builtinIds: string[];
 }
 
 export interface AgentModel {
@@ -82,12 +102,19 @@ export interface Decision {
 
 export type QuestionAnswers = Record<string, { answers: string[] }>;
 
+export interface DiffInfo {
+  path: string;
+  oldText: string;
+  newText: string;
+}
+
 export interface ItemPatch {
   text?: string;
   title?: string;
   detail?: string;
   toolName?: string;
   input?: string;
+  diff?: DiffInfo;
   requestId?: string;
   options?: ApprovalOption[];
   questions?: Question[];
@@ -101,6 +128,7 @@ export interface ItemPatch {
 export interface UserMessageEvent {
   type: "user-message";
   text: string;
+  attachments?: AttachmentMeta[];
 }
 
 export interface TurnStartEvent {
@@ -213,7 +241,7 @@ export interface RespondResult {
 
 export interface Protocol {
   start(options: ProtocolStartOptions): void;
-  prompt(text: string): void;
+  prompt(input: PromptInput): void;
   respond(requestId: string, decision: Record<string, unknown>): RespondResult;
   cancel(): void;
   handleLine(line: string): void;

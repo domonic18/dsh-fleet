@@ -7,6 +7,7 @@ class PromptComposer extends StatelessWidget {
     required this.running,
     required this.onSend,
     required this.onCancel,
+    this.onAttach,
     this.hint = '输入消息，Enter 发送，Shift+Enter 换行',
     super.key,
   });
@@ -15,6 +16,9 @@ class PromptComposer extends StatelessWidget {
   final bool running;
   final VoidCallback onSend;
   final VoidCallback onCancel;
+
+  // 为空即不显示附件按钮（codex 不支持附件）
+  final VoidCallback? onAttach;
   final String hint;
 
   @override
@@ -24,6 +28,11 @@ class PromptComposer extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (onAttach != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton(tooltip: '添加附件', icon: const Icon(Icons.attach_file), onPressed: onAttach),
+            ),
           Expanded(
             child: CallbackShortcuts(
               // Web 多行 TextField 不触发 onSubmitted，用快捷键区分 Enter 发送 / Shift+Enter 换行

@@ -1,4 +1,4 @@
-import { PERMISSION_MODES, normalizeAgents } from "./config.js";
+import { PERMISSION_MODES } from "./config.js";
 import type { AgentEntry, CatalogItem } from "./types.js";
 
 export interface Probe {
@@ -12,9 +12,9 @@ export function isAvailable(entry: AgentEntry, probe: Probe): boolean {
   return probe.commandExists(entry.command);
 }
 
-export function buildCatalog(configAgents: unknown, probe: Probe): CatalogItem[] {
+export function buildCatalog(entries: readonly AgentEntry[], probe: Probe): CatalogItem[] {
   const items: CatalogItem[] = [];
-  for (const entry of normalizeAgents(configAgents)) {
+  for (const entry of entries) {
     const available = isAvailable(entry, probe);
     if (entry.preset && !available) continue;
     const item: CatalogItem = {
@@ -25,6 +25,8 @@ export function buildCatalog(configAgents: unknown, probe: Probe): CatalogItem[]
       permissionModes: [...PERMISSION_MODES[entry.kind]],
     };
     if (entry.models !== undefined) item.models = [...entry.models];
+    if (entry.defaultModel !== undefined) item.defaultModel = entry.defaultModel;
+    if (entry.defaultPermissionMode !== undefined) item.defaultPermissionMode = entry.defaultPermissionMode;
     items.push(item);
   }
   return items;

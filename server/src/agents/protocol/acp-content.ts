@@ -1,4 +1,5 @@
 import type { ApprovalOption } from "../types.js";
+import { firstDiffBlock } from "../diff.js";
 import { summarize, truncate } from "../text.js";
 
 export const MAX_TEXT = 20000;
@@ -85,6 +86,8 @@ export function toolCallPatch(update: Record<string, unknown>): AcpToolCallPatch
   if (status !== undefined) patch.status = status;
   if (typeof update.title === "string" && update.title.length > 0) patch.title = update.title;
   if (output.length > 0) patch.output = truncate(output, MAX_OUTPUT);
+  const diff = firstDiffBlock(update.content);
+  if (diff !== undefined) patch.diff = diff;
   if (Object.keys(patch).length === 0) return undefined;
   return { toolCallId, status, patch };
 }

@@ -18,7 +18,7 @@ describe("agents manager workspaces", () => {
   it("removes a workspace together with its conversations and runtime", async () => {
     const ctx = setup();
     const { workspace, conversation } = await workspaceAndConversation(ctx);
-    await ctx.manager.prompt(conversation.id, "hi");
+    await ctx.manager.prompt(conversation.id, { text: "hi" });
     await settle();
     expect(await ctx.manager.removeWorkspace(workspace.id)).toEqual({ ok: true });
     expect(ctx.store.listConversations()).toEqual([]);
@@ -106,7 +106,7 @@ describe("agents manager conversations", () => {
     ctx.tables.conversations.put = async () => {
       throw new Error("x");
     };
-    expect(await ctx.manager.prompt(conversation.id, "hi")).toEqual({ ok: false, error: "对话状态写入失败" });
+    expect(await ctx.manager.prompt(conversation.id, { text: "hi" })).toEqual({ ok: false, error: "对话状态写入失败" });
     expect(ctx.calls).toHaveLength(0);
   });
 });
@@ -117,7 +117,7 @@ describe("agents manager prompt lifecycle", () => {
     const { conversation } = await workspaceAndConversation(ctx);
     const payloads: BroadcastPayload[] = [];
     ctx.manager.subscribe(conversation.id, (payload) => payloads.push(payload));
-    expect(await ctx.manager.prompt(conversation.id, "  hello  ")).toEqual({ ok: true });
+    expect(await ctx.manager.prompt(conversation.id, { text: "  hello  " })).toEqual({ ok: true });
     expect(ctx.calls).toHaveLength(1);
     const claudeEntry = AGENTS["claude-code"]?.entry;
     if (claudeEntry === undefined) throw new Error("fixture 缺 claude-code");
@@ -147,7 +147,7 @@ describe("agents manager prompt lifecycle", () => {
     expect(payloads).toContainEqual({ kind: "delta", itemId: "c1", field: "text", delta: "Hel" });
     expect(payloads.some((p) => p.kind === "status" && p.conversation.status === "idle")).toBe(true);
     expect(payloads.some((p) => p.kind === "event" && p.event.type === "item-final")).toBe(true);
-    await ctx.manager.prompt(conversation.id, "next");
+    await ctx.manager.prompt(conversation.id, { text: "next" });
     expect(ctx.calls).toHaveLength(1);
     expect(ctx.calls[0]?.driver.protocol.prompts).toEqual(["hello", "next"]);
     ctx.calls[0]?.onExit({ code: 1, signal: null, stderrTail: "fatal detail" });
@@ -158,7 +158,7 @@ describe("agents manager prompt lifecycle", () => {
     expect(errorItem?.text).toContain("Agent 进程退出（code=1）");
     expect(errorItem?.text).toContain("fatal detail");
     expect(turnEnd).toMatchObject({ type: "turn-end", status: "error", error: "Agent 进程退出（code=1）" });
-    await ctx.manager.prompt(conversation.id, "after");
+    await ctx.manager.prompt(conversation.id, { text: "after" });
     expect(ctx.calls).toHaveLength(2);
     expect(ctx.calls[1]?.conversation.agentSessionRef).toBe("sess-9");
     ctx.manager.dispose();
@@ -167,31 +167,86 @@ describe("agents manager prompt lifecycle", () => {
   it("validates prompts and rejects concurrent turns", async () => {
     const ctx = setup();
     const { conversation } = await workspaceAndConversation(ctx);
-    expect(await ctx.manager.prompt(conversation.id, "   ")).toEqual({ ok: false, error: "消息不能为空" });
-    expect(await ctx.manager.prompt(conversation.id, "x".repeat(20001))).toEqual({ ok: false, error: "消息过长" });
-    expect(await ctx.manager.prompt("missing", "hi")).toEqual({ ok: false, error: "对话不存在", notFound: true });
-    const first = ctx.manager.prompt(conversation.id, "one");
-    expect(await ctx.manager.prompt(conversation.id, "two")).toEqual({
+    expect(await ctx.manager.prompt(conversation.id, { text: "   " })).toEqual({ ok: false, error: "消息不能为空" });
+    expect(await ctx.manager.prompt(conversation.id, { text: "x".repeat(20001) })).toEqual({ ok: false, error: "消息过长" });
+    expect(await ctx.manager.prompt("missing", { text: "hi" })).toEqual({ ok: false, error: "对话不存在", notFound: true });
+    const first = ctx.manager.prompt(conversation.id, { text: "one" });
+    expect(await ctx.manager.prompt(conversation.id, { text: "two" })).toEqual({
       ok: false,
       error: "当前对话正在运行，请等待或取消",
       conflict: true,
     });
     expect(await first).toEqual({ ok: true });
-    expect(await ctx.manager.prompt(conversation.id, "three")).toEqual({
+    expect(await ctx.manager.prompt(conversation.id, { text: "three" })).toEqual({
       ok: false,
       error: "当前对话正在运行，请等待或取消",
       conflict: true,
     });
   });
 
+  it("附件：id 解析成暂存文件进驱动，事件只落元数据；缺失或超量直接拒绝且不翻 running", async () => {
+    const ctx = setup();
+    const { conversation } = await workspaceAndConversation(ctx);
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const png = await ctx.attachments.save(conversation.id, { name: "shot.png", mimeType: "image/png", data: pngBytes.toString("base64") });
+    const note = await ctx.attachments.save(conversation.id, { name: "notes.txt", mimeType: "text/plain", data: Buffer.from("hi").toString("base64") });
+    expect(await ctx.manager.prompt(conversation.id, { text: "看看", attachmentIds: [png.id, note.id] })).toEqual({ ok: true });
+    const input = ctx.calls[0]?.driver.protocol.inputs[0];
+    expect(input?.text).toBe("看看");
+    expect(input?.attachments?.map(({ id, kind }) => ({ id, kind }))).toEqual([
+      { id: png.id, kind: "image" },
+      { id: note.id, kind: "file" },
+    ]);
+    expect(input?.attachments?.[0]?.data).toBe(pngBytes.toString("base64"));
+    expect(input?.attachments?.[1]?.data).toBeUndefined();
+    expect(eventsOf(ctx, conversation.id)[0]).toEqual({
+      type: "user-message",
+      text: "看看",
+      attachments: [
+        { id: png.id, name: "shot.png", kind: "image", mimeType: "image/png", size: pngBytes.length },
+        { id: note.id, name: "notes.txt", kind: "file", mimeType: "application/octet-stream", size: 2 },
+      ],
+    });
+    ctx.calls[0]?.hooks.emit({ type: "turn-end", status: "ok" });
+    await settle();
+
+    expect(await ctx.manager.prompt(conversation.id, { text: "", attachmentIds: [png.id] })).toEqual({ ok: true });
+    expect(ctx.calls[0]?.driver.protocol.inputs[1]?.text).toBe("");
+    ctx.calls[0]?.hooks.emit({ type: "turn-end", status: "ok" });
+    await settle();
+
+    expect(await ctx.manager.prompt(conversation.id, { text: "hi", attachmentIds: ["missing"] })).toEqual({ ok: false, error: "附件不存在或已移除" });
+    expect(ctx.store.getConversation(conversation.id)?.status).toBe("idle");
+    expect(await ctx.manager.prompt(conversation.id, { text: "hi", attachmentIds: Array.from({ length: 11 }, (_, i) => `a${i}`) })).toEqual({
+      ok: false,
+      error: "每条消息最多 10 个附件",
+    });
+    expect(eventsOf(ctx, conversation.id).filter((event) => event.type === "user-message")).toHaveLength(2);
+    expect(ctx.calls).toHaveLength(1);
+  });
+
+  it("codex 对话带附件直接拒绝，纯文本照常", async () => {
+    const codex = AGENTS.codex;
+    if (codex === undefined) throw new Error("fixture 缺少 codex");
+    const ctx = setup({ codex: { ...codex, item: { ...codex.item, available: true } } });
+    const added = await ctx.manager.addWorkspace("/tmp/work");
+    if (added.workspace === undefined) throw new Error("workspace 未创建");
+    const created = await ctx.manager.createConversation({ workspaceId: added.workspace.id, agentId: "codex" });
+    if (created.conversation === undefined) throw new Error("conversation 未创建");
+    expect(await ctx.manager.prompt(created.conversation.id, { text: "hi", attachmentIds: ["whatever"] })).toEqual({ ok: false, error: "Codex 暂不支持附件" });
+    expect(ctx.calls).toHaveLength(0);
+    expect(await ctx.manager.prompt(created.conversation.id, { text: "hi" })).toEqual({ ok: true });
+    expect(ctx.calls[0]?.driver.protocol.prompts).toEqual(["hi"]);
+  });
+
   it("describes startup failures and signals in error items", async () => {
     const ctx = setup();
     const { conversation } = await workspaceAndConversation(ctx);
-    await ctx.manager.prompt(conversation.id, "one");
+    await ctx.manager.prompt(conversation.id, { text: "one" });
     ctx.calls[0]?.onExit({ code: null, signal: null, error: new Error("ENOENT") });
     await settle();
     expect(eventsOf(ctx, conversation.id).at(-2)?.text).toContain("进程启动失败：ENOENT");
-    await ctx.manager.prompt(conversation.id, "two");
+    await ctx.manager.prompt(conversation.id, { text: "two" });
     ctx.calls[1]?.onExit({ code: null, signal: "SIGKILL" });
     await settle();
     expect(eventsOf(ctx, conversation.id).at(-1)).toMatchObject({
@@ -206,7 +261,7 @@ describe("agents manager pin and workspace update", () => {
   it("pins and unpins a conversation without touching updatedAt or the runtime", async () => {
     const ctx = setup();
     const { conversation } = await workspaceAndConversation(ctx);
-    await ctx.manager.prompt(conversation.id, "hi");
+    await ctx.manager.prompt(conversation.id, { text: "hi" });
     const beforePin = ctx.store.getConversation(conversation.id)?.updatedAt;
     const pinned = await ctx.manager.pinConversation(conversation.id, true);
     expect(pinned).toMatchObject({ ok: true, conversation: { pinned: true } });

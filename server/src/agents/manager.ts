@@ -22,6 +22,8 @@ import type {
   TranscriptEvent,
   WorkspaceRecord,
 } from "./types.js";
+import { ATTACHMENT_LIMITS, resolveAttachments } from "./attachments.js";
+import type { AttachmentStore, PromptRequest } from "./attachments.js";
 import type { WorkspaceCrud } from "./workspaces.js";
 import { createWorkspaceCrud } from "./workspaces.js";
 
@@ -34,10 +36,13 @@ interface Runtime {
   alive: boolean;
   cancelling: boolean;
   cancelTimer: NodeJS.Timeout | undefined;
+  agentId: string;
+  entryKey: string;
 }
 
 export interface ManagerDeps {
   store: AgentsStore;
+  attachments: AttachmentStore;
   startDriver(input: DriverStartInput): Driver;
   resolveAgent(agentId: string): ResolvedAgent | undefined;
   cancelGraceMs?: number;
@@ -46,11 +51,12 @@ export interface ManagerDeps {
 }
 
 export interface AgentsManager extends WorkspaceCrud, ConversationCrud {
-  prompt(conversationId: string, text: string): Promise<MutationResult>;
+  prompt(conversationId: string, input: PromptRequest): Promise<MutationResult>;
   cancel(conversationId: string): MutationResult;
   respond(conversationId: string, requestId: string, decision: Record<string, unknown>): MutationResult;
   snapshot(conversationId: string, since?: number): ConversationSnapshot | undefined;
   subscribe(conversationId: string, listener: BroadcastListener): () => void;
+  killAgentRuntimes(agentId: string): number;
   repairStale(): Promise<void>;
   dispose(): void;
 }
@@ -61,8 +67,23 @@ function describeExit(info: DriverExitInfo): string {
   return `Agent 进程退出（code=${String(info.code)}）`;
 }
 
+// Agent 默认模型/权限只在发消息时生效：只传给驱动，不写回对话记录
+function effectiveConversation(conversation: ConversationRecord, entry: AgentEntry): ConversationRecord {
+  const effective = { ...conversation };
+  if (effective.model === undefined && entry.defaultModel !== undefined) effective.model = entry.defaultModel;
+  if (effective.permissionMode === undefined && entry.defaultPermissionMode !== undefined) {
+    effective.permissionMode = entry.defaultPermissionMode;
+  }
+  return effective;
+}
+
+// 进程指纹：条目或生效配置变了就重建；agentSessionRef 首回合后才会写入，不算
+function runtimeKey(entry: AgentEntry, conversation: ConversationRecord): string {
+  return JSON.stringify([entry.kind, entry.command, entry.args, conversation.model ?? "", conversation.permissionMode ?? ""]);
+}
+
 export function createAgentsManager(deps: ManagerDeps): AgentsManager {
-  const { store, startDriver, resolveAgent } = deps;
+  const { store, attachments, startDriver, resolveAgent } = deps;
   const cancelGraceMs = deps.cancelGraceMs ?? CANCEL_GRACE_MS;
   const now = deps.now ?? ((): number => Date.now());
   const newId = deps.newId ?? ((): string => randomUUID());
@@ -110,7 +131,16 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
 
   function startRuntime(conversation: ConversationRecord, workspace: WorkspaceRecord, entry: AgentEntry): Runtime {
     const conversationId = conversation.id;
-    const runtime: Runtime = { protocol: undefined, dispose: () => {}, alive: true, cancelling: false, cancelTimer: undefined };
+    const effective = effectiveConversation(conversation, entry);
+    const runtime: Runtime = {
+      protocol: undefined,
+      dispose: () => {},
+      alive: true,
+      cancelling: false,
+      cancelTimer: undefined,
+      agentId: entry.id,
+      entryKey: runtimeKey(entry, effective),
+    };
     const hooks = {
       emit: (event: TranscriptEvent) => {
         log.emitEvent(conversationId, event);
@@ -125,7 +155,7 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     runtimes.set(conversationId, runtime);
     const started = startDriver({
       entry,
-      conversation,
+      conversation: effective,
       cwd: workspace.path,
       hooks,
       onExit: (info) => handleExit(conversationId, runtime, info),
@@ -135,10 +165,27 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     return runtime;
   }
 
-  async function prompt(conversationId: string, text: string): Promise<MutationResult> {
-    const trimmed = text.trim();
-    if (trimmed.length === 0) return { ok: false, error: "消息不能为空" };
+  // 只回收空闲对话的进程；运行中的回合不打断，结束后下次发消息按 entryKey 重建
+  function killAgentRuntimes(agentId: string): number {
+    let killed = 0;
+    for (const [conversationId, runtime] of [...runtimes]) {
+      if (runtime.agentId !== agentId || pendingPrompts.has(conversationId)) continue;
+      if (store.getConversation(conversationId)?.status === "running") continue;
+      killRuntime(conversationId);
+      killed += 1;
+    }
+    return killed;
+  }
+
+  // MAX_PROMPT 只算文本；附件 id 解析成暂存文件后再进驱动，codex 驱动不消费附件、带附件直接拒绝
+  async function prompt(conversationId: string, input: PromptRequest): Promise<MutationResult> {
+    const trimmed = input.text.trim();
+    const attachmentIds = input.attachmentIds ?? [];
+    if (trimmed.length === 0 && attachmentIds.length === 0) return { ok: false, error: "消息不能为空" };
     if (trimmed.length > MAX_PROMPT) return { ok: false, error: "消息过长" };
+    if (attachmentIds.length > ATTACHMENT_LIMITS.perMessage) {
+      return { ok: false, error: `每条消息最多 ${ATTACHMENT_LIMITS.perMessage} 个附件` };
+    }
     const conversation = store.getConversation(conversationId);
     if (conversation === undefined) return { ok: false, error: "对话不存在", notFound: true };
     if (conversation.status === "running" || pendingPrompts.has(conversationId)) {
@@ -149,8 +196,12 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     const resolved = resolveAgent(conversation.agentId);
     if (resolved === undefined) return { ok: false, error: "Agent 不存在" };
     if (!resolved.item.available) return { ok: false, error: `Agent ${resolved.item.label} 在本机不可用` };
+    if (attachmentIds.length > 0 && resolved.entry.kind === "codex") return { ok: false, error: "Codex 暂不支持附件" };
     pendingPrompts.add(conversationId);
     try {
+      // 先解析附件再翻 running：附件缺失时直接报错，不留一个没有回合的 running 状态
+      const attached = await resolveAttachments(attachments, conversationId, attachmentIds);
+      if (!Array.isArray(attached)) return { ok: false, error: attached.error };
       const updated = { ...conversation, status: "running" as const, updatedAt: iso() };
       if (updated.title === "") updated.title = firstLine(trimmed, 60) || "新对话";
       try {
@@ -159,16 +210,26 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
         return { ok: false, error: "对话状态写入失败" };
       }
       log.broadcast(conversationId, { kind: "status", conversation: updated });
-      log.emitEvent(conversationId, { type: "user-message", text: trimmed });
+      // 事件只落元数据；path/data 不进转录，回放时经 attachment 路由按 id 取
+      log.emitEvent(conversationId, {
+        type: "user-message",
+        text: trimmed,
+        ...(attached.length > 0 ? { attachments: attached.map(({ id, name, kind, mimeType, size }) => ({ id, name, kind, mimeType, size })) } : {}),
+      });
       log.emitEvent(conversationId, { type: "turn-start" });
+      const effective = effectiveConversation(updated, resolved.entry);
       let runtime = runtimes.get(conversationId);
-      if (runtime === undefined || !runtime.alive) runtime = startRuntime(updated, workspace, resolved.entry);
+      if (runtime !== undefined && (!runtime.alive || runtime.entryKey !== runtimeKey(resolved.entry, effective))) {
+        killRuntime(conversationId);
+        runtime = undefined;
+      }
+      if (runtime === undefined) runtime = startRuntime(updated, workspace, resolved.entry);
       if (runtime.cancelTimer !== undefined) {
         clearTimeout(runtime.cancelTimer);
         runtime.cancelTimer = undefined;
       }
       runtime.cancelling = false;
-      runtime.protocol?.prompt(trimmed);
+      runtime.protocol?.prompt({ text: trimmed, attachments: attached });
       return { ok: true };
     } finally {
       pendingPrompts.delete(conversationId);
@@ -238,7 +299,16 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     log.clearListeners();
   }
 
-  const conversations = createConversationCrud({ store, log, resolveAgent, iso, newId, killRuntime, pendingPrompts });
+  const conversations = createConversationCrud({
+    store,
+    log,
+    resolveAgent,
+    iso,
+    newId,
+    killRuntime,
+    pendingPrompts,
+    clearAttachments: attachments.clear,
+  });
   const workspaces = createWorkspaceCrud({ store, iso, deleteConversation: conversations.deleteConversation });
 
   return {
@@ -249,6 +319,7 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     respond,
     snapshot,
     subscribe: log.subscribe,
+    killAgentRuntimes,
     repairStale,
     dispose,
   };

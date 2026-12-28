@@ -33,7 +33,7 @@ describe("codex app-server handshake", () => {
       method: "initialize",
       params: { clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: "0.1.0" }, capabilities: { experimentalApi: true } },
     });
-    ctx.protocol.prompt("hi");
+    ctx.protocol.prompt({ text: "hi" });
     expect(ctx.written).toHaveLength(1);
     ctx.line({ jsonrpc: "2.0", id: 1, result: {} });
     expect(ctx.written[1]).toEqual({ jsonrpc: "2.0", method: "initialized", params: {} });
@@ -69,7 +69,7 @@ describe("codex app-server handshake", () => {
     expect(initFail.types("turn-end")).toEqual([]);
 
     const threadFail = setup({ cwd: "/w" });
-    threadFail.protocol.prompt("hi");
+    threadFail.protocol.prompt({ text: "hi" });
     threadFail.line({ jsonrpc: "2.0", id: 1, result: {} });
     threadFail.line({ jsonrpc: "2.0", id: 2, error: { code: 1, message: "nope" } });
     expect(threadFail.types("item-start")[0]?.text).toContain("会话不可用：nope");
@@ -167,7 +167,7 @@ describe("codex items and deltas", () => {
 describe("codex server requests", () => {
   it("raises approval cards and answers with the decision", () => {
     const ctx = setup().ready({ cwd: "/w" });
-    ctx.protocol.prompt("go");
+    ctx.protocol.prompt({ text: "go" });
     ctx.line({
       jsonrpc: "2.0",
       id: 100,
@@ -254,11 +254,11 @@ describe("codex server requests", () => {
 describe("codex turn lifecycle", () => {
   it("completes turns with ok, cancelled and error statuses", () => {
     const ctx = setup().ready({ cwd: "/w" });
-    ctx.protocol.prompt("one");
+    ctx.protocol.prompt({ text: "one" });
     ctx.line({ method: "turn/completed", params: { turn: { status: "completed" } } });
     expect(ctx.types("turn-end")).toEqual([{ type: "turn-end", status: "ok" }]);
 
-    ctx.protocol.prompt("two");
+    ctx.protocol.prompt({ text: "two" });
     ctx.protocol.cancel();
     const interrupt = ctx.written.filter((message) => message.method === "turn/interrupt");
     expect(interrupt).toHaveLength(1);
@@ -268,14 +268,14 @@ describe("codex turn lifecycle", () => {
     ctx.line({ method: "turn/completed", params: { turn: { status: "interrupted" } } });
     expect(ctx.types("turn-end")[1]).toEqual({ type: "turn-end", status: "cancelled" });
 
-    ctx.protocol.prompt("three");
+    ctx.protocol.prompt({ text: "three" });
     ctx.line({ method: "turn/completed", params: { turn: { status: "failed", error: { message: "boom" } } } });
     expect(ctx.types("turn-end")[2]).toEqual({ type: "turn-end", status: "error", error: "boom" });
   });
 
   it("closes open items and cancels pending approvals on turn end", () => {
     const ctx = setup().ready({ cwd: "/w" });
-    ctx.protocol.prompt("one");
+    ctx.protocol.prompt({ text: "one" });
     ctx.line({ method: "item/started", params: { item: { id: "c1", type: "commandExecution", command: "sleep 9" } } });
     ctx.line({ method: "item/started", params: { item: { id: "a1", type: "agentMessage" } } });
     ctx.line({ jsonrpc: "2.0", id: 100, method: "item/commandExecution/requestApproval", params: { command: "ls" } });
@@ -289,7 +289,7 @@ describe("codex turn lifecycle", () => {
 
   it("reports a failed turn/start response as a turn error", () => {
     const ctx = setup().ready({ cwd: "/w" });
-    ctx.protocol.prompt("one");
+    ctx.protocol.prompt({ text: "one" });
     const turnRequest = ctx.written[ctx.written.length - 1];
     expect(turnRequest?.method).toBe("turn/start");
     ctx.line({ jsonrpc: "2.0", id: turnRequest?.id, error: { code: 1, message: "bad" } });

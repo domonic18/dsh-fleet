@@ -1,6 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:fleet/client/dto.dart';
+import 'package:fleet/ui/agents/attachment_chips.dart';
 import 'package:fleet/ui/agents/cards.dart';
+import 'package:fleet/ui/agents/detail_dialog.dart';
+import 'package:fleet/ui/agents/diff_card.dart';
+import 'package:fleet/ui/agents/tool_cards.dart';
 import 'package:fleet/state/timeline.dart';
 
 Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
@@ -19,6 +24,7 @@ void main() {
         ];
       await tester.pumpWidget(_host(TimelineCard(
         ItemEntry(item),
+        conversationId: 'c1',
         onRespond: (requestId, decision) {
           seenRequestId = requestId;
           seenDecision = decision;
@@ -38,6 +44,7 @@ void main() {
         ..decision = {'optionId': 'allow', 'label': '已允许'};
       await tester.pumpWidget(_host(TimelineCard(
         ItemEntry(item),
+        conversationId: 'c1',
         onRespond: (_, _) => fail('resolved 后不应回调'),
         conversationRunning: false,
       )));
@@ -59,6 +66,7 @@ void main() {
         ];
       await tester.pumpWidget(_host(TimelineCard(
         ItemEntry(item),
+        conversationId: 'c1',
         onRespond: (requestId, decision) {
           seenRequestId = requestId;
           seenDecision = decision;
@@ -84,6 +92,125 @@ void main() {
       expect(seenDecision, {
         'answers': {'q1': 'a.dart', 'q2': 'fix: 修复空指针'},
       });
+    });
+  });
+
+  group('diff 卡', () {
+    testWidgets('折叠态显示路径与增删计数，展开显示红绿行', (tester) async {
+      const diff = DiffInfo(path: 'lib/a.ts', oldText: 'a\nb\nc', newText: 'a\nB\nc');
+      await tester.pumpWidget(_host(const DiffCard(diff)));
+      expect(find.text('lib/a.ts'), findsOneWidget);
+      expect(find.text('+1'), findsOneWidget);
+      expect(find.text('−1'), findsOneWidget);
+      expect(find.text('-b'), findsNothing);
+
+      await tester.tap(find.text('lib/a.ts'));
+      await tester.pumpAndSettle();
+      expect(find.text('-b'), findsOneWidget);
+      expect(find.text('+B'), findsOneWidget);
+    });
+
+    testWidgets('工具卡带 diff 时以 diff 卡替代输入原文', (tester) async {
+      final item = TimelineItem(itemId: 't1', kind: 'tool', status: 'done')
+        ..toolName = 'Edit'
+        ..title = 'Edit'
+        ..input = '{"file_path":"a.ts"}'
+        ..diff = const DiffInfo(path: 'a.ts', oldText: 'a', newText: 'b');
+      await tester.pumpWidget(_host(ToolCard(item)));
+      await tester.tap(find.text('Edit：Edit'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DiffCard), findsOneWidget);
+      expect(find.text('输入'), findsNothing);
+    });
+  });
+
+  group('对话详情', () {
+    const conversation = ConversationRecord(
+      id: 'c1',
+      workspaceId: 'w1',
+      agentId: 'claude-code',
+      kind: 'claude-code',
+      title: '修一个 bug',
+      createdAt: '2026-12-28T01:00:00.000Z',
+      updatedAt: '2026-12-28T02:00:00.000Z',
+      status: 'idle',
+      resolvedModel: 'claude-opus-4-7',
+    );
+    const agent = CatalogItem(
+      id: 'claude-code',
+      kind: 'claude-code',
+      label: 'Claude Code',
+      available: true,
+      permissionModes: [],
+      defaultModel: 'sonnet',
+      defaultPermissionMode: 'plan',
+    );
+    final snapshot = <String, dynamic>{
+      'conversation': {'id': 'c1'},
+      'events': [
+        {'seq': 1, 'at': '', 'event': {'type': 'turn-start'}},
+        {'seq': 2, 'at': '', 'event': {'type': 'item-start', 'itemId': 't', 'kind': 'tool'}},
+        {'seq': 3, 'at': '', 'event': {'type': 'item-start', 'itemId': 'p', 'kind': 'approval'}},
+        {'seq': 4, 'at': '', 'event': {'type': 'item-start', 'itemId': 'q', 'kind': 'question'}},
+      ],
+    };
+
+    Future<void> open(WidgetTester tester, Future<Map<String, dynamic>> Function() load) async {
+      await tester.pumpWidget(_host(Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showConversationDetailDialog(context, conversation: conversation, agent: agent, workspaceName: 'demo', loadSnapshot: load),
+          child: const Text('open'),
+        ),
+      )));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('元数据回落 Agent 默认值并显示统计与导出入口', (tester) async {
+      await open(tester, () async => snapshot);
+      expect(find.text('修一个 bug'), findsOneWidget);
+      expect(find.text('Claude Code'), findsOneWidget);
+      expect(find.text('claude-code · claude-code'), findsOneWidget);
+      expect(find.text('demo'), findsOneWidget);
+      expect(find.text('sonnet'), findsOneWidget);
+      expect(find.text('实际 claude-opus-4-7'), findsOneWidget);
+      expect(find.text('plan'), findsOneWidget);
+      expect(find.text('回合 1 · 工具 1 · 审批 1 · 提问 1'), findsOneWidget);
+      expect(find.text('导出 Markdown'), findsOneWidget);
+      expect(find.text('导出 JSON'), findsOneWidget);
+    });
+
+    testWidgets('快照拉取失败显示错误而非崩溃', (tester) async {
+      await open(tester, () async => throw Exception('boom'));
+      expect(find.text('快照拉取失败：Exception: boom'), findsOneWidget);
+      expect(find.text('导出 Markdown'), findsOneWidget);
+    });
+  });
+  group('附件 chip', () {
+    const file = AttachmentMeta(id: 'a1', name: 'notes.txt', kind: 'file', mimeType: 'application/octet-stream', size: 2048);
+    const image = AttachmentMeta(id: 'a2', name: 'shot.png', kind: 'image', mimeType: 'image/png', size: 11);
+
+    testWidgets('用户气泡：文件 chip 显示名称与大小，图片 chip 加载失败回落占位图，无移除按钮', (tester) async {
+      await tester.pumpWidget(_host(TimelineCard(
+        const UserEntry('看看', attachments: [file, image]),
+        conversationId: 'c1',
+        onRespond: (_, _) => fail('用户气泡不应回调'),
+        conversationRunning: false,
+      )));
+      await tester.pumpAndSettle();
+      expect(find.text('看看'), findsOneWidget);
+      expect(find.text('notes.txt'), findsOneWidget);
+      expect(find.text('2.0 KB'), findsOneWidget);
+      expect(find.byIcon(Icons.insert_drive_file_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.close), findsNothing);
+    });
+
+    testWidgets('待发区 chip 带 onRemove 时点 × 回调该附件', (tester) async {
+      AttachmentMeta? removed;
+      await tester.pumpWidget(_host(AttachmentChips(const [file], conversationId: 'c1', onRemove: (attachment) => removed = attachment)));
+      await tester.tap(find.byIcon(Icons.close));
+      expect(removed?.id, 'a1');
     });
   });
 }

@@ -49,7 +49,7 @@ async function main(): Promise<void> {
     for (const text of PROMPTS) {
       console.log(`\n> ${text}`);
       const watch = watchTurn(service, conversationId);
-      const accepted = await manager.prompt(conversationId, text);
+      const accepted = await manager.prompt(conversationId, { text });
       assert(accepted.ok, `回合受理（${text}）`);
       const status = await watch.done;
       process.stdout.write("\n");

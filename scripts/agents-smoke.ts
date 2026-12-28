@@ -108,7 +108,7 @@ async function main(): Promise<void> {
     // ① 同链保序：delta 晚于同 itemId 的 item-start
     const first = collect(manager, conversationId);
     const turn1 = watchTurnSettled(manager, conversationId);
-    await manager.prompt(conversationId, "你好 fleet");
+    await manager.prompt(conversationId, { text: "你好 fleet" });
     await turn1.done;
     const firstPayloads = first.stop();
     const labels = firstPayloads.map((payload) => {
@@ -142,14 +142,14 @@ async function main(): Promise<void> {
 
     // ④ 二回合 pid 不变、dispose 后重建带 --resume、seq 续号
     const turn2 = watchTurnSettled(manager, conversationId);
-    await manager.prompt(conversationId, "第二回合");
+    await manager.prompt(conversationId, { text: "第二回合" });
     await turn2.done;
     assert(spawns(stateDir).length === 1, "二回合复用同一进程（未重新 spawn）");
     assert(manager.snapshot(conversationId)?.conversation.agentSessionRef === "fake-session-1", "session_id 经 meta 写回对话记录");
     manager.dispose();
     await waitUntil(() => !isAlive(spawns(stateDir)[0]?.pid ?? -1), "dispose 后首个进程消亡");
     const turn3 = watchTurnSettled(manager, conversationId);
-    await manager.prompt(conversationId, "重开");
+    await manager.prompt(conversationId, { text: "重开" });
     await turn3.done;
     const spawnRecords = spawns(stateDir);
     assert(spawnRecords.length === 2, "dispose 后下一回合重新拉起进程");
@@ -163,7 +163,7 @@ async function main(): Promise<void> {
     const stubbornId = stubborn.conversation?.id;
     if (stubbornId === undefined) throw new Error("stubborn 对话未创建");
     const hanging = collect(manager, stubbornId);
-    await manager.prompt(stubbornId, "挂起");
+    await manager.prompt(stubbornId, { text: "挂起" });
     await waitUntil(() => hanging.payloads.some((payload) => payload.kind === "delta"), "stubborn 流出首段 delta", TURN_END_TIMEOUT_MS);
     const stubbornPid = spawns(stateDir).at(-1)?.pid ?? -1;
     assert(manager.cancel(stubbornId).ok, "运行中回合受理取消");

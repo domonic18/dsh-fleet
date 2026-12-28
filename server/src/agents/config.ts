@@ -39,52 +39,70 @@ function isAgentKind(value: string): value is AgentKind {
   return (AGENT_KINDS as readonly string[]).includes(value);
 }
 
-export function normalizeAgents(configAgents: unknown): AgentEntry[] {
-  const entries: AgentEntry[] = BUILTIN_ENTRIES.map((entry) => {
-    const copy: AgentEntry = { ...entry, args: [...entry.args], files: [...entry.files] };
-    if (entry.models !== undefined) copy.models = [...entry.models];
-    return copy;
-  });
+function cloneEntry(entry: AgentEntry): AgentEntry {
+  const copy: AgentEntry = { ...entry, args: [...entry.args], files: [...entry.files] };
+  if (entry.models !== undefined) copy.models = [...entry.models];
+  return copy;
+}
+
+// 合成序：内置 → FLEET_AGENTS_CONFIG（CI/冒烟用）→ 用户表（设置页写入，最后者胜）
+export function normalizeAgents(configAgents: unknown, userAgents: readonly AgentEntry[] = []): AgentEntry[] {
+  const entries: AgentEntry[] = BUILTIN_ENTRIES.map(cloneEntry);
   const byId = new Map(entries.map((entry) => [entry.id, entry] as const));
-  if (!Array.isArray(configAgents)) return entries;
-  for (const raw of configAgents as unknown[]) {
-    if (raw === null || typeof raw !== "object") continue;
-    const record = raw as Record<string, unknown>;
-    if (!nonEmpty(record.id)) continue;
-    const existing = byId.get(record.id);
-    if (existing !== undefined) {
-      if (nonEmpty(record.label)) existing.label = record.label;
-      if (nonEmpty(record.command)) existing.command = record.command;
-      const args = stringList(record.args);
-      if (args !== undefined) existing.args = args;
+  if (Array.isArray(configAgents)) {
+    for (const raw of configAgents as unknown[]) {
+      if (raw === null || typeof raw !== "object") continue;
+      const record = raw as Record<string, unknown>;
+      if (!nonEmpty(record.id)) continue;
+      const existing = byId.get(record.id);
+      if (existing !== undefined) {
+        if (nonEmpty(record.label)) existing.label = record.label;
+        if (nonEmpty(record.command)) existing.command = record.command;
+        const args = stringList(record.args);
+        if (args !== undefined) existing.args = args;
+        const models = stringList(record.models);
+        if (models !== undefined) existing.models = models;
+        existing.preset = false;
+        existing.files = [];
+        continue;
+      }
+      if (typeof record.kind !== "string" || !isAgentKind(record.kind)) continue;
+      const kind = record.kind;
+      const command = nonEmpty(record.command) ? record.command : DEFAULT_COMMAND[kind];
+      if (command === undefined) continue;
+      const entry: AgentEntry = {
+        id: record.id,
+        kind,
+        label: nonEmpty(record.label) ? record.label : record.id,
+        command,
+        args: stringList(record.args) ?? [],
+        files: [],
+        preset: false,
+      };
       const models = stringList(record.models);
-      if (models !== undefined) existing.models = models;
-      existing.preset = false;
-      existing.files = [];
-      continue;
+      if (models !== undefined) entry.models = models;
+      entries.push(entry);
+      byId.set(entry.id, entry);
     }
-    if (typeof record.kind !== "string" || !isAgentKind(record.kind)) continue;
-    const kind = record.kind;
-    const command = nonEmpty(record.command) ? record.command : DEFAULT_COMMAND[kind];
-    if (command === undefined) continue;
-    const entry: AgentEntry = {
-      id: record.id,
-      kind,
-      label: nonEmpty(record.label) ? record.label : record.id,
-      command,
-      args: stringList(record.args) ?? [],
-      files: [],
-      preset: false,
-    };
-    const models = stringList(record.models);
-    if (models !== undefined) entry.models = models;
-    entries.push(entry);
-    byId.set(entry.id, entry);
+  }
+  // 用户条目整体覆盖同 id（保持原位置），新条目追加
+  for (const user of userAgents) {
+    const copy = cloneEntry(user);
+    copy.preset = false;
+    copy.files = [];
+    const existing = byId.get(copy.id);
+    if (existing !== undefined) entries[entries.indexOf(existing)] = copy;
+    else entries.push(copy);
+    byId.set(copy.id, copy);
   }
   return entries;
 }
 
-export function findAgent(configAgents: unknown, agentId: unknown): AgentEntry | undefined {
+export function builtinAgentIds(): string[] {
+  return BUILTIN_ENTRIES.map((entry) => entry.id);
+}
+
+export function findAgent(configAgents: unknown, agentId: unknown, userAgents?: readonly AgentEntry[]): AgentEntry | undefined {
   if (typeof agentId !== "string" || agentId.length === 0) return undefined;
-  return normalizeAgents(configAgents).find((entry) => entry.id === agentId);
+  return normalizeAgents(configAgents, userAgents).find((entry) => entry.id === agentId);
 }

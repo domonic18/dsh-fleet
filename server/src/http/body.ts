@@ -3,7 +3,8 @@ import { HttpError } from "./errors.js";
 
 const BODY_LIMIT_BYTES = 1_000_000;
 
-export async function readJsonBody(request: IncomingMessage): Promise<Record<string, unknown>> {
+// limitBytes：附件上传等大体积路由按需放宽，默认 1MB
+export async function readJsonBody(request: IncomingMessage, limitBytes: number = BODY_LIMIT_BYTES): Promise<Record<string, unknown>> {
   const contentType = String(request.headers["content-type"] ?? "");
   if (!contentType.toLowerCase().startsWith("application/json")) {
     throw new HttpError(415, "请求须为 application/json");
@@ -13,7 +14,7 @@ export async function readJsonBody(request: IncomingMessage): Promise<Record<str
   for await (const chunk of request) {
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > BODY_LIMIT_BYTES) {
+    if (size > limitBytes) {
       throw new HttpError(413, "请求体过大");
     }
     chunks.push(buffer);
@@ -47,6 +48,17 @@ export function optionalString(record: Record<string, unknown>, key: string): st
     throw new HttpError(400, `参数须为字符串：${key}`);
   }
   return value;
+}
+
+export function optionalStringArray(record: Record<string, unknown>, key: string): string[] | undefined {
+  const value = record[key];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+    throw new HttpError(400, `参数须为字符串数组：${key}`);
+  }
+  return value as string[];
 }
 
 export function requireBool(record: Record<string, unknown>, key: string): boolean {

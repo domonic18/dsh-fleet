@@ -1,5 +1,6 @@
 import type { ItemPatch, TranscriptEvent } from "../types.js";
 import { blockKey, summarizeToolResult } from "./claude-content.js";
+import { extractDiff } from "../diff.js";
 import { summarize, truncate } from "../text.js";
 
 const MAX_TEXT = 20000;
@@ -52,6 +53,18 @@ export function createClaudeBlocks(hooks: ClaudeBlocksHooks) {
     let candidate = 0;
     while (blocks.has(blockKey(candidate))) candidate += 1;
     return candidate;
+  }
+
+  // 全量 assistant 消息的 content 数组只含当前块，下标与流式 content_block 对不上：
+  // tool_use 按调用 id（itemId）找流式开过的条目，避免 diff/input 在 startItem 去重时丢掉
+  function findToolEntry(index: number, blockId: string | undefined): BlockEntry | undefined {
+    const byIndex = blocks.get(blockKey(index));
+    if (blockId === undefined) return byIndex?.kind === "tool" ? byIndex : undefined;
+    if (byIndex?.kind === "tool" && byIndex.itemId === blockId) return byIndex;
+    for (const entry of blocks.values()) {
+      if (entry.kind === "tool" && entry.itemId === blockId) return entry;
+    }
+    return undefined;
   }
 
   function finishTextBlock(index: number, kind: BlockKind, text: string): void {
@@ -137,21 +150,26 @@ export function createClaudeBlocks(hooks: ClaudeBlocksHooks) {
         return;
       }
       if (block.type === "tool_use") {
-        const existing = blocks.get(blockKey(index));
-        const itemId =
-          typeof block.id === "string" && block.id.length > 0
-            ? block.id
-            : (existing?.itemId ?? `m${String(messageCounter)}t${String(claimBlockIndex(index))}`);
+        const blockId = typeof block.id === "string" && block.id.length > 0 ? block.id : undefined;
+        const existing = findToolEntry(index, blockId);
+        const itemId = blockId ?? existing?.itemId ?? `m${String(messageCounter)}t${String(claimBlockIndex(index))}`;
         const toolName = typeof block.name === "string" && block.name.length > 0 ? block.name : "tool";
+        const diff = extractDiff(toolName, block.input);
         const input = summarize(block.input);
-        if (existing?.kind === "tool" && existing.itemId === itemId) {
+        if (existing !== undefined) {
           existing.toolName = toolName;
-          emit({ type: "item-update", itemId, patch: { input } });
+          emit({ type: "item-update", itemId, patch: { input, ...(diff !== undefined ? { diff } : {}) } });
         } else {
           const entry: BlockEntry = { itemId, kind: "tool", toolName, text: "" };
-          if (!blocks.has(blockKey(index)) || existing?.kind === "tool") blocks.set(blockKey(index), entry);
+          if (!blocks.has(blockKey(index))) blocks.set(blockKey(index), entry);
           openItems.set(itemId, entry);
-          startItem(itemId, "tool", { toolName, title: toolName, status: "running", ...(input.length > 0 ? { input } : {}) });
+          startItem(itemId, "tool", {
+            toolName,
+            title: toolName,
+            status: "running",
+            ...(input.length > 0 ? { input } : {}),
+            ...(diff !== undefined ? { diff } : {}),
+          });
         }
       }
     });

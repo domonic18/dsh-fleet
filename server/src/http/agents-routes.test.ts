@@ -1,18 +1,29 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createAgentsService } from "../agents/service.js";
 import type { AgentsService } from "../agents/service.js";
 import { AGENTS, setup } from "../agents/manager-fixture.js";
 import type { SetupCtx } from "../agents/manager-fixture.js";
-import type { ConversationRecord, WorkspaceRecord } from "../agents/types.js";
+import type { AgentEntry, ConversationRecord, WorkspaceRecord } from "../agents/types.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFleetServer, listen } from "../server.js";
 import { json, post, raw, SseReader } from "./testkit.js";
 
 const cleanups: (() => Promise<void>)[] = [];
 
-async function startAgentsServer(): Promise<{ base: URL; ctx: SetupCtx }> {
+async function startAgentsServer(): Promise<{ base: URL; ctx: SetupCtx; service: AgentsService }> {
   const ctx = setup();
+  const root = mkdtempSync(join(tmpdir(), "fleet-routes-"));
+  const real = createAgentsService({ dataDir: root, warn: () => {} });
+  cleanups.push(async () => {
+    real.manager.dispose();
+    rmSync(root, { recursive: true, force: true });
+  });
   const service: AgentsService = {
+    ...real,
     manager: ctx.manager,
+    attachments: ctx.attachments,
     catalog: () => Object.values(AGENTS).map((agent) => agent.item),
     models: async (agentId) => {
       const agent = AGENTS[agentId];
@@ -23,7 +34,7 @@ async function startAgentsServer(): Promise<{ base: URL; ctx: SetupCtx }> {
   const server = createFleetServer({ agents: service });
   cleanups.push(() => new Promise((resolve) => server.close(() => resolve())));
   const base = await listen(server);
-  return { base, ctx };
+  return { base, ctx, service };
 }
 
 async function createConversation(base: URL): Promise<ConversationRecord> {
@@ -37,13 +48,66 @@ afterEach(async () => {
 });
 
 describe("agents routes", () => {
-  it("state 聚合工作区、会话、目录与 home", async () => {
+  it("state 聚合工作区、会话、目录、home 与数据目录", async () => {
     const { base } = await startAgentsServer();
     const body = json((await raw(base, "GET", "/api/agents/state")).text);
     expect(body.workspaces).toEqual([]);
     expect(body.conversations).toEqual([]);
     expect(body.catalog).toEqual(Object.values(AGENTS).map((agent) => agent.item));
     expect(typeof body.home).toBe("string");
+    expect(body.dataDir).toBe("/tmp/fleet-agents-test");
+  });
+
+  it("directory：保存 → 目录覆盖 → 删除恢复默认，非法输入 400/404", async () => {
+    const { base } = await startAgentsServer();
+    const before = json((await raw(base, "GET", "/api/agents/directory")).text);
+    expect(before.ok).toBe(true);
+    expect(before.userIds).toEqual([]);
+    expect(before.builtinIds).toEqual(["claude-code", "codex", "acp-gemini", "acp-opencode"]);
+    expect((before.agents as AgentEntry[]).map((agent) => agent.id)).toEqual(before.builtinIds);
+
+    const saved = json(
+      (await post(base, "/api/agents/directory/save", { id: "claude-code", label: " 我的 Claude ", command: "claude", defaultModel: "sonnet" })).text,
+    );
+    expect(saved.ok).toBe(true);
+    expect(saved.agent).toEqual({
+      id: "claude-code",
+      kind: "claude-code",
+      label: "我的 Claude",
+      command: "claude",
+      args: [],
+      files: [],
+      preset: false,
+      defaultModel: "sonnet",
+    });
+    const added = json((await post(base, "/api/agents/directory/save", { id: "my-acp", kind: "acp", label: "Mine", command: "my-acp" })).text);
+    expect(added.ok).toBe(true);
+    const after = json((await raw(base, "GET", "/api/agents/directory")).text);
+    expect(after.userIds).toEqual(["claude-code", "my-acp"]);
+    const claude = (after.agents as AgentEntry[]).find((agent) => agent.id === "claude-code");
+    expect(claude).toMatchObject({ label: "我的 Claude", defaultModel: "sonnet", preset: false });
+    expect((after.agents as AgentEntry[]).map((agent) => agent.id)).toContain("my-acp");
+
+    const invalid = await post(base, "/api/agents/directory/save", { id: "bad id!", kind: "nope" });
+    expect(invalid.status).toBe(400);
+    expect(json(invalid.text).error).toBe("id 须为 1-64 位字母、数字、- 或 _；kind 不合法；label 须为 1-100 字符；command 须为 1-500 字符");
+    const kindChange = await post(base, "/api/agents/directory/save", { id: "claude-code", kind: "codex", label: "x", command: "codex" });
+    expect(kindChange.status).toBe(400);
+    expect(json(kindChange.text).error).toBe("已有 Agent 不能更改类型");
+
+    const removed = json((await post(base, "/api/agents/directory/remove", { id: "claude-code" })).text);
+    expect(removed.ok).toBe(true);
+    const restored = json((await raw(base, "GET", "/api/agents/directory")).text);
+    expect(restored.userIds).toEqual(["my-acp"]);
+    expect((restored.agents as AgentEntry[]).find((agent) => agent.id === "claude-code")).toMatchObject({ label: "Claude Code" });
+    expect((restored.agents as AgentEntry[]).find((agent) => agent.id === "claude-code")?.defaultModel).toBeUndefined();
+    const gone = await post(base, "/api/agents/directory/remove", { id: "my-acp" });
+    expect(json(gone.text).ok).toBe(true);
+    expect((await raw(base, "GET", "/api/agents/directory")).text).not.toContain("my-acp");
+    const missing = await post(base, "/api/agents/directory/remove", { id: "nope" });
+    expect(missing.status).toBe(404);
+    expect(json(missing.text).error).toBe("没有可删除的自定义 Agent");
+    expect((await post(base, "/api/agents/directory/remove", {})).status).toBe(400);
   });
 
   it("body 守卫：415/坏 JSON/非对象/缺参", async () => {
@@ -134,7 +198,7 @@ describe("agents routes", () => {
     const conversation = await createConversation(base);
     const empty = await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "" });
     expect(empty.status).toBe(400);
-    expect(json(empty.text).error).toBe("缺少参数：text");
+    expect(json(empty.text).error).toBe("消息不能为空");
     expect(json((await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "你好" })).text).ok).toBe(true);
     expect(ctx.calls.length).toBe(1);
     expect(ctx.calls[0]?.driver.protocol.prompts).toEqual(["你好"]);
@@ -159,6 +223,50 @@ describe("agents routes", () => {
     expect(snapshot.events).toEqual([]);
     expect(snapshot.timeline).toEqual({ entries: [], turn: "idle" });
     expect((snapshot.conversation as ConversationRecord).id).toBe(conversation.id);
+  });
+
+  it("attachment：上传 → GET 字节一致 → prompt 带 id 只落元数据 → remove/删会话后 404", async () => {
+    const { base, ctx } = await startAgentsServer();
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03]);
+    const missing = await post(base, "/api/agents/attachment/upload", { conversationId: "id-none", name: "a.png", mimeType: "image/png", data: png.toString("base64") });
+    expect(missing.status).toBe(404);
+    const conversation = await createConversation(base);
+    const uploaded = json((await post(base, "/api/agents/attachment/upload", { conversationId: conversation.id, name: "../shot.png", mimeType: "image/png", data: png.toString("base64") })).text);
+    expect(uploaded.ok).toBe(true);
+    expect(uploaded.attachment).toMatchObject({ name: "shot.png", kind: "image", mimeType: "image/png", size: png.length });
+    const id = (uploaded.attachment as { id: string }).id;
+
+    const fetched = await fetch(new URL(`/api/agents/attachment?conversationId=${encodeURIComponent(conversation.id)}&id=${id}`, base));
+    expect(fetched.status).toBe(200);
+    expect(fetched.headers.get("content-type")).toBe("image/png");
+    expect(fetched.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(fetched.headers.get("cache-control")).toBe("no-store");
+    expect(Buffer.from(await fetched.arrayBuffer()).equals(png)).toBe(true);
+    expect((await fetch(new URL(`/api/agents/attachment?conversationId=${conversation.id}&id=nope`, base))).status).toBe(404);
+    expect((await raw(base, "GET", "/api/agents/attachment?id=x")).status).toBe(400);
+
+    const badType = await post(base, "/api/agents/attachment/upload", { conversationId: conversation.id, name: "fake.png", mimeType: "image/png", data: Buffer.from("text").toString("base64") });
+    expect(badType.status).toBe(415);
+    expect(json(badType.text).error).toBe("图片格式不支持或内容与类型不符");
+    const badIds = await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "hi", attachmentIds: "x" });
+    expect(badIds.status).toBe(400);
+    expect(json(badIds.text).error).toBe("参数须为字符串数组：attachmentIds");
+
+    expect(json((await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "看看", attachmentIds: [id] })).text).ok).toBe(true);
+    expect(ctx.calls[0]?.driver.protocol.inputs[0]?.attachments?.[0]?.id).toBe(id);
+    const snapshotText = (await raw(base, "GET", `/api/agents/conversation?conversationId=${conversation.id}`)).text;
+    expect(snapshotText).toContain(`"attachments":[{"id":"${id}","name":"shot.png","kind":"image"`);
+    expect(snapshotText).not.toContain("attachments/");
+    expect(snapshotText).not.toContain(png.toString("base64"));
+    ctx.calls[0]?.hooks.emit({ type: "turn-end", status: "ok" });
+
+    const staged = json((await post(base, "/api/agents/attachment/upload", { conversationId: conversation.id, name: "notes.txt", mimeType: "text/plain", data: Buffer.from("hi").toString("base64") })).text).attachment as { id: string };
+    expect(json((await post(base, "/api/agents/attachment/remove", { conversationId: conversation.id, id: staged.id })).text).ok).toBe(true);
+    expect((await post(base, "/api/agents/attachment/remove", { conversationId: conversation.id, id: staged.id })).status).toBe(404);
+    expect(await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "hi", attachmentIds: [staged.id] })).toMatchObject({ status: 400 });
+
+    expect(json((await post(base, "/api/agents/conversation/delete", { conversationId: conversation.id })).text).ok).toBe(true);
+    expect((await fetch(new URL(`/api/agents/attachment?conversationId=${conversation.id}&id=${id}`, base))).status).toBe(404);
   });
 
   it("SSE 握手先发 snapshot，prompt 后帧序 status→user-message→turn-start", async () => {

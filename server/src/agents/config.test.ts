@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { AGENT_KINDS, PERMISSION_MODES, findAgent, normalizeAgents } from "./config.js";
+import { AGENT_KINDS, PERMISSION_MODES, builtinAgentIds, findAgent, normalizeAgents } from "./config.js";
+import type { AgentEntry } from "./types.js";
 
 describe("normalizeAgents", () => {
   it("returns builtin entries without machine-specific paths", () => {
@@ -62,11 +63,51 @@ describe("normalizeAgents", () => {
   });
 });
 
+describe("normalizeAgents with user entries", () => {
+  const userEntry = (overrides: Partial<AgentEntry>): AgentEntry => ({
+    id: "my-agent",
+    kind: "claude-code",
+    label: "我的 Agent",
+    command: "claude",
+    args: [],
+    files: [],
+    preset: true,
+    ...overrides,
+  });
+
+  it("overrides builtin and env entries in place and appends new ones with preset cleared", () => {
+    const entries = normalizeAgents(
+      [{ id: "claude-code", label: "来自 env" }],
+      [userEntry({ id: "claude-code", label: "来自用户", defaultModel: "sonnet" }), userEntry({})],
+    );
+    const claude = entries.find((entry) => entry.id === "claude-code");
+    expect(claude).toMatchObject({ label: "来自用户", defaultModel: "sonnet", preset: false, files: [] });
+    expect(entries.map((entry) => entry.id)).toEqual(["claude-code", "codex", "acp-gemini", "acp-opencode", "my-agent"]);
+    const custom = entries.find((entry) => entry.id === "my-agent");
+    expect(custom).toMatchObject({ label: "我的 Agent", preset: false });
+    expect(custom?.defaultModel).toBeUndefined();
+  });
+
+  it("does not mutate the user entries and exposes builtin ids", () => {
+    const user = userEntry({});
+    const entries = normalizeAgents(undefined, [user]);
+    entries[entries.length - 1]!.label = "改名";
+    expect(user.label).toBe("我的 Agent");
+    expect(user.preset).toBe(true);
+    expect(builtinAgentIds()).toEqual(["claude-code", "codex", "acp-gemini", "acp-opencode"]);
+  });
+});
+
 describe("findAgent", () => {
   it("finds an entry from normalized config", () => {
     expect(findAgent(undefined, "claude-code")?.kind).toBe("claude-code");
     expect(findAgent([{ id: "custom", kind: "acp", command: "custom-acp" }], "custom")?.command).toBe("custom-acp");
     expect(findAgent(undefined, "missing")).toBeUndefined();
     expect(findAgent(undefined, "")).toBeUndefined();
+  });
+
+  it("finds user entries", () => {
+    const user: AgentEntry = { id: "mine", kind: "codex", label: "Mine", command: "codex", args: [], files: [], preset: false };
+    expect(findAgent(undefined, "mine", [user])?.label).toBe("Mine");
   });
 });

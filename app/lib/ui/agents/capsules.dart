@@ -3,6 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import 'mode_sheet.dart' show dangerousModes;
 
+// 胶囊显示 prompt 时真正生效的值：对话自身配置 → Agent 默认 → CLI 默认
+String effectiveModel(ConversationRecord conversation, CatalogItem agent) =>
+    conversation.model ?? agent.defaultModel ?? '默认模型';
+
+String effectivePermissionMode(ConversationRecord conversation, CatalogItem agent) =>
+    conversation.permissionMode ?? agent.defaultPermissionMode ?? '默认权限';
+
 // 输入区上方的模型/权限胶囊：ACP 驱动不消费 model 不显示模型胶囊
 class AgentCapsules extends StatelessWidget {
   const AgentCapsules({
@@ -31,7 +38,7 @@ class AgentCapsules extends StatelessWidget {
           Flexible(
             child: _Capsule(
               icon: Icons.memory_outlined,
-              label: conversation.model ?? '默认模型',
+              label: effectiveModel(conversation, agent),
               onPressed: running ? null : onModel,
             ),
           ),
@@ -40,9 +47,9 @@ class AgentCapsules extends StatelessWidget {
           Flexible(
             child: _Capsule(
               icon: Icons.shield_outlined,
-              label: conversation.permissionMode ?? '默认权限',
+              label: effectivePermissionMode(conversation, agent),
               onPressed: running ? null : onMode,
-              dangerous: dangerousModes.contains(conversation.permissionMode),
+              dangerous: dangerousModes.contains(conversation.permissionMode ?? agent.defaultPermissionMode),
             ),
           ),
       ],

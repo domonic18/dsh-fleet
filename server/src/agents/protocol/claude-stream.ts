@@ -1,5 +1,7 @@
 import type { ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, RespondResult } from "../types.js";
 import { summarize, truncate } from "../text.js";
+import { attachmentText } from "../attachments.js";
+import type { PromptInput } from "../attachments.js";
 import { createClaudeBlocks } from "./claude-blocks.js";
 import { APPROVAL_OPTIONS } from "./claude-content.js";
 import { parseJsonLine } from "./jsonrpc.js";
@@ -112,10 +114,20 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
     if (opts.sessionRef) lastSessionRef = opts.sessionRef;
   }
 
-  function prompt(text: string): void {
+  // 图片走 base64 内容块；文件不进内容，只在文本里追加暂存路径让 CLI 自己读（dsh-Go 同机制）
+  function prompt(input: PromptInput): void {
     turnActive = true;
     cancelRequested = false;
-    sendLine({ type: "user", message: { role: "user", content: [{ type: "text", text }] } });
+    const attachments = input.attachments ?? [];
+    const text = attachmentText(input);
+    const content: Record<string, unknown>[] = [];
+    if (text.length > 0 || attachments.length === 0) content.push({ type: "text", text });
+    for (const image of attachments) {
+      if (image.kind === "image" && image.data !== undefined) {
+        content.push({ type: "image", source: { type: "base64", media_type: image.mimeType, data: image.data } });
+      }
+    }
+    sendLine({ type: "user", message: { role: "user", content } });
   }
 
   function respond(requestId: string, decision: Record<string, unknown>): RespondResult {
