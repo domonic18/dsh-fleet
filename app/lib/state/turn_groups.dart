@@ -96,3 +96,11 @@ List<TurnGroup> groupTurns(List<TimelineEntry> entries, {required bool conversat
   }
   return groups;
 }
+
+// 可重试的回合：最后一回合已结束、失败/取消/被中断、带用户消息，且会话不在跑（在跑时服务端会 409）
+TurnGroup? retryableGroup(List<TurnGroup> groups, {required bool conversationRunning}) {
+  if (conversationRunning) return null;
+  final last = groups.lastOrNull;
+  if (last == null || !last.finished || last.user == null || last.status == 'ok') return null;
+  return last;
+}

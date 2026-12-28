@@ -14,7 +14,7 @@ Future<bool> confirmDeleteConversation(BuildContext context, ConversationRecord 
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('删除对话'),
-      content: Text('确定删除「${conversationTitle(conversation)}」？事件记录将一并删除。'),
+      content: Text('确定删除「${conversationTitle(conversation)}」？删除后可在提示条里撤销。'),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
         FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('删除')),

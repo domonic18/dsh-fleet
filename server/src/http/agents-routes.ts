@@ -186,6 +186,13 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       },
     ],
     [
+      "POST /api/agents/conversation/restore",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        sendResult(response, await manager.restoreConversation(requireString(body, "conversationId")));
+      },
+    ],
+    [
       "POST /api/agents/conversation/prompt",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
@@ -198,7 +205,7 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       async ({ request, response }) => {
         const body = await readJsonBody(request, ATTACHMENT_LIMITS.uploadBodyBytes);
         const conversationId = requireString(body, "conversationId");
-        if (manager.snapshot(conversationId) === undefined) throw new HttpError(404, "对话不存在");
+        if (!manager.hasConversation(conversationId)) throw new HttpError(404, "对话不存在");
         try {
           const attachment = await service.attachments.save(conversationId, body);
           sendJson(response, 200, { ok: true, attachment });
@@ -213,6 +220,7 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         const conversationId = query.get("conversationId") ?? "";
         const id = query.get("id") ?? "";
         if (conversationId.length === 0 || id.length === 0) throw new HttpError(400, "缺少参数：conversationId 与 id");
+        if (!manager.hasConversation(conversationId)) throw new HttpError(404, "对话不存在");
         const attachment = await service.attachments.resolve(conversationId, id);
         if (attachment === undefined) throw new HttpError(404, "附件不存在");
         sendBinary(response, await service.attachments.read(attachment), attachment.mimeType);

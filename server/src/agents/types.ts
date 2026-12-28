@@ -76,6 +76,7 @@ export interface ConversationRecord {
   permissionMode?: string;
   resolvedModel?: string;
   pinned?: boolean;
+  deletedAt?: string;
 }
 
 export interface ApprovalOption {
@@ -276,7 +277,9 @@ export interface AgentsStore {
   findWorkspaceByPath(path: string): WorkspaceRecord | undefined;
   putWorkspace(record: WorkspaceRecord): Promise<void>;
   removeWorkspace(id: string): Promise<void>;
+  // 软删（deletedAt）的对话不在 listConversations / getConversation 里，只能经 listDeletedConversations 找到
   listConversations(): ConversationRecord[];
+  listDeletedConversations(): ConversationRecord[];
   getConversation(id: string): ConversationRecord | undefined;
   putConversation(record: ConversationRecord): Promise<void>;
   removeConversation(id: string): Promise<void>;

@@ -142,7 +142,7 @@ describe("agents routes", () => {
     expect(json(removed.text).error).toBe("工作区不存在");
   });
 
-  it("conversation create/configure/rename/delete 回路", async () => {
+  it("conversation create/configure/rename/delete/restore 回路", async () => {
     const { base } = await startAgentsServer();
     const badCreate = await post(base, "/api/agents/conversation/create", { workspaceId: "id-none", agentId: "claude-code" });
     expect(badCreate.status).toBe(404);
@@ -158,6 +158,14 @@ describe("agents routes", () => {
     expect((renamed.conversation as ConversationRecord).title).toBe("新标题");
     expect(json((await post(base, "/api/agents/conversation/delete", { conversationId: conversation.id })).text).ok).toBe(true);
     expect((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversation.id}`)).status).toBe(404);
+    expect(json((await raw(base, "GET", "/api/agents/state")).text).conversations).toEqual([]);
+    const restored = json((await post(base, "/api/agents/conversation/restore", { conversationId: conversation.id })).text);
+    expect(restored.ok).toBe(true);
+    expect(restored.conversation).toMatchObject({ id: conversation.id, title: "新标题" });
+    expect(restored.conversation).not.toHaveProperty("deletedAt");
+    expect((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversation.id}`)).status).toBe(200);
+    expect(json((await raw(base, "GET", "/api/agents/state")).text).conversations).toHaveLength(1);
+    expect((await post(base, "/api/agents/conversation/restore", { conversationId: "id-none" })).status).toBe(404);
   });
 
   it("conversation pin 与 workspace update 端点", async () => {
@@ -238,7 +246,7 @@ describe("agents routes", () => {
     expect((snapshot.conversation as ConversationRecord).id).toBe(conversation.id);
   });
 
-  it("attachment：上传 → GET 字节一致 → prompt 带 id 只落元数据 → remove/删会话后 404", async () => {
+  it("attachment：上传 → GET 字节一致 → prompt 带 id 只落元数据 → remove → 软删后 404、撤销后恢复", async () => {
     const { base, ctx } = await startAgentsServer();
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03]);
     const missing = await post(base, "/api/agents/attachment/upload", { conversationId: "id-none", name: "a.png", mimeType: "image/png", data: png.toString("base64") });
@@ -278,6 +286,13 @@ describe("agents routes", () => {
     expect((await post(base, "/api/agents/attachment/remove", { conversationId: conversation.id, id: staged.id })).status).toBe(404);
     expect(await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "hi", attachmentIds: [staged.id] })).toMatchObject({ status: 400 });
 
+    expect(json((await post(base, "/api/agents/conversation/delete", { conversationId: conversation.id })).text).ok).toBe(true);
+    expect((await fetch(new URL(`/api/agents/attachment?conversationId=${conversation.id}&id=${id}`, base))).status).toBe(404);
+    expect(
+      (await post(base, "/api/agents/attachment/upload", { conversationId: conversation.id, name: "a.png", mimeType: "image/png", data: png.toString("base64") })).status,
+    ).toBe(404);
+    expect(json((await post(base, "/api/agents/conversation/restore", { conversationId: conversation.id })).text).ok).toBe(true);
+    expect((await fetch(new URL(`/api/agents/attachment?conversationId=${conversation.id}&id=${id}`, base))).status).toBe(200);
     expect(json((await post(base, "/api/agents/conversation/delete", { conversationId: conversation.id })).text).ok).toBe(true);
     expect((await fetch(new URL(`/api/agents/attachment?conversationId=${conversation.id}&id=${id}`, base))).status).toBe(404);
   });

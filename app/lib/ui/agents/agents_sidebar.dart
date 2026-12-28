@@ -22,6 +22,7 @@ class AgentsSidebar extends StatelessWidget {
     required this.onSelectConversation,
     required this.onSelectSession,
     required this.onConversationDeleted,
+    this.onConversationRestored,
     required this.onAddWorkspace,
     required this.onCreateConversation,
     super.key,
@@ -41,6 +42,7 @@ class AgentsSidebar extends StatelessWidget {
   final void Function(String id) onSelectConversation;
   final void Function(String sessionId) onSelectSession;
   final void Function(String id) onConversationDeleted;
+  final void Function(String id)? onConversationRestored;
   final VoidCallback onAddWorkspace;
   final void Function(String? workspaceId) onCreateConversation;
 
@@ -73,6 +75,7 @@ class AgentsSidebar extends StatelessWidget {
               selectedId: conversationId,
               onSelect: onSelectConversation,
               onDeleted: onConversationDeleted,
+              onRestored: onConversationRestored,
               agentLabel: (agentId) => agentLabels[agentId],
               workspacePaths: workspacePaths,
               home: home,

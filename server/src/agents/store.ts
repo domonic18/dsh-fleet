@@ -41,12 +41,18 @@ export function createAgentsStore(tables: {
     await tables.workspaces.delete(id);
   }
 
+  // 软删的对话（deletedAt）对业务层视作不存在：所有读路径都在这里过滤，不会被 prompt/applyTurnEnd 之类复活
   function listConversations(): ConversationRecord[] {
-    return all(tables.conversations);
+    return all(tables.conversations).filter((record) => record.deletedAt === undefined);
+  }
+
+  function listDeletedConversations(): ConversationRecord[] {
+    return all(tables.conversations).filter((record) => record.deletedAt !== undefined);
   }
 
   function getConversation(id: string): ConversationRecord | undefined {
-    return tables.conversations.get(id);
+    const record = tables.conversations.get(id);
+    return record !== undefined && record.deletedAt === undefined ? record : undefined;
   }
 
   async function putConversation(record: ConversationRecord): Promise<void> {
@@ -93,6 +99,7 @@ export function createAgentsStore(tables: {
     putWorkspace,
     removeWorkspace,
     listConversations,
+    listDeletedConversations,
     getConversation,
     putConversation,
     removeConversation,

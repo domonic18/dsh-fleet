@@ -32,6 +32,10 @@ class ConversationSection {
 String conversationTitle(ConversationRecord conversation) =>
     conversation.title.isEmpty ? '新对话' : conversation.title;
 
+// 新建后没发过消息的空草稿（镜像服务端 purgeExpired 的空对话判定）：列表只显示选中的那个，切走即删
+bool isEmptyDraft(ConversationRecord conversation) =>
+    conversation.title.isEmpty && conversation.status == 'idle' && conversation.pinned != true;
+
 // 侧栏副标题用的本地时刻；非法时间串回空串
 String formatClock(String iso) {
   final time = DateTime.tryParse(iso)?.toLocal();

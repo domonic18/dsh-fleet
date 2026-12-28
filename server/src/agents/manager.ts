@@ -58,6 +58,7 @@ export interface AgentsManager extends WorkspaceCrud, ConversationCrud {
   subscribe(conversationId: string, listener: BroadcastListener): () => void;
   killAgentRuntimes(agentId: string): number;
   repairStale(): Promise<void>;
+  hasConversation(conversationId: string): boolean;
   dispose(): void;
 }
 
@@ -315,7 +316,12 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     pendingPrompts,
     clearAttachments: attachments.clear,
   });
-  const workspaces = createWorkspaceCrud({ store, iso, deleteConversation: conversations.deleteConversation });
+  const workspaces = createWorkspaceCrud({ store, iso, deleteConversation: (id) => conversations.deleteConversation(id, { hard: true }) });
+
+  // 附件路由用：软删的对话视作不存在；单文件读，不像 snapshot 要扫整条转录
+  function hasConversation(conversationId: string): boolean {
+    return store.getConversation(conversationId) !== undefined;
+  }
 
   return {
     ...workspaces,
@@ -328,5 +334,6 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     killAgentRuntimes,
     repairStale,
     dispose,
+    hasConversation,
   };
 }

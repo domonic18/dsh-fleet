@@ -175,23 +175,6 @@ describe("agents manager configuration and history", () => {
     expect(ctx.store.getConversation(conversation.id)?.title).toBe("renamed");
   });
 
-  it("deletes conversations, events and runtime and notifies subscribers", async () => {
-    const ctx = setup();
-    const { conversation } = await workspaceAndConversation(ctx);
-    await ctx.manager.prompt(conversation.id, { text: "hi" });
-    await settle();
-    const payloads: BroadcastPayload[] = [];
-    ctx.manager.subscribe(conversation.id, (p) => payloads.push(p));
-    const staged = await ctx.attachments.save(conversation.id, { name: "notes.txt", mimeType: "text/plain", data: Buffer.from("hi").toString("base64") });
-    expect(await ctx.manager.deleteConversation(conversation.id)).toEqual({ ok: true });
-    expect(ctx.calls[0]?.driver.disposed).toBe(true);
-    expect(ctx.store.getConversation(conversation.id)).toBeUndefined();
-    expect(ctx.store.listEvents(conversation.id)).toEqual([]);
-    expect(await ctx.attachments.resolve(conversation.id, staged.id)).toBeUndefined();
-    expect(payloads).toContainEqual({ kind: "notice", text: "对话已删除" });
-    expect(await ctx.manager.deleteConversation(conversation.id)).toEqual({ ok: false, error: "对话不存在", notFound: true });
-  });
-
   it("snapshots persisted events and timeline with since filtering", async () => {
     const ctx = setup();
     const { conversation } = await workspaceAndConversation(ctx);

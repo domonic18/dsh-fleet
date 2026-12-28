@@ -16,6 +16,7 @@ class ConversationList extends ConsumerStatefulWidget {
     required this.selectedId,
     required this.onSelect,
     required this.onDeleted,
+    this.onRestored,
     this.agentLabel,
     this.workspacePaths = const {},
     this.home = '',
@@ -29,6 +30,8 @@ class ConversationList extends ConsumerStatefulWidget {
   final String? selectedId;
   final void Function(String id) onSelect;
   final void Function(String id) onDeleted;
+  // 撤销删除后回传对话 id，页面据此恢复选中
+  final void Function(String id)? onRestored;
   // 目录里查不到 Agent（已删条目）返回 null，副标题只显示时间
   final String? Function(String agentId)? agentLabel;
   final Map<String, String> workspacePaths;
@@ -104,7 +107,13 @@ class _ConversationListState extends ConsumerState<ConversationList> {
           if (action == 'pin') _togglePin(conversation);
           if (action == 'rename') renameConversationFlow(context, ref, conversation);
           if (action == 'delete') {
-            deleteConversationFlow(context, ref, conversation, onDeleted: () => widget.onDeleted(conversation.id));
+            deleteConversationFlow(
+              context,
+              ref,
+              conversation,
+              onDeleted: () => widget.onDeleted(conversation.id),
+              onRestored: widget.onRestored == null ? null : () => widget.onRestored!(conversation.id),
+            );
           }
         },
         itemBuilder: (context) => [

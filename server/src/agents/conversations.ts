@@ -11,6 +11,8 @@ import type {
 
 const MAX_MODEL = 120;
 const MAX_TITLE = 200;
+const PURGE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+const STALE_EMPTY_MS = 24 * 60 * 60 * 1000;
 
 interface ParsedValue {
   skip?: boolean;
@@ -43,13 +45,20 @@ export interface ConversationCrudDeps {
   clearAttachments(conversationId: string): Promise<void>;
 }
 
+export interface DeleteConversationOptions {
+  // 工作区级联 / 到期清理用：工作区本身不可恢复，对话直接硬删
+  hard?: boolean;
+}
+
 export interface ConversationCrud {
   listConversations(workspaceId?: string): ConversationRecord[];
   createConversation(input: CreateConversationInput): Promise<ConversationResult>;
   configureConversation(conversationId: string, input?: ConfigureConversationInput): Promise<ConversationResult>;
   renameConversation(conversationId: string, title: string): Promise<ConversationResult>;
   pinConversation(conversationId: string, pinned: boolean): Promise<ConversationResult>;
-  deleteConversation(conversationId: string): Promise<MutationResult>;
+  deleteConversation(conversationId: string, options?: DeleteConversationOptions): Promise<MutationResult>;
+  restoreConversation(conversationId: string): Promise<ConversationResult>;
+  purgeExpired(maxAgeMs?: number): Promise<number>;
 }
 
 export function createConversationCrud(deps: ConversationCrudDeps): ConversationCrud {
@@ -155,21 +164,73 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     return updateConversation(conversationId, updated, "对话写入失败");
   }
 
-  async function deleteConversation(conversationId: string): Promise<MutationResult> {
-    const conversation = store.getConversation(conversationId);
+  async function hardDelete(conversationId: string): Promise<void> {
+    await store.removeEvents(conversationId);
+    await store.removeConversation(conversationId);
+    await clearAttachments(conversationId);
+    log.forget(conversationId);
+  }
+
+  // 默认软删：记录标 deletedAt、事件与附件保留给撤销窗，到期由 purgeExpired 硬删；
+  // 运行中的回合先补 turn-end cancelled 再删，撤销回来时间线是收尾一致的
+  async function deleteConversation(conversationId: string, options: DeleteConversationOptions = {}): Promise<MutationResult> {
+    const hard = options.hard === true;
+    const conversation =
+      store.getConversation(conversationId) ?? (hard ? store.listDeletedConversations().find((record) => record.id === conversationId) : undefined);
     if (conversation === undefined) return { ok: false, error: "对话不存在", notFound: true };
+    // prompt 在解析附件、还没翻 running：此时删掉会被随后的状态写入复活，直接拒绝
+    if (pendingPrompts.has(conversationId)) return { ok: false, error: "对话正在发送消息，稍后再试", conflict: true };
     killRuntime(conversationId);
     const chain = log.awaitChain(conversationId);
     if (chain !== undefined) await chain;
     try {
-      await store.removeEvents(conversationId);
-      await store.removeConversation(conversationId);
+      if (hard) {
+        await hardDelete(conversationId);
+        return { ok: true };
+      }
+      // 杀进程并等链收敛后再看状态：回合可能恰好自己结束了，别补第二条 turn-end
+      const before = store.getConversation(conversationId);
+      if (before === undefined) return { ok: true };
+      if (before.status === "running") await log.emitEvent(conversationId, { type: "turn-end", status: "cancelled" });
+      const latest = store.getConversation(conversationId) ?? before;
+      await store.putConversation({ ...latest, status: "idle", deletedAt: iso() });
+      log.forget(conversationId);
+      return { ok: true };
     } catch {
       return { ok: false, error: "对话删除失败" };
     }
-    await clearAttachments(conversationId);
-    log.forget(conversationId);
-    return { ok: true };
+  }
+
+  async function restoreConversation(conversationId: string): Promise<ConversationResult> {
+    const record = store.listDeletedConversations().find((candidate) => candidate.id === conversationId);
+    if (record === undefined) return { ok: false, error: "对话不存在", notFound: true };
+    // 撤销删除算用户动作：bump updatedAt 让它回到列表顶部
+    const updated: ConversationRecord = { ...record, updatedAt: iso() };
+    delete updated.deletedAt;
+    try {
+      await store.putConversation(updated);
+    } catch {
+      return { ok: false, error: "对话写入失败" };
+    }
+    log.broadcast(conversationId, { kind: "status", conversation: updated });
+    return { ok: true, conversation: updated };
+  }
+
+  // 启动与每日巡检：软删满 maxAgeMs 的硬删；新建后放弃的空对话（无标题、空闲、未置顶）超过一天也清掉
+  async function purgeExpired(maxAgeMs = PURGE_AFTER_MS): Promise<number> {
+    let purged = 0;
+    const now = Date.parse(iso());
+    const deletedBefore = new Date(now - maxAgeMs).toISOString();
+    for (const record of store.listDeletedConversations()) {
+      if (record.deletedAt === undefined || record.deletedAt > deletedBefore) continue;
+      if ((await deleteConversation(record.id, { hard: true })).ok) purged += 1;
+    }
+    const emptyBefore = new Date(now - STALE_EMPTY_MS).toISOString();
+    for (const record of store.listConversations()) {
+      if (record.title !== "" || record.status !== "idle" || record.pinned === true || record.createdAt > emptyBefore) continue;
+      if ((await deleteConversation(record.id, { hard: true })).ok) purged += 1;
+    }
+    return purged;
   }
 
   return {
@@ -179,5 +240,7 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     renameConversation,
     pinConversation,
     deleteConversation,
+    restoreConversation,
+    purgeExpired,
   };
 }

@@ -74,8 +74,14 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
     await refresh();
   }
 
+  // 软删：7 天内可经 restoreConversation 撤销，到期由服务端硬删
   Future<void> deleteConversation(String conversationId) async {
     await postJson('/api/agents/conversation/delete', {'conversationId': conversationId});
+    await refresh();
+  }
+
+  Future<void> restoreConversation(String conversationId) async {
+    await postJson('/api/agents/conversation/restore', {'conversationId': conversationId});
     await refresh();
   }
 }

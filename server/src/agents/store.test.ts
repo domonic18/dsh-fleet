@@ -95,6 +95,17 @@ describe("conversations", () => {
       "对话记录不合法",
     );
   });
+
+  it("soft-deleted conversations disappear from live reads and only show up in listDeletedConversations", async () => {
+    const { store } = makeStore();
+    await store.putConversation(conversation("conv-1"));
+    await store.putConversation(conversation("conv-2", { deletedAt: AT }));
+    await expect(store.putConversation(conversation("conv-3", { deletedAt: "yesterday" }))).rejects.toThrow("对话记录不合法");
+    expect(store.listConversations().map((record) => record.id)).toEqual(["conv-1"]);
+    expect(store.listDeletedConversations().map((record) => record.id)).toEqual(["conv-2"]);
+    expect(store.getConversation("conv-1")).toBeDefined();
+    expect(store.getConversation("conv-2")).toBeUndefined();
+  });
 });
 
 describe("transcript", () => {
