@@ -75,4 +75,45 @@ void main() {
     await tester.pump();
     expect(find.text('wiki'), findsOneWidget);
   });
+
+  testWidgets('工作区超过 4 个：默认前 4 行 + 「显示其余 N 个」，展开后「收起」', (tester) async {
+    final many = [
+      for (var i = 1; i <= 6; i++)
+        WorkspaceRecord(id: 'w$i', path: '/Users/me/p$i', name: 'p$i', addedAt: '2026-12-28T01:00:00.000Z'),
+    ];
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 264,
+            height: 600,
+            child: WorkspaceSection(
+              workspaces: many,
+              conversationCounts: const {},
+              selectedId: null,
+              onSelect: (_) {},
+              onCreateConversation: (_) {},
+              onAddWorkspace: () {},
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('p4'), findsOneWidget);
+    expect(find.text('p5'), findsNothing);
+    expect(find.text('显示其余 2 个'), findsOneWidget);
+
+    await tester.tap(find.text('显示其余 2 个'));
+    await tester.pumpAndSettle();
+    expect(find.text('p5'), findsOneWidget);
+    expect(find.text('p6'), findsOneWidget);
+    expect(find.text('显示其余 2 个'), findsNothing);
+    expect(find.text('收起'), findsOneWidget);
+
+    await tester.tap(find.text('收起'));
+    await tester.pumpAndSettle();
+    expect(find.text('p5'), findsNothing);
+    expect(find.text('显示其余 2 个'), findsOneWidget);
+  });
 }
