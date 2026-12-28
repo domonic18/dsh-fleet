@@ -22,26 +22,56 @@ IconData agentFallbackIcon(String agentId, String kind) {
 }
 
 class AgentIcon extends StatelessWidget {
-  const AgentIcon({super.key, required this.agentId, required this.kind, this.size = 18});
+  const AgentIcon({super.key, required this.agentId, required this.kind, this.size = 18, this.running = false});
 
-  const AgentIcon.dsh({super.key, this.size = 18}) : agentId = 'dsh', kind = 'dsh';
+  const AgentIcon.dsh({super.key, this.size = 18, this.running = false}) : agentId = 'dsh', kind = 'dsh';
 
   final String agentId;
   final String kind;
   final double size;
+  final bool running;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final asset = agentBrandAsset(agentId, kind);
-    if (asset == null) {
-      return Icon(agentFallbackIcon(agentId, kind), size: size, color: scheme.onSurfaceVariant);
-    }
-    return SvgPicture.asset(
-      asset,
-      width: size,
-      height: size,
-      colorFilter: _brandMonoAssets.contains(asset) ? ColorFilter.mode(scheme.onSurface, BlendMode.srcIn) : null,
-    );
+    final Widget glyph = asset == null
+        ? Icon(agentFallbackIcon(agentId, kind), size: size, color: scheme.onSurfaceVariant)
+        : SvgPicture.asset(
+            asset,
+            width: size,
+            height: size,
+            colorFilter: _brandMonoAssets.contains(asset) ? ColorFilter.mode(scheme.onSurface, BlendMode.srcIn) : null,
+          );
+    if (!running) return glyph;
+    return Semantics(label: '运行中', child: _BreathingIcon(child: glyph));
   }
+}
+
+// 运行中动效：只让图标透明度往复，不改布局尺寸（列表行不抖）
+class _BreathingIcon extends StatefulWidget {
+  const _BreathingIcon({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_BreathingIcon> createState() => _BreathingIconState();
+}
+
+class _BreathingIconState extends State<_BreathingIcon> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+    ..repeat(reverse: true);
+  late final Animation<double> _opacity = Tween<double>(
+    begin: 0.35,
+    end: 1,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(opacity: _opacity, child: widget.child);
 }

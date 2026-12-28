@@ -12,6 +12,15 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
     state = await AsyncValue.guard(() async => AgentsState.fromJson(await getJson('/api/agents/state')));
   }
 
+  // 后台同步（如对话状态翻转）：失败保留旧快照，不把页面打成错误态
+  Future<void> sync() async {
+    try {
+      state = AsyncData(AgentsState.fromJson(await getJson('/api/agents/state')));
+    } catch (_) {
+      /* 下次状态翻转再试 */
+    }
+  }
+
   Future<void> addWorkspace(String path) async {
     await postJson('/api/agents/workspace/add', {'path': path});
     await refresh();

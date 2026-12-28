@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../client/api.dart';
 import '../client/dto.dart';
 import '../client/sse.dart';
+import 'app_state.dart';
 import 'timeline.dart';
 
 class ConversationState {
@@ -74,11 +77,10 @@ class ConversationController extends Notifier<ConversationState?> {
           sseStatus: SseStatus.online,
         );
       case 'status':
-        _mutate(
-          (current) => current.copyWith(
-            conversation: ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>),
-          ),
-        );
+        final next = ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>);
+        // 状态翻转时同步目录快照：切走对话后列表行仍按快照判断运行中
+        if (next.status != state?.conversation?.status) unawaited(ref.read(appStateProvider.notifier).sync());
+        _mutate((current) => current.copyWith(conversation: next));
       case 'event':
         _mutate((current) {
           current.timeline?.apply(frame['event']);
