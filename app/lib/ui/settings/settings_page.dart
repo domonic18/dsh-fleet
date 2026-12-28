@@ -7,7 +7,7 @@ import '../shell/sidebar_frame.dart';
 import 'agent_config_section.dart';
 import 'model_config_section.dart';
 
-/// 设置页（dsh-Go 式两栏）：左侧栏骨架里放分区菜单，右侧内容区；IndexedStack 保住各分区状态
+/// 设置页（dsh-Go 式两栏）：左侧栏骨架里放分区菜单（缩进为「设置」导航的子项），右侧内容区；IndexedStack 保住各分区状态
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
@@ -45,36 +45,35 @@ class _SettingsNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Text('设置', style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600)),
-        ),
-        SidebarNavRow(
-          icon: Icons.smart_toy_outlined,
-          selectedIcon: Icons.smart_toy,
-          label: 'Agent 配置',
-          selected: index == 0,
-          onTap: () => onSelect(0),
-        ),
-        SidebarNavRow(
-          icon: Icons.memory_outlined,
-          selectedIcon: Icons.memory,
-          label: '模型配置',
-          selected: index == 1,
-          onTap: () => onSelect(1),
-        ),
-        SidebarNavRow(
-          icon: Icons.info_outlined,
-          selectedIcon: Icons.info,
-          label: '关于',
-          selected: index == 2,
-          onTap: () => onSelect(2),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 6),
+          SidebarNavRow(
+            icon: Icons.smart_toy_outlined,
+            selectedIcon: Icons.smart_toy,
+            label: 'Agent 配置',
+            selected: index == 0,
+            onTap: () => onSelect(0),
+          ),
+          SidebarNavRow(
+            icon: Icons.memory_outlined,
+            selectedIcon: Icons.memory,
+            label: '模型配置',
+            selected: index == 1,
+            onTap: () => onSelect(1),
+          ),
+          SidebarNavRow(
+            icon: Icons.info_outlined,
+            selectedIcon: Icons.info,
+            label: '关于',
+            selected: index == 2,
+            onTap: () => onSelect(2),
+          ),
+        ],
+      ),
     );
   }
 }

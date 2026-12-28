@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
-import '../common/anchored_menu.dart';
 import '../shell/sidebar_frame.dart';
 import 'conversation_list.dart';
-import 'workspace_menu.dart';
+import 'workspace_section.dart';
 
-/// 对话页侧栏：工作区切换行（锚定下拉）+ 「最近」列表（外部对话 + 原生会话）
+/// 对话页侧栏：常驻工作区区 + 「最近」列表（外部对话 + 原生会话）
 class AgentsSidebar extends StatelessWidget {
   const AgentsSidebar({
     required this.workspaces,
@@ -49,37 +48,23 @@ class AgentsSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final current = workspaces.where((workspace) => workspace.id == workspaceId).firstOrNull;
     return WorkbenchSidebar(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _WorkspaceSwitcher(
-            current: current,
-            onTap: (anchor) => showWorkspaceMenu(
-              context,
-              anchor: anchor,
-              workspaces: workspaces,
-              conversationCounts: conversationCounts,
-              selectedId: workspaceId,
-              onSelect: onSelectWorkspace,
-              onCreateConversation: onCreateConversation,
-              onAddWorkspace: onAddWorkspace,
-            ),
+          WorkspaceSection(
+            workspaces: workspaces,
+            conversationCounts: conversationCounts,
+            selectedId: workspaceId,
+            onSelect: onSelectWorkspace,
+            onCreateConversation: onCreateConversation,
+            onAddWorkspace: onAddWorkspace,
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
             child: Text(
               '最近',
               style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
-            child: Text(
-              current == null ? '全部工作区的对话' : '${current.name} 的对话',
-              style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-              overflow: TextOverflow.ellipsis,
             ),
           ),
           Expanded(
@@ -97,57 +82,6 @@ class AgentsSidebar extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _WorkspaceSwitcher extends StatelessWidget {
-  const _WorkspaceSwitcher({required this.current, required this.onTap});
-
-  final WorkspaceRecord? current;
-  final void Function(Rect anchor) onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
-      child: Builder(
-        builder: (anchorContext) => Material(
-          color: scheme.surface.withValues(alpha: 0),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: scheme.outlineVariant)),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () {
-              final anchor = anchorRect(anchorContext);
-              if (anchor != null) onTap(anchor);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: Row(
-                children: [
-                  Icon(
-                    current == null
-                        ? Icons.forum_outlined
-                        : (current?.pinned == true ? Icons.push_pin_outlined : Icons.folder_outlined),
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      current?.name ?? '全部对话',
-                      style: TextStyle(fontSize: 13, color: scheme.onSurface),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Icon(Icons.expand_more_rounded, size: 16, color: scheme.onSurfaceVariant),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

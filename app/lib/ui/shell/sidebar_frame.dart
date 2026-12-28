@@ -6,7 +6,22 @@ import '../common/widgets.dart';
 
 const double sidebarWidth = 264;
 
-/// 全局左侧栏骨架：新建对话 + 页面自有侧栏内容 + 底部设备/设置栏
+/// 侧栏功能导航的一个页面入口；新页面（如设备）在此追加即可
+class ShellNavItem {
+  const ShellNavItem({required this.page, required this.label, required this.icon, required this.selectedIcon});
+
+  final int page;
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+}
+
+const shellNavItems = [
+  ShellNavItem(page: shellPageAgents, label: '对话', icon: Icons.chat_bubble_outline_rounded, selectedIcon: Icons.chat_bubble_rounded),
+  ShellNavItem(page: shellPageSettings, label: '设置', icon: Icons.settings_outlined, selectedIcon: Icons.settings_rounded),
+];
+
+/// 全局左侧栏骨架：新建对话 + 功能导航 + 页面自有侧栏内容 + 底部设备/设置栏（仿 Codex）
 class WorkbenchSidebar extends ConsumerWidget {
   const WorkbenchSidebar({required this.child, super.key});
 
@@ -32,6 +47,15 @@ class WorkbenchSidebar extends ConsumerWidget {
               },
             ),
           ),
+          for (final item in shellNavItems)
+            SidebarNavRow(
+              icon: item.icon,
+              selectedIcon: item.selectedIcon,
+              label: item.label,
+              selected: page == item.page,
+              onTap: () => ref.read(shellPageProvider.notifier).select(item.page),
+            ),
+          const SizedBox(height: 2),
           const SidebarHairline(),
           Expanded(child: child),
           const SidebarHairline(),

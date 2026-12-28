@@ -77,7 +77,7 @@ class _ConversationListState extends ConsumerState<ConversationList> {
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 10),
       selected: conversation.id == widget.selectedId,
-      leading: Icon(agentIcon(conversation.agentId, conversation.kind), size: 18, color: scheme.onSurfaceVariant),
+      leading: AgentIcon(agentId: conversation.agentId, kind: conversation.kind),
       title: Row(
         children: [
           if (conversation.pinned == true) ...[
@@ -117,13 +117,12 @@ class _ConversationListState extends ConsumerState<ConversationList> {
   }
 
   Widget _nativeTile(SessionSummary session, ThemeData theme, TextStyle subtitleStyle) {
-    final scheme = theme.colorScheme;
     final cwd = session.cwd;
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 10),
       selected: session.sessionId == widget.selectedNativeId,
-      leading: Icon(dshAgentIcon, size: 18, color: scheme.onSurfaceVariant),
+      leading: const AgentIcon.dsh(),
       title: Text(
         _shortSessionId(session.sessionId),
         style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, fontFamily: 'monospace'),
