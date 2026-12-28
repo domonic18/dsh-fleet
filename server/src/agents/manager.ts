@@ -276,7 +276,10 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     const conversation = store.getConversation(conversationId);
     if (conversation === undefined) return undefined;
     const records = store.listEvents(conversationId);
-    const timeline = projectEvents(records.map((record) => record.event));
+    const timeline = projectEvents(
+      records.map((record) => record.event),
+      conversation.status === "running",
+    );
     const events = typeof since === "number" && Number.isFinite(since) ? records.filter((record) => record.seq > since) : records;
     const lastSeq = records.length > 0 ? (records[records.length - 1]?.seq ?? 0) : 0;
     return { conversation, events, timeline, lastSeq };

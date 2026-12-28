@@ -161,6 +161,45 @@ void main() {
       expect(byId(timeline, 't1')?.input, '{"a":1}');
       expect(timeline.entries, hasLength(1));
     });
+
+    test('finalize 保留运行中回合的 pending 审批/提问，其余照常中断', () {
+      final timeline = Timeline();
+      timeline.apply({'type': 'turn-start'});
+      timeline.apply({'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant'});
+      timeline.apply({'type': 'item-start', 'itemId': 'p1', 'kind': 'approval', 'status': 'pending'});
+      timeline.apply({'type': 'item-start', 'itemId': 'q1', 'kind': 'question', 'status': 'pending'});
+      timeline.finalize(keepPendingRequests: true);
+      expect(timeline.turn, 'running');
+      expect(byId(timeline, 'a1')?.status, 'interrupted');
+      expect(byId(timeline, 'p1')?.status, 'pending');
+      expect(byId(timeline, 'p1')?.finished, isFalse);
+      expect(byId(timeline, 'q1')?.status, 'pending');
+      // 服务端补 item-final 后照常收敛
+      timeline.apply({'type': 'item-final', 'itemId': 'p1', 'patch': {'status': 'cancelled'}});
+      expect(byId(timeline, 'p1')?.status, 'cancelled');
+      expect(byId(timeline, 'p1')?.finished, isTrue);
+    });
+  });
+
+  group('replayEvents', () {
+    final events = [
+      {'type': 'turn-start'},
+      {'type': 'item-start', 'itemId': 'p1', 'kind': 'approval', 'status': 'pending'},
+    ];
+
+    test('turnLive：pending 审批保持可应答，回合仍在跑', () {
+      final timeline = replayEvents(events, turnLive: true);
+      expect(timeline.turn, 'running');
+      expect(timeline.items['p1']?.status, 'pending');
+      expect(timeline.items['p1']?.finished, isFalse);
+    });
+
+    test('回合已结束：pending 审批收敛成 cancelled', () {
+      final timeline = replayEvents(events, turnLive: false);
+      expect(timeline.turn, 'idle');
+      expect(timeline.items['p1']?.status, 'cancelled');
+      expect(timeline.items['p1']?.finished, isTrue);
+    });
   });
 
   group('projectEvents', () {

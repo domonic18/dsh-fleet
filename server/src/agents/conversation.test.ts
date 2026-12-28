@@ -118,6 +118,27 @@ describe("projectEvents", () => {
     expect(byId.get("d1")).toMatchObject({ text: "done", status: "done", finished: true });
   });
 
+  it("keeps pending requests answerable while the turn is live", () => {
+    const result = projectEvents(
+      [
+        { type: "turn-start" },
+        { type: "item-start", itemId: "a1", kind: "assistant" },
+        { type: "item-start", itemId: "p1", kind: "approval", status: "pending" },
+        { type: "item-start", itemId: "q1", kind: "question", status: "pending" },
+      ],
+      true,
+    );
+    expect(result.turn).toBe("running");
+    const byId = new Map<string, TimelineItem>();
+    for (const entry of result.entries) {
+      if (entry.type === "item") byId.set(entry.item.itemId, entry.item);
+    }
+    expect(byId.get("a1")).toMatchObject({ status: "interrupted", finished: true });
+    expect(byId.get("p1")).toMatchObject({ status: "pending" });
+    expect(byId.get("p1")?.finished).toBeUndefined();
+    expect(byId.get("q1")).toMatchObject({ status: "pending" });
+  });
+
   it("returns empty timeline for empty input", () => {
     expect(projectEvents([])).toEqual({ entries: [], turn: "idle" });
   });

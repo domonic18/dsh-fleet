@@ -1,0 +1,176 @@
+// 时间线卡片一律渲染在无界高度的列表项里：任何拿到无限高的卡片都会把列表滚动范围变成无穷，
+// 自动滚底随即跳到 infinity，整条时间线空白且再也滚不回来（回归：待审批卡曾用 stretch Row）。
+import 'package:fleet/state/timeline.dart';
+import 'package:fleet/state/turn_groups.dart';
+import 'package:fleet/ui/agents/cards.dart';
+import 'package:fleet/ui/agents/request_cards.dart';
+import 'package:fleet/ui/agents/turn_summary_card.dart';
+import 'package:fleet/ui/common/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _conversationId = 'c1';
+
+const _approval = {
+  'type': 'item-start',
+  'itemId': 'p1',
+  'kind': 'approval',
+  'requestId': 'req-1',
+  'title': 'Bash',
+  'detail': 'Show unmerged branches',
+  'input': 'git branch --no-merged develop',
+  'options': [
+    {'id': 'allow', 'label': '允许'},
+    {'id': 'deny', 'label': '拒绝'},
+  ],
+  'status': 'pending',
+};
+
+const _question = {
+  'type': 'item-start',
+  'itemId': 'q1',
+  'kind': 'question',
+  'requestId': 'req-2',
+  'title': 'Agent 提问',
+  'status': 'pending',
+  'questions': [
+    {
+      'id': 'scope',
+      'header': '范围',
+      'question': '只看本机分支？',
+      'options': [
+        {'label': '是'},
+        {'label': '否'},
+      ],
+    },
+  ],
+};
+
+// 覆盖时间线能出现的每种条目
+List<Map<String, dynamic>> _allKinds() => [
+  {'type': 'user-message', 'text': '梳理一下当前项目的分支情况'},
+  {'type': 'turn-start'},
+  {'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant', 'text': '# 标题\n\n```dart\nvoid main() {}\n```'},
+  {'type': 'item-start', 'itemId': 'r1', 'kind': 'reasoning', 'text': '先看分支'},
+  {
+    'type': 'item-start',
+    'itemId': 't1',
+    'kind': 'tool',
+    'toolName': 'Bash',
+    'title': 'git branch -a',
+    'input': 'git branch -a',
+    'output': 'main\ndevelop',
+  },
+  {
+    'type': 'item-start',
+    'itemId': 't2',
+    'kind': 'tool',
+    'toolName': 'Edit',
+    'diff': {'path': 'a.ts', 'oldText': 'a\nb', 'newText': 'a\nc'},
+  },
+  {
+    'type': 'item-start',
+    'itemId': 't3',
+    'kind': 'tool',
+    'toolName': 'TodoWrite',
+    'input': '{"todos":[{"content":"查分支","status":"completed"},{"content":"写报告","status":"in_progress"}]}',
+  },
+  _approval,
+  {
+    'type': 'item-start',
+    'itemId': 'p2',
+    'kind': 'approval',
+    'requestId': 'req-3',
+    'title': 'Bash',
+    'status': 'pending',
+    'options': [
+      {'id': 'allow', 'label': '允许'},
+    ],
+  },
+  {
+    'type': 'item-final',
+    'itemId': 'p2',
+    'patch': {
+      'status': 'resolved',
+      'decision': {'optionId': 'allow', 'label': '允许'},
+    },
+  },
+  _question,
+  {'type': 'item-start', 'itemId': 'n1', 'kind': 'notice', 'text': '提示'},
+  {'type': 'item-start', 'itemId': 'e1', 'kind': 'error', 'text': '出错了', 'status': 'failed'},
+  {'type': 'item-start', 'itemId': 'u1', 'kind': 'mystery', 'text': 'x'},
+  {'type': 'turn-end', 'status': 'ok'},
+];
+
+Widget _list(List<Widget> rows, ScrollController controller) => MaterialApp(
+  home: Scaffold(
+    body: ListView(
+      controller: controller,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: [for (final row in rows) ReadingRow(row)],
+    ),
+  ),
+);
+
+List<Widget> _cards(Timeline timeline) => [
+  for (final entry in timeline.entries)
+    TimelineCard(entry, conversationId: _conversationId, onRespond: (_, _) {}, conversationRunning: true),
+];
+
+void main() {
+  testWidgets('每种条目放进列表：滚动范围有限', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(_list(_cards(replayEvents(_allKinds(), turnLive: true)), controller));
+    await tester.pump();
+    expect(controller.position.maxScrollExtent.isFinite, isTrue);
+  });
+
+  testWidgets('待审批卡与待提问卡在列表里渲染出来并可点', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final timeline = replayEvents([
+      {'type': 'user-message', 'text': '梳理一下分支'},
+      {'type': 'turn-start'},
+      _approval,
+      _question,
+    ], turnLive: true);
+    await tester.pumpWidget(_list(_cards(timeline), controller));
+    await tester.pump();
+    expect(controller.position.maxScrollExtent.isFinite, isTrue);
+    expect(find.widgetWithText(FilledButton, '允许'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '提交回答'), findsOneWidget);
+    final pending = find.ancestor(of: find.text('Show unmerged branches'), matching: find.byType(ApprovalCard));
+    expect(tester.getSize(pending).height, greaterThan(0));
+  });
+
+  testWidgets('展开的回合摘要里含待审批卡：滚动范围仍有限', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final item = TimelineItem(itemId: 'p1', kind: 'approval', status: 'pending')
+      ..requestId = 'req-1'
+      ..title = 'Bash'
+      ..detail = 'Show unmerged branches'
+      ..options = [
+        {'id': 'allow', 'label': '允许'},
+      ];
+    final group = TurnGroup(
+      user: null,
+      visible: const [],
+      process: [ItemEntry(item)],
+      finished: true,
+      end: const TurnEndEntry('ok'),
+    );
+    await tester.pumpWidget(
+      _list([
+        TurnSummaryCard(group, conversationId: _conversationId, onRespond: (_, _) {}, conversationRunning: false),
+      ], controller),
+    );
+    await tester.pump();
+    expect(controller.position.maxScrollExtent.isFinite, isTrue);
+    await tester.tap(find.byType(InkWell));
+    await tester.pump();
+    expect(controller.position.maxScrollExtent.isFinite, isTrue);
+    expect(find.widgetWithText(FilledButton, '允许'), findsOneWidget);
+  });
+}
