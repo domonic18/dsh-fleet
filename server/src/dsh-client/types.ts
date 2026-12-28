@@ -62,3 +62,16 @@ export interface ModelsCatalog {
   groups: unknown[];
   failures: unknown[];
 }
+
+// session/list 的条目（0.3.0-rc.4 实证）：title 在 projections.values 下，可能为 null
+export interface EngineSessionItem {
+  sessionId: string;
+  cwd?: string;
+  running?: boolean;
+  projections?: { values?: { title?: string | null } };
+}
+
+// workspace/follow 流帧：首帧 baseline 带全量集合，之后每次变更推对应集合的全量（pinned 帧 pinnedSessionIds、archived 帧 archivedSessionIds）
+export type WorkspaceFrame =
+  | { type: "baseline"; value: { archivedSessionIds?: unknown; pinnedSessionIds?: unknown } }
+  | { type: "pinned" | "archived"; archivedSessionIds?: unknown; pinnedSessionIds?: unknown };

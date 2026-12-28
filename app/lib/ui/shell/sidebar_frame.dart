@@ -31,39 +31,42 @@ class WorkbenchSidebar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final page = ref.watch(shellPageProvider);
     final scheme = Theme.of(context).colorScheme;
-    return Container(
+    // Material 而非 Container(color:)：侧栏内的 ListTile 选中色/水波要画在这层上
+    return SizedBox(
       width: sidebarWidth,
-      color: scheme.surfaceContainerLowest,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
-            child: _NewChatButton(
-              onPressed: () {
-                ref.read(shellPageProvider.notifier).select(shellPageAgents);
-                ref.read(newChatRequestProvider.notifier).request();
-              },
+      child: Material(
+        color: scheme.surfaceContainerLowest,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+              child: _NewChatButton(
+                onPressed: () {
+                  ref.read(shellPageProvider.notifier).select(shellPageAgents);
+                  ref.read(newChatRequestProvider.notifier).request();
+                },
+              ),
             ),
-          ),
-          for (final item in shellNavItems)
-            SidebarNavRow(
-              icon: item.icon,
-              selectedIcon: item.selectedIcon,
-              label: item.label,
-              selected: page == item.page,
-              onTap: () => ref.read(shellPageProvider.notifier).select(item.page),
+            for (final item in shellNavItems)
+              SidebarNavRow(
+                icon: item.icon,
+                selectedIcon: item.selectedIcon,
+                label: item.label,
+                selected: page == item.page,
+                onTap: () => ref.read(shellPageProvider.notifier).select(item.page),
+              ),
+            const SizedBox(height: 2),
+            const SidebarHairline(),
+            Expanded(child: child),
+            const SidebarHairline(),
+            _Footer(
+              selected: page == shellPageSettings,
+              onSettings: () => ref.read(shellPageProvider.notifier).select(shellPageSettings),
             ),
-          const SizedBox(height: 2),
-          const SidebarHairline(),
-          Expanded(child: child),
-          const SidebarHairline(),
-          _Footer(
-            selected: page == shellPageSettings,
-            onSettings: () => ref.read(shellPageProvider.notifier).select(shellPageSettings),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

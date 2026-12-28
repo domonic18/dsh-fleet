@@ -24,6 +24,7 @@ const CONVERSATION_KEYS = new Set([
   "resolvedModel",
   "pinned",
   "deletedAt",
+  "lastSeenAt",
 ]);
 const TRANSCRIPT_KEYS = new Set(["conversationId", "seq", "at", "event"]);
 
@@ -101,6 +102,7 @@ export function conversationProblems(record: unknown): string[] {
   }
   if (record.pinned !== undefined && typeof record.pinned !== "boolean") problems.push("pinned 须为布尔");
   if (record.deletedAt !== undefined && !isIsoMs(record.deletedAt)) problems.push("deletedAt 须为 ISO 毫秒时间");
+  if (record.lastSeenAt !== undefined && !isIsoMs(record.lastSeenAt)) problems.push("lastSeenAt 须为 ISO 毫秒时间");
   for (const key of Object.keys(record)) {
     if (!CONVERSATION_KEYS.has(key)) problems.push(`未知字段 ${key}`);
   }

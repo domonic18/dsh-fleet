@@ -84,6 +84,18 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
     await postJson('/api/agents/conversation/restore', {'conversationId': conversationId});
     await refresh();
   }
+
+  // 已读：服务端把 lastSeenAt 追平 updatedAt，这里只换那一条记录，不重拉整个快照
+  Future<void> markSeen(String conversationId) async {
+    try {
+      final map = await postJson('/api/agents/conversation/markSeen', {'conversationId': conversationId});
+      final record = ConversationRecord.fromJson(map['conversation'] as Map<String, dynamic>);
+      final current = state.value;
+      if (current != null) state = AsyncData(current.replaceConversation(record));
+    } catch (_) {
+      /* 标不上就留未读，下次打开再试 */
+    }
+  }
 }
 
 final appStateProvider = AsyncNotifierProvider<AppStateNotifier, AgentsState>(AppStateNotifier.new);

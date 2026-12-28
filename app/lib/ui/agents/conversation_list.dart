@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
+import '../../state/dsh_state.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
 import 'agent_icons.dart';
 import 'conversation_actions.dart';
 import 'list_groups.dart';
+import 'session_actions.dart';
 
 class ConversationList extends ConsumerStatefulWidget {
   const ConversationList({
@@ -23,6 +25,8 @@ class ConversationList extends ConsumerStatefulWidget {
     this.nativeSessions = const [],
     this.selectedNativeId,
     this.onSelectNative,
+    this.filter = ConversationFilter.all,
+    this.pendingRequests = const {},
     super.key,
   });
 
@@ -39,6 +43,9 @@ class ConversationList extends ConsumerStatefulWidget {
   final List<SessionSummary> nativeSessions;
   final String? selectedNativeId;
   final void Function(String sessionId)? onSelectNative;
+  // 非「全部」时原生会话整段隐藏（宿主列表没有对应的运行/待确认信息）
+  final ConversationFilter filter;
+  final Map<String, int> pendingRequests;
 
   @override
   ConsumerState<ConversationList> createState() => _ConversationListState();
@@ -51,6 +58,13 @@ class _ConversationListState extends ConsumerState<ConversationList> {
     await guardApi(
       context,
       () => ref.read(appStateProvider.notifier).pinConversation(conversation.id, conversation.pinned != true),
+    );
+  }
+
+  Future<void> _togglePinSession(SessionSummary session) async {
+    await guardApi(
+      context,
+      () => ref.read(dshSessionsProvider.notifier).pinSession(session.sessionId, session.pinned != true),
     );
   }
 
@@ -84,6 +98,17 @@ class _ConversationListState extends ConsumerState<ConversationList> {
       leading: _LeadingIcon(conversation: conversation, selected: conversation.id == widget.selectedId),
       title: Row(
         children: [
+          if (conversation.unread) ...[
+            Semantics(
+              label: '未读',
+              child: Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
           if (conversation.pinned == true) ...[
             Icon(Icons.push_pin, size: 12, color: scheme.onSurfaceVariant),
             const SizedBox(width: 4),
@@ -128,20 +153,47 @@ class _ConversationListState extends ConsumerState<ConversationList> {
 
   Widget _nativeTile(SessionSummary session, ThemeData theme, TextStyle subtitleStyle) {
     final cwd = session.cwd;
+    final titled = session.title != null && session.title!.isNotEmpty;
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 10),
       selected: session.sessionId == widget.selectedNativeId,
       leading: const AgentIcon.dsh(),
-      title: Text(
-        _shortSessionId(session.sessionId),
-        style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, fontFamily: 'monospace'),
-        overflow: TextOverflow.ellipsis,
+      title: Row(
+        children: [
+          if (session.pinned == true) ...[
+            Icon(Icons.push_pin, size: 12, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: 4),
+          ],
+          Expanded(
+            child: Text(
+              sessionTitle(session),
+              // copyWith(null) 保留主题字体：有标题走正文字体，回落短 id 时才用等宽
+              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, fontFamily: titled ? null : 'monospace'),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
       ),
       subtitle: Text(
         cwd == null || cwd.isEmpty ? '引擎默认目录' : abbreviateDir(cwd, widget.home),
         style: subtitleStyle.copyWith(fontSize: 10.5),
         overflow: TextOverflow.ellipsis,
+      ),
+      trailing: PopupMenuButton<String>(
+        tooltip: '原生会话操作',
+        iconSize: 16,
+        padding: EdgeInsets.zero,
+        onSelected: (action) {
+          if (action == 'pin') _togglePinSession(session);
+          if (action == 'rename') renameSessionFlow(context, ref, session);
+          if (action == 'archive') archiveSessionFlow(context, ref, session);
+        },
+        itemBuilder: (context) => [
+          PopupMenuItem(value: 'pin', child: Text(session.pinned == true ? '取消置顶' : '置顶')),
+          const PopupMenuItem(value: 'rename', child: Text('重命名')),
+          const PopupMenuItem(value: 'archive', child: Text('归档会话')),
+        ],
       ),
       onTap: widget.onSelectNative == null ? null : () => widget.onSelectNative!(session.sessionId),
     );
@@ -152,15 +204,23 @@ class _ConversationListState extends ConsumerState<ConversationList> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     // dsh-Go 风格平铺：不分日组，置顶在前其余按 updatedAt 倒序（沿用 buildSections 的过滤与排序）
-    final sections = buildSections(widget.conversations, query: _query);
+    final sections = buildSections(
+      widget.conversations,
+      query: _query,
+      filter: widget.filter,
+      pendingRequests: widget.pendingRequests,
+    );
     final conversations = [for (final section in sections) ...section.conversations];
     final query = _query.trim().toLowerCase();
+    final visibleNatives = widget.filter == ConversationFilter.all ? sessionsPinnedFirst(widget.nativeSessions) : const <SessionSummary>[];
     final natives = query.isEmpty
-        ? widget.nativeSessions
-        : widget.nativeSessions
+        ? visibleNatives
+        : visibleNatives
               .where(
                 (session) =>
-                    session.sessionId.toLowerCase().contains(query) || (session.cwd?.toLowerCase().contains(query) ?? false),
+                    session.sessionId.toLowerCase().contains(query) ||
+                    (session.title?.toLowerCase().contains(query) ?? false) ||
+                    (session.cwd?.toLowerCase().contains(query) ?? false),
               )
               .toList();
     final subtitleStyle = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant) ?? TextStyle(fontSize: 11, color: scheme.onSurfaceVariant);
@@ -223,9 +283,4 @@ class _LeadingIcon extends ConsumerWidget {
       running: (live ?? conversation.status) == 'running',
     );
   }
-}
-
-String _shortSessionId(String id) {
-  final trimmed = id.startsWith('session-') ? id.substring(8) : id;
-  return trimmed.length > 12 ? trimmed.substring(0, 12) : trimmed;
 }

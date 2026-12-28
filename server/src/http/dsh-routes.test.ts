@@ -65,6 +65,51 @@ describe("dsh routes", () => {
     expect(fake.apiCalls.filter((call) => call.method === "session/list").length).toBe(1);
   });
 
+  it("session/list 按 _request 取 { items }：标题来自 projections，置顶/归档经 workspace/* 并进列表", async () => {
+    const { base, fake } = await startRig(adopted);
+    await post(base, "/api/dsh/session/create", { cwd: "/tmp/work" });
+    const first = json((await raw(base, "GET", "/api/dsh/sessions")).text);
+    expect(first.source).toBe("engine");
+    expect(fake.apiCalls.find((call) => call.method === "session/list")?.args).toEqual({ _request: {} });
+    expect(first.sessions).toEqual([
+      { sessionId: "s-engine-1", cwd: "/engine", title: "引擎会话" },
+      { sessionId: "s-1", cwd: "/tmp/work" },
+    ]);
+    expect(fake.workspaceStreams.length).toBe(1);
+
+    expect(json((await post(base, "/api/dsh/session/pin", { sessionId: "s-1", pinned: true })).text).ok).toBe(true);
+    expect(fake.apiCalls.at(-1)).toEqual({ method: "workspace/pinSession", args: { request: { sessionId: "s-1" } } });
+    const pinned = json((await raw(base, "GET", "/api/dsh/sessions")).text).sessions as { sessionId: string; pinned?: boolean }[];
+    expect(pinned.find((session) => session.sessionId === "s-1")?.pinned).toBe(true);
+    expect(pinned.find((session) => session.sessionId === "s-engine-1")?.pinned).toBeUndefined();
+
+    expect(json((await post(base, "/api/dsh/session/rename", { sessionId: "s-1", title: "  我的会话 " })).text).title).toBe("我的会话");
+    expect(json((await raw(base, "GET", "/api/dsh/state")).text).sessions).toContainEqual({ sessionId: "s-1", cwd: "/tmp/work", title: "我的会话", pinned: true });
+
+    expect(json((await post(base, "/api/dsh/session/archive", { sessionId: "s-engine-1" })).text).ok).toBe(true);
+    const archived = json((await raw(base, "GET", "/api/dsh/sessions")).text).sessions as { sessionId: string }[];
+    expect(archived.map((session) => session.sessionId)).toEqual(["s-1"]);
+    expect(json((await post(base, "/api/dsh/session/unarchive", { sessionId: "s-engine-1" })).text).ok).toBe(true);
+    const restored = json((await raw(base, "GET", "/api/dsh/sessions")).text).sessions as { sessionId: string }[];
+    expect(restored.map((session) => session.sessionId)).toContain("s-engine-1");
+  });
+
+  it("会话管理错误映射：不存在 404、空/超长标题 400、运行中归档 409", async () => {
+    const { base, fake } = await startRig(adopted);
+    expect((await post(base, "/api/dsh/session/archive", { sessionId: "s-nope" })).status).toBe(404);
+    expect((await post(base, "/api/dsh/session/pin", { sessionId: "s-nope", pinned: true })).status).toBe(404);
+    const blank = await post(base, "/api/dsh/session/rename", { sessionId: "s-engine-1", title: "   " });
+    expect(blank.status).toBe(400);
+    expect(json(blank.text).error).toBe("标题不能为空");
+    expect((await post(base, "/api/dsh/session/rename", { sessionId: "s-engine-1", title: "x".repeat(81) })).status).toBe(400);
+    const created = json((await post(base, "/api/dsh/session/create", {})).text);
+    const sessionId = (created.session as { sessionId: string }).sessionId;
+    fake.runningSession = sessionId;
+    const running = await post(base, "/api/dsh/session/archive", { sessionId });
+    expect(running.status).toBe(409);
+    expect(json(running.text).error).toBe("会话运行中，无法归档");
+  });
+
   it("prompt/selectModel/cancel 走信封，空文本与超长 400", async () => {
     const { base, fake } = await startRig(adopted);
     expect((await post(base, "/api/dsh/prompt", { sessionId: "s-x", text: "  " })).status).toBe(400);

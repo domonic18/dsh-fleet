@@ -5,7 +5,7 @@ export interface EventLog {
   broadcast(conversationId: string, payload: BroadcastPayload): void;
   notice(conversationId: string, text: string): void;
   delta(conversationId: string, payload: DeltaPayload): Promise<unknown>;
-  enqueue(conversationId: string, task: () => Promise<void>): Promise<unknown>;
+  enqueue(conversationId: string, task: () => Promise<unknown>): Promise<unknown>;
   emitEvent(conversationId: string, event: TranscriptEvent): Promise<unknown>;
   applyMeta(conversationId: string, patch: MetaPatch): Promise<unknown>;
   subscribe(conversationId: string, listener: BroadcastListener): () => void;
@@ -43,7 +43,7 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string }): Eve
     });
   }
 
-  function enqueue(conversationId: string, task: () => Promise<void>): Promise<unknown> {
+  function enqueue(conversationId: string, task: () => Promise<unknown>): Promise<unknown> {
     const previous = chains.get(conversationId) ?? Promise.resolve();
     const next = previous.then(task).catch(() => undefined);
     chains.set(conversationId, next);

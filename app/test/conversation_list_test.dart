@@ -4,6 +4,7 @@ import 'package:fleet/state/conversation.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agent_icons.dart';
 import 'package:fleet/ui/agents/conversation_list.dart';
+import 'package:fleet/ui/agents/list_groups.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -152,5 +153,123 @@ void main() {
     await tester.pump();
     expect(tester.widget<AgentIcon>(find.byType(AgentIcon)).running, isTrue);
     expect(find.descendant(of: find.byType(AgentIcon), matching: find.byType(FadeTransition)), findsOneWidget);
+  });
+
+  testWidgets('未读对话行标题前有圆点；从未看过/运行中的行没有', (tester) async {
+    final semantics = tester.ensureSemantics();
+    const unread = ConversationRecord(
+      id: 'u1',
+      workspaceId: 'w1',
+      agentId: 'claude-code',
+      kind: 'claude-code',
+      title: '有新回复',
+      createdAt: '2026-12-28T01:00:00.000Z',
+      updatedAt: '2026-12-28T03:00:00.000Z',
+      status: 'idle',
+      lastSeenAt: '2026-12-28T02:00:00.000Z',
+    );
+    await _pumpList(tester, conversations: const [_conversation, _running, unread]);
+    // 标签并入整行的语义节点，按包含匹配
+    expect(find.bySemanticsLabel(RegExp('未读')), findsOneWidget);
+    expect(find.text('有新回复'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('原生会话：置顶的排前并带图标，有标题显示标题；菜单可重命名、归档先确认', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 264,
+            height: 600,
+            child: ConversationList(
+              conversations: const [],
+              selectedId: null,
+              onSelect: (_) {},
+              onDeleted: (_) {},
+              nativeSessions: const [
+                SessionSummary(sessionId: 'session-plain0000000'),
+                SessionSummary(sessionId: 'session-named000000', title: '引擎会话', pinned: true),
+              ],
+              selectedNativeId: null,
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('引擎会话'), findsOneWidget);
+    expect(find.text('plain0000000'), findsOneWidget);
+    expect(find.byIcon(Icons.push_pin), findsOneWidget);
+    expect(tester.getTopLeft(find.text('引擎会话')).dy, lessThan(tester.getTopLeft(find.text('plain0000000')).dy));
+
+    // 归档先弹确认；取消不触发任何请求
+    await tester.tap(find.byTooltip('原生会话操作').first);
+    await tester.pumpAndSettle();
+    expect(find.text('取消置顶'), findsOneWidget);
+    await tester.tap(find.text('归档会话'));
+    await tester.pumpAndSettle();
+    expect(find.text('确定归档「引擎会话」？归档后可在提示条里撤销。'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    // 重命名弹窗标题与会话管理一致
+    await tester.tap(find.byTooltip('原生会话操作').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重命名'));
+    await tester.pumpAndSettle();
+    expect(find.text('重命名会话'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('筛选「运行中」：只留运行中的对话，原生会话整段隐藏', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 264,
+            height: 600,
+            child: ConversationList(
+              conversations: const [_conversation, _running],
+              selectedId: null,
+              onSelect: (_) {},
+              onDeleted: (_) {},
+              nativeSessions: const [SessionSummary(sessionId: 's-1')],
+              filter: ConversationFilter.running,
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(find.text('跑一个任务'), findsOneWidget);
+    expect(find.text('修一个 bug'), findsNothing);
+    expect(find.text('原生会话'), findsNothing);
+    expect(find.byTooltip('原生会话操作'), findsNothing);
+  });
+
+  testWidgets('筛选后无匹配显示「没有匹配的对话」', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 264,
+            height: 600,
+            child: ConversationList(
+              conversations: const [_conversation],
+              selectedId: null,
+              onSelect: (_) {},
+              onDeleted: (_) {},
+              filter: ConversationFilter.pending,
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('没有匹配的对话'), findsOneWidget);
   });
 }

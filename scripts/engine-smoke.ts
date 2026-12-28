@@ -174,6 +174,30 @@ async function main() {
       abort.abort();
       const afterAbort = await httpCall(base, "GET", "/api/dsh/models");
       assert(afterAbort.status === 200, "http 断连后 RPC 仍正常");
+
+      // 会话管理走宿主 session/rename + workspace/*：list 带 title/pinned，归档的会话被过滤、撤销后恢复
+      const renamed = await httpCall(base, "POST", "/api/dsh/session/rename", { sessionId: httpSession, title: "冒烟会话" });
+      assert(renamed.status === 200 && renamed.body.title === "冒烟会话", "http session/rename 生效");
+      assert((await httpCall(base, "POST", "/api/dsh/session/rename", { sessionId: "session-nope", title: "x" })).status === 404, "http rename 不存在 404");
+      assert((await httpCall(base, "POST", "/api/dsh/session/pin", { sessionId: httpSession, pinned: true })).status === 200, "http session/pin 受理");
+      const listed = await httpCall(base, "GET", "/api/dsh/sessions");
+      const listedSession = (listed.body.sessions as { sessionId: string; title?: string; pinned?: boolean }[]).find((item) => item.sessionId === httpSession);
+      assert(
+        listed.body.source === "engine" && listedSession?.title === "冒烟会话" && listedSession?.pinned === true,
+        "http sessions 走引擎 list：带 title 与 pinned",
+      );
+      assert((await httpCall(base, "POST", "/api/dsh/session/archive", { sessionId: httpSession })).status === 200, "http session/archive 受理");
+      const afterArchive = await httpCall(base, "GET", "/api/dsh/sessions");
+      assert(
+        !(afterArchive.body.sessions as { sessionId: string }[]).some((item) => item.sessionId === httpSession),
+        "http 归档后 sessions 不含该会话",
+      );
+      assert((await httpCall(base, "POST", "/api/dsh/session/unarchive", { sessionId: httpSession })).status === 200, "http session/unarchive 受理");
+      const afterRestore = await httpCall(base, "GET", "/api/dsh/sessions");
+      assert(
+        (afterRestore.body.sessions as { sessionId: string }[]).some((item) => item.sessionId === httpSession),
+        "http 撤销归档后 sessions 恢复",
+      );
       bridge.dispose();
       const disposed = await httpCall(base, "GET", "/api/dsh/models");
       assert(disposed.status === 503, "http dispose 后 /api/dsh 返回 503");

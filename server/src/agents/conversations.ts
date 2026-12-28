@@ -58,6 +58,7 @@ export interface ConversationCrud {
   pinConversation(conversationId: string, pinned: boolean): Promise<ConversationResult>;
   deleteConversation(conversationId: string, options?: DeleteConversationOptions): Promise<MutationResult>;
   restoreConversation(conversationId: string): Promise<ConversationResult>;
+  markSeen(conversationId: string): Promise<ConversationResult>;
   purgeExpired(maxAgeMs?: number): Promise<number>;
 }
 
@@ -91,6 +92,7 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
       createdAt: at,
       updatedAt: at,
       status: "idle",
+      lastSeenAt: at,
     };
     if (model.value) record.model = model.value;
     if (permissionMode.value) record.permissionMode = permissionMode.value;
@@ -150,7 +152,9 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     if (trimmed.length === 0 || trimmed.length > MAX_TITLE) return { ok: false, error: "标题须为 1-200 字符" };
     const conversation = store.getConversation(conversationId);
     if (conversation === undefined) return { ok: false, error: "对话不存在", notFound: true };
-    const updated = { ...conversation, title: trimmed, updatedAt: iso() };
+    // 重命名是用户自己的动作：bump updatedAt 的同时标已读，别给自己造一个未读点
+    const at = iso();
+    const updated = { ...conversation, title: trimmed, updatedAt: at, lastSeenAt: at };
     return updateConversation(conversationId, updated, "对话写入失败");
   }
 
@@ -216,6 +220,25 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     return { ok: true, conversation: updated };
   }
 
+  // 已读 = 记下当前 updatedAt（不取 now：并发回合收尾的 updatedAt 比快照新，取 now 会把它误标已读）。
+  // 走事件链串行，不覆盖链上并发写入的 meta/状态；不广播、不 bump updatedAt（会改列表排序）
+  function markSeen(conversationId: string): Promise<ConversationResult> {
+    return log.enqueue(conversationId, async () => {
+      const conversation = store.getConversation(conversationId);
+      if (conversation === undefined) return { ok: false, error: "对话不存在", notFound: true };
+      if (conversation.lastSeenAt !== undefined && conversation.lastSeenAt >= conversation.updatedAt) {
+        return { ok: true, conversation };
+      }
+      const updated = { ...conversation, lastSeenAt: conversation.updatedAt };
+      try {
+        await store.putConversation(updated);
+      } catch {
+        return { ok: false, error: "对话写入失败" };
+      }
+      return { ok: true, conversation: updated };
+    }) as Promise<ConversationResult>;
+  }
+
   // 启动与每日巡检：软删满 maxAgeMs 的硬删；新建后放弃的空对话（无标题、空闲、未置顶）超过一天也清掉
   async function purgeExpired(maxAgeMs = PURGE_AFTER_MS): Promise<number> {
     let purged = 0;
@@ -241,6 +264,7 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     pinConversation,
     deleteConversation,
     restoreConversation,
+    markSeen,
     purgeExpired,
   };
 }

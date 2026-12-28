@@ -77,6 +77,8 @@ export interface ConversationRecord {
   resolvedModel?: string;
   pinned?: boolean;
   deletedAt?: string;
+  // 最近一次被打开（SSE 订阅）时已达的 updatedAt；缺省 = 从未标记（升级前的旧记录不算未读）
+  lastSeenAt?: string;
 }
 
 export interface ApprovalOption {

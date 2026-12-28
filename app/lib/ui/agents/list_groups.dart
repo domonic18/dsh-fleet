@@ -29,8 +29,42 @@ class ConversationSection {
   final List<ConversationRecord> conversations;
 }
 
+// 侧栏「最近」的状态过滤；pending 看 /api/agents/state 的 pendingRequests（挂起的审批/提问）
+enum ConversationFilter { all, running, pending }
+
+const conversationFilterLabels = {
+  ConversationFilter.all: '全部',
+  ConversationFilter.running: '运行中',
+  ConversationFilter.pending: '待确认',
+};
+
+bool matchesConversationFilter(ConversationRecord conversation, ConversationFilter filter, Map<String, int> pendingRequests) {
+  return switch (filter) {
+    ConversationFilter.all => true,
+    ConversationFilter.running => conversation.status == 'running',
+    ConversationFilter.pending => (pendingRequests[conversation.id] ?? 0) > 0,
+  };
+}
+
 String conversationTitle(ConversationRecord conversation) =>
     conversation.title.isEmpty ? '新对话' : conversation.title;
+
+// 原生会话列表标题：有名字用名字，否则回落短 sessionId（去 session- 前缀取 12 字符）
+String shortSessionId(String id) {
+  final trimmed = id.startsWith('session-') ? id.substring(8) : id;
+  return trimmed.length > 12 ? trimmed.substring(0, 12) : trimmed;
+}
+
+String sessionTitle(SessionSummary session) {
+  final title = session.title;
+  return title == null || title.isEmpty ? shortSessionId(session.sessionId) : title;
+}
+
+// 原生会话列表置顶在前：分两段拼接而非 sort，保持宿主返回的相对顺序稳定
+List<SessionSummary> sessionsPinnedFirst(List<SessionSummary> sessions) => [
+  ...sessions.where((session) => session.pinned == true),
+  ...sessions.where((session) => session.pinned != true),
+];
 
 // 新建后没发过消息的空草稿（镜像服务端 purgeExpired 的空对话判定）：列表只显示选中的那个，切走即删
 bool isEmptyDraft(ConversationRecord conversation) =>
@@ -68,16 +102,19 @@ String abbreviateDir(String path, String home) {
   return normalizedPath;
 }
 
-// 置顶块最前（不进日组），其余按 updatedAt 倒序后切日组；搜索命中标题（含「新对话」占位）
+// 置顶块最前（不进日组），其余按 updatedAt 倒序后切日组；搜索命中标题（含「新对话」占位）；过滤在搜索之前
 List<ConversationSection> buildSections(
   List<ConversationRecord> conversations, {
   String query = '',
+  ConversationFilter filter = ConversationFilter.all,
+  Map<String, int> pendingRequests = const {},
   DateTime? now,
 }) {
   final trimmed = query.trim().toLowerCase();
   final today = now ?? DateTime.now();
   final filtered =
       conversations
+          .where((item) => matchesConversationFilter(item, filter, pendingRequests))
           .where((item) => trimmed.isEmpty || conversationTitle(item).toLowerCase().contains(trimmed))
           .toList()
         ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));

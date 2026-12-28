@@ -72,10 +72,12 @@ class ConversationController extends Notifier<ConversationState?> {
           turnLive: conversation.status == 'running',
         );
         state = ConversationState(conversation: conversation, timeline: timeline, sseStatus: SseStatus.online);
+        _markSeen(conversation);
       case 'status':
         final next = ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>);
         // 状态翻转时同步目录快照：切走对话后列表行仍按快照判断运行中
         if (next.status != state?.conversation?.status) unawaited(ref.read(appStateProvider.notifier).sync());
+        _markSeen(next);
         _mutate((current) => current.copyWith(conversation: next));
       case 'event':
         _mutate((current) {
@@ -97,6 +99,12 @@ class ConversationController extends Notifier<ConversationState?> {
         _mutate((current) => current.copyWith(notice: text));
         if (text == '对话已删除') _sse?.stop();
     }
+  }
+
+  // 打开着的对话即视为已读：回合收尾（非 running）且确实落后时才打标记，避免每个 status 帧都发一次请求
+  void _markSeen(ConversationRecord record) {
+    if (!record.unread) return;
+    unawaited(ref.read(appStateProvider.notifier).markSeen(record.id));
   }
 
   void _mutate(ConversationState Function(ConversationState current) update) {
