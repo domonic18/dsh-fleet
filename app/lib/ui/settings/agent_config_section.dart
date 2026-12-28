@@ -146,7 +146,7 @@ class _AgentTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: Icon(agentIcon(agent.id, agent.kind), size: 20, color: scheme.onSurfaceVariant),
+        leading: AgentIcon(agentId: agent.id, kind: agent.kind, size: 20),
         title: Row(
           children: [
             Expanded(child: Text(agent.label, overflow: TextOverflow.ellipsis)),

@@ -114,7 +114,7 @@ class _AgentModelTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: Icon(agentIcon(agent.id, agent.kind), size: 20, color: scheme.onSurfaceVariant),
+        leading: AgentIcon(agentId: agent.id, kind: agent.kind, size: 20),
         title: Text(agent.label),
         subtitle: Text(
           model == null || model.isEmpty ? '默认模型：未设置（用 CLI 自身默认）' : '默认模型：$model',
@@ -141,7 +141,7 @@ class _DshModelCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: ListTile(
-        leading: Icon(dshAgentIcon, size: 20, color: scheme.onSurfaceVariant),
+        leading: const AgentIcon.dsh(size: 20),
         title: const Text('DeepSeek 原生'),
         subtitle: Text(
           defaultRef == null ? '未配置默认路由，使用引擎默认模型' : '默认模型 ${defaultRef.provider}/${defaultRef.model} · $total 个可选模型',
