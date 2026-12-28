@@ -46,6 +46,17 @@ void main() {
     });
   });
 
+  group('abbreviateDir', () {
+    test('home 下路径用 ~ 缩写，其它原样；尾部斜杠归一', () {
+      expect(abbreviateDir('/Users/me', '/Users/me'), '~');
+      expect(abbreviateDir('/Users/me/proj', '/Users/me'), '~/proj');
+      expect(abbreviateDir('/Users/me/proj/', '/Users/me/'), '~/proj');
+      expect(abbreviateDir('/srv/app', '/Users/me'), '/srv/app');
+      expect(abbreviateDir('/Users/me2/proj', '/Users/me'), '/Users/me2/proj');
+      expect(abbreviateDir('/srv/app', ''), '/srv/app');
+    });
+  });
+
   group('buildSections', () {
     test('置顶块最前，其余按日组且组内 updatedAt 倒序', () {
       final sections = buildSections([

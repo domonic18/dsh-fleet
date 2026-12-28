@@ -6,6 +6,7 @@ import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/settings_state.dart';
 import 'package:fleet/ui/agents/capsules.dart';
+import 'package:fleet/ui/settings/agent_config_page.dart';
 import 'package:fleet/ui/settings/agent_edit_dialog.dart';
 import 'package:fleet/ui/settings/settings_page.dart';
 
@@ -58,13 +59,13 @@ class _FakeDsh extends DshSessionsNotifier {
   Future<DshState> build() async => DshState(engine: 'dsh 0.3.0', sessions: [], source: 'test');
 }
 
-Widget _host(AgentDirectory data) => ProviderScope(
+Widget _host(Widget page, AgentDirectory data) => ProviderScope(
   overrides: [
     agentDirectoryProvider.overrideWith(() => _FakeDirectory(data)),
     appStateProvider.overrideWith(_FakeApp.new),
     dshSessionsProvider.overrideWith(_FakeDsh.new),
   ],
-  child: const MaterialApp(home: Scaffold(body: SettingsPage())),
+  child: MaterialApp(home: Scaffold(body: page)),
 );
 
 AgentDirectory _directory({List<String> userIds = const []}) =>
@@ -76,16 +77,13 @@ Future<void> _openMenu(WidgetTester tester, String agentLabel) async {
 }
 
 void main() {
-  testWidgets('列出目录条目：可用性、默认值、关于卡', (tester) async {
-    await tester.pumpWidget(_host(_directory()));
+  testWidgets('Agent 配置页列出目录条目：可用性、默认值', (tester) async {
+    await tester.pumpWidget(_host(const AgentConfigPage(), _directory()));
     await tester.pumpAndSettle();
     expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('claude-code · Claude Code · claude'), findsOneWidget);
     expect(find.text('默认模型 sonnet · 默认权限 bypassPermissions'), findsOneWidget);
     expect(find.text('mine · ACP · mine acp'), findsOneWidget);
-    expect(find.text('dsh 0.3.0'), findsOneWidget);
-    expect(find.text('/data'), findsOneWidget);
-    expect(find.text('/home'), findsOneWidget);
     // 非用户管理的条目只有「编辑」
     await _openMenu(tester, 'Claude Code');
     expect(find.text('编辑'), findsOneWidget);
@@ -93,9 +91,18 @@ void main() {
     expect(find.text('删除'), findsNothing);
   });
 
+  testWidgets('设置页关于卡显示引擎、数据目录与默认工作区目录', (tester) async {
+    await tester.pumpWidget(_host(const SettingsPage(), _directory()));
+    await tester.pumpAndSettle();
+    expect(find.text('关于'), findsOneWidget);
+    expect(find.text('dsh 0.3.0'), findsOneWidget);
+    expect(find.text('/data'), findsOneWidget);
+    expect(find.text('/home'), findsOneWidget);
+  });
+
   testWidgets('内置覆盖条目可恢复默认，自定义条目可删除', (tester) async {
     final data = _directory(userIds: ['claude-code', 'mine']);
-    await tester.pumpWidget(_host(data));
+    await tester.pumpWidget(_host(const AgentConfigPage(), data));
     await tester.pumpAndSettle();
     await _openMenu(tester, 'Claude Code');
     await tester.tap(find.text('恢复默认'));
@@ -109,7 +116,7 @@ void main() {
     expect(find.text('删除 Agent？'), findsOneWidget);
     await tester.tap(find.text('删除').last);
     await tester.pumpAndSettle();
-    final container = ProviderScope.containerOf(tester.element(find.byType(SettingsPage)));
+    final container = ProviderScope.containerOf(tester.element(find.byType(AgentConfigPage)));
     final notifier = container.read(agentDirectoryProvider.notifier) as _FakeDirectory;
     expect(notifier.removed, ['claude-code', 'mine']);
   });

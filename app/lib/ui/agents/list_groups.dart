@@ -53,6 +53,17 @@ String formatUpdatedLabel(String iso, {DateTime? now}) {
   return '$label $clock';
 }
 
+// 列表里压缩目录显示：home 下的路径用 ~ 代替
+String abbreviateDir(String path, String home) {
+  String stripSlash(String value) => value.length > 1 && value.endsWith('/') ? value.substring(0, value.length - 1) : value;
+  final normalizedPath = stripSlash(path);
+  final normalizedHome = stripSlash(home);
+  if (normalizedHome.isEmpty) return normalizedPath;
+  if (normalizedPath == normalizedHome) return '~';
+  if (normalizedPath.startsWith('$normalizedHome/')) return '~${normalizedPath.substring(normalizedHome.length)}';
+  return normalizedPath;
+}
+
 // 置顶块最前（不进日组），其余按 updatedAt 倒序后切日组；搜索命中标题（含「新对话」占位）
 List<ConversationSection> buildSections(
   List<ConversationRecord> conversations, {
