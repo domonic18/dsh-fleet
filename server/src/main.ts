@@ -30,7 +30,7 @@ async function shutdown(): Promise<void> {
   stopping = true;
   server.closeAllConnections();
   await new Promise((resolve) => server.close(() => resolve(null)));
-  agents.manager.dispose();
+  agents.dispose();
   dsh.dispose();
   await engine.stop();
 }

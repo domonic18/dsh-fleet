@@ -50,6 +50,16 @@ export function listDirectories(inputPath: string): DirectoryListing {
   return parent === undefined ? { ok: true, path, dirs } : { ok: true, path, parent, dirs };
 }
 
+export function executableFile(path: string): boolean {
+  try {
+    if (!statSync(path).isFile()) return false;
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function createFsProbe(env: NodeJS.ProcessEnv = process.env): Probe {
   function fileExists(path: string): boolean {
     if (path.length === 0) return false;
@@ -60,23 +70,13 @@ export function createFsProbe(env: NodeJS.ProcessEnv = process.env): Probe {
     }
   }
 
-  function executable(path: string): boolean {
-    try {
-      if (!statSync(path).isFile()) return false;
-      accessSync(path, constants.X_OK);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   function commandExists(command: string): boolean {
     if (command.length === 0) return false;
-    if (command.includes("/")) return isAbsolute(command) ? executable(command) : false;
+    if (command.includes("/")) return isAbsolute(command) ? executableFile(command) : false;
     const dirs = String(env.PATH ?? "")
       .split(delimiter)
       .filter((part) => part.length > 0);
-    return dirs.some((dir) => executable(join(dir, command)));
+    return dirs.some((dir) => executableFile(join(dir, command)));
   }
 
   return { fileExists, commandExists };

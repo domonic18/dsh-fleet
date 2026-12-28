@@ -4,6 +4,8 @@ import { builtinAgentIds, normalizeAgents } from "./config.js";
 import { createAgentDirectory, parseAgentSave } from "./directory.js";
 import { startDriver } from "./driver.js";
 import { createFsProbe } from "./fs-list.js";
+import { createInstaller, isInstallable } from "./install.js";
+import type { InstallStatus } from "./install.js";
 import { createAgentsManager } from "./manager.js";
 import type { AgentsManager, ManagerDeps } from "./manager.js";
 import { createModelProbe } from "./model-probe.js";
@@ -14,6 +16,7 @@ import type { AgentEntry, AgentModel, AgentResult, CatalogItem, ResolvedAgent } 
 export interface AgentsServiceOptions {
   dataDir?: string;
   configAgents?: unknown;
+  env?: NodeJS.ProcessEnv;
   cancelGraceMs?: number;
   warn?(message: string): void;
 }
@@ -28,6 +31,9 @@ export interface AgentsService {
   models(agentId: string): Promise<AgentModel[] | undefined>;
   saveAgent(raw: unknown): Promise<AgentResult>;
   removeAgent(id: string): Promise<AgentResult>;
+  startInstall(agentId: string): AgentResult;
+  installStatus(agentId: string): InstallStatus;
+  dispose(): void;
   dataDir: string;
 }
 
@@ -35,7 +41,7 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
   const dataDir = options.dataDir ?? defaultAgentsDataDir();
   const warn = options.warn;
   const fsOptions = warn === undefined ? { dataDir } : { dataDir, warn };
-  const probe = createFsProbe();
+  const probe = createFsProbe(options.env);
   const modelProbe = createModelProbe();
   const configAgents = options.configAgents;
   const directory = createAgentDirectory(fsOptions);
@@ -53,6 +59,23 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
   if (options.cancelGraceMs !== undefined) managerDeps.cancelGraceMs = options.cancelGraceMs;
   const manager = createAgentsManager(managerDeps);
   manager.repairStale().catch(() => undefined);
+
+  // 安装成功的唯一落点：以当前生效条目为底只改 command，直指自有目录里的平台二进制（绝对路径，不再依赖 PATH）
+  const installer = createInstaller({
+    dataDir,
+    ...(options.env === undefined ? {} : { env: options.env }),
+    onInstalled: async (agentId, binaryPath) => {
+      const current = entries().find((entry) => entry.id === agentId);
+      if (current === undefined) throw new Error("Agent 不存在");
+      await directory.save({ ...current, command: binaryPath });
+    },
+  });
+
+  function startInstall(agentId: string): AgentResult {
+    if (entries().find((entry) => entry.id === agentId) === undefined) return { ok: false, error: "Agent 不存在", notFound: true };
+    if (!isInstallable(agentId)) return { ok: false, error: "该 Agent 不支持在此主机一键安装" };
+    return installer.start(agentId);
+  }
 
   // codex 动态探测，失败回退静态目录；ACP 驱动不消费 model，恒为空
   async function models(agentId: string): Promise<AgentModel[] | undefined> {
@@ -97,5 +120,24 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
     return { ok: true };
   }
 
-  return { manager, attachments, catalog, entries, userIds: directory.ids, builtinIds: builtinAgentIds, models, saveAgent, removeAgent, dataDir };
+  function dispose(): void {
+    manager.dispose();
+    installer.dispose();
+  }
+
+  return {
+    manager,
+    attachments,
+    catalog,
+    entries,
+    userIds: directory.ids,
+    builtinIds: builtinAgentIds,
+    models,
+    saveAgent,
+    removeAgent,
+    startInstall,
+    installStatus: installer.status,
+    dispose,
+    dataDir,
+  };
 }

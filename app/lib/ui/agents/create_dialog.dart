@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../../state/agent_install.dart';
 import '../../state/agent_models.dart';
+import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
+import 'install_actions.dart';
 import 'mode_picker.dart' show confirmDangerousMode, dangerousModes, modeLabel, modeWithNote;
 
 // 下拉里的哨兵值：'' = 默认，_customModelTag = 展开自由输入框，其余为禁用的状态占位项
@@ -29,24 +34,18 @@ class CreateConversationRequest {
 Future<CreateConversationRequest?> showCreateConversationDialog(
   BuildContext context, {
   required List<WorkspaceRecord> workspaces,
-  required List<CatalogItem> catalog,
   required String? initialWorkspaceId,
 }) {
   return showDialog<CreateConversationRequest>(
     context: context,
-    builder: (context) => _CreateDialog(workspaces: workspaces, catalog: catalog, initialWorkspaceId: initialWorkspaceId),
+    builder: (context) => _CreateDialog(workspaces: workspaces, initialWorkspaceId: initialWorkspaceId),
   );
 }
 
 class _CreateDialog extends ConsumerStatefulWidget {
-  const _CreateDialog({
-    required this.workspaces,
-    required this.catalog,
-    required this.initialWorkspaceId,
-  });
+  const _CreateDialog({required this.workspaces, required this.initialWorkspaceId});
 
   final List<WorkspaceRecord> workspaces;
-  final List<CatalogItem> catalog;
   final String? initialWorkspaceId;
 
   @override
@@ -57,13 +56,19 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
   late String? _workspaceId = widget.workspaces.any((item) => item.id == widget.initialWorkspaceId)
       ? widget.initialWorkspaceId
       : widget.workspaces.firstOrNull?.id;
-  late String? _agentId = widget.catalog.where((item) => item.available).firstOrNull?.id;
   String _model = '';
   String _permissionMode = '';
   String _dshModel = '';
   // 拒绝高危确认后 FormField 内部仍停在刚选项，须换 key 重建回滚显示
   int _modeFieldEpoch = 0;
+  // 选中「点击安装」项不改变选中 Agent，同样换 key 让下拉回滚显示
+  int _agentFieldEpoch = 0;
   final _customModelController = TextEditingController();
+
+  // 目录直接 watch 工作台 state：一键安装完成后下拉即时可选
+  List<CatalogItem> get _catalog => ref.watch(appStateProvider).value?.catalog ?? const [];
+  // null = 目录还没就绪；用户的选择总是非 null
+  String? _agentId;
 
   @override
   void dispose() {
@@ -72,7 +77,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
   }
 
   bool get _native => _agentId == _dshAgentTag;
-  CatalogItem? get _agent => widget.catalog.where((item) => item.id == _agentId).firstOrNull;
+  CatalogItem? get _agent => _catalog.where((item) => item.id == _agentId).firstOrNull;
 
   // 换 Agent 后模型目录与可用权限模式都变了，选择一律回落默认
   void _selectAgent(String? value) {
@@ -129,17 +134,27 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
     return DshModelRef(provider: _dshModel.substring(0, slash), model: _dshModel.substring(slash + 1));
   }
 
+  String _agentOptionLabel(CatalogItem item, AgentInstallProgress? progress) {
+    if (item.available) return item.label;
+    if (!item.installable) return '${item.label}（未检测到 CLI）';
+    return progress?.running == true ? '${item.label}（安装中…）' : '${item.label}（未安装，点击安装）';
+  }
+
+  // 未安装但可一键安装的 Agent 以可选项出现：选中即安装，装好后自动选上
   Widget _agentField() {
     final dshUnavailable = ref.watch(dshSessionsProvider).hasError;
+    final installs = ref.watch(agentInstallsProvider);
+    final catalog = _catalog;
     return DropdownButtonFormField<String>(
+      key: ValueKey('agent-$_agentFieldEpoch'),
       initialValue: _agentId,
       decoration: const InputDecoration(labelText: 'Agent'),
       items: [
-        for (final item in widget.catalog)
+        for (final item in catalog)
           DropdownMenuItem(
             value: item.id,
-            enabled: item.available,
-            child: Text(item.available ? item.label : '${item.label}（未检测到 CLI）'),
+            enabled: item.available || (item.installable && installs[item.id]?.running != true),
+            child: Text(_agentOptionLabel(item, installs[item.id])),
           ),
         DropdownMenuItem(
           value: _dshAgentTag,
@@ -147,7 +162,19 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
           child: Text(dshUnavailable ? 'DeepSeek 原生（DSH）（引擎不可用）' : 'DeepSeek 原生（DSH）'),
         ),
       ],
-      onChanged: _selectAgent,
+      onChanged: (value) {
+        if (value == null) return;
+        final item = catalog.where((candidate) => candidate.id == value).firstOrNull;
+        if (item != null && !item.available) {
+          // 不改变选中 Agent；换 key 让下拉回滚到当前选中项
+          setState(() => _agentFieldEpoch++);
+          unawaited(installAgentWithNotice(context, ref, item).then((ok) {
+            if (ok && mounted) _selectAgent(item.id);
+          }));
+          return;
+        }
+        _selectAgent(value);
+      },
     );
   }
 
@@ -188,6 +215,8 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
 
   @override
   Widget build(BuildContext context) {
+    // 首次拿到目录时才定默认选中（state 异步，首次 build 可能仍在加载）
+    _agentId ??= _catalog.where((item) => item.available).firstOrNull?.id;
     if (widget.workspaces.isEmpty) {
       return AlertDialog(
         title: const Text('新建对话'),
@@ -243,7 +272,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
             if (showMode) ...[
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                key: ValueKey(_modeFieldEpoch),
+                key: ValueKey('mode-$_modeFieldEpoch'),
                 initialValue: _permissionMode,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: '权限模式（可选）'),

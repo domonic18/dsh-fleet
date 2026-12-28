@@ -63,7 +63,6 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final request = await showCreateConversationDialog(
       context,
       workspaces: appState.workspaces,
-      catalog: appState.catalog,
       initialWorkspaceId: workspaceId,
     );
     if (request == null) return;
