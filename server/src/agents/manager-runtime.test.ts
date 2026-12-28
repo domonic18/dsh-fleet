@@ -52,6 +52,70 @@ describe("agents manager cancel and respond", () => {
     }
   });
 
+  it("进程异常退出：未 final 的条目先补终态（审批 cancelled / 工具 interrupted）再 turn-end，live 流同样顺序", async () => {
+    const ctx = setup();
+    const { conversation } = await workspaceAndConversation(ctx);
+    await ctx.manager.prompt(conversation.id, { text: "go" });
+    const payloads: BroadcastPayload[] = [];
+    ctx.manager.subscribe(conversation.id, (p) => payloads.push(p));
+    const hooks = ctx.calls[0]?.hooks;
+    if (hooks === undefined) throw new Error("driver 未拉起");
+    hooks.emit({ type: "item-start", itemId: "t1", kind: "tool", toolName: "Bash" });
+    hooks.emit({ type: "item-start", itemId: "p1", kind: "approval", requestId: "req-1", title: "Bash", status: "pending" });
+    await settle();
+    ctx.calls[0]?.onExit({ code: 1, signal: null });
+    await settle();
+    expect(eventsOf(ctx, conversation.id).slice(-4)).toEqual([
+      expect.objectContaining({ type: "item-start", kind: "error" }),
+      { type: "item-final", itemId: "t1", patch: { status: "interrupted" } },
+      { type: "item-final", itemId: "p1", patch: { status: "cancelled" } },
+      { type: "turn-end", status: "error", error: "Agent 进程退出（code=1）" },
+    ]);
+    const liveTypes = payloads.flatMap((p) => (p.kind === "event" ? [String((p.event as { type?: unknown }).type)] : []));
+    expect(liveTypes.indexOf("item-final")).toBeLessThan(liveTypes.indexOf("turn-end"));
+    const items = ctx.manager.snapshot(conversation.id)?.timeline.entries.flatMap((e) => (e.type === "item" ? [e.item] : []));
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ itemId: "t1", status: "interrupted", finished: true }),
+        expect.objectContaining({ itemId: "p1", status: "cancelled", finished: true }),
+      ]),
+    );
+  });
+
+  it("取消路径：无运行时取消与取消后进程退出都先把 pending 审批收敛成 cancelled", async () => {
+    const ctx = setup();
+    const { conversation } = await workspaceAndConversation(ctx);
+    await ctx.manager.prompt(conversation.id, { text: "go" });
+    const hooks = ctx.calls[0]?.hooks;
+    if (hooks === undefined) throw new Error("driver 未拉起");
+    hooks.emit({ type: "item-start", itemId: "p1", kind: "question", requestId: "req-1", title: "q", status: "pending" });
+    await settle();
+    ctx.manager.cancel(conversation.id);
+    ctx.calls[0]?.onExit({ code: null, signal: "SIGTERM" });
+    await settle();
+    expect(eventsOf(ctx, conversation.id).slice(-2)).toEqual([
+      { type: "item-final", itemId: "p1", patch: { status: "cancelled" } },
+      { type: "turn-end", status: "cancelled" },
+    ]);
+
+    const { conversation: orphan } = await workspaceAndConversation(ctx);
+    await ctx.store.appendEvent({ conversationId: orphan.id, seq: 1, at: "2026-12-28T00:00:00.000Z", event: { type: "user-message", text: "x" } });
+    await ctx.store.appendEvent({ conversationId: orphan.id, seq: 2, at: "2026-12-28T00:00:00.000Z", event: { type: "turn-start" } });
+    await ctx.store.appendEvent({
+      conversationId: orphan.id,
+      seq: 3,
+      at: "2026-12-28T00:00:00.000Z",
+      event: { type: "item-start", itemId: "p2", kind: "approval", requestId: "req-2", title: "Bash", status: "pending" },
+    });
+    await forceRunning(ctx, orphan.id);
+    expect(ctx.manager.cancel(orphan.id)).toEqual({ ok: true });
+    await settle();
+    expect(eventsOf(ctx, orphan.id).slice(-2)).toEqual([
+      { type: "item-final", itemId: "p2", patch: { status: "cancelled" } },
+      { type: "turn-end", status: "cancelled" },
+    ]);
+  });
+
   it("routes respond decisions to the live runtime protocol", async () => {
     const ctx = setup();
     const { conversation } = await workspaceAndConversation(ctx);
@@ -166,6 +230,30 @@ describe("agents manager configuration and history", () => {
     expect(ctx.calls[0]?.driver.disposed).toBe(true);
     ctx.calls[0]?.hooks.delta("c1", "text", "x");
     expect(payloads).toEqual([{ kind: "status", conversation: expect.objectContaining({ status: "running" }) }]);
+  });
+
+  it("repairStale：重启前开着的回合补中断通知与 turn-end，pending 审批收敛成 cancelled，已 idle 的不再追加", async () => {
+    const ctx = setup();
+    const { conversation } = await workspaceAndConversation(ctx);
+    const at = "2026-12-28T00:00:00.000Z";
+    await ctx.store.appendEvent({ conversationId: conversation.id, seq: 1, at, event: { type: "user-message", text: "go" } });
+    await ctx.store.appendEvent({ conversationId: conversation.id, seq: 2, at, event: { type: "turn-start" } });
+    await ctx.store.appendEvent({
+      conversationId: conversation.id,
+      seq: 3,
+      at,
+      event: { type: "item-start", itemId: "p1", kind: "approval", requestId: "req-1", title: "Bash", status: "pending" },
+    });
+    await forceRunning(ctx, conversation.id);
+    await ctx.manager.repairStale();
+    expect(ctx.store.getConversation(conversation.id)?.status).toBe("idle");
+    expect(eventsOf(ctx, conversation.id).slice(-3)).toEqual([
+      expect.objectContaining({ type: "item-start", kind: "notice", text: "服务重启，回合被中断" }),
+      { type: "item-final", itemId: "p1", patch: { status: "cancelled" } },
+      { type: "turn-end", status: "cancelled" },
+    ]);
+    await ctx.manager.repairStale();
+    expect(eventsOf(ctx, conversation.id)).toHaveLength(6);
   });
 
   it("delivers streamed deltas after the item-start event that precedes them", async () => {

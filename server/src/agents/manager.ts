@@ -285,15 +285,18 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     return { conversation, events, timeline, lastSeq };
   }
 
+  // 服务退出/崩溃时被杀的回合没走到 turn-end（dispose 只杀进程不写事件）：补一条中断通知并收尾，
+  // turn-end 落库时顺带把未 final 的条目收敛成 cancelled/interrupted，再把状态翻回 idle
   async function repairStale(): Promise<void> {
     for (const conversation of store.listConversations()) {
       if (conversation.status !== "running") continue;
-      const updated = { ...conversation, status: "idle" as const, updatedAt: iso() };
-      try {
-        await store.putConversation(updated);
-      } catch {
-        /* 下次启动再修 */
-      }
+      await log.emitEvent(conversation.id, {
+        type: "item-start",
+        itemId: `interrupt-${newId()}`,
+        kind: "notice",
+        text: "服务重启，回合被中断",
+      });
+      await log.emitEvent(conversation.id, { type: "turn-end", status: "cancelled" });
     }
   }
 
