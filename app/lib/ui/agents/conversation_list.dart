@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
+import '../../state/conversation.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
 import 'agent_icons.dart';
@@ -77,7 +78,7 @@ class _ConversationListState extends ConsumerState<ConversationList> {
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 10),
       selected: conversation.id == widget.selectedId,
-      leading: AgentIcon(agentId: conversation.agentId, kind: conversation.kind),
+      leading: _LeadingIcon(conversation: conversation, selected: conversation.id == widget.selectedId),
       title: Row(
         children: [
           if (conversation.pinned == true) ...[
@@ -191,6 +192,26 @@ class _ConversationListState extends ConsumerState<ConversationList> {
                 ),
         ),
       ],
+    );
+  }
+}
+
+// 选中对话以 SSE 实时状态为准（列表快照只在动作后刷新），其余用快照里的 status
+class _LeadingIcon extends ConsumerWidget {
+  const _LeadingIcon({required this.conversation, required this.selected});
+
+  final ConversationRecord conversation;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final live = selected
+        ? ref.watch(conversationProvider(conversation.id).select((state) => state?.conversation?.status))
+        : null;
+    return AgentIcon(
+      agentId: conversation.agentId,
+      kind: conversation.kind,
+      running: (live ?? conversation.status) == 'running',
     );
   }
 }

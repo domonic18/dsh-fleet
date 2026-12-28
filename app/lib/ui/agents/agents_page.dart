@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +17,9 @@ import 'create_dialog.dart';
 import 'detail_panel.dart';
 import 'dialogs.dart';
 
+// 快照里有对话在跑时轮询目录：没打开的对话回合结束没有 SSE 可听，靠轮询收敛
+const _runningSyncInterval = Duration(seconds: 3);
+
 class AgentsPage extends ConsumerStatefulWidget {
   const AgentsPage({super.key});
 
@@ -27,6 +32,22 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
   String? _workspaceId;
   String? _conversationId;
   String? _sessionId;
+  Timer? _runningSync;
+
+  @override
+  void dispose() {
+    _runningSync?.cancel();
+    super.dispose();
+  }
+
+  void _syncRunning(bool anyRunning) {
+    if (anyRunning && _runningSync == null) {
+      _runningSync = Timer.periodic(_runningSyncInterval, (_) => ref.read(appStateProvider.notifier).sync());
+    } else if (!anyRunning && _runningSync != null) {
+      _runningSync!.cancel();
+      _runningSync = null;
+    }
+  }
 
   Future<void> _addWorkspace() async {
     final home = ref.read(appStateProvider).value?.home ?? '/';
@@ -99,6 +120,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
 
   // 选中项对着当前数据校验：被删的工作区/对话/会话自动回退，不残留悬空选中
   Widget _buildPage(AgentsState appState) {
+    _syncRunning(appState.conversations.any((item) => item.status == 'running'));
     final workspaceId = appState.workspaces.any((item) => item.id == _workspaceId) ? _workspaceId : null;
     final workspace = appState.workspaces.where((item) => item.id == workspaceId).firstOrNull;
     final conversations = workspaceId == null
