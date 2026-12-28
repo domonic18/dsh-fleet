@@ -8,6 +8,7 @@ import '../../client/sse.dart' show SseStatus;
 import '../../client/turn_usage.dart';
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
+import '../../state/detail_panel.dart';
 import '../../state/timeline.dart';
 import '../../state/turn_groups.dart';
 import '../common/guard.dart';
@@ -156,6 +157,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     final running = conversation.status == 'running';
     final theme = Theme.of(context);
     final appState = ref.watch(appStateProvider).value;
+    final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
     final agent = appState?.catalog.where((item) => item.id == conversation.agentId).firstOrNull;
     final rows = _rows(timeline, running);
     return Column(
@@ -163,6 +165,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
         ConversationHeader(
           conversation: conversation,
           agent: agent,
+          panelOpen: panelOpen,
           onRename: () => renameConversationFlow(context, ref, conversation),
           onDetail: () => showConversationDetailDialog(
             context,
@@ -171,6 +174,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
             workspaceName: appState?.workspaces.where((workspace) => workspace.id == conversation.workspaceId).firstOrNull?.name,
           ),
           onDelete: () => deleteConversationFlow(context, ref, conversation, onDeleted: widget.onDeleted),
+          onTogglePanel: () => ref.read(detailPanelProvider.notifier).toggle(),
         ),
         if (state.sseStatus == SseStatus.offline)
           MaterialBanner(

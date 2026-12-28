@@ -5,6 +5,7 @@ import '../../client/dto.dart';
 import '../../client/download.dart';
 import '../../state/conversation_export.dart';
 import '../../state/timeline.dart';
+import 'detail_rows.dart';
 
 // 详情与导出都走 GET 快照而非内存时间线：导出的是完整落盘转录，不受流式中间态影响
 Future<void> showConversationDetailDialog(
@@ -99,8 +100,6 @@ class _DetailDialogState extends State<_DetailDialog> {
     final conversation = widget.conversation;
     final agent = widget.agent;
     final stats = summarizeEvents(_events(snapshot));
-    final theme = Theme.of(context);
-    final grey = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant) ?? TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant);
     final model = conversation.model ?? agent?.defaultModel ?? '默认';
     final permissionMode = conversation.permissionMode ?? agent?.defaultPermissionMode ?? '默认';
     return SingleChildScrollView(
@@ -110,39 +109,18 @@ class _DetailDialogState extends State<_DetailDialog> {
         children: [
           Text(conversation.title.isEmpty ? '新对话' : conversation.title, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          _row('Agent', agent?.label ?? conversation.agentId, '${conversation.kind} · ${conversation.agentId}', grey),
-          _row('工作区', widget.workspaceName ?? conversation.workspaceId, conversation.workspaceId, grey),
-          _row('模型', model, conversation.resolvedModel == null ? null : '实际 ${conversation.resolvedModel}', grey),
-          _row('权限模式', permissionMode, null, grey),
-          _row('状态', conversation.status, null, grey),
-          _row('创建时间', conversation.createdAt, null, grey),
-          _row('更新时间', conversation.updatedAt, null, grey),
-          _row('对话 ID', conversation.id, null, grey, selectable: true),
+          DetailRow('Agent', agent?.label ?? conversation.agentId, hint: '${conversation.kind} · ${conversation.agentId}'),
+          DetailRow('工作区', widget.workspaceName ?? conversation.workspaceId, hint: conversation.workspaceId),
+          DetailRow('模型', model, hint: conversation.resolvedModel == null ? null : '实际 ${conversation.resolvedModel}'),
+          DetailRow('权限模式', permissionMode),
+          DetailRow('状态', conversation.status),
+          DetailRow('创建时间', conversation.createdAt),
+          DetailRow('更新时间', conversation.updatedAt),
+          DetailRow('对话 ID', conversation.id, selectable: true),
           const Divider(height: 24),
           Text('回合 ${stats.turns} · 工具 ${stats.tools} · 审批 ${stats.approvals} · 提问 ${stats.questions}', style: const TextStyle(fontSize: 13)),
         ],
       ),
     );
   }
-
-  static Widget _row(String label, String value, String? hint, TextStyle hintStyle, {bool selectable = false}) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(width: 76, child: Text(label, style: hintStyle)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (selectable) SelectableText(value, style: const TextStyle(fontSize: 13)) else Text(value, style: const TextStyle(fontSize: 13)),
-                  if (hint != null) Text(hint, style: hintStyle),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
 }

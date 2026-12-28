@@ -43,6 +43,8 @@ class TurnUsage {
     if (totalTokens > 0) '${formatTokens()} tokens',
   ].join(' · ');
 
+  String? formatCost() => costUsd == null ? null : '\$${_trimZeros(costUsd!.toStringAsFixed(4))}';
+
   // tooltip 四维拆分 + 费用
   String describe() => [
     if (durationMs != null) '时长 ${formatDuration()}',
@@ -50,7 +52,7 @@ class TurnUsage {
     if (outputTokens != null) '输出 $outputTokens',
     if (cacheReadTokens != null) '缓存读 $cacheReadTokens',
     if (cacheCreationTokens != null) '缓存写 $cacheCreationTokens',
-    if (costUsd != null) '费用 \$${_trimZeros(costUsd!.toStringAsFixed(4))}',
+    if (formatCost() case final cost?) '费用 $cost',
   ].join(' · ');
 
   static String _formatCount(int count) {

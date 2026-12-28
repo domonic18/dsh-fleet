@@ -6,9 +6,10 @@ import '../common/copy_button.dart';
 import '../theme/status_colors.dart';
 
 class DiffCard extends StatefulWidget {
-  const DiffCard(this.diff, {super.key});
+  const DiffCard(this.diff, {this.initiallyExpanded = false, super.key});
 
   final DiffInfo diff;
+  final bool initiallyExpanded;
 
   @override
   State<DiffCard> createState() => _DiffCardState();
@@ -39,6 +40,7 @@ class _DiffCardState extends State<DiffCard> {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ExpansionTile(
+        initiallyExpanded: widget.initiallyExpanded,
         leading: const Icon(Icons.difference_outlined, size: 18),
         title: Row(
           children: [
