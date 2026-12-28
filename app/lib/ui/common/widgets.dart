@@ -173,6 +173,28 @@ class SectionLabel extends StatelessWidget {
   }
 }
 
+/// 阅读列的一行：滚动列表本身铺满工作区（滚动条留在右缘，dsh-Go 式），行内容再居中限宽
+class ReadingRow extends StatelessWidget {
+  const ReadingRow(this.child, {this.maxWidth = 720, super.key});
+
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        // 撑满限宽：让子项拿到紧约束，短文本也靠列左对齐而不是居中
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child),
+        ),
+      ),
+    );
+  }
+}
+
 class EmptyView extends StatelessWidget {
   const EmptyView(this.text, {super.key, this.icon = Icons.inbox_outlined});
 

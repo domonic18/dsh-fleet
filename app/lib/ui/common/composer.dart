@@ -49,11 +49,11 @@ class PromptComposer extends StatelessWidget {
             ),
           Expanded(
             child: CallbackShortcuts(
-              // Web 多行 TextField 不触发 onSubmitted，用快捷键区分 Enter 发送 / Shift+Enter 换行
-              bindings: {const SingleActivator(LogicalKeyboardKey.enter): onSend},
+              // Web 多行 TextField 不触发 onSubmitted，用快捷键区分 Enter 发送 / Shift+Enter 换行（shift:false 才不吞换行）；
+              // 运行中仍可输入，Enter 不发送（服务端会拒绝运行中的 prompt），回合结束后再发
+              bindings: {const SingleActivator(LogicalKeyboardKey.enter, shift: false): running ? () {} : onSend},
               child: TextField(
                 controller: controller,
-                enabled: !running,
                 minLines: 1,
                 maxLines: 6,
                 style: TextStyle(fontSize: 14, height: 1.5, color: scheme.onSurface),
