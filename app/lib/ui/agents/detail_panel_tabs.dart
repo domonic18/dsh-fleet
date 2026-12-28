@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../client/turn_usage.dart';
+import '../../state/detail_data.dart';
 import '../../state/diff_lines.dart';
 import '../../state/timeline.dart';
 import '../../state/todo_list.dart';
@@ -9,114 +10,21 @@ import '../../state/turn_groups.dart';
 import '../common/widgets.dart';
 import '../theme/status_colors.dart';
 import 'detail_rows.dart';
+import 'detail_stats.dart';
 import 'diff_card.dart';
 import 'todo_card.dart';
 
-/// 右侧详情面板的聚合数据：从内存时间线一次算出改动、进度、计数与用量合计
-class DetailData {
-  DetailData._({
-    required this.groups,
-    required this.diffs,
-    required this.latestTodo,
-    required this.turns,
-    required this.tools,
-    required this.approvals,
-    required this.questions,
-    required this.totalUsage,
-  });
-
-  factory DetailData.from(List<TimelineEntry> entries, {required bool conversationRunning}) {
-    final groups = groupTurns(entries, conversationRunning: conversationRunning);
-    final diffs = <DiffInfo>[];
-    List<TodoItem>? latestTodo;
-    var tools = 0;
-    var approvals = 0;
-    var questions = 0;
-    for (final entry in entries) {
-      if (entry is! ItemEntry) continue;
-      final item = entry.item;
-      switch (item.kind) {
-        case 'tool':
-          tools += 1;
-          final diff = item.diff;
-          if (diff != null) diffs.add(diff);
-          if (item.toolName == 'TodoWrite') {
-            final todos = parseTodos(item.input);
-            if (todos != null) latestTodo = todos;
-          }
-        case 'approval':
-          approvals += 1;
-        case 'question':
-          questions += 1;
-      }
-    }
-    return DetailData._(
-      groups: groups,
-      diffs: diffs,
-      latestTodo: latestTodo,
-      turns: groups.length,
-      tools: tools,
-      approvals: approvals,
-      questions: questions,
-      totalUsage: _sumUsages(groups.map((group) => group.usage).whereType<TurnUsage>()),
-    );
-  }
-
-  final List<TurnGroup> groups;
-  final List<DiffInfo> diffs;
-  final List<TodoItem>? latestTodo;
-  final int turns;
-  final int tools;
-  final int approvals;
-  final int questions;
-  final TurnUsage? totalUsage;
-
-  bool get hasUsage => groups.any((group) => group.usage != null);
-
-  int get totalSteps => groups.fold(0, (sum, group) => sum + group.toolCount);
-
-  static TurnUsage? _sumUsages(Iterable<TurnUsage> usages) {
-    final list = usages.toList();
-    if (list.isEmpty) return null;
-    int? sum(int? Function(TurnUsage usage) pick) {
-      var total = 0;
-      var any = false;
-      for (final usage in list) {
-        final value = pick(usage);
-        if (value != null) {
-          total += value;
-          any = true;
-        }
-      }
-      return any ? total : null;
-    }
-
-    var cost = 0.0;
-    var hasCost = false;
-    for (final usage in list) {
-      final value = usage.costUsd;
-      if (value != null) {
-        cost += value;
-        hasCost = true;
-      }
-    }
-    return TurnUsage(
-      durationMs: sum((usage) => usage.durationMs),
-      inputTokens: sum((usage) => usage.inputTokens),
-      outputTokens: sum((usage) => usage.outputTokens),
-      cacheReadTokens: sum((usage) => usage.cacheReadTokens),
-      cacheCreationTokens: sum((usage) => usage.cacheCreationTokens),
-      costUsd: hasCost ? cost : null,
-    );
-  }
-}
-
+/// 信息页（仿 dsh-Go）：标题 + 共 N 轮 → 统计卡 → 可点的行（工作区 / 模型 / 权限模式 / Agent 设置）→ 次要信息卡
 class InfoTab extends StatelessWidget {
   const InfoTab({
     required this.conversation,
     required this.agent,
     required this.workspaceName,
     required this.data,
+    this.actionsEnabled = true,
+    this.onPickModel,
+    this.onPickMode,
+    this.onOpenAgentSettings,
     super.key,
   });
 
@@ -124,25 +32,76 @@ class InfoTab extends StatelessWidget {
   final CatalogItem? agent;
   final String? workspaceName;
   final DetailData data;
+  // 运行中不可改配置：行仍显示但不可点
+  final bool actionsEnabled;
+  // 为空表示该行不可点（ACP 不消费模型、无权限模式时隐藏整行）
+  final void Function(Rect anchor)? onPickModel;
+  final void Function(Rect anchor)? onPickMode;
+  final void Function(Rect anchor)? onOpenAgentSettings;
 
   @override
   Widget build(BuildContext context) {
-    final model = conversation.model ?? agent?.defaultModel ?? '默认';
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final model = conversation.resolvedModel ?? conversation.model ?? agent?.defaultModel ?? '默认模型';
     final permissionMode = conversation.permissionMode ?? agent?.defaultPermissionMode ?? '默认';
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
       children: [
-        DetailRow('工作区', workspaceName ?? conversation.workspaceId, hint: conversation.workspaceId),
-        DetailRow('模型', model, hint: conversation.resolvedModel == null ? null : '实际 ${conversation.resolvedModel}'),
-        DetailRow('权限模式', permissionMode),
-        DetailRow('状态', statusLabel(conversation.status)),
-        DetailRow('创建时间', conversation.createdAt),
-        DetailRow('更新时间', conversation.updatedAt),
-        DetailRow('对话 ID', conversation.id, selectable: true),
-        const Divider(height: 24),
         Text(
-          '回合 ${data.turns} · 工具 ${data.tools} · 审批 ${data.approvals} · 提问 ${data.questions}',
-          style: const TextStyle(fontSize: 13),
+          conversation.title.isEmpty ? '新对话' : conversation.title,
+          style: theme.textTheme.titleMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text('共 ${data.turns} 轮', style: muted),
+        const SizedBox(height: 10),
+        DetailStatsCard(data: data),
+        const SizedBox(height: 10),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Column(
+            children: [
+              DetailActionRow(icon: Icons.folder_outlined, label: '工作区', value: workspaceName ?? conversation.workspaceId),
+              if (onPickModel != null)
+                DetailActionRow(
+                  icon: Icons.memory_outlined,
+                  label: '模型',
+                  value: model,
+                  onTap: actionsEnabled ? onPickModel : null,
+                ),
+              if (onPickMode != null)
+                DetailActionRow(
+                  icon: Icons.shield_outlined,
+                  label: '权限模式',
+                  value: permissionMode,
+                  onTap: actionsEnabled ? onPickMode : null,
+                ),
+              if (onOpenAgentSettings != null)
+                DetailActionRow(icon: Icons.settings_outlined, label: 'Agent 设置', value: '', onTap: onOpenAgentSettings),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DetailRow('状态', statusLabel(conversation.status)),
+                DetailRow('创建时间', conversation.createdAt),
+                DetailRow('更新时间', conversation.updatedAt),
+                DetailRow('对话 ID', conversation.id, selectable: true),
+                const Divider(height: 16),
+                Text(
+                  '回合 ${data.turns} · 工具 ${data.tools} · 审批 ${data.approvals} · 提问 ${data.questions}',
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );

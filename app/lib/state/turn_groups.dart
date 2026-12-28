@@ -1,5 +1,6 @@
 import '../client/turn_usage.dart';
 import 'timeline.dart';
+import 'todo_list.dart';
 
 const _processKinds = {'reasoning', 'tool', 'approval', 'question'};
 const _requestKinds = {'approval', 'question'};
@@ -13,6 +14,7 @@ class TurnGroup {
     required this.process,
     required this.finished,
     this.end,
+    this.todos,
   });
 
   final UserEntry? user;
@@ -20,6 +22,8 @@ class TurnGroup {
   final List<ItemEntry> process;
   final bool finished;
   final TurnEndEntry? end;
+  // 本回合最后一次 TodoWrite 解析出的清单；新回合没有 TodoWrite 时为 null（TODO 条随之收起）
+  final List<TodoItem>? todos;
 
   int get toolCount => [...visible.whereType<ItemEntry>(), ...process].where((entry) => entry.item.kind == 'tool').length;
   int get messageCount => visible.whereType<ItemEntry>().where((entry) => entry.item.kind == 'assistant').length;
@@ -75,7 +79,12 @@ List<TurnGroup> groupTurns(List<TimelineEntry> entries, {required bool conversat
     final finished = end != null || i < turns.length - 1 || (!conversationRunning && !pendingRequest);
     final visible = <TimelineEntry>[];
     final process = <ItemEntry>[];
+    List<TodoItem>? todos;
     for (final entry in items) {
+      if (entry is ItemEntry && entry.item.kind == 'tool' && entry.item.toolName == 'TodoWrite') {
+        final parsed = parseTodos(entry.item.input);
+        if (parsed != null) todos = parsed;
+      }
       if (entry is TurnEndEntry) continue;
       if (finished && entry is ItemEntry && _processKinds.contains(entry.item.kind)) {
         process.add(entry);
@@ -83,7 +92,7 @@ List<TurnGroup> groupTurns(List<TimelineEntry> entries, {required bool conversat
         visible.add(entry);
       }
     }
-    groups.add(TurnGroup(user: turnUser, visible: visible, process: process, finished: finished, end: end));
+    groups.add(TurnGroup(user: turnUser, visible: visible, process: process, finished: finished, end: end, todos: todos));
   }
   return groups;
 }

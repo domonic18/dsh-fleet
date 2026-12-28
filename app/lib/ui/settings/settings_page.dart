@@ -3,32 +3,31 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
+import '../../state/shell_nav.dart';
 import '../shell/sidebar_frame.dart';
 import 'agent_config_section.dart';
 import 'model_config_section.dart';
 
-/// 设置页（dsh-Go 式两栏）：左侧栏骨架里放分区菜单（缩进为「设置」导航的子项），右侧内容区；IndexedStack 保住各分区状态
-class SettingsPage extends ConsumerStatefulWidget {
+/// 设置页（dsh-Go 式两栏）：左侧栏骨架里放分区菜单（缩进为「设置」导航的子项），右侧内容区；IndexedStack 保住各分区状态。
+/// 分区走 settingsSectionProvider，详情面板「Agent 设置」行可跨页直接落到 Agent 配置。
+class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
   @override
-  ConsumerState<SettingsPage> createState() => _SettingsPageState();
-}
-
-class _SettingsPageState extends ConsumerState<SettingsPage> {
-  int _section = 0;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final section = ref.watch(settingsSectionProvider);
     return Row(
       children: [
         WorkbenchSidebar(
-          child: _SettingsNav(index: _section, onSelect: (index) => setState(() => _section = index)),
+          child: _SettingsNav(
+            index: section,
+            onSelect: (index) => ref.read(settingsSectionProvider.notifier).select(index),
+          ),
         ),
         const VerticalDivider(width: 1),
         Expanded(
           child: IndexedStack(
-            index: _section,
+            index: section,
             children: const [AgentConfigSection(), ModelConfigSection(), _AboutSection()],
           ),
         ),
@@ -55,22 +54,22 @@ class _SettingsNav extends StatelessWidget {
             icon: Icons.smart_toy_outlined,
             selectedIcon: Icons.smart_toy,
             label: 'Agent 配置',
-            selected: index == 0,
-            onTap: () => onSelect(0),
+            selected: index == settingsSectionAgents,
+            onTap: () => onSelect(settingsSectionAgents),
           ),
           SidebarNavRow(
             icon: Icons.memory_outlined,
             selectedIcon: Icons.memory,
             label: '模型配置',
-            selected: index == 1,
-            onTap: () => onSelect(1),
+            selected: index == settingsSectionModels,
+            onTap: () => onSelect(settingsSectionModels),
           ),
           SidebarNavRow(
             icon: Icons.info_outlined,
             selectedIcon: Icons.info,
             label: '关于',
-            selected: index == 2,
-            onTap: () => onSelect(2),
+            selected: index == settingsSectionAbout,
+            onTap: () => onSelect(settingsSectionAbout),
           ),
         ],
       ),

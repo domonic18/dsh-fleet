@@ -4,10 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
+import '../../state/detail_data.dart';
 import '../../state/detail_panel.dart';
+import '../../state/shell_nav.dart';
 import '../../state/timeline.dart';
-import '../common/widgets.dart';
+import '../common/guard.dart';
+import 'agent_icons.dart';
+import 'conversation_actions.dart';
 import 'detail_panel_tabs.dart';
+import 'mode_picker.dart';
+import 'model_picker.dart';
 
 /// 右侧「对话详情」面板：接 Riverpod 取当前对话与 Agent 目录，渲染委托给纯 widget DetailPanelBody
 class DetailPanel extends ConsumerWidget {
@@ -27,6 +33,25 @@ class DetailPanel extends ConsumerWidget {
     }
     final agent = appState?.catalog.where((item) => item.id == conversation.agentId).firstOrNull;
     final workspaceName = appState?.workspaces.where((item) => item.id == conversation.workspaceId).firstOrNull?.name;
+
+    // 菜单返回值三态：null = 取消，'' = 恢复默认，其余 = 值；服务端杀进程惰性重建，下条消息生效
+    Future<void> pickModel(Rect anchor) async {
+      if (agent == null) return;
+      final selection = await showModelPicker(context, anchor: anchor, agent: agent, current: conversation.model);
+      if (selection == null || selection == (conversation.model ?? '') || !context.mounted) return;
+      await guardApi(context, () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, model: selection));
+    }
+
+    Future<void> pickMode(Rect anchor) async {
+      if (agent == null) return;
+      final selection = await showModePicker(context, anchor: anchor, agent: agent, current: conversation.permissionMode);
+      if (selection == null || selection == (conversation.permissionMode ?? '') || !context.mounted) return;
+      await guardApi(
+        context,
+        () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, permissionMode: selection),
+      );
+    }
+
     return DetailPanelBody(
       conversation: conversation,
       agent: agent,
@@ -36,6 +61,14 @@ class DetailPanel extends ConsumerWidget {
       tab: panel.tab,
       onTab: (tab) => ref.read(detailPanelProvider.notifier).selectTab(tab),
       onClose: () => ref.read(detailPanelProvider.notifier).close(),
+      onRename: () => renameConversationFlow(context, ref, conversation),
+      // ACP 驱动不消费 model；无权限模式的 Agent 不显示该行
+      onPickModel: agent == null || conversation.kind == acpKind ? null : pickModel,
+      onPickMode: agent == null || agent.permissionModes.isEmpty ? null : pickMode,
+      onOpenAgentSettings: (_) {
+        ref.read(shellPageProvider.notifier).select(shellPageSettings);
+        ref.read(settingsSectionProvider.notifier).select(settingsSectionAgents);
+      },
     );
   }
 }
@@ -50,6 +83,10 @@ class DetailPanelBody extends StatelessWidget {
     required this.tab,
     required this.onTab,
     required this.onClose,
+    required this.onRename,
+    this.onPickModel,
+    this.onPickMode,
+    this.onOpenAgentSettings,
     super.key,
   });
 
@@ -61,6 +98,10 @@ class DetailPanelBody extends StatelessWidget {
   final String tab;
   final ValueChanged<String> onTab;
   final VoidCallback onClose;
+  final VoidCallback onRename;
+  final void Function(Rect anchor)? onPickModel;
+  final void Function(Rect anchor)? onPickMode;
+  final void Function(Rect anchor)? onOpenAgentSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -74,14 +115,13 @@ class DetailPanelBody extends StatelessWidget {
       if (data.hasUsage) detailTabUsage,
     ];
     final active = available.contains(tab) ? tab : detailTabInfo;
-    final model = conversation.resolvedModel ?? conversation.model ?? agent?.defaultModel ?? '默认模型';
     return Material(
       color: scheme.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 8, 6),
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 2),
             child: Row(
               children: [
                 Expanded(child: Text('对话详情', style: theme.textTheme.titleSmall)),
@@ -102,8 +142,27 @@ class DetailPanelBody extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-            child: _AgentCard(conversation: conversation, agent: agent, model: model),
+            padding: const EdgeInsets.fromLTRB(12, 6, 8, 8),
+            child: Row(
+              children: [
+                AgentIcon(agentId: conversation.agentId, kind: conversation.kind, size: 20, running: conversationRunning),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    agent?.label ?? conversation.agentId,
+                    style: theme.textTheme.titleSmall?.copyWith(fontSize: 14),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                IconButton(
+                  tooltip: '重命名对话',
+                  onPressed: onRename,
+                  iconSize: 18,
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.edit_outlined, color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
@@ -124,7 +183,17 @@ class DetailPanelBody extends StatelessWidget {
               detailTabDiff => DiffTab(diffs: data.diffs),
               detailTabUsage => UsageTab(groups: data.groups, total: data.totalUsage!, totalSteps: data.totalSteps),
               detailTabTodo => TodoTab(todos: data.latestTodo!),
-              _ => InfoTab(conversation: conversation, agent: agent, workspaceName: workspaceName, data: data),
+              _ => InfoTab(
+                conversation: conversation,
+                agent: agent,
+                workspaceName: workspaceName,
+                data: data,
+                onPickModel: onPickModel,
+                onPickMode: onPickMode,
+                onOpenAgentSettings: onOpenAgentSettings,
+                // 运行中服务端拒绝改配置（409），行保持显示但不可点
+                actionsEnabled: !conversationRunning,
+              ),
             },
           ),
         ],
@@ -154,44 +223,6 @@ class DetailPanelBody extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _AgentCard extends StatelessWidget {
-  const _AgentCard({required this.conversation, required this.agent, required this.model});
-
-  final ConversationRecord conversation;
-  final CatalogItem? agent;
-  final String model;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final muted = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
-    final live = agent?.available ?? false;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            StatusDot(live ? 'ready' : 'failed'),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                agent?.label ?? conversation.agentId,
-                style: theme.textTheme.titleSmall,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text('${conversation.kind} · ${conversation.agentId}', style: muted, overflow: TextOverflow.ellipsis),
-        const SizedBox(height: 2),
-        Text('模型：$model', style: muted, overflow: TextOverflow.ellipsis),
-      ],
     );
   }
 }

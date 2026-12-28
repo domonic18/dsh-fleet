@@ -75,7 +75,7 @@ Map<String, dynamic> _itemJson(TimelineItem item) => {
   if (item.output != null) 'output': item.output,
 };
 
-class _UserBubble extends StatelessWidget {
+class _UserBubble extends StatefulWidget {
   const _UserBubble(this.text, this.attachments, {required this.conversationId});
 
   final String text;
@@ -83,28 +83,57 @@ class _UserBubble extends StatelessWidget {
   final String conversationId;
 
   @override
+  State<_UserBubble> createState() => _UserBubbleState();
+}
+
+class _UserBubbleState extends State<_UserBubble> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Align(
-      alignment: Alignment.centerRight,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-        constraints: const BoxConstraints(maxWidth: 560),
-        decoration: BoxDecoration(
-          color: scheme.secondaryContainer,
-          borderRadius: const BorderRadius.all(Radius.circular(16)).copyWith(bottomRight: const Radius.circular(6)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (attachments.isNotEmpty) AttachmentChips(attachments, conversationId: conversationId),
-            if (text.isNotEmpty) SelectableText(text, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14)),
-            if (text.isNotEmpty) Align(alignment: Alignment.centerRight, child: CopyButton(text, tooltip: '复制消息')),
-          ],
-        ),
+    final bubble = Container(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      constraints: const BoxConstraints(maxWidth: 560),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: const BorderRadius.all(Radius.circular(16)).copyWith(bottomRight: const Radius.circular(6)),
       ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.attachments.isNotEmpty) AttachmentChips(widget.attachments, conversationId: widget.conversationId),
+          if (widget.text.isNotEmpty)
+            SelectableText(widget.text, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14)),
+        ],
+      ),
+    );
+    // 外层整行右对齐保气泡贴右缘；内层只包按钮与气泡，悬停空白处不触发，按钮占位常驻不引起布局跳动
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (widget.text.isNotEmpty) ...[
+                AnimatedOpacity(
+                  opacity: _hovered ? 1 : 0,
+                  duration: const Duration(milliseconds: 120),
+                  child: IgnorePointer(ignoring: !_hovered, child: CopyButton(widget.text, tooltip: '复制消息')),
+                ),
+                const SizedBox(width: 2),
+              ],
+              Flexible(child: bubble),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

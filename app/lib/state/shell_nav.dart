@@ -3,6 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 const shellPageAgents = 0;
 const shellPageSettings = 1;
 
+// 设置页分区：详情面板「Agent 设置」行跨页跳转要落到指定分区
+const settingsSectionAgents = 0;
+const settingsSectionModels = 1;
+const settingsSectionAbout = 2;
+
 class ShellNavController extends Notifier<int> {
   @override
   int build() => shellPageAgents;
@@ -11,6 +16,15 @@ class ShellNavController extends Notifier<int> {
 }
 
 final shellPageProvider = NotifierProvider<ShellNavController, int>(ShellNavController.new);
+
+class SettingsSectionController extends Notifier<int> {
+  @override
+  int build() => settingsSectionAgents;
+
+  void select(int section) => state = section;
+}
+
+final settingsSectionProvider = NotifierProvider<SettingsSectionController, int>(SettingsSectionController.new);
 
 // 侧栏「新建对话」按钮跨页触发：对话页监听计数器自增后打开新建对话框
 class NewChatRequestController extends Notifier<int> {

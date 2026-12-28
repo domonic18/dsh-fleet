@@ -20,6 +20,7 @@ import 'conversation_header.dart';
 import 'detail_dialog.dart';
 import 'mode_picker.dart';
 import 'model_picker.dart';
+import 'todo_bar.dart';
 import 'turn_summary_card.dart';
 
 class ConversationView extends ConsumerStatefulWidget {
@@ -115,7 +116,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
   );
 
   // 回合 → 行：用户气泡、可见条目、末尾的过程摘要卡（展开才显示推理/工具/审批/提问）；回合统计挂在该回合最后一条助手消息脚注
-  List<Widget> _rows(Timeline timeline, bool running) {
+  List<Widget> _rows(List<TurnGroup> groups, bool running) {
     Widget card(TimelineEntry entry, {TurnUsage? usage, int toolCount = 0}) => TimelineCard(
       entry,
       conversationId: widget.conversationId,
@@ -125,7 +126,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
       toolCount: toolCount,
     );
     final rows = <Widget>[];
-    for (final group in groupTurns(timeline.entries, conversationRunning: running)) {
+    for (final group in groups) {
       if (group.user case final user?) rows.add(card(user));
       ItemEntry? lastAssistant;
       for (final entry in group.visible.whereType<ItemEntry>()) {
@@ -162,7 +163,9 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     final appState = ref.watch(appStateProvider).value;
     final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
     final agent = appState?.catalog.where((item) => item.id == conversation.agentId).firstOrNull;
-    final rows = _rows(timeline, running);
+    final groups = groupTurns(entries, conversationRunning: running);
+    final rows = _rows(groups, running);
+    final todos = groups.lastOrNull?.todos;
     return Column(
       children: [
         ConversationHeader(
@@ -202,6 +205,13 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                   itemBuilder: (context, index) => ReadingRow(rows[index]),
                 ),
         ),
+        if (todos != null)
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: TodoBar(todos, running: running),
+            ),
+          ),
         ComposerArea(
           controller: _inputController,
           conversation: conversation,
