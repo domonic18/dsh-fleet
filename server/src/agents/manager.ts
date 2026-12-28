@@ -24,6 +24,7 @@ import type {
 } from "./types.js";
 import { ATTACHMENT_LIMITS, resolveAttachments } from "./attachments.js";
 import type { AttachmentStore, PromptRequest } from "./attachments.js";
+import { collectPendingRequests } from "./pending-requests.js";
 import type { WorkspaceCrud } from "./workspaces.js";
 import { createWorkspaceCrud } from "./workspaces.js";
 
@@ -56,6 +57,7 @@ export interface AgentsManager extends WorkspaceCrud, ConversationCrud {
   respond(conversationId: string, requestId: string, decision: Record<string, unknown>): MutationResult;
   snapshot(conversationId: string, since?: number): ConversationSnapshot | undefined;
   subscribe(conversationId: string, listener: BroadcastListener): () => void;
+  pendingRequests(): Record<string, number>;
   killAgentRuntimes(agentId: string): number;
   repairStale(): Promise<void>;
   hasConversation(conversationId: string): boolean;
@@ -331,6 +333,7 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     respond,
     snapshot,
     subscribe: log.subscribe,
+    pendingRequests: () => collectPendingRequests(store),
     killAgentRuntimes,
     repairStale,
     dispose,

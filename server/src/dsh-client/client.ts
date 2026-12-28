@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { connectPeer } from "./connect.js";
 import { decodeResponse, DshRpcError, encodeRequest } from "./envelope.js";
 import { MuxTransport } from "./transport.js";
-import type { FollowValue, ModelsCatalog } from "./types.js";
+import type { EngineSessionItem, FollowValue, ModelsCatalog, WorkspaceFrame } from "./types.js";
 
 export type { FollowValue } from "./types.js";
 
@@ -15,6 +15,10 @@ export interface ModelSelection {
   provider: string;
   model: string;
   reasoningEffort?: string;
+}
+
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
 export class DshClient {
@@ -92,6 +96,49 @@ export class DshClient {
 
   async modelsCatalog(): Promise<ModelsCatalog> {
     return (await this.call("models/catalog")) as ModelsCatalog;
+  }
+
+  // 宿主 0.3.0-rc.4 实证：session/list 的参数包在 _request 下、返回 { items }（形状不符视为失败，调用方回退注册表）；
+  // 其余 session/* 与 workspace/* 都是 { request }，models/catalog 不包
+  async listSessions(): Promise<EngineSessionItem[]> {
+    const value = (await this.call("session/list", { _request: {} })) as { items?: unknown };
+    if (value === null || typeof value !== "object" || !Array.isArray(value.items)) {
+      throw new DshRpcError("client/bad-response", "session/list 未返回 items 数组", value);
+    }
+    const items: EngineSessionItem[] = [];
+    for (const item of value.items) {
+      if (item === null || typeof item !== "object") continue;
+      const session = item as EngineSessionItem;
+      if (typeof session.sessionId === "string" && session.sessionId.length > 0) items.push(session);
+    }
+    return items;
+  }
+
+  async renameSession(sessionId: string, title: string): Promise<string> {
+    const value = (await this.call("session/rename", { request: { sessionId, title } })) as { title?: unknown };
+    return typeof value?.title === "string" ? value.title : title;
+  }
+
+  // 归档/置顶类响应都是变更后的全量集合；宿主对重复归档/取消归档幂等
+  async archiveSession(sessionId: string): Promise<string[]> {
+    const value = (await this.call("workspace/archiveSession", { request: { sessionId } })) as { archivedSessionIds?: unknown };
+    return stringArray(value?.archivedSessionIds);
+  }
+
+  async unarchiveSession(sessionId: string): Promise<string[]> {
+    const value = (await this.call("workspace/unarchiveSession", { request: { sessionId } })) as { archivedSessionIds?: unknown };
+    return stringArray(value?.archivedSessionIds);
+  }
+
+  async pinSession(sessionId: string, pinned: boolean): Promise<string[]> {
+    const value = (await this.call(pinned ? "workspace/pinSession" : "workspace/unpinSession", {
+      request: { sessionId },
+    })) as { pinnedSessionIds?: unknown };
+    return stringArray(value?.pinnedSessionIds);
+  }
+
+  followWorkspace(): AsyncGenerator<WorkspaceFrame, void, undefined> {
+    return this.#transport.stream("workspace/follow", {}) as AsyncGenerator<WorkspaceFrame, void, undefined>;
   }
 
   close(): void {

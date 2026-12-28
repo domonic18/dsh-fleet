@@ -227,6 +227,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
               onConversationRestored: _restoreDeleted,
               onAddWorkspace: _addWorkspace,
               onCreateConversation: _createConversation,
+              pendingRequests: appState.pendingRequests,
             ),
             const VerticalDivider(width: 1),
             Expanded(

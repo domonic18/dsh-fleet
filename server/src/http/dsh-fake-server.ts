@@ -20,8 +20,11 @@ export interface FakeDsh {
   connects: number;
   apiCalls: { method: string; args: unknown }[];
   followStreams: FollowStream[];
+  workspaceStreams: FollowStream[];
   cancels: string[];
-  sessionList: "array" | "error" | "absent";
+  sessionList: "ok" | "error" | "absent";
+  // 归档时若命中则拒绝 workspace/session-active（镜像宿主对运行中会话的约束）
+  runningSession: string | undefined;
   push(streamIndex: number, value: unknown): void;
   endStream(streamIndex: number): void;
   killSockets(): void;
@@ -86,14 +89,25 @@ export async function startFakeDsh(): Promise<FakeDsh> {
   const sockets = new Set<Duplex>();
   const apiCalls: { method: string; args: unknown }[] = [];
   const followStreams: FollowStream[] = [];
+  const workspaceStreams: FollowStream[] = [];
   const cancels: string[] = [];
   let connects = 0;
   let sessionCounter = 0;
-  const state = { sessionList: "array" as "array" | "error" | "absent" };
+  const state = { sessionList: "ok" as "ok" | "error" | "absent", runningSession: undefined as string | undefined };
+  // 镜像宿主会话状态：title 经 session/rename 写入、归档/置顶集合经 workspace/* 维护并经 follow 流推送
+  const titles = new Map<string, string>([["s-engine-1", "引擎会话"]]);
+  const cwds = new Map<string, string>([["s-engine-1", "/engine"]]);
+  const archived = new Set<string>();
+  const pinned = new Set<string>();
+  const rpcSeq = new Map<string, number>();
 
   function sendFrame(socket: Duplex, frame: unknown): void {
     if (socket.destroyed) return;
     socket.write(encodeText(JSON.stringify(frame)));
+  }
+
+  function pushWorkspace(frame: unknown): void {
+    for (const stream of workspaceStreams) sendFrame(stream.socket, { type: "item", streamId: stream.streamId, value: frame });
   }
 
   const server: Server = createServer((request, response) => {
@@ -123,23 +137,35 @@ export async function startFakeDsh(): Promise<FakeDsh> {
           response.writeHead(200, { "content-type": "application/json" });
           response.end(JSON.stringify({ type: "server-response", rpcId: body.rpcId, result: { ok: true, value } }));
         };
+        const fail = (code: string, message: string, details?: unknown) => {
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end(JSON.stringify({ type: "server-response", rpcId: body.rpcId, result: { ok: false, error: { code, message, details } } }));
+        };
+        const args = (body.payload.args ?? {}) as Record<string, unknown>;
         if (method === "session/list") {
           if (state.sessionList === "absent") {
             response.writeHead(404).end();
             return;
           }
           if (state.sessionList === "error") {
-            response.writeHead(200, { "content-type": "application/json" });
-            response.end(
-              JSON.stringify({
-                type: "server-response",
-                rpcId: body.rpcId,
-                result: { ok: false, error: { code: "method/not-found", message: "session/list 不存在" } },
-              }),
-            );
+            fail("method/not-found", "session/list 不存在");
             return;
           }
-          envelope([{ sessionId: "s-engine-1", cwd: "/engine" }]);
+          if (typeof args._request !== "object" || args._request === null) {
+            fail("gateway/arguments-invalid", 'typert gateway: session/list: args fields do not match the descriptor: missing "_request"');
+            return;
+          }
+          envelope({
+            items: [...cwds.keys()].map((sessionId) => {
+              const cwd = cwds.get(sessionId);
+              return {
+                sessionId,
+                ...(cwd ? { cwd } : {}),
+                running: state.runningSession === sessionId,
+                projections: { values: { title: titles.get(sessionId) ?? null } },
+              };
+            }),
+          });
           return;
         }
         if (method === "models/catalog") {
@@ -148,14 +174,66 @@ export async function startFakeDsh(): Promise<FakeDsh> {
         }
         if (method === "session/create") {
           sessionCounter += 1;
-          const cwd = (body.payload.args as { request?: { cwd?: string } }).request?.cwd;
-          envelope(typeof cwd === "string" && cwd.length > 0 ? { sessionId: `s-${String(sessionCounter)}`, cwd } : { sessionId: `s-${String(sessionCounter)}` });
+          const cwd = (args.request as { cwd?: string } | undefined)?.cwd;
+          const sessionId = `s-${String(sessionCounter)}`;
+          if (typeof cwd === "string" && cwd.length > 0) {
+            cwds.set(sessionId, cwd);
+            envelope({ sessionId, cwd });
+          } else {
+            cwds.set(sessionId, "");
+            envelope({ sessionId });
+          }
           return;
         }
         if (method === "session/selectModel") {
-          const { sessionId, ...selection } = (body.payload.args as { request: Record<string, string> }).request;
+          const { sessionId, ...selection } = args.request as Record<string, string>;
           void sessionId;
           envelope({ selected: selection });
+          return;
+        }
+        if (method === "session/rename") {
+          const { sessionId, title } = (args.request ?? {}) as { sessionId?: string; title?: string };
+          if (typeof sessionId !== "string" || !cwds.has(sessionId)) {
+            fail("session/not-found", `session "${String(sessionId)}" not found`, { sessionId });
+            return;
+          }
+          if (typeof title !== "string" || title.trim().length === 0) {
+            fail("session/title-invalid", "session title must contain visible characters");
+            return;
+          }
+          const trimmed = title.trim().slice(0, 80);
+          titles.set(sessionId, trimmed);
+          const seq = (rpcSeq.get(sessionId) ?? 0) + 1;
+          rpcSeq.set(sessionId, seq);
+          envelope({ title: trimmed, seq });
+          return;
+        }
+        if (method === "workspace/pinSession" || method === "workspace/unpinSession") {
+          const { sessionId } = (args.request ?? {}) as { sessionId?: string };
+          if (typeof sessionId !== "string" || !cwds.has(sessionId)) {
+            fail("session/not-found", `cannot pin session '${String(sessionId)}'`, { sessionId });
+            return;
+          }
+          if (method === "workspace/pinSession") pinned.add(sessionId);
+          else pinned.delete(sessionId);
+          envelope({ pinnedSessionIds: [...pinned] });
+          pushWorkspace({ type: "pinned", pinnedSessionIds: [...pinned] });
+          return;
+        }
+        if (method === "workspace/archiveSession" || method === "workspace/unarchiveSession") {
+          const { sessionId } = (args.request ?? {}) as { sessionId?: string };
+          if (method === "workspace/archiveSession" && (typeof sessionId !== "string" || !cwds.has(sessionId))) {
+            fail("session/not-found", `cannot archive session '${String(sessionId)}'`, { sessionId });
+            return;
+          }
+          if (method === "workspace/archiveSession" && sessionId === state.runningSession) {
+            fail("workspace/session-active", "session is running", { sessionId });
+            return;
+          }
+          if (method === "workspace/archiveSession") archived.add(String(sessionId));
+          else archived.delete(String(sessionId));
+          envelope({ archivedSessionIds: [...archived] });
+          pushWorkspace({ type: "archived", archivedSessionIds: [...archived] });
           return;
         }
         envelope(null);
@@ -191,6 +269,9 @@ export async function startFakeDsh(): Promise<FakeDsh> {
         if (message.type === "open" && message.endpoint === "session/follow") {
           followStreams.push({ streamId: message.streamId, socket });
           sendFrame(socket, { type: "item", streamId: message.streamId, value: { type: "snapshot", session: { sessionId: `follow-${String(followStreams.length)}` } } });
+        } else if (message.type === "open" && message.endpoint === "workspace/follow") {
+          workspaceStreams.push({ streamId: message.streamId, socket });
+          sendFrame(socket, { type: "item", streamId: message.streamId, value: { type: "baseline", value: { items: [], archivedSessionIds: [...archived], pinnedSessionIds: [...pinned] } } });
         } else if (message.type === "cancel") {
           cancels.push(message.streamId);
         }
@@ -210,12 +291,19 @@ export async function startFakeDsh(): Promise<FakeDsh> {
     },
     apiCalls,
     followStreams,
+    workspaceStreams,
     cancels,
     get sessionList() {
       return state.sessionList;
     },
-    set sessionList(value: "array" | "error" | "absent") {
+    set sessionList(value: "ok" | "error" | "absent") {
       state.sessionList = value;
+    },
+    get runningSession() {
+      return state.runningSession;
+    },
+    set runningSession(value: string | undefined) {
+      state.runningSession = value;
     },
     push(streamIndex, value) {
       const stream = followStreams[streamIndex];

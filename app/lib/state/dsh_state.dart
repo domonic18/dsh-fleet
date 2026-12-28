@@ -208,6 +208,27 @@ class DshSessionsNotifier extends AsyncNotifier<DshState> {
       'model': selection.model,
     });
   }
+
+  // 行内管理都走宿主 RPC（归档 = dsh-Go 的删除语义，可撤销）；成功后重拉列表拿标题/置顶/归档集合
+  Future<void> renameSession(String sessionId, String title) async {
+    await postJson('/api/dsh/session/rename', {'sessionId': sessionId, 'title': title});
+    await refresh();
+  }
+
+  Future<void> pinSession(String sessionId, bool pinned) async {
+    await postJson('/api/dsh/session/pin', {'sessionId': sessionId, 'pinned': pinned});
+    await refresh();
+  }
+
+  Future<void> archiveSession(String sessionId) async {
+    await postJson('/api/dsh/session/archive', {'sessionId': sessionId});
+    await refresh();
+  }
+
+  Future<void> unarchiveSession(String sessionId) async {
+    await postJson('/api/dsh/session/unarchive', {'sessionId': sessionId});
+    await refresh();
+  }
 }
 
 final dshSessionsProvider = AsyncNotifierProvider<DshSessionsNotifier, DshState>(DshSessionsNotifier.new);

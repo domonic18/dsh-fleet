@@ -29,6 +29,7 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         sendJson(response, 200, {
           workspaces: manager.listWorkspaces(),
           conversations: manager.listConversations(),
+          pendingRequests: manager.pendingRequests(),
           catalog: service.catalog(),
           home: homeDirectory(),
           dataDir: service.dataDir,
@@ -190,6 +191,13 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       async ({ request, response }) => {
         const body = await readJsonBody(request);
         sendResult(response, await manager.restoreConversation(requireString(body, "conversationId")));
+      },
+    ],
+    [
+      "POST /api/agents/conversation/markSeen",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        sendResult(response, await manager.markSeen(requireString(body, "conversationId")));
       },
     ],
     [

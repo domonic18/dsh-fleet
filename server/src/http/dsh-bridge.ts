@@ -1,5 +1,8 @@
 import { DshClient } from "../dsh-client/client.js";
 import type { SessionRef } from "../dsh-client/client.js";
+import type { EngineSessionItem } from "../dsh-client/types.js";
+import { trackWorkspace } from "../dsh-client/workspace-tracker.js";
+import type { WorkspaceSets } from "../dsh-client/workspace-tracker.js";
 import type { EngineState } from "../engine/engine.js";
 import { HttpError } from "./errors.js";
 
@@ -16,6 +19,8 @@ export interface EngineLike {
 export interface SessionSummary {
   sessionId: string;
   cwd?: string;
+  title?: string;
+  pinned?: boolean;
 }
 
 export interface SessionsResult {
@@ -40,6 +45,10 @@ export interface DshBridge {
   state(): Promise<DshState>;
   sessions(): Promise<SessionsResult>;
   registerSession(ref: SessionRef): void;
+  renameSession(sessionId: string, title: string): Promise<string>;
+  archiveSession(sessionId: string): Promise<void>;
+  unarchiveSession(sessionId: string): Promise<void>;
+  pinSession(sessionId: string, pinned: boolean): Promise<void>;
   dispose(): void;
 }
 
@@ -52,6 +61,7 @@ export function createDshBridge(options: DshBridgeOptions = {}): DshBridge {
   let cached: DshClient | undefined;
   let connecting: Promise<DshClient> | undefined;
   let listSupported: boolean | undefined;
+  let workspace: WorkspaceSets | undefined;
   let disposed = false;
   const registry = new Map<string, SessionSummary>();
 
@@ -92,6 +102,7 @@ export function createDshBridge(options: DshBridgeOptions = {}): DshBridge {
         const target = await resolveEndpoint();
         const live = await DshClient.connect(target.port, target.token);
         cached = live;
+        workspace = trackWorkspace(live);
         return live;
       })()
         .catch((error: unknown) => {
@@ -117,33 +128,39 @@ export function createDshBridge(options: DshBridgeOptions = {}): DshBridge {
     }
   }
 
+  function isArchived(sessionId: string): boolean {
+    return workspace?.archived.has(sessionId) ?? false;
+  }
+
   function registryResult(): SessionsResult {
-    return { sessions: [...registry.values()], source: "registry" };
+    return { sessions: [...registry.values()].filter((session) => !isArchived(session.sessionId)), source: "registry" };
   }
 
-  function parseEngineSessions(value: unknown): SessionSummary[] {
-    if (!Array.isArray(value)) return [];
-    const sessions: SessionSummary[] = [];
-    for (const item of value) {
-      if (item === null || typeof item !== "object") continue;
-      const { sessionId, cwd } = item as { sessionId?: unknown; cwd?: unknown };
-      if (typeof sessionId !== "string" || sessionId.length === 0) continue;
-      sessions.push(typeof cwd === "string" && cwd.length > 0 ? { sessionId, cwd } : { sessionId });
-    }
-    return sessions;
+  function toSummary(item: EngineSessionItem, pinned: boolean): SessionSummary {
+    const title = item.projections?.values?.title;
+    return {
+      sessionId: item.sessionId,
+      ...(typeof item.cwd === "string" && item.cwd.length > 0 ? { cwd: item.cwd } : {}),
+      ...(typeof title === "string" && title.length > 0 ? { title } : {}),
+      ...(pinned ? { pinned: true } : {}),
+    };
   }
 
-  // session/list 不一定存在：首次拿到活 client 探测一次，抛任何异常即永久回退注册表
+  // session/list 不一定存在：首次拿到活 client 探测一次，失败即永久回退注册表；
+  // 归档的会话仍会出现在引擎 list 里，按 workspace/follow 的集合过滤（首帧最多等 3s）
   async function listSessions(live: DshClient): Promise<SessionsResult> {
     if (listSupported === false) return registryResult();
     try {
-      const value = await live.call("session/list", { request: {} });
-      if (listSupported === undefined) listSupported = Array.isArray(value);
-      if (!Array.isArray(value)) return registryResult();
+      const items = await live.listSessions();
+      listSupported = true;
+      await workspace?.ready();
       const merged = new Map<string, SessionSummary>();
-      for (const session of parseEngineSessions(value)) merged.set(session.sessionId, session);
+      for (const item of items) {
+        if (isArchived(item.sessionId)) continue;
+        merged.set(item.sessionId, toSummary(item, workspace?.pinned.has(item.sessionId) ?? false));
+      }
       for (const [sessionId, session] of registry) {
-        if (!merged.has(sessionId)) merged.set(sessionId, session);
+        if (!merged.has(sessionId) && !isArchived(sessionId)) merged.set(sessionId, session);
       }
       return { sessions: [...merged.values()], source: "engine" };
     } catch (error) {
@@ -157,6 +174,34 @@ export function createDshBridge(options: DshBridgeOptions = {}): DshBridge {
 
   async function sessions(): Promise<SessionsResult> {
     return listSessions(await client());
+  }
+
+  // 会话管理走共享 client；归档/置顶响应带全量集合，直接写回省得等 follow 帧
+  async function withClient<T>(run: (live: DshClient, sets: WorkspaceSets | undefined) => Promise<T>): Promise<T> {
+    const live = await client();
+    return run(live, workspace);
+  }
+
+  function renameSession(sessionId: string, title: string): Promise<string> {
+    return withClient((live) => live.renameSession(sessionId, title));
+  }
+
+  function archiveSession(sessionId: string): Promise<void> {
+    return withClient(async (live, sets) => {
+      sets?.setArchived(await live.archiveSession(sessionId));
+    });
+  }
+
+  function unarchiveSession(sessionId: string): Promise<void> {
+    return withClient(async (live, sets) => {
+      sets?.setArchived(await live.unarchiveSession(sessionId));
+    });
+  }
+
+  function pinSession(sessionId: string, pinned: boolean): Promise<void> {
+    return withClient(async (live, sets) => {
+      sets?.setPinned(await live.pinSession(sessionId, pinned));
+    });
   }
 
   // state 永不降级：有活 client 走引擎路径（失败回注册表），没有也不触发启动
@@ -179,7 +224,20 @@ export function createDshBridge(options: DshBridgeOptions = {}): DshBridge {
     disposed = true;
     cached?.close();
     cached = undefined;
+    workspace = undefined;
   }
 
-  return { client, followClient, engineState, state, sessions, registerSession, dispose };
+  return {
+    client,
+    followClient,
+    engineState,
+    state,
+    sessions,
+    registerSession,
+    renameSession,
+    archiveSession,
+    unarchiveSession,
+    pinSession,
+    dispose,
+  };
 }

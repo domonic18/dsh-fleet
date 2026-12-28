@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/agent_models.dart';
+import '../common/text_field_dialog.dart';
 import 'anchored_picker.dart';
 
 // 返回 null = 取消，'' = 恢复默认，其余 = 模型 id 或自定义名
@@ -11,27 +12,10 @@ Future<String?> showModelPicker(BuildContext context, {required Rect anchor, req
 }
 
 Future<String?> _showCustomModelDialog(BuildContext context, String? current) async {
-  final controller = TextEditingController(text: current ?? '');
   final result = await showDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('自定义模型'),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: '模型名'),
-        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-          child: const Text('保存'),
-        ),
-      ],
-    ),
+    builder: (context) => TextFieldDialog(title: '自定义模型', label: '模型名', initial: current ?? ''),
   );
-  controller.dispose();
   return result == null || result.isEmpty ? null : result;
 }
 

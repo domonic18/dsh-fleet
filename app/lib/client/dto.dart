@@ -1,4 +1,7 @@
 // 纯 Dart DTO：镜像 server 端 /api 响应形状，不 import Flutter
+// 原生 DSH 会话/模型目录 DTO 拆在 dto_dsh.dart（单文件行数约束），此处 export 让既有 import 不必改
+export 'dto_dsh.dart';
+
 class WorkspaceRecord {
   const WorkspaceRecord({
     required this.id,
@@ -41,6 +44,7 @@ class ConversationRecord {
     this.agentSessionRef,
     this.resolvedModel,
     this.pinned,
+    this.lastSeenAt,
   });
 
   factory ConversationRecord.fromJson(Map<String, dynamic> json) => ConversationRecord(
@@ -57,6 +61,7 @@ class ConversationRecord {
     agentSessionRef: json['agentSessionRef'] as String?,
     resolvedModel: json['resolvedModel'] as String?,
     pinned: json['pinned'] as bool?,
+    lastSeenAt: json['lastSeenAt'] as String?,
   );
 
   final String id;
@@ -72,6 +77,15 @@ class ConversationRecord {
   final String? agentSessionRef;
   final String? resolvedModel;
   final bool? pinned;
+  // 最近一次打开时已达的 updatedAt；缺省 = 从未标记（旧记录不算未读）
+  final String? lastSeenAt;
+
+  // 未读 = 回合在没打开对话时收尾（updatedAt 领先已读标记）；运行中不算。ISO 毫秒串同格式，字典序即时间序
+  bool get unread {
+    final seen = lastSeenAt;
+    if (seen == null || status == 'running') return false;
+    return seen.compareTo(updatedAt) < 0;
+  }
 }
 
 class AgentModel {
@@ -252,6 +266,7 @@ class AgentsState {
     required this.catalog,
     required this.home,
     this.dataDir,
+    this.pendingRequests = const {},
   });
 
   factory AgentsState.fromJson(Map<String, dynamic> json) => AgentsState(
@@ -264,6 +279,7 @@ class AgentsState {
     catalog: (json['catalog'] as List).map((item) => CatalogItem.fromJson(item as Map<String, dynamic>)).toList(),
     home: json['home'] as String,
     dataDir: json['dataDir'] as String?,
+    pendingRequests: (json['pendingRequests'] as Map<String, dynamic>?)?.cast<String, int>() ?? const {},
   );
 
   final List<WorkspaceRecord> workspaces;
@@ -271,79 +287,19 @@ class AgentsState {
   final List<CatalogItem> catalog;
   final String home;
   final String? dataDir;
-}
+  // 对话 id → 待应答的审批/提问数（只有运行中的对话会有）
+  final Map<String, int> pendingRequests;
 
-class SessionSummary {
-  const SessionSummary({required this.sessionId, this.cwd});
-
-  factory SessionSummary.fromJson(Map<String, dynamic> json) => SessionSummary(
-    sessionId: json['sessionId'] as String,
-    cwd: json['cwd'] as String?,
+  // markSeen 回写用：只换一条记录，其余字段原样
+  AgentsState replaceConversation(ConversationRecord record) => AgentsState(
+    workspaces: workspaces,
+    conversations: [
+      for (final item in conversations)
+        if (item.id == record.id) record else item,
+    ],
+    catalog: catalog,
+    home: home,
+    dataDir: dataDir,
+    pendingRequests: pendingRequests,
   );
-
-  final String sessionId;
-  final String? cwd;
-}
-
-class DshState {
-  const DshState({required this.engine, required this.sessions, required this.source});
-
-  factory DshState.fromJson(Map<String, dynamic> json) => DshState(
-    engine: json['engine'] as String,
-    sessions: (json['sessions'] as List).map((item) => SessionSummary.fromJson(item as Map<String, dynamic>)).toList(),
-    source: json['source'] as String,
-  );
-
-  final String engine;
-  final List<SessionSummary> sessions;
-  final String source;
-}
-
-class DshModelRef {
-  const DshModelRef({required this.provider, required this.model});
-
-  factory DshModelRef.fromJson(Map<String, dynamic> json) =>
-      DshModelRef(provider: json['provider'] as String, model: json['model'] as String);
-
-  final String provider;
-  final String model;
-}
-
-class ModelOption {
-  const ModelOption({required this.id, required this.name});
-
-  factory ModelOption.fromJson(Map<String, dynamic> json) =>
-      ModelOption(id: json['id'] as String, name: json['name'] as String);
-
-  final String id;
-  final String name;
-}
-
-class ProviderGroup {
-  const ProviderGroup({required this.id, required this.name, required this.models});
-
-  factory ProviderGroup.fromJson(Map<String, dynamic> json) => ProviderGroup(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    models: (json['models'] as List).map((item) => ModelOption.fromJson(item as Map<String, dynamic>)).toList(),
-  );
-
-  final String id;
-  final String name;
-  final List<ModelOption> models;
-}
-
-class ModelsCatalog {
-  const ModelsCatalog({required this.defaultRef, required this.routableProviders, required this.groups});
-
-  // 引擎未配默认路由时 default 缺省
-  factory ModelsCatalog.fromJson(Map<String, dynamic> json) => ModelsCatalog(
-    defaultRef: json['default'] == null ? null : DshModelRef.fromJson(json['default'] as Map<String, dynamic>),
-    routableProviders: (json['routableProviders'] as List).cast<String>(),
-    groups: (json['groups'] as List).map((item) => ProviderGroup.fromJson(item as Map<String, dynamic>)).toList(),
-  );
-
-  final DshModelRef? defaultRef;
-  final List<String> routableProviders;
-  final List<ProviderGroup> groups;
 }

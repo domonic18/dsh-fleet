@@ -1,0 +1,80 @@
+// 纯 Dart DTO：原生 DSH 会话与模型目录（镜像 /api/dsh 响应形状）
+class SessionSummary {
+  const SessionSummary({required this.sessionId, this.cwd, this.title, this.pinned});
+
+  factory SessionSummary.fromJson(Map<String, dynamic> json) => SessionSummary(
+    sessionId: json['sessionId'] as String,
+    cwd: json['cwd'] as String?,
+    title: json['title'] as String?,
+    pinned: json['pinned'] as bool?,
+  );
+
+  final String sessionId;
+  final String? cwd;
+  // 引擎 session/list 的 projections.values.title；未命名时缺省，列表回落短 id
+  final String? title;
+  final bool? pinned;
+}
+
+class DshState {
+  const DshState({required this.engine, required this.sessions, required this.source});
+
+  factory DshState.fromJson(Map<String, dynamic> json) => DshState(
+    engine: json['engine'] as String,
+    sessions: (json['sessions'] as List).map((item) => SessionSummary.fromJson(item as Map<String, dynamic>)).toList(),
+    source: json['source'] as String,
+  );
+
+  final String engine;
+  final List<SessionSummary> sessions;
+  final String source;
+}
+
+class DshModelRef {
+  const DshModelRef({required this.provider, required this.model});
+
+  factory DshModelRef.fromJson(Map<String, dynamic> json) =>
+      DshModelRef(provider: json['provider'] as String, model: json['model'] as String);
+
+  final String provider;
+  final String model;
+}
+
+class ModelOption {
+  const ModelOption({required this.id, required this.name});
+
+  factory ModelOption.fromJson(Map<String, dynamic> json) =>
+      ModelOption(id: json['id'] as String, name: json['name'] as String);
+
+  final String id;
+  final String name;
+}
+
+class ProviderGroup {
+  const ProviderGroup({required this.id, required this.name, required this.models});
+
+  factory ProviderGroup.fromJson(Map<String, dynamic> json) => ProviderGroup(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    models: (json['models'] as List).map((item) => ModelOption.fromJson(item as Map<String, dynamic>)).toList(),
+  );
+
+  final String id;
+  final String name;
+  final List<ModelOption> models;
+}
+
+class ModelsCatalog {
+  const ModelsCatalog({required this.defaultRef, required this.routableProviders, required this.groups});
+
+  // 引擎未配默认路由时 default 缺省
+  factory ModelsCatalog.fromJson(Map<String, dynamic> json) => ModelsCatalog(
+    defaultRef: json['default'] == null ? null : DshModelRef.fromJson(json['default'] as Map<String, dynamic>),
+    routableProviders: (json['routableProviders'] as List).cast<String>(),
+    groups: (json['groups'] as List).map((item) => ProviderGroup.fromJson(item as Map<String, dynamic>)).toList(),
+  );
+
+  final DshModelRef? defaultRef;
+  final List<String> routableProviders;
+  final List<ProviderGroup> groups;
+}

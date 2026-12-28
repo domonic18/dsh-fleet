@@ -177,6 +177,7 @@ async function main(): Promise<void> {
     );
     const conversationId = String((created.conversation as ConversationRecord).id);
     assert(created.ok === true, "⑧ conversation/create 建对话");
+    let state = json((await raw(base, "GET", "/api/agents/state")).text);
 
     // ⑨ SSE 首帧 snapshot
     sse = await SseClient.open(base, conversationId);
@@ -190,6 +191,11 @@ async function main(): Promise<void> {
       sse.labels(),
       ["status:running", "event:user-message", "event:turn-start", "event:item-start:approval-approval-1:approval:pending"],
       "⑩ 帧序 status(running)→user-message→turn-start→item-start(approval,pending)",
+    );
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
+    assert(
+      (state.pendingRequests as Record<string, number>)[conversationId] === 1,
+      "⑩b state.pendingRequests 计入待审批",
     );
 
     // ⑪ respond allow → item-final resolved
@@ -207,6 +213,25 @@ async function main(): Promise<void> {
     const firstDelta = labels.findIndex((entry) => entry.startsWith("delta:"));
     assert(assistantStart > 0 && firstDelta > assistantStart, "⑫ 流式 delta 晚于 assistant item-start（保序回归）");
     assertInOrder(labels, ["event:turn-end:ok", "status:idle"], "⑬ turn-end ok 后状态收尾 idle");
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
+    const afterTurn = (state.conversations as ConversationRecord[]).find((record) => record.id === conversationId);
+    assert(
+      (state.pendingRequests as Record<string, number>)[conversationId] === undefined &&
+        afterTurn?.lastSeenAt === afterTurn?.createdAt &&
+        (afterTurn?.lastSeenAt ?? "") < (afterTurn?.updatedAt ?? ""),
+      "⑬b 收尾后 pendingRequests 清零，且 lastSeenAt 落后 updatedAt（未读）",
+    );
+
+    // ⑬c markSeen：lastSeenAt 追平 updatedAt，state 反映已读
+    const seen = json((await post(base, "/api/agents/conversation/markSeen", { conversationId })).text);
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
+    const seenRecord = (state.conversations as ConversationRecord[]).find((record) => record.id === conversationId);
+    assert(
+      seen.ok === true &&
+        (seen.conversation as ConversationRecord).lastSeenAt === seenRecord?.updatedAt &&
+        seenRecord?.lastSeenAt === seenRecord?.updatedAt,
+      "⑬c markSeen 后 lastSeenAt 追平 updatedAt",
+    );
 
     // ⑭ 快照含 resolved 审批 + assistant 全文
     const snapshot = json((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversationId}`)).text);
@@ -222,7 +247,7 @@ async function main(): Promise<void> {
     const secondId = String((second.workspace as { id: string }).id);
     const grouped = json((await post(base, "/api/agents/workspace/update", { id: secondId, group: "冒烟组" })).text);
     assert((grouped.workspace as WorkspaceRecord).group === "冒烟组", "⑮a workspace/update 设置分组");
-    let state = json((await raw(base, "GET", "/api/agents/state")).text);
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
     let order = (state.workspaces as WorkspaceRecord[]).map((record) => record.id);
     assert(order[0] === secondId && order[1] === workspaceId, "⑮b 分组工作区排在未分组之前");
     assert(json((await post(base, "/api/agents/workspace/update", { id: workspaceId, pinned: true })).text).ok === true, "⑮c workspace/update 置顶");
