@@ -47,7 +47,10 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
       _lastCount = count;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_scrollController.hasClients) return;
-        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+        final max = _scrollController.position.maxScrollExtent;
+        // 几何异常（无限高条目）时别跳：跳到 infinity 会让整列空白且再也滚不回来
+        if (!max.isFinite) return;
+        _scrollController.jumpTo(max);
       });
     }
     return Column(

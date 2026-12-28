@@ -144,11 +144,11 @@ class AccentCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: scheme.outlineVariant),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      // 列表项高度无界：强调条只能用 Stack + Positioned 贴合内容高度；Row(crossAxisAlignment: stretch) 会把 h=Infinity 当紧约束传给子项，滚动范围变无穷后整条时间线空白且滚不回来
+      child: Stack(
         children: [
-          Container(width: 3, color: accent),
-          Expanded(child: child),
+          Padding(padding: const EdgeInsets.only(left: 3), child: child),
+          Positioned(left: 0, top: 0, bottom: 0, width: 3, child: ColoredBox(color: accent)),
         ],
       ),
     );

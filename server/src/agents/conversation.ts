@@ -23,7 +23,7 @@ function normalizeStatus(status: unknown): string {
 
 export interface Timeline {
   apply(event: unknown): void;
-  finalize(): void;
+  finalize(keepPendingRequests?: boolean): void;
   entries: TimelineEntry[];
   items: Map<string, TimelineItem>;
   readonly turn: string;
@@ -109,9 +109,11 @@ export function createTimeline(): Timeline {
     }
   }
 
-  function finalize(): void {
+  // keepPendingRequests：回合仍在跑（驱动还等着 control_response），pending 的审批/提问不能收敛成 cancelled
+  function finalize(keepPendingRequests = false): void {
     for (const item of items.values()) {
       if (item.finished) continue;
+      if (keepPendingRequests && item.status === "pending" && (item.kind === "approval" || item.kind === "question")) continue;
       item.finished = true;
       if (item.kind === "approval" || item.kind === "question") {
         if (item.status === "pending") item.status = "cancelled";
@@ -119,7 +121,7 @@ export function createTimeline(): Timeline {
         item.status = "interrupted";
       }
     }
-    if (turn === "running") turn = "idle";
+    if (turn === "running" && !keepPendingRequests) turn = "idle";
   }
 
   return {
@@ -133,11 +135,11 @@ export function createTimeline(): Timeline {
   };
 }
 
-export function projectEvents(events: readonly unknown[]): TimelineProjection {
+export function projectEvents(events: readonly unknown[], keepPendingRequests = false): TimelineProjection {
   const timeline = createTimeline();
   for (const event of events) {
     timeline.apply(event);
   }
-  timeline.finalize();
+  timeline.finalize(keepPendingRequests);
   return { entries: timeline.entries, turn: timeline.turn };
 }

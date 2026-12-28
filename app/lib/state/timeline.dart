@@ -212,9 +212,11 @@ class Timeline {
   }
 
   // 未 final 的条目视为中断：approval/question 记 cancelled，其余记 interrupted
-  void finalize() {
+  // keepPendingRequests：服务端回合仍在跑，pending 的审批/提问仍可应答，不能收敛成 cancelled
+  void finalize({bool keepPendingRequests = false}) {
     for (final item in items.values) {
       if (item.finished) continue;
+      if (keepPendingRequests && item.status == 'pending' && (item.kind == 'approval' || item.kind == 'question')) continue;
       item.finished = true;
       if (item.kind == 'approval' || item.kind == 'question') {
         if (item.status == 'pending') item.status = 'cancelled';
@@ -222,15 +224,21 @@ class Timeline {
         item.status = 'interrupted';
       }
     }
-    if (_turn == 'running') _turn = 'idle';
+    if (_turn == 'running' && !keepPendingRequests) _turn = 'idle';
   }
 }
 
-TimelineProjection projectEvents(Iterable<dynamic> events) {
+/// 回放已落库事件重建时间线。turnLive = 服务端回合仍在跑，pending 的审批/提问保持可应答
+Timeline replayEvents(Iterable<dynamic> events, {required bool turnLive}) {
   final timeline = Timeline();
   for (final event in events) {
     timeline.apply(event);
   }
-  timeline.finalize();
+  timeline.finalize(keepPendingRequests: turnLive);
+  return timeline;
+}
+
+TimelineProjection projectEvents(Iterable<dynamic> events) {
+  final timeline = replayEvents(events, turnLive: false);
   return TimelineProjection(entries: timeline.entries, turn: timeline.turn);
 }

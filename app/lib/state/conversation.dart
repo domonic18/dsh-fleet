@@ -66,16 +66,12 @@ class ConversationController extends Notifier<ConversationState?> {
     switch (frame['kind']) {
       case 'snapshot':
         // 快照事件重放 + finalize 与 server 投影同语义；运行徽标由 UI 按 conversation.status 修正
-        final timeline = Timeline();
-        for (final record in frame['events'] as List) {
-          timeline.apply((record as Map<String, dynamic>)['event']);
-        }
-        timeline.finalize();
-        state = ConversationState(
-          conversation: ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>),
-          timeline: timeline,
-          sseStatus: SseStatus.online,
+        final conversation = ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>);
+        final timeline = replayEvents(
+          (frame['events'] as List).map((record) => (record as Map<String, dynamic>)['event']),
+          turnLive: conversation.status == 'running',
         );
+        state = ConversationState(conversation: conversation, timeline: timeline, sseStatus: SseStatus.online);
       case 'status':
         final next = ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>);
         // 状态翻转时同步目录快照：切走对话后列表行仍按快照判断运行中
