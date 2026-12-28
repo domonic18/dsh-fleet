@@ -52,7 +52,9 @@ lines.on("line", (line) => {
     return;
   }
   if (message.type === "user") {
-    const text = String(message.message?.content?.[0]?.text ?? "");
+    const content = Array.isArray(message.message?.content) ? message.message.content : [];
+    if (content.some((block) => block?.type !== "text")) log(JSON.stringify({ pid: process.pid, content }));
+    const text = String(content[0]?.text ?? "");
     startTurn();
     if (mode === "approve") {
       pendingText = text;

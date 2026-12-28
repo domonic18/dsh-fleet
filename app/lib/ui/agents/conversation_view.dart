@@ -1,16 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../client/attachment_api.dart';
 import '../../client/dto.dart';
+import '../../client/file_picker.dart';
 import '../../client/sse.dart' show SseStatus;
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
 import '../common/composer.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
+import 'attachment_chips.dart';
 import 'capsules.dart';
 import 'cards.dart';
 import 'conversation_actions.dart';
+import 'detail_dialog.dart';
 import 'mode_sheet.dart';
 import 'model_sheet.dart';
 
@@ -27,6 +31,8 @@ class ConversationView extends ConsumerStatefulWidget {
 class _ConversationViewState extends ConsumerState<ConversationView> {
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
+  final List<AttachmentMeta> _pending = [];
+  bool _uploading = false;
   int _lastEntryCount = 0;
 
   @override
@@ -36,11 +42,36 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     super.dispose();
   }
 
+  // 发送成功才清待发区：失败时附件仍在暂存，用户可直接重试
   Future<void> _send() async {
     final text = _inputController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty && _pending.isEmpty) return;
+    final ids = _pending.map((attachment) => attachment.id).toList();
     _inputController.clear();
-    await guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).prompt(text));
+    await guardApi(context, () async {
+      await ref.read(conversationProvider(widget.conversationId).notifier).prompt(text, attachmentIds: ids);
+      if (mounted) setState(_pending.clear);
+    });
+  }
+
+  // 选中即上传暂存；移除即删服务端文件。失败走 guardApi 的 SnackBar
+  Future<void> _attach() async {
+    setState(() => _uploading = true);
+    try {
+      final files = await pickFiles();
+      for (final file in files) {
+        if (!mounted) return;
+        _pending.add(await uploadAttachment(widget.conversationId, file));
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _removePending(AttachmentMeta attachment) async {
+    _pending.remove(attachment);
+    setState(() {});
+    await guardApi(context, () => removeAttachment(widget.conversationId, attachment.id));
   }
 
   // 弹层返回 null = 取消，'' = 恢复默认；服务端杀进程惰性重建，下条消息生效
@@ -95,6 +126,12 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           conversation: conversation,
           agent: agent,
           onRename: () => renameConversationFlow(context, ref, conversation),
+          onDetail: () => showConversationDetailDialog(
+            context,
+            conversation: conversation,
+            agent: agent,
+            workspaceName: appState?.workspaces.where((workspace) => workspace.id == conversation.workspaceId).firstOrNull?.name,
+          ),
           onDelete: () => deleteConversationFlow(context, ref, conversation, onDeleted: widget.onDeleted),
         ),
         if (state.sseStatus == SseStatus.offline)
@@ -118,6 +155,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                   itemCount: entries.length,
                   itemBuilder: (context, index) => TimelineCard(
                     entries[index],
+                    conversationId: widget.conversationId,
                     onRespond: (requestId, decision) => guardApi(
                       context,
                       () => ref.read(conversationProvider(widget.conversationId).notifier).respond(requestId, decision),
@@ -137,10 +175,21 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
               onMode: () => _pickMode(conversation, agent),
             ),
           ),
+        if (_pending.isNotEmpty || _uploading)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _uploading
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : AttachmentChips(_pending, conversationId: widget.conversationId, onRemove: _removePending),
+            ),
+          ),
         PromptComposer(
           controller: _inputController,
           running: running,
           onSend: _send,
+          onAttach: agent?.kind == 'codex' ? null : () => guardApi(context, _attach),
           onCancel: () => guardApi(
             context,
             () => ref.read(conversationProvider(widget.conversationId).notifier).cancel(),
@@ -152,11 +201,12 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.conversation, required this.agent, required this.onRename, required this.onDelete});
+  const _Header({required this.conversation, required this.agent, required this.onRename, required this.onDetail, required this.onDelete});
 
   final ConversationRecord conversation;
   final CatalogItem? agent;
   final void Function() onRename;
+  final void Function() onDetail;
   final void Function() onDelete;
 
   @override
@@ -191,10 +241,12 @@ class _Header extends StatelessWidget {
             tooltip: '对话操作',
             onSelected: (action) {
               if (action == 'rename') onRename();
+              if (action == 'detail') onDetail();
               if (action == 'delete') onDelete();
             },
             itemBuilder: (context) => const [
               PopupMenuItem(value: 'rename', child: Text('重命名')),
+              PopupMenuItem(value: 'detail', child: Text('详情')),
               PopupMenuItem(value: 'delete', child: Text('删除对话')),
             ],
           ),

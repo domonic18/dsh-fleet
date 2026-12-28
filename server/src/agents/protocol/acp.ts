@@ -1,5 +1,7 @@
 import type { ApprovalOption, ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, RespondResult } from "../types.js";
 import { truncate } from "../text.js";
+import { attachmentText } from "../attachments.js";
+import type { PromptInput } from "../attachments.js";
 import { normalizePermissionOptions } from "./acp-content.js";
 import { createAcpItems } from "./acp-items.js";
 import { classifyMessage, errorResponse, notification, parseJsonLine, request, rpcErrorMessage, successResponse } from "./jsonrpc.js";
@@ -25,7 +27,7 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
   let turnActive = false;
   let cancelRequested = false;
   const pendingRequests = new Map<number, { kind: string; params?: unknown }>();
-  const pendingPrompts: string[] = [];
+  const pendingPrompts: PromptInput[] = [];
   const pendingPermissions = new Map<string, PendingPermission>();
 
   const items = createAcpItems({ emit, delta: hooks.delta });
@@ -59,17 +61,23 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
     if (turnActive) closeTurn("error", truncate(message, 2000));
   }
 
-  function sendPrompt(text: string): void {
+  // 图片走 ACP 内容块；文件只在文本里追加暂存路径让 Agent 自己读
+  function sendPrompt(input: PromptInput): void {
     turnActive = true;
+    const attachments = input.attachments ?? [];
+    const prompt: Record<string, unknown>[] = [{ type: "text", text: attachmentText(input) }];
+    for (const image of attachments) {
+      if (image.kind === "image" && image.data !== undefined) prompt.push({ type: "image", data: image.data, mimeType: image.mimeType });
+    }
     const id = nextId++;
     pendingRequests.set(id, { kind: "prompt" });
-    sendLine(request(id, "session/prompt", { sessionId, prompt: [{ type: "text", text }] }));
+    sendLine(request(id, "session/prompt", { sessionId, prompt }));
   }
 
   function flushPrompts(): void {
     while (ready && sessionId !== undefined && pendingPrompts.length > 0) {
-      const text = pendingPrompts.shift();
-      if (text !== undefined) sendPrompt(text);
+      const input = pendingPrompts.shift();
+      if (input !== undefined) sendPrompt(input);
     }
   }
 
@@ -200,11 +208,11 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
     );
   }
 
-  function prompt(text: string): void {
+  function prompt(input: PromptInput): void {
     cancelRequested = false;
     turnActive = true;
-    if (ready && sessionId !== undefined) sendPrompt(text);
-    else pendingPrompts.push(text);
+    if (ready && sessionId !== undefined) sendPrompt(input);
+    else pendingPrompts.push(input);
   }
 
   function respond(requestId: string, decision: Record<string, unknown>): RespondResult {

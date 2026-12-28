@@ -1,10 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { ATTACHMENT_LIMITS, AttachmentError } from "../agents/attachments.js";
 import { homeDirectory, listDirectories } from "../agents/fs-list.js";
 import type { AgentsService } from "../agents/service.js";
-import type { ConfigureConversationInput, CreateConversationInput, WorkspaceUpdateInput } from "../agents/types.js";
+import type { AgentDirectoryListing, ConfigureConversationInput, CreateConversationInput, WorkspaceUpdateInput } from "../agents/types.js";
 import { handleAgentsEvents } from "./agents-events.js";
-import { optionalBool, optionalString, readJsonBody, requireBool, requireString } from "./body.js";
-import { HttpError, sendJson, sendResult } from "./errors.js";
+import { optionalBool, optionalString, optionalStringArray, readJsonBody, requireBool, requireString } from "./body.js";
+import { HttpError, sendBinary, sendJson, sendResult } from "./errors.js";
 import type { RouteHandler } from "./route.js";
 
 interface Call {
@@ -14,6 +15,10 @@ interface Call {
 }
 
 type Handler = (call: Call) => Promise<void>;
+
+function toHttpError(error: unknown): unknown {
+  return error instanceof AttachmentError ? new HttpError(error.status, error.message) : error;
+}
 
 export function createAgentsRoutes(service: AgentsService): RouteHandler {
   const { manager } = service;
@@ -26,7 +31,31 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
           conversations: manager.listConversations(),
           catalog: service.catalog(),
           home: homeDirectory(),
+          dataDir: service.dataDir,
         });
+      },
+    ],
+    [
+      "GET /api/agents/directory",
+      async ({ response }) => {
+        sendJson(response, 200, {
+          ok: true,
+          agents: service.entries(),
+          userIds: service.userIds(),
+          builtinIds: service.builtinIds(),
+        } satisfies AgentDirectoryListing);
+      },
+    ],
+    [
+      "POST /api/agents/directory/save",
+      async ({ request, response }) => {
+        sendResult(response, await service.saveAgent(await readJsonBody(request)));
+      },
+    ],
+    [
+      "POST /api/agents/directory/remove",
+      async ({ request, response }) => {
+        sendResult(response, await service.removeAgent(requireString(await readJsonBody(request), "id")));
       },
     ],
     [
@@ -145,7 +174,41 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       "POST /api/agents/conversation/prompt",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        sendResult(response, await manager.prompt(requireString(body, "conversationId"), requireString(body, "text")));
+        const attachmentIds = optionalStringArray(body, "attachmentIds") ?? [];
+        sendResult(response, await manager.prompt(requireString(body, "conversationId"), { text: optionalString(body, "text") ?? "", attachmentIds }));
+      },
+    ],
+    [
+      "POST /api/agents/attachment/upload",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request, ATTACHMENT_LIMITS.uploadBodyBytes);
+        const conversationId = requireString(body, "conversationId");
+        if (manager.snapshot(conversationId) === undefined) throw new HttpError(404, "对话不存在");
+        try {
+          const attachment = await service.attachments.save(conversationId, body);
+          sendJson(response, 200, { ok: true, attachment });
+        } catch (error) {
+          throw toHttpError(error);
+        }
+      },
+    ],
+    [
+      "GET /api/agents/attachment",
+      async ({ response, query }) => {
+        const conversationId = query.get("conversationId") ?? "";
+        const id = query.get("id") ?? "";
+        if (conversationId.length === 0 || id.length === 0) throw new HttpError(400, "缺少参数：conversationId 与 id");
+        const attachment = await service.attachments.resolve(conversationId, id);
+        if (attachment === undefined) throw new HttpError(404, "附件不存在");
+        sendBinary(response, await service.attachments.read(attachment), attachment.mimeType);
+      },
+    ],
+    [
+      "POST /api/agents/attachment/remove",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        const removed = await service.attachments.remove(requireString(body, "conversationId"), requireString(body, "id"));
+        sendResult(response, removed ? { ok: true } : { ok: false, error: "附件不存在", notFound: true });
       },
     ],
     [

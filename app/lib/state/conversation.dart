@@ -107,8 +107,11 @@ class ConversationController extends Notifier<ConversationState?> {
     state = update(current);
   }
 
-  Future<void> prompt(String text) =>
-      postJson('/api/agents/conversation/prompt', {'conversationId': conversationId, 'text': text});
+  Future<void> prompt(String text, {List<String> attachmentIds = const []}) => postJson('/api/agents/conversation/prompt', {
+    'conversationId': conversationId,
+    'text': text,
+    if (attachmentIds.isNotEmpty) 'attachmentIds': attachmentIds,
+  });
 
   Future<void> respond(String requestId, Map<String, dynamic> decision) => postJson(
     '/api/agents/conversation/respond',

@@ -1,70 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DeltaField, MetaPatch, Protocol, ProtocolStartOptions } from "../types.js";
-import { createAcpProtocol } from "./acp.js";
-
-interface Written {
-  jsonrpc?: string;
-  id?: number;
-  method?: string;
-  params?: unknown;
-  result?: unknown;
-  [key: string]: unknown;
-}
-
-interface TestEvent {
-  type: string;
-  itemId?: string;
-  [key: string]: unknown;
-}
-
-interface TestCtx {
-  protocol: Protocol;
-  written: Written[];
-  events: TestEvent[];
-  deltas: { itemId: string; field: DeltaField; delta: string }[];
-  metas: MetaPatch[];
-  line(message: unknown): void;
-  update(update: unknown): void;
-  handshake(): void;
-  ready(opts?: Partial<ProtocolStartOptions>): TestCtx;
-  types(type: string): TestEvent[];
-  lastWritten(): Written | undefined;
-}
-
-function setup(opts: Partial<ProtocolStartOptions> = {}): TestCtx {
-  const written: Written[] = [];
-  const events: TestEvent[] = [];
-  const deltas: { itemId: string; field: DeltaField; delta: string }[] = [];
-  const metas: MetaPatch[] = [];
-  const protocol = createAcpProtocol({
-    write: (line) => written.push(JSON.parse(line) as Written),
-    emit: (event) => events.push(event as unknown as TestEvent),
-    delta: (itemId, field, delta) => deltas.push({ itemId, field, delta }),
-    meta: (patch) => metas.push(patch),
-  });
-  protocol.start({ cwd: "", ...opts });
-  const ctx: TestCtx = {
-    protocol,
-    written,
-    events,
-    deltas,
-    metas,
-    line: (message) => protocol.handleLine(JSON.stringify(message)),
-    update: (update) => ctx.line({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "sess-1", update } }),
-    types: (type) => events.filter((event) => event.type === type),
-    lastWritten: () => written[written.length - 1],
-    handshake: () => {
-      ctx.line({ jsonrpc: "2.0", id: 1, result: {} });
-      ctx.line({ jsonrpc: "2.0", id: 2, result: { sessionId: "sess-1" } });
-    },
-    ready: (opts2) => {
-      const other = setup(opts2);
-      other.handshake();
-      return other;
-    },
-  };
-  return ctx;
-}
+import { setup } from "./acp-fixture.js";
 
 describe("acp handshake", () => {
   it("initializes, creates a session and flushes queued prompts", () => {
@@ -79,7 +14,7 @@ describe("acp handshake", () => {
         clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: "0.1.0" },
       },
     });
-    ctx.protocol.prompt("hi");
+    ctx.protocol.prompt({ text: "hi" });
     expect(ctx.written).toHaveLength(1);
     ctx.line({ jsonrpc: "2.0", id: 1, result: {} });
     expect(ctx.lastWritten()).toEqual({ jsonrpc: "2.0", id: 2, method: "session/new", params: { cwd: "/w", mcpServers: [] } });
@@ -90,6 +25,30 @@ describe("acp handshake", () => {
       id: 3,
       method: "session/prompt",
       params: { sessionId: "sess-1", prompt: [{ type: "text", text: "hi" }] },
+    });
+  });
+
+  it("附件：图片进 ACP 内容块，文件只在文本里追加暂存路径", () => {
+    const ctx = setup({ cwd: "/w" });
+    ctx.handshake();
+    ctx.protocol.prompt({
+      text: "看看",
+      attachments: [
+        { id: "a1", name: "shot.png", kind: "image", mimeType: "image/png", size: 3, path: "/stage/a1-shot.png", data: "AAEC" },
+        { id: "a2", name: "notes.txt", kind: "file", mimeType: "text/plain", size: 5, path: "/stage/a2-notes.txt" },
+      ],
+    });
+    expect(ctx.lastWritten()).toEqual({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "session/prompt",
+      params: {
+        sessionId: "sess-1",
+        prompt: [
+          { type: "text", text: "看看\nAttached file: /stage/a2-notes.txt" },
+          { type: "image", data: "AAEC", mimeType: "image/png" },
+        ],
+      },
     });
   });
 
@@ -123,7 +82,7 @@ describe("acp handshake", () => {
       method: "session/set_mode",
       params: { sessionId: "sess-1", modeId: "ask" },
     });
-    ctx.protocol.prompt("hi");
+    ctx.protocol.prompt({ text: "hi" });
     expect(ctx.lastWritten()).toMatchObject({ method: "session/prompt", params: { sessionId: "sess-1" } });
   });
 
@@ -134,7 +93,7 @@ describe("acp handshake", () => {
     expect(initFail.types("item-start")[0]?.text).toContain("initialize 失败：boom");
 
     const newFail = setup({ cwd: "/w" });
-    newFail.protocol.prompt("hi");
+    newFail.protocol.prompt({ text: "hi" });
     newFail.line({ jsonrpc: "2.0", id: 1, result: {} });
     newFail.line({ jsonrpc: "2.0", id: 2, error: { code: 1, message: "nope" } });
     expect(newFail.types("item-start")[0]?.text).toContain("创建会话失败：nope");
@@ -150,7 +109,7 @@ describe("acp handshake", () => {
 describe("acp session updates", () => {
   it("streams message and thought chunks and finalizes on transition", () => {
     const ctx = setup().ready({ cwd: "/w" });
-    ctx.protocol.prompt("go");
+    ctx.protocol.prompt({ text: "go" });
     ctx.update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Hel" } });
     ctx.update({ sessionUpdate: "agent_message_chunk", content: "lo" });
     expect(ctx.types("item-start")).toEqual([{ type: "item-start", itemId: "acp-m1", kind: "assistant" }]);
@@ -170,7 +129,7 @@ describe("acp session updates", () => {
 
   it("tracks tool calls and updates to terminal states", () => {
     const ctx = setup().ready({ cwd: "/w" });
-    ctx.protocol.prompt("go");
+    ctx.protocol.prompt({ text: "go" });
     ctx.update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "running" } });
     ctx.update({
       sessionUpdate: "tool_call",
@@ -203,19 +162,29 @@ describe("acp session updates", () => {
       itemId: "tc-1",
       patch: { output: "file1\ndiff /a", status: "done" },
     });
+    ctx.update({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "tc-1",
+      status: "completed",
+      content: [{ type: "diff", path: "/a", oldText: "1", newText: "2" }],
+    });
+    expect(ctx.types("item-final")[2]).toMatchObject({
+      itemId: "tc-1",
+      patch: { diff: { path: "/a", oldText: "1", newText: "2" }, status: "done" },
+    });
     ctx.update({ sessionUpdate: "tool_call_update", toolCallId: "tc-2", status: "failed", rawOutput: "err" });
     expect(ctx.types("item-start")[2]).toEqual({ type: "item-start", itemId: "tc-2", kind: "tool", toolName: "tool", title: "tool", status: "running" });
-    expect(ctx.types("item-final")[2]).toEqual({ type: "item-final", itemId: "tc-2", patch: { output: "err", status: "failed" } });
+    expect(ctx.types("item-final")[3]).toEqual({ type: "item-final", itemId: "tc-2", patch: { output: "err", status: "failed" } });
     ctx.update({ sessionUpdate: "tool_call_update", toolCallId: "tc-1", status: "weird" });
     ctx.update({ sessionUpdate: "tool_call", title: "no id" });
-    expect(ctx.events).toHaveLength(7);
+    expect(ctx.events).toHaveLength(8);
   });
 });
 
 describe("acp permission requests", () => {
   it("raises approval cards, allows/denies and supports cancel", () => {
     const ctx = setup().ready({ cwd: "/w" });
-    ctx.protocol.prompt("go");
+    ctx.protocol.prompt({ text: "go" });
     ctx.line({
       jsonrpc: "2.0",
       id: 10,
@@ -291,21 +260,21 @@ describe("acp permission requests", () => {
 describe("acp prompt lifecycle", () => {
   it("closes turns for ok, refusal, cancelled and error responses", () => {
     const ctx = setup().ready({ cwd: "/w" });
-    ctx.protocol.prompt("one");
+    ctx.protocol.prompt({ text: "one" });
     ctx.line({ jsonrpc: "2.0", id: 3, result: { stopReason: "end_turn" } });
     expect(ctx.types("turn-end")).toEqual([{ type: "turn-end", status: "ok" }]);
 
-    ctx.protocol.prompt("two");
+    ctx.protocol.prompt({ text: "two" });
     ctx.line({ jsonrpc: "2.0", id: 4, result: { stopReason: "refusal" } });
     expect(ctx.types("turn-end")[1]).toEqual({ type: "turn-end", status: "error", error: "Agent 拒绝执行该请求" });
 
-    ctx.protocol.prompt("three");
+    ctx.protocol.prompt({ text: "three" });
     ctx.protocol.cancel();
     expect(ctx.lastWritten()).toEqual({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId: "sess-1" } });
     ctx.line({ jsonrpc: "2.0", id: 5, result: { stopReason: "cancelled" } });
     expect(ctx.types("turn-end")[2]).toEqual({ type: "turn-end", status: "cancelled" });
 
-    ctx.protocol.prompt("four");
+    ctx.protocol.prompt({ text: "four" });
     ctx.line({ jsonrpc: "2.0", id: 6, error: { code: 1, message: "bad" } });
     expect(ctx.types("item-start")[0]).toEqual({
       type: "item-start",
@@ -319,7 +288,7 @@ describe("acp prompt lifecycle", () => {
 
   it("finalizes open items and cancels pending permissions when the prompt closes", () => {
     const ctx = setup().ready({ cwd: "/w" });
-    ctx.protocol.prompt("one");
+    ctx.protocol.prompt({ text: "one" });
     ctx.update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "partial" } });
     ctx.line({
       jsonrpc: "2.0",

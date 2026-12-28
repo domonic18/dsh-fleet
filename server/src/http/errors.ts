@@ -24,6 +24,17 @@ export function sendJson(response: ServerResponse, status: number, body: unknown
   response.end(JSON.stringify(body));
 }
 
+// 二进制响应（附件）：类型以服务端魔数嗅探为准，nosniff 防浏览器自行猜型
+export function sendBinary(response: ServerResponse, body: Buffer, contentType: string): void {
+  response.writeHead(200, {
+    "content-type": contentType,
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "content-length": body.length,
+  });
+  response.end(body);
+}
+
 export function fail(response: ServerResponse, status: number, message: string): void {
   sendJson(response, status, { ok: false, error: message });
 }

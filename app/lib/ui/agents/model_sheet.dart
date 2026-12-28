@@ -53,6 +53,7 @@ class _ModelSheet extends ConsumerWidget {
         DefaultTile(
           icon: Icons.memory_outlined,
           current: current,
+          fallback: agent.defaultModel,
           onTap: () => Navigator.of(context).pop(''),
         ),
         models.when(

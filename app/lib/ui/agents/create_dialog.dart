@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/agent_models.dart';
-import 'mode_sheet.dart' show confirmDangerousMode, dangerousModes, modeNotes;
+import 'mode_sheet.dart' show confirmDangerousMode, dangerousModes, modeLabel, modeWithNote;
 
 // 下拉里的哨兵值：'' = 默认，_customModelTag = 展开自由输入框，其余为禁用的状态占位项
 const _customModelTag = '__custom__';
@@ -86,30 +86,19 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
       ],
     );
     return [
-      const DropdownMenuItem(value: '', child: Text('默认')),
+      DropdownMenuItem(value: '', child: Text(agent.defaultModel == null ? '默认' : '默认（${agent.defaultModel}）')),
       ...middle,
       const DropdownMenuItem(value: _customModelTag, child: Text('自定义…')),
     ];
   }
 
-  List<DropdownMenuItem<String>> _permissionModeItems(CatalogItem agent) {
-    final error = Theme.of(context).colorScheme.error;
-    return [
-      const DropdownMenuItem(value: '', child: Text('默认')),
-      for (final mode in agent.permissionModes)
-        DropdownMenuItem(
-          value: mode,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(mode, style: TextStyle(fontSize: 13, color: dangerousModes.contains(mode) ? error : null)),
-              Text(modeNotes[mode] ?? '', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-            ],
-          ),
-        ),
-    ];
-  }
+  String _defaultModeLabel(CatalogItem agent) =>
+      agent.defaultPermissionMode == null ? '默认' : '默认（${agent.defaultPermissionMode}）';
+
+  List<DropdownMenuItem<String>> _permissionModeItems(CatalogItem agent, Color error) => [
+    DropdownMenuItem(value: '', child: Text(_defaultModeLabel(agent))),
+    for (final mode in agent.permissionModes) DropdownMenuItem(value: mode, child: modeWithNote(mode, error)),
+  ];
 
   String? get _requestModel {
     if (_model == _customModelTag) {
@@ -129,6 +118,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
       );
     }
     final agent = _agent;
+    final error = Theme.of(context).colorScheme.error;
     // ACP 驱动不消费 model 与权限模式，两个下拉都隐藏
     final showModel = agent != null && agent.kind != acpKind;
     final showMode = agent != null && agent.permissionModes.isNotEmpty;
@@ -187,7 +177,11 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
                 initialValue: _permissionMode,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: '权限模式（可选）'),
-                items: _permissionModeItems(agent),
+                items: _permissionModeItems(agent, error),
+                selectedItemBuilder: (context) => [
+                  Text(_defaultModeLabel(agent)),
+                  for (final mode in agent.permissionModes) modeLabel(mode, error),
+                ],
                 onChanged: (value) async {
                   if (value == null) return;
                   // 高危模式与弹层一致：选中前二次确认，拒绝则回滚选择

@@ -1,12 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../client/dto.dart';
 import '../../state/timeline.dart';
+import '../common/copy_button.dart';
+import '../common/markdown_text.dart';
 import '../common/widgets.dart';
+import 'attachment_chips.dart';
 import 'request_cards.dart';
+import 'tool_cards.dart';
 
 class TimelineCard extends StatelessWidget {
-  const TimelineCard(this.entry, {required this.onRespond, required this.conversationRunning, super.key});
+  const TimelineCard(
+    this.entry, {
+    required this.conversationId,
+    required this.onRespond,
+    required this.conversationRunning,
+    super.key,
+  });
 
+  final String conversationId;
   final TimelineEntry entry;
   final RespondCallback onRespond;
   final bool conversationRunning;
@@ -14,11 +26,11 @@ class TimelineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (entry) {
-      UserEntry(:final text) => _UserBubble(text),
+      UserEntry(:final text, :final attachments) => _UserBubble(text, attachments, conversationId: conversationId),
       ItemEntry(:final item) => switch (item.kind) {
         'assistant' => _AssistantBubble(item, conversationRunning: conversationRunning),
-        'reasoning' => _ReasoningCard(item),
-        'tool' => _ToolCard(item),
+        'reasoning' => ReasoningCard(item),
+        'tool' => ToolCard(item),
         'approval' => ApprovalCard(item, onRespond: onRespond),
         'question' => QuestionCard(item, onRespond: onRespond),
         'error' => _NoticeCard(item.text ?? '', error: true),
@@ -52,9 +64,11 @@ Map<String, dynamic> _itemJson(TimelineItem item) => {
 };
 
 class _UserBubble extends StatelessWidget {
-  const _UserBubble(this.text);
+  const _UserBubble(this.text, this.attachments, {required this.conversationId});
 
   final String text;
+  final List<AttachmentMeta> attachments;
+  final String conversationId;
 
   @override
   Widget build(BuildContext context) {
@@ -63,10 +77,17 @@ class _UserBubble extends StatelessWidget {
       alignment: Alignment.centerRight,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.fromLTRB(10, 6, 6, 4),
         constraints: const BoxConstraints(maxWidth: 560),
         decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
-        child: SelectableText(text),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (attachments.isNotEmpty) AttachmentChips(attachments, conversationId: conversationId),
+            if (text.isNotEmpty) SelectableText(text),
+            if (text.isNotEmpty) Align(alignment: Alignment.centerRight, child: CopyButton(text, tooltip: '复制消息')),
+          ],
+        ),
       ),
     );
   }
@@ -90,7 +111,7 @@ class _AssistantBubble extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.fromLTRB(10, 6, 6, 2),
         constraints: const BoxConstraints(maxWidth: 640),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHighest,
@@ -100,97 +121,22 @@ class _AssistantBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (running && text.isEmpty)
-              Text('思考中…', style: TextStyle(color: scheme.outline, fontStyle: FontStyle.italic))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text('思考中…', style: TextStyle(color: scheme.outline, fontStyle: FontStyle.italic)),
+              )
             else
-              SelectableText(text),
+              MarkdownText(text, streaming: running),
             if (running && text.isNotEmpty) const Text('▌', style: TextStyle(fontSize: 12)),
             if (failed)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: StatusChip(item.status),
               ),
+            if (text.isNotEmpty)
+              Align(alignment: Alignment.centerRight, child: CopyButton(text, tooltip: '复制回复')),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ReasoningCard extends StatelessWidget {
-  const _ReasoningCard(this.item);
-
-  final TimelineItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ExpansionTile(
-        title: const Text('推理过程', style: TextStyle(fontSize: 13)),
-        dense: true,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: SelectableText(
-              item.text ?? '',
-              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.outline),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ToolCard extends StatelessWidget {
-  const _ToolCard(this.item);
-
-  final TimelineItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = '${item.toolName ?? '工具'}：${item.title ?? ''}';
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ExpansionTile(
-        leading: const Icon(Icons.build, size: 18),
-        title: Row(
-          children: [
-            Expanded(child: Text(title, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
-            StatusChip(item.status),
-          ],
-        ),
-        dense: true,
-        children: [
-          if (item.input != null && item.input!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('输入', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                  SelectableText(
-                    item.input!,
-                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          if (item.output != null && item.output!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('输出', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                  SelectableText(
-                    item.output!,
-                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-        ],
       ),
     );
   }

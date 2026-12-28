@@ -15,7 +15,7 @@ describe("agents manager cancel and respond", () => {
     const { conversation } = await workspaceAndConversation(ctx);
     expect(ctx.manager.cancel(conversation.id)).toEqual({ ok: false, error: "当前没有运行中的回合" });
     expect(ctx.manager.cancel("missing")).toEqual({ ok: false, error: "对话不存在", notFound: true });
-    await ctx.manager.prompt(conversation.id, "long");
+    await ctx.manager.prompt(conversation.id, { text: "long" });
     await settle();
     expect(ctx.manager.cancel(conversation.id)).toEqual({ ok: true });
     expect(ctx.calls[0]?.driver.protocol.cancels).toBe(1);
@@ -35,7 +35,7 @@ describe("agents manager cancel and respond", () => {
     try {
       const ctx = setup();
       const { conversation } = await workspaceAndConversation(ctx);
-      await ctx.manager.prompt(conversation.id, "hang");
+      await ctx.manager.prompt(conversation.id, { text: "hang" });
       const payloads: BroadcastPayload[] = [];
       ctx.manager.subscribe(conversation.id, (payload) => payloads.push(payload));
       ctx.manager.cancel(conversation.id);
@@ -57,7 +57,7 @@ describe("agents manager cancel and respond", () => {
     const { conversation } = await workspaceAndConversation(ctx);
     expect(ctx.manager.respond(conversation.id, "req-1", { optionId: "allow" })).toEqual({ ok: false, error: "对话未在运行" });
     expect(ctx.manager.respond("missing", "req-1", {})).toEqual({ ok: false, error: "对话不存在", notFound: true });
-    await ctx.manager.prompt(conversation.id, "go");
+    await ctx.manager.prompt(conversation.id, { text: "go" });
     expect(ctx.manager.respond(conversation.id, "req-1", { optionId: "allow" })).toEqual({ ok: true });
     expect(ctx.calls[0]?.driver.protocol.responses).toEqual([{ id: "req-1", decision: { optionId: "allow" } }]);
     ctx.manager.dispose();
@@ -69,7 +69,7 @@ describe("agents manager configuration and history", () => {
   it("updates model and permission mode and stops the runtime", async () => {
     const ctx = setup();
     const { conversation } = await workspaceAndConversation(ctx, { model: "m1", permissionMode: "plan" });
-    await ctx.manager.prompt(conversation.id, "hi");
+    await ctx.manager.prompt(conversation.id, { text: "hi" });
     await settle();
     expect(await ctx.manager.configureConversation(conversation.id, { model: "m2" })).toEqual({
       ok: false,
@@ -114,14 +114,16 @@ describe("agents manager configuration and history", () => {
   it("deletes conversations, events and runtime and notifies subscribers", async () => {
     const ctx = setup();
     const { conversation } = await workspaceAndConversation(ctx);
-    await ctx.manager.prompt(conversation.id, "hi");
+    await ctx.manager.prompt(conversation.id, { text: "hi" });
     await settle();
     const payloads: BroadcastPayload[] = [];
     ctx.manager.subscribe(conversation.id, (p) => payloads.push(p));
+    const staged = await ctx.attachments.save(conversation.id, { name: "notes.txt", mimeType: "text/plain", data: Buffer.from("hi").toString("base64") });
     expect(await ctx.manager.deleteConversation(conversation.id)).toEqual({ ok: true });
     expect(ctx.calls[0]?.driver.disposed).toBe(true);
     expect(ctx.store.getConversation(conversation.id)).toBeUndefined();
     expect(ctx.store.listEvents(conversation.id)).toEqual([]);
+    expect(await ctx.attachments.resolve(conversation.id, staged.id)).toBeUndefined();
     expect(payloads).toContainEqual({ kind: "notice", text: "对话已删除" });
     expect(await ctx.manager.deleteConversation(conversation.id)).toEqual({ ok: false, error: "对话不存在", notFound: true });
   });
@@ -129,7 +131,7 @@ describe("agents manager configuration and history", () => {
   it("snapshots persisted events and timeline with since filtering", async () => {
     const ctx = setup();
     const { conversation } = await workspaceAndConversation(ctx);
-    await ctx.manager.prompt(conversation.id, "hello");
+    await ctx.manager.prompt(conversation.id, { text: "hello" });
     const hooks = ctx.calls[0]?.hooks;
     if (hooks === undefined) throw new Error("driver 未拉起");
     hooks.emit({ type: "item-start", itemId: "c1", kind: "assistant" });
@@ -159,7 +161,7 @@ describe("agents manager configuration and history", () => {
     expect(ctx.store.getConversation(conversation.id)?.status).toBe("idle");
     const payloads: BroadcastPayload[] = [];
     ctx.manager.subscribe(conversation.id, (p) => payloads.push(p));
-    await ctx.manager.prompt(conversation.id, "hi");
+    await ctx.manager.prompt(conversation.id, { text: "hi" });
     ctx.manager.dispose();
     expect(ctx.calls[0]?.driver.disposed).toBe(true);
     ctx.calls[0]?.hooks.delta("c1", "text", "x");
@@ -169,7 +171,7 @@ describe("agents manager configuration and history", () => {
   it("delivers streamed deltas after the item-start event that precedes them", async () => {
     const ctx = setup();
     const { conversation } = await workspaceAndConversation(ctx);
-    await ctx.manager.prompt(conversation.id, "hi");
+    await ctx.manager.prompt(conversation.id, { text: "hi" });
     await settle();
     const payloads: BroadcastPayload[] = [];
     ctx.manager.subscribe(conversation.id, (p) => payloads.push(p));
@@ -194,7 +196,7 @@ describe("agents manager configuration and history", () => {
     ctx.tables.transcript.put = async () => {
       throw new Error("disk full");
     };
-    await ctx.manager.prompt(conversation.id, "hi");
+    await ctx.manager.prompt(conversation.id, { text: "hi" });
     await settle();
     expect(payloads).toContainEqual({ kind: "notice", text: "事件写入存储失败，刷新后可能缺失该条" });
     ctx.tables.transcript.put = originalTranscriptPut;

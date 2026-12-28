@@ -51,10 +51,34 @@ function setup(opts: Partial<ProtocolStartOptions> = {}): TestCtx {
 describe("claude-stream protocol", () => {
   it("writes user messages and reports session/model metadata", () => {
     const ctx = setup();
-    ctx.protocol.prompt("hello");
+    ctx.protocol.prompt({ text: "hello" });
     expect(ctx.written[0]).toEqual({ type: "user", message: { role: "user", content: [{ type: "text", text: "hello" }] } });
     ctx.line({ type: "system", subtype: "init", session_id: "sess-1", model: "claude-x" });
     expect(ctx.metas).toEqual([{ sessionRef: "sess-1" }, { model: "claude-x" }]);
+  });
+
+  it("附件：图片进 base64 内容块，文件只在文本里追加暂存路径", () => {
+    const ctx = setup();
+    const png = { id: "a1", name: "shot.png", kind: "image" as const, mimeType: "image/png", size: 3, path: "/stage/a1-shot.png", data: "AAEC" };
+    ctx.protocol.prompt({ text: "看看", attachments: [png, { id: "a2", name: "notes.txt", kind: "file", mimeType: "text/plain", size: 5, path: "/stage/a2-notes.txt" }] });
+    expect(ctx.written[0]).toEqual({
+      type: "user",
+      message: {
+        role: "user",
+        content: [
+          { type: "text", text: "看看\nAttached file: /stage/a2-notes.txt" },
+          { type: "image", source: { type: "base64", media_type: "image/png", data: "AAEC" } },
+        ],
+      },
+    });
+  });
+
+  it("附件只有文件时文本仅剩路径行；图片缺 data 则跳过", () => {
+    const ctx = setup();
+    ctx.protocol.prompt({ text: "", attachments: [{ id: "a1", name: "notes.txt", kind: "file", mimeType: "text/plain", size: 5, path: "/stage/a1-notes.txt" }] });
+    expect(ctx.written[0]).toEqual({ type: "user", message: { role: "user", content: [{ type: "text", text: "Attached file: /stage/a1-notes.txt" }] } });
+    ctx.protocol.prompt({ text: "", attachments: [{ id: "a2", name: "shot.png", kind: "image", mimeType: "image/png", size: 3, path: "/stage/a2-shot.png" }] });
+    expect(ctx.written[1]).toEqual({ type: "user", message: { role: "user", content: [] } });
   });
 
   it("streams text and thinking deltas, then finalizes from the assistant message", () => {
@@ -145,9 +169,55 @@ describe("claude-stream protocol", () => {
     expect(ctx.types("item-final")[1]).toEqual({ type: "item-final", itemId: "tool_1", patch: { status: "failed", output: "boom" } });
   });
 
+  it("attaches a diff summary to Edit tool calls without prior stream events", () => {
+    const ctx = setup();
+    ctx.line({
+      type: "assistant",
+      message: {
+        id: "msg_1",
+        content: [
+          { type: "tool_use", id: "tool_1", name: "Edit", input: { file_path: "a.ts", old_string: "a", new_string: "b" } },
+          { type: "tool_use", id: "tool_2", name: "Edit", input: { old_string: "a", new_string: "b" } },
+        ],
+      },
+    });
+    expect(ctx.types("item-start")[0]).toMatchObject({
+      type: "item-start",
+      itemId: "tool_1",
+      diff: { path: "a.ts", oldText: "a", newText: "b" },
+    });
+    expect(ctx.types("item-start")[1]?.diff).toBeUndefined();
+    ctx.line({
+      type: "assistant",
+      message: { id: "msg_1", content: [{ type: "tool_use", id: "tool_1", name: "Edit", input: { file_path: "a.ts", old_string: "a", new_string: "c" } }] },
+    });
+    expect(ctx.types("item-update")[0]).toMatchObject({ type: "item-update", itemId: "tool_1", patch: { diff: { newText: "c" } } });
+  });
+
+  it("streamed tool_use after a thinking block still gets its diff (full assistant content index differs)", () => {
+    const ctx = setup();
+    const streamed = (event: Record<string, unknown>) => ctx.line({ type: "stream_event", event });
+    streamed({ type: "message_start", message: { id: "msg_1" } });
+    streamed({ type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } });
+    ctx.line({ type: "assistant", message: { id: "msg_1", content: [{ type: "thinking", thinking: "先写文件" }] } });
+    streamed({ type: "content_block_stop", index: 0 });
+    streamed({ type: "content_block_start", index: 1, content_block: { type: "tool_use", id: "tool_1", name: "Write", input: {} } });
+    streamed({ type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: '{"file_path":"a.ts","content":"hi"}' } });
+    // 真实 CLI 的全量消息只含当前块：tool_use 在 content 下标 0，而非流式下标 1
+    ctx.line({
+      type: "assistant",
+      message: { id: "msg_1", content: [{ type: "tool_use", id: "tool_1", name: "Write", input: { file_path: "a.ts", content: "hi" } }] },
+    });
+    const updates = ctx.types("item-update");
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ itemId: "tool_1", patch: { diff: { path: "a.ts", oldText: "", newText: "hi" } } });
+    expect(ctx.types("item-start").filter((event) => event.itemId === "tool_1")).toHaveLength(1);
+    expect(ctx.types("item-start")[1]).toMatchObject({ itemId: "tool_1", kind: "tool", toolName: "Write" });
+  });
+
   it("raises approval cards for can_use_tool and answers allow/deny", () => {
     const ctx = setup();
-    ctx.protocol.prompt("run it");
+    ctx.protocol.prompt({ text: "run it" });
     ctx.line({
       type: "control_request",
       request_id: "req-1",
@@ -197,16 +267,17 @@ describe("claude-stream protocol", () => {
 
   it("closes turns with ok, error and cancelled statuses", () => {
     const ctx = setup();
-    ctx.protocol.prompt("one");
+    ctx.protocol.prompt({ text: "one" });
     ctx.line({ type: "stream_event", event: { type: "message_start", message: { id: "m1" } } });
     ctx.line({ type: "stream_event", event: { type: "content_block_start", index: 0, content_block: { type: "text" } } });
     ctx.line({ type: "control_request", request_id: "req-1", request: { subtype: "can_use_tool", tool_name: "Bash" } });
     ctx.line({ type: "result", session_id: "s1", subtype: "success", is_error: false, result: "done" });
     expect(ctx.types("turn-end")).toEqual([{ type: "turn-end", status: "ok" }]);
     expect(ctx.types("item-final").map((event) => event.itemId)).toEqual(["m1b0", "approval-req-1"]);
-    ctx.protocol.prompt("two");    ctx.line({ type: "result", session_id: "s1", subtype: "error_during_execution", is_error: true, errors: ["bad thing", "second"] });
+    ctx.protocol.prompt({ text: "two" });
+    ctx.line({ type: "result", session_id: "s1", subtype: "error_during_execution", is_error: true, errors: ["bad thing", "second"] });
     expect(ctx.types("turn-end")[1]).toEqual({ type: "turn-end", status: "error", error: "bad thing; second" });
-    ctx.protocol.prompt("three");
+    ctx.protocol.prompt({ text: "three" });
     ctx.protocol.cancel();
     expect(ctx.written.at(-1)).toEqual({ type: "control_request", request_id: "fleet-interrupt-1", request: { subtype: "interrupt" } });
     ctx.line({ type: "result", session_id: "s1", subtype: "success", is_error: false });
@@ -215,10 +286,10 @@ describe("claude-stream protocol", () => {
 
   it("picks error text from result or subtype", () => {
     const ctx = setup();
-    ctx.protocol.prompt("one");
+    ctx.protocol.prompt({ text: "one" });
     ctx.line({ type: "result", subtype: "error_max_turns", is_error: true, result: "too many" });
     expect(ctx.types("turn-end")[0]).toEqual({ type: "turn-end", status: "error", error: "too many" });
-    ctx.protocol.prompt("two");
+    ctx.protocol.prompt({ text: "two" });
     ctx.line({ type: "result", subtype: "error_unknown", is_error: true });
     expect(ctx.types("turn-end")[1]).toEqual({ type: "turn-end", status: "error", error: "error_unknown" });
   });

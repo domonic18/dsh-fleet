@@ -6,6 +6,7 @@ const META_KEYS = [
   "detail",
   "toolName",
   "input",
+  "diff",
   "requestId",
   "options",
   "questions",
@@ -51,7 +52,11 @@ export function createTimeline(): Timeline {
     if (typeof event.type !== "string") return;
     switch (event.type) {
       case "user-message": {
-        entries.push({ type: "user", text: typeof event.text === "string" ? event.text : "" });
+        entries.push({
+          type: "user",
+          text: typeof event.text === "string" ? event.text : "",
+          ...(Array.isArray(event.attachments) && event.attachments.length > 0 ? { attachments: event.attachments } : {}),
+        });
         return;
       }
       case "turn-start": {

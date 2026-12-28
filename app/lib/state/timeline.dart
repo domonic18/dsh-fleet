@@ -1,11 +1,14 @@
 // server/src/agents/conversation.ts 的 Dart 镜像：客户端用 snapshot+实时帧增量重建时间线
 // 改动须与 server 侧同步（META_KEYS、switch 分支、finalize 语义）
+import '../client/dto.dart';
+
 const metaKeys = [
   'text',
   'title',
   'detail',
   'toolName',
   'input',
+  'diff',
   'requestId',
   'options',
   'questions',
@@ -17,6 +20,22 @@ const metaKeys = [
 ];
 
 String normalizeStatus(dynamic status) => status is String && status.isNotEmpty ? status : 'running';
+
+class DiffInfo {
+  const DiffInfo({required this.path, required this.oldText, required this.newText});
+
+  final String path;
+  final String oldText;
+  final String newText;
+
+  static DiffInfo? fromJson(dynamic raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final path = raw['path'];
+    if (path is! String) return null;
+    String text(String key) => raw[key] is String ? raw[key] as String : '';
+    return DiffInfo(path: path, oldText: text('oldText'), newText: text('newText'));
+  }
+}
 
 class TimelineItem {
   TimelineItem({required this.itemId, required this.kind, required this.status});
@@ -30,6 +49,7 @@ class TimelineItem {
   String? detail;
   String? toolName;
   String? input;
+  DiffInfo? diff;
   String? requestId;
   List<Map<String, dynamic>>? options;
   List<Map<String, dynamic>>? questions;
@@ -50,6 +70,8 @@ class TimelineItem {
         toolName = value as String;
       case 'input':
         input = value as String;
+      case 'diff':
+        diff = DiffInfo.fromJson(value);
       case 'requestId':
         requestId = value as String;
       case 'options':
@@ -75,9 +97,10 @@ sealed class TimelineEntry {
 }
 
 class UserEntry extends TimelineEntry {
-  const UserEntry(this.text);
+  const UserEntry(this.text, {this.attachments = const []});
 
   final String text;
+  final List<AttachmentMeta> attachments;
 }
 
 class ItemEntry extends TimelineEntry {
@@ -117,7 +140,12 @@ class Timeline {
     if (type is! String) return;
     switch (type) {
       case 'user-message':
-        entries.add(UserEntry(raw['text'] is String ? raw['text'] as String : ''));
+        entries.add(
+          UserEntry(
+            raw['text'] is String ? raw['text'] as String : '',
+            attachments: AttachmentMeta.listFrom(raw['attachments']),
+          ),
+        );
       case 'turn-start':
         _turn = 'running';
       case 'turn-end':

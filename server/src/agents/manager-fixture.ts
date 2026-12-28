@@ -1,4 +1,9 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { vi } from "vitest";
+import { createAttachmentStore } from "./attachments.js";
+import type { AttachmentStore, PromptInput } from "./attachments.js";
 import type { DriverStartInput } from "./driver.js";
 import { createAgentsManager } from "./manager.js";
 import type { AgentsManager } from "./manager.js";
@@ -44,6 +49,7 @@ export const AGENTS: Record<string, ResolvedAgent> = {
 
 interface FakeProtocol extends Protocol {
   prompts: string[];
+  inputs: PromptInput[];
   cancels: number;
   responses: { id: string; decision: Record<string, unknown> }[];
 }
@@ -59,6 +65,7 @@ export type DriverCall = DriverStartInput & { driver: FakeDriver };
 export interface SetupCtx {
   manager: AgentsManager;
   store: AgentsStore;
+  attachments: AttachmentStore;
   tables: {
     workspaces: Table<WorkspaceRecord>;
     conversations: Table<ConversationRecord>;
@@ -70,12 +77,14 @@ export interface SetupCtx {
 function makeFakeDriver(): FakeDriver {
   const protocol: FakeProtocol = {
     prompts: [],
+    inputs: [],
     cancels: 0,
     responses: [],
     start: () => {},
     handleLine: () => {},
-    prompt: (text) => {
-      protocol.prompts.push(text);
+    prompt: (input) => {
+      protocol.prompts.push(input.text);
+      protocol.inputs.push(input);
     },
     cancel: () => {
       protocol.cancels += 1;
@@ -95,13 +104,14 @@ function makeFakeDriver(): FakeDriver {
   return driver;
 }
 
-export function setup(): SetupCtx {
+export function setup(extraAgents: Record<string, ResolvedAgent> = {}): SetupCtx {
   const tables = {
     workspaces: memoryTable<WorkspaceRecord>(),
     conversations: memoryTable<ConversationRecord>(),
     transcript: memoryTable<TranscriptRecord>(),
   };
   const store = createAgentsStore(tables);
+  const attachments = createAttachmentStore({ dataDir: mkdtempSync(join(tmpdir(), "aw-fixture-")) });
   const calls: DriverCall[] = [];
   function startDriver(params: DriverStartInput): FakeDriver {
     const driver = makeFakeDriver();
@@ -112,12 +122,13 @@ export function setup(): SetupCtx {
   let idCounter = 0;
   const manager = createAgentsManager({
     store,
+    attachments,
     startDriver,
-    resolveAgent: (agentId) => AGENTS[agentId],
+    resolveAgent: (agentId) => extraAgents[agentId] ?? AGENTS[agentId],
     now: () => 1700000000000 + (tick += 1000),
     newId: () => `id-${String(++idCounter)}`,
   });
-  return { manager, store, tables, calls };
+  return { manager, store, attachments, tables, calls };
 }
 
 export const settle = (): Promise<void> =>

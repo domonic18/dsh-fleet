@@ -5,6 +5,7 @@ import '../../client/sse.dart' show SseStatus;
 import '../../state/dsh_state.dart';
 import '../common/composer.dart';
 import '../common/guard.dart';
+import '../common/markdown_text.dart';
 import '../common/widgets.dart';
 
 class DshSessionView extends ConsumerStatefulWidget {
@@ -149,7 +150,7 @@ class _TextCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SelectableText(text),
+          MarkdownText(text, streaming: running),
           if (running) const Text('▌', style: TextStyle(fontSize: 12)),
         ],
       ),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildCatalog, isAvailable } from "./catalog.js";
 import type { Probe } from "./catalog.js";
+import { normalizeAgents } from "./config.js";
 
 function probe({ commands = ["claude"], files = [] }: { commands?: string[]; files?: string[] } = {}): Probe {
   const commandSet = new Set(commands);
@@ -30,7 +31,7 @@ describe("isAvailable", () => {
 
 describe("buildCatalog", () => {
   it("lists builtin entries with availability and hides unavailable presets", () => {
-    const items = buildCatalog(undefined, probe());
+    const items = buildCatalog(normalizeAgents(undefined), probe());
     expect(items.map((item) => item.id)).toEqual(["claude-code", "codex"]);
     expect(items[0]).toEqual({
       id: "claude-code",
@@ -45,17 +46,41 @@ describe("buildCatalog", () => {
   });
 
   it("passes config models through to catalog items", () => {
-    const items = buildCatalog([{ id: "claude-code", models: ["opus"] }, { id: "my-acp", kind: "acp", command: "my-acp", models: ["m1"] }], probe({ commands: ["claude", "my-acp"] }));
+    const items = buildCatalog(
+      normalizeAgents([{ id: "claude-code", models: ["opus"] }, { id: "my-acp", kind: "acp", command: "my-acp", models: ["m1"] }]),
+      probe({ commands: ["claude", "my-acp"] }),
+    );
     expect(items.find((item) => item.id === "claude-code")?.models).toEqual(["opus"]);
     expect(items.find((item) => item.id === "my-acp")?.models).toEqual(["m1"]);
   });
 
   it("shows presets once their command exists and includes custom entries", () => {
-    const items = buildCatalog([{ id: "my-acp", kind: "acp", label: "My ACP", command: "my-acp", args: [] }], probe({ commands: ["gemini", "my-acp"] }));
+    const items = buildCatalog(normalizeAgents([{ id: "my-acp", kind: "acp", label: "My ACP", command: "my-acp", args: [] }]), probe({ commands: ["gemini", "my-acp"] }));
     expect(items.map((item) => item.id)).toEqual(["claude-code", "codex", "acp-gemini", "my-acp"]);
     const gemini = items.find((item) => item.id === "acp-gemini");
     expect(gemini?.available).toBe(true);
     expect(gemini?.permissionModes).toEqual([]);
     expect(items.find((item) => item.id === "acp-opencode")).toBeUndefined();
+  });
+
+  it("passes default model and permission mode through to catalog items", () => {
+    const items = buildCatalog(
+      normalizeAgents(undefined, [
+        {
+          id: "claude-code",
+          kind: "claude-code",
+          label: "Claude Code",
+          command: "claude",
+          args: [],
+          files: [],
+          preset: false,
+          defaultModel: "sonnet",
+          defaultPermissionMode: "plan",
+        },
+      ]),
+      probe(),
+    );
+    expect(items[0]).toMatchObject({ defaultModel: "sonnet", defaultPermissionMode: "plan" });
+    expect(items[1]?.defaultModel).toBeUndefined();
   });
 });

@@ -38,6 +38,15 @@ describe("createTimeline", () => {
     expect(timeline.items.get("t1")).toMatchObject({ status: "done", output: "out2", finished: true });
   });
 
+  it("carries diff summaries on start and update", () => {
+    const timeline = createTimeline();
+    const diff = { path: "a.ts", oldText: "a", newText: "b" };
+    timeline.apply({ type: "item-start", itemId: "t1", kind: "tool", status: "running", diff });
+    expect(timeline.items.get("t1")?.diff).toEqual(diff);
+    timeline.apply({ type: "item-update", itemId: "t1", patch: { diff: { ...diff, newText: "c" } } });
+    expect(timeline.items.get("t1")?.diff).toEqual({ ...diff, newText: "c" });
+  });
+
   it("defaults item-final status to done and keeps approval/question metadata", () => {
     const timeline = createTimeline();
     timeline.apply({

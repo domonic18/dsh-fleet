@@ -17,6 +17,19 @@ const modeNotes = {
 // 高危模式：选择前须二次确认，胶囊与列表项用警示色
 const dangerousModes = {'bypassPermissions', 'full-access'};
 
+// 下拉按钮槽（isDense）只有一行高：选中项用 modeLabel，带说明的两行式只放进展开的菜单
+Widget modeLabel(String mode, Color error) =>
+    Text(mode, style: TextStyle(fontSize: 13, color: dangerousModes.contains(mode) ? error : null));
+
+Widget modeWithNote(String mode, Color error) => Column(
+  mainAxisSize: MainAxisSize.min,
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    modeLabel(mode, error),
+    Text(modeNotes[mode] ?? '', style: TextStyle(fontSize: 11, color: Colors.grey[600])),
+  ],
+);
+
 // 返回 null = 取消，'' = 恢复默认，其余 = 模式 id
 Future<String?> showModeSheet(BuildContext context, {required CatalogItem agent, required String? current}) {
   return showModalBottomSheet<String>(
@@ -62,6 +75,7 @@ class _ModeSheet extends StatelessWidget {
         DefaultTile(
           icon: Icons.shield_outlined,
           current: current,
+          fallback: agent.defaultPermissionMode,
           onTap: () => Navigator.of(context).pop(''),
         ),
         for (final mode in agent.permissionModes)

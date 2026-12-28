@@ -15,6 +15,20 @@ void main() {
       timeline.apply({'type': 'item-delta', 'itemId': 'a1', 'field': 'text', 'delta': 'lo'});
       expect(timeline.turn, 'running');
       expect(timeline.entries[0], isA<UserEntry>().having((e) => e.text, 'text', 'hi'));
+      expect((timeline.entries[0] as UserEntry).attachments, isEmpty);
+      timeline.apply({
+        'type': 'user-message',
+        'text': '',
+        'attachments': [
+          {'id': 'a1', 'name': 'shot.png', 'kind': 'image', 'mimeType': 'image/png', 'size': 11},
+          {'id': 'a2', 'name': 'notes.txt', 'kind': 'file', 'mimeType': 'application/octet-stream', 'size': 2},
+          'junk',
+        ],
+      });
+      final withAttachments = timeline.entries.last as UserEntry;
+      expect(withAttachments.text, '');
+      expect(withAttachments.attachments.map((a) => '${a.id}:${a.kind}:${a.isImage}'), ['a1:image:true', 'a2:file:false']);
+      expect(withAttachments.attachments[1].sizeLabel, '2 B');
       final item = byId(timeline, 'a1');
       expect(item?.kind, 'assistant');
       expect(item?.text, 'Hello');

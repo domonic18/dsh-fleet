@@ -92,6 +92,8 @@ class CatalogItem {
     required this.available,
     required this.permissionModes,
     this.models,
+    this.defaultModel,
+    this.defaultPermissionMode,
   });
 
   factory CatalogItem.fromJson(Map<String, dynamic> json) => CatalogItem(
@@ -101,6 +103,8 @@ class CatalogItem {
     available: json['available'] as bool,
     permissionModes: (json['permissionModes'] as List).cast<String>(),
     models: json['models'] == null ? null : (json['models'] as List).cast<String>(),
+    defaultModel: json['defaultModel'] as String?,
+    defaultPermissionMode: json['defaultPermissionMode'] as String?,
   );
 
   final String id;
@@ -109,13 +113,112 @@ class CatalogItem {
   final bool available;
   final List<String> permissionModes;
   final List<String>? models;
+  final String? defaultModel;
+  final String? defaultPermissionMode;
 }
 
 // ACP 驱动不消费 model 与权限模式，相关 UI 一律隐藏
 const acpKind = 'acp';
 
+// 附件元数据：镜像 user-message.attachments 与 attachment/upload 响应（服务端不下发 path/data）
+class AttachmentMeta {
+  const AttachmentMeta({required this.id, required this.name, required this.kind, required this.mimeType, required this.size});
+
+  factory AttachmentMeta.fromJson(Map<String, dynamic> json) => AttachmentMeta(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    kind: json['kind'] as String,
+    mimeType: json['mimeType'] as String,
+    size: json['size'] as int,
+  );
+
+  static List<AttachmentMeta> listFrom(dynamic raw) =>
+      raw is List ? raw.whereType<Map<String, dynamic>>().map(AttachmentMeta.fromJson).toList() : const [];
+
+  final String id;
+  final String name;
+  final String kind;
+  final String mimeType;
+  final int size;
+
+  bool get isImage => kind == 'image';
+
+  String get sizeLabel {
+    if (size < 1024) return '$size B';
+    if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)} KB';
+    return '${(size / 1024 / 1024).toStringAsFixed(1)} MB';
+  }
+}
+
+// 镜像 server config.ts AGENT_KINDS / PERMISSION_MODES，设置页新建 Agent 时没有目录项可查
+const agentKindLabels = {'claude-code': 'Claude Code', 'codex': 'Codex', 'workbuddy': 'WorkBuddy', 'acp': 'ACP'};
+
+const permissionModesByKind = {
+  'claude-code': ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
+  'workbuddy': ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
+  'codex': ['read-only', 'auto', 'full-access'],
+  'acp': <String>[],
+};
+
+// 目录条目：内置 + FLEET_AGENTS_CONFIG + 设置页写入的合成结果（server normalizeAgents）
+class AgentEntry {
+  const AgentEntry({
+    required this.id,
+    required this.kind,
+    required this.label,
+    required this.command,
+    required this.args,
+    required this.preset,
+    this.models,
+    this.defaultModel,
+    this.defaultPermissionMode,
+  });
+
+  factory AgentEntry.fromJson(Map<String, dynamic> json) => AgentEntry(
+    id: json['id'] as String,
+    kind: json['kind'] as String,
+    label: json['label'] as String,
+    command: json['command'] as String,
+    args: (json['args'] as List).cast<String>(),
+    preset: json['preset'] as bool,
+    models: json['models'] == null ? null : (json['models'] as List).cast<String>(),
+    defaultModel: json['defaultModel'] as String?,
+    defaultPermissionMode: json['defaultPermissionMode'] as String?,
+  );
+
+  final String id;
+  final String kind;
+  final String label;
+  final String command;
+  final List<String> args;
+  final bool preset;
+  final List<String>? models;
+  final String? defaultModel;
+  final String? defaultPermissionMode;
+}
+
+class AgentDirectory {
+  const AgentDirectory({required this.agents, required this.userIds, required this.builtinIds});
+
+  factory AgentDirectory.fromJson(Map<String, dynamic> json) => AgentDirectory(
+    agents: (json['agents'] as List).map((item) => AgentEntry.fromJson(item as Map<String, dynamic>)).toList(),
+    userIds: (json['userIds'] as List).cast<String>(),
+    builtinIds: (json['builtinIds'] as List).cast<String>(),
+  );
+
+  final List<AgentEntry> agents;
+  final List<String> userIds;
+  final List<String> builtinIds;
+}
+
 class AgentsState {
-  const AgentsState({required this.workspaces, required this.conversations, required this.catalog, required this.home});
+  const AgentsState({
+    required this.workspaces,
+    required this.conversations,
+    required this.catalog,
+    required this.home,
+    this.dataDir,
+  });
 
   factory AgentsState.fromJson(Map<String, dynamic> json) => AgentsState(
     workspaces: (json['workspaces'] as List)
@@ -126,12 +229,14 @@ class AgentsState {
         .toList(),
     catalog: (json['catalog'] as List).map((item) => CatalogItem.fromJson(item as Map<String, dynamic>)).toList(),
     home: json['home'] as String,
+    dataDir: json['dataDir'] as String?,
   );
 
   final List<WorkspaceRecord> workspaces;
   final List<ConversationRecord> conversations;
   final List<CatalogItem> catalog;
   final String home;
+  final String? dataDir;
 }
 
 class SessionSummary {

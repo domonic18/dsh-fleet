@@ -40,6 +40,7 @@ export interface ConversationCrudDeps {
   newId(): string;
   killRuntime(conversationId: string): void;
   pendingPrompts: Set<string>;
+  clearAttachments(conversationId: string): Promise<void>;
 }
 
 export interface ConversationCrud {
@@ -52,7 +53,7 @@ export interface ConversationCrud {
 }
 
 export function createConversationCrud(deps: ConversationCrudDeps): ConversationCrud {
-  const { store, log, resolveAgent, iso, newId, killRuntime, pendingPrompts } = deps;
+  const { store, log, resolveAgent, iso, newId, killRuntime, pendingPrompts, clearAttachments } = deps;
 
   function listConversations(workspaceId?: string): ConversationRecord[] {
     return store
@@ -166,6 +167,7 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     } catch {
       return { ok: false, error: "对话删除失败" };
     }
+    await clearAttachments(conversationId);
     log.forget(conversationId);
     return { ok: true };
   }
