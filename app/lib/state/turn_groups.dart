@@ -1,33 +1,44 @@
+import '../client/turn_usage.dart';
 import 'timeline.dart';
 
 const _processKinds = {'reasoning', 'tool', 'approval', 'question'};
 const _requestKinds = {'approval', 'question'};
 
-/// 一个回合 = 用户消息 + 其后直到下一条用户消息的条目；首条用户消息之前的孤立条目成隐式回合（user 为 null）。
+/// 一个回合 = 用户消息 + 其后条目直到下一条用户消息或 turn-end；首条用户消息之前的孤立条目成隐式回合（user 为 null）。
 /// 已结束回合把过程条目（推理/工具/审批/提问）折进 process，由摘要卡承载；运行中回合全部留在 visible。
 class TurnGroup {
-  const TurnGroup({required this.user, required this.visible, required this.process, required this.finished});
+  const TurnGroup({
+    required this.user,
+    required this.visible,
+    required this.process,
+    required this.finished,
+    this.end,
+  });
 
   final UserEntry? user;
   final List<TimelineEntry> visible;
   final List<ItemEntry> process;
   final bool finished;
+  final TurnEndEntry? end;
 
-  int get toolCount => process.where((entry) => entry.item.kind == 'tool').length;
+  int get toolCount => [...visible.whereType<ItemEntry>(), ...process].where((entry) => entry.item.kind == 'tool').length;
   int get messageCount => visible.whereType<ItemEntry>().where((entry) => entry.item.kind == 'assistant').length;
   int get approvalCount => process.where((entry) => entry.item.kind == 'approval').length;
+  TurnUsage? get usage => end?.usage;
 
-  // error 条目或 failed/error 状态优先；其次非审批/提问条目的 interrupted/cancelled；否则 ok
+  // error 条目或 failed/error 状态优先；其次非审批/提问条目的 interrupted/cancelled；再看 turn-end；否则 ok
   String get status {
     final items = [...visible.whereType<ItemEntry>(), ...process];
     for (final entry in items) {
       if (entry.item.kind == 'error' || entry.item.status == 'failed' || entry.item.status == 'error') return 'error';
     }
+    if (end?.status == 'error') return 'error';
     for (final entry in items) {
       final item = entry.item;
       if (_requestKinds.contains(item.kind)) continue;
       if (item.status == 'interrupted' || item.status == 'cancelled') return item.status;
     }
+    if (end?.status == 'cancelled') return 'cancelled';
     return 'ok';
   }
 }
@@ -36,33 +47,43 @@ List<TurnGroup> groupTurns(List<TimelineEntry> entries, {required bool conversat
   final turns = <(UserEntry?, List<TimelineEntry>)>[];
   UserEntry? user;
   var bucket = <TimelineEntry>[];
+  void push() {
+    if (user != null || bucket.isNotEmpty) turns.add((user, bucket));
+    user = null;
+    bucket = [];
+  }
+
   for (final entry in entries) {
     if (entry is UserEntry) {
-      if (user != null || bucket.isNotEmpty) turns.add((user, bucket));
+      push();
       user = entry;
-      bucket = [];
+    } else if (entry is TurnEndEntry) {
+      bucket.add(entry);
+      push();
     } else {
       bucket.add(entry);
     }
   }
-  if (user != null || bucket.isNotEmpty) turns.add((user, bucket));
+  push();
 
   // 只折叠已结束回合；最后一回合仍在跑或还挂着待处理请求时全展开，避免把待审批项藏进折叠
   final groups = <TurnGroup>[];
   for (var i = 0; i < turns.length; i++) {
     final (turnUser, items) = turns[i];
+    final end = items.whereType<TurnEndEntry>().lastOrNull;
     final pendingRequest = items.whereType<ItemEntry>().any((entry) => _requestKinds.contains(entry.item.kind) && entry.item.status == 'pending');
-    final finished = i < turns.length - 1 || (!conversationRunning && !pendingRequest);
+    final finished = end != null || i < turns.length - 1 || (!conversationRunning && !pendingRequest);
     final visible = <TimelineEntry>[];
     final process = <ItemEntry>[];
     for (final entry in items) {
+      if (entry is TurnEndEntry) continue;
       if (finished && entry is ItemEntry && _processKinds.contains(entry.item.kind)) {
         process.add(entry);
       } else {
         visible.add(entry);
       }
     }
-    groups.add(TurnGroup(user: turnUser, visible: visible, process: process, finished: finished));
+    groups.add(TurnGroup(user: turnUser, visible: visible, process: process, finished: finished, end: end));
   }
   return groups;
 }

@@ -284,6 +284,29 @@ describe("claude-stream protocol", () => {
     expect(ctx.types("turn-end")[2]).toEqual({ type: "turn-end", status: "cancelled" });
   });
 
+  it("attaches result usage to turn-end and drops invalid fields", () => {
+    const ctx = setup();
+    ctx.protocol.prompt({ text: "one" });
+    ctx.line({
+      type: "result",
+      subtype: "success",
+      duration_ms: 1500,
+      total_cost_usd: 0.012,
+      usage: { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 5, cache_creation_input_tokens: 3 },
+    });
+    expect(ctx.types("turn-end")[0]).toEqual({
+      type: "turn-end",
+      status: "ok",
+      usage: { durationMs: 1500, inputTokens: 10, outputTokens: 20, cacheReadTokens: 5, cacheCreationTokens: 3, costUsd: 0.012 },
+    });
+    ctx.protocol.prompt({ text: "two" });
+    ctx.line({ type: "result", subtype: "success", duration_ms: -1, usage: { input_tokens: "x", output_tokens: 7 } });
+    expect(ctx.types("turn-end")[1]).toEqual({ type: "turn-end", status: "ok", usage: { outputTokens: 7 } });
+    ctx.protocol.prompt({ text: "three" });
+    ctx.line({ type: "result", subtype: "success", usage: { input_tokens: Number.NaN } });
+    expect(ctx.types("turn-end")[2]).toEqual({ type: "turn-end", status: "ok" });
+  });
+
   it("picks error text from result or subtype", () => {
     const ctx = setup();
     ctx.protocol.prompt({ text: "one" });

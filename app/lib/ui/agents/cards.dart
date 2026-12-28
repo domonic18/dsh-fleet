@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../../client/turn_usage.dart';
 import '../../state/timeline.dart';
 import '../../state/todo_list.dart';
 import '../common/copy_button.dart';
@@ -17,6 +18,8 @@ class TimelineCard extends StatelessWidget {
     required this.conversationId,
     required this.onRespond,
     required this.conversationRunning,
+    this.usage,
+    this.toolCount = 0,
     super.key,
   });
 
@@ -24,6 +27,9 @@ class TimelineCard extends StatelessWidget {
   final TimelineEntry entry;
   final RespondCallback onRespond;
   final bool conversationRunning;
+  // 所属回合的统计（仅回合末尾 assistant 条目传入，由调用方决定挂在哪条）
+  final TurnUsage? usage;
+  final int toolCount;
 
   @override
   Widget build(BuildContext context) {
@@ -32,8 +38,9 @@ class TimelineCard extends StatelessWidget {
     final todos = toolItem?.kind == 'tool' && toolItem?.toolName == 'TodoWrite' ? parseTodos(toolItem?.input) : null;
     return switch (entry) {
       UserEntry(:final text, :final attachments) => _UserBubble(text, attachments, conversationId: conversationId),
+      TurnEndEntry() => const SizedBox.shrink(),
       ItemEntry(:final item) => switch (item.kind) {
-        'assistant' => _AssistantText(item, conversationRunning: conversationRunning),
+        'assistant' => _AssistantText(item, conversationRunning: conversationRunning, usage: usage, toolCount: toolCount),
         'reasoning' => ReasoningCard(item),
         'tool' => todos == null ? ToolCard(item) : TodoCard(todos),
         'approval' => ApprovalCard(item, onRespond: onRespond),
@@ -102,12 +109,14 @@ class _UserBubble extends StatelessWidget {
   }
 }
 
-// 助手文本不套气泡，直接铺在页面底色上；脚注左侧复制、右侧失败状态
+// 助手文本不套气泡，直接铺在页面底色上；脚注左侧复制、右侧回合统计与失败状态
 class _AssistantText extends StatelessWidget {
-  const _AssistantText(this.item, {required this.conversationRunning});
+  const _AssistantText(this.item, {required this.conversationRunning, this.usage, this.toolCount = 0});
 
   final TimelineItem item;
   final bool conversationRunning;
+  final TurnUsage? usage;
+  final int toolCount;
 
   @override
   Widget build(BuildContext context) {
@@ -117,6 +126,7 @@ class _AssistantText extends StatelessWidget {
     final failed = !running && (item.status == 'failed' || item.status == 'error' || item.status == 'interrupted');
     final text = item.text ?? '';
     final theme = Theme.of(context);
+    final usage = this.usage;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -127,13 +137,23 @@ class _AssistantText extends StatelessWidget {
           else
             MarkdownText(text, streaming: running),
           if (running && text.isNotEmpty) Text('▌', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary)),
-          if (text.isNotEmpty || failed)
+          if (text.isNotEmpty || failed || (usage != null && !running))
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Row(
                 children: [
                   if (text.isNotEmpty) CopyButton(text, tooltip: '复制回复'),
                   const Spacer(),
+                  if (usage != null && !running) ...[
+                    Tooltip(
+                      message: usage.describe(),
+                      child: Text(
+                        usage.formatSummary(toolCount),
+                        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+                    if (failed) const SizedBox(width: 8),
+                  ],
                   if (failed) StatusChip(item.status),
                 ],
               ),

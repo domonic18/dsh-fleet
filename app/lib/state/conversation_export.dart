@@ -59,12 +59,18 @@ String exportMarkdown({
   buffer.writeln('- 创建时间：${conversation.createdAt}');
   buffer.writeln('- 更新时间：${conversation.updatedAt}');
   buffer.writeln('- 导出时间：${DateTime.now().toIso8601String()}\n\n---\n');
+  var turnTools = 0;
   for (final entry in entries) {
     switch (entry) {
       case UserEntry(:final text):
+        turnTools = 0;
         buffer.writeln('## 用户\n\n$text\n');
       case ItemEntry(:final item):
+        if (item.kind == 'tool') turnTools += 1;
         buffer.write(_itemBlock(item));
+      case TurnEndEntry(:final usage):
+        if (usage != null) buffer.writeln('> 统计：${usage.formatSummary(turnTools)}\n');
+        turnTools = 0;
     }
   }
   return buffer.toString();

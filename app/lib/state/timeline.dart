@@ -1,6 +1,7 @@
 // server/src/agents/conversation.ts 的 Dart 镜像：客户端用 snapshot+实时帧增量重建时间线
 // 改动须与 server 侧同步（META_KEYS、switch 分支、finalize 语义）
 import '../client/dto.dart';
+import '../client/turn_usage.dart';
 
 const metaKeys = [
   'text',
@@ -109,6 +110,14 @@ class ItemEntry extends TimelineEntry {
   final TimelineItem item;
 }
 
+// 客户端投影（非 META_KEYS 变更）：服务端 turn-end 事件本就落库/回放，这里记下回合边界与统计
+class TurnEndEntry extends TimelineEntry {
+  const TurnEndEntry(this.status, {this.usage});
+
+  final String status;
+  final TurnUsage? usage;
+}
+
 class TimelineProjection {
   const TimelineProjection({required this.entries, required this.turn});
 
@@ -150,6 +159,12 @@ class Timeline {
         _turn = 'running';
       case 'turn-end':
         _turn = 'idle';
+        entries.add(
+          TurnEndEntry(
+            raw['status'] is String ? raw['status'] as String : 'ok',
+            usage: TurnUsage.fromDynamic(raw['usage']),
+          ),
+        );
       case 'item-start':
         _applyItemStart(raw);
       case 'item-update':

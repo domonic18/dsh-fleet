@@ -1,4 +1,4 @@
-import type { ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, RespondResult } from "../types.js";
+import type { ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, RespondResult, TurnUsage } from "../types.js";
 import { summarize, truncate } from "../text.js";
 import { attachmentText } from "../attachments.js";
 import type { PromptInput } from "../attachments.js";
@@ -9,6 +9,29 @@ import { parseJsonLine } from "./jsonrpc.js";
 interface PendingApproval {
   itemId: string;
   input: unknown;
+}
+
+function nonNegative(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+// result 帧的统计字段随 CLI 版本漂移，只认已知键，缺失不带
+function pickTurnUsage(message: Record<string, unknown>): TurnUsage | undefined {
+  const raw = message.usage;
+  const usage = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const fields: [keyof TurnUsage, number | undefined][] = [
+    ["durationMs", nonNegative(message.duration_ms)],
+    ["inputTokens", nonNegative(usage.input_tokens)],
+    ["outputTokens", nonNegative(usage.output_tokens)],
+    ["cacheReadTokens", nonNegative(usage.cache_read_input_tokens)],
+    ["cacheCreationTokens", nonNegative(usage.cache_creation_input_tokens)],
+    ["costUsd", nonNegative(message.total_cost_usd)],
+  ];
+  const picked: TurnUsage = {};
+  for (const [key, value] of fields) {
+    if (value !== undefined) picked[key] = value;
+  }
+  return Object.keys(picked).length > 0 ? picked : undefined;
 }
 
 // Claude 风格 stream-json(Claude Code 与 WorkBuddy 共用)：一轮 = 若干 assistant 消息 + tool_result + result。
@@ -99,8 +122,9 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
       status = "error";
       error = pickError(message);
     }
-    if (error === undefined) emit({ type: "turn-end", status });
-    else emit({ type: "turn-end", status, error });
+    const usage = pickTurnUsage(message);
+    if (error === undefined) emit({ type: "turn-end", status, ...(usage === undefined ? {} : { usage }) });
+    else emit({ type: "turn-end", status, error, ...(usage === undefined ? {} : { usage }) });
   }
 
   function start(opts: ProtocolStartOptions): void {

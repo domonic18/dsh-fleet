@@ -5,6 +5,7 @@ import '../../client/attachment_api.dart';
 import '../../client/dto.dart';
 import '../../client/file_picker.dart';
 import '../../client/sse.dart' show SseStatus;
+import '../../client/turn_usage.dart';
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
 import '../../state/timeline.dart';
@@ -109,18 +110,27 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     () => ref.read(conversationProvider(widget.conversationId).notifier).respond(requestId, decision),
   );
 
-  // 回合 → 行：用户气泡、可见条目、末尾的过程摘要卡（展开才显示推理/工具/审批/提问）
+  // 回合 → 行：用户气泡、可见条目、末尾的过程摘要卡（展开才显示推理/工具/审批/提问）；回合统计挂在该回合最后一条助手消息脚注
   List<Widget> _rows(Timeline timeline, bool running) {
-    Widget card(TimelineEntry entry) => TimelineCard(
+    Widget card(TimelineEntry entry, {TurnUsage? usage, int toolCount = 0}) => TimelineCard(
       entry,
       conversationId: widget.conversationId,
       onRespond: _respond,
       conversationRunning: running,
+      usage: usage,
+      toolCount: toolCount,
     );
     final rows = <Widget>[];
     for (final group in groupTurns(timeline.entries, conversationRunning: running)) {
       if (group.user case final user?) rows.add(card(user));
-      rows.addAll(group.visible.map(card));
+      ItemEntry? lastAssistant;
+      for (final entry in group.visible.whereType<ItemEntry>()) {
+        if (entry.item.kind == 'assistant') lastAssistant = entry;
+      }
+      for (final entry in group.visible) {
+        final withUsage = group.finished && group.usage != null && identical(entry, lastAssistant);
+        rows.add(card(entry, usage: withUsage ? group.usage : null, toolCount: group.toolCount));
+      }
       if (group.process.isNotEmpty) {
         rows.add(TurnSummaryCard(group, conversationId: widget.conversationId, onRespond: _respond, conversationRunning: running));
       }

@@ -1,4 +1,4 @@
-import type { ApprovalOption, ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, Question, RespondResult } from "../types.js";
+import type { ApprovalOption, ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, Question, RespondResult, TurnUsage } from "../types.js";
 import { summarize, truncate } from "../text.js";
 import type { PromptInput } from "../attachments.js";
 import {
@@ -63,7 +63,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     if (turnActive) closeTurn("error", truncate(message, 2000));
   }
 
-  function closeTurn(status: "ok" | "error" | "cancelled", error?: string): void {
+  function closeTurn(status: "ok" | "error" | "cancelled", error?: string, usage?: TurnUsage): void {
     items.closeTurn();
     for (const pending of pendingUserRequests.values()) {
       emit({ type: "item-final", itemId: pending.itemId, patch: { status: "cancelled" } });
@@ -72,8 +72,22 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     turnActive = false;
     cancelRequested = false;
     interruptSent = false;
-    if (error === undefined) emit({ type: "turn-end", status });
-    else emit({ type: "turn-end", status, error });
+    if (error === undefined) emit({ type: "turn-end", status, ...(usage === undefined ? {} : { usage }) });
+    else emit({ type: "turn-end", status, error, ...(usage === undefined ? {} : { usage }) });
+  }
+
+  // app-server 的 turn.usage 只取非负数值的已知键，缺失不带
+  function pickTurnUsage(raw: unknown): TurnUsage | undefined {
+    if (raw === null || typeof raw !== "object") return undefined;
+    const record = raw as Record<string, unknown>;
+    const usage: TurnUsage = {};
+    for (const [key, source] of [
+      ["inputTokens", record.input_tokens],
+      ["outputTokens", record.output_tokens],
+    ] as const) {
+      if (typeof source === "number" && Number.isFinite(source) && source >= 0) usage[key] = source;
+    }
+    return Object.keys(usage).length > 0 ? usage : undefined;
   }
 
   // 附件在 manager 层对 codex 直接拒绝，这里只消费文本
@@ -209,7 +223,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
         endStatus = "error";
         error = truncate(errorMessage ?? "回合失败", 2000);
       }
-      if (turnActive) closeTurn(endStatus, error);
+      if (turnActive) closeTurn(endStatus, error, pickTurnUsage(turn.usage));
       return;
     }
     if (classified.method === "item/started") {

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/turn_usage.dart';
 import 'package:fleet/state/conversation_export.dart';
 import 'package:fleet/state/timeline.dart';
 
@@ -130,6 +131,22 @@ void main() {
     expect(markdown, contains('### 提问 · 范围'));
     expect(markdown, contains('- 改哪些文件？：仅 a.ts'));
     expect(markdown, contains('> 提示：进程已退出'));
+  });
+
+  test('Markdown：turn-end.usage 输出回合统计（步数按该回合工具条目计）', () {
+    final tool = TimelineItem(itemId: 't', kind: 'tool', status: 'done')..toolName = 'Bash';
+    final markdown = exportMarkdown(
+      conversation: _conversation,
+      entries: [
+        const UserEntry('跑一下'),
+        ItemEntry(tool),
+        const TurnEndEntry('ok', usage: TurnUsage(durationMs: 12000, inputTokens: 100, outputTokens: 20)),
+        const UserEntry('再跑'),
+        const TurnEndEntry('cancelled'),
+      ],
+    );
+    expect(markdown, contains('> 统计：12 秒 · 1 步 · 120 tokens'));
+    expect('> 统计：'.allMatches(markdown).length, 1);
   });
 
   test('Markdown：对话未配置时回落 Agent 默认值；围栏长于内容里的反引号串', () {
