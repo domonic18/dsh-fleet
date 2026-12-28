@@ -6,7 +6,7 @@ import '../common/widgets.dart';
 
 const double sidebarWidth = 264;
 
-/// 全局左侧栏骨架：顶部主导航 + 页面自有侧栏内容 + 底部设备/设置栏
+/// 全局左侧栏骨架：新建对话 + 配置导航 + 页面自有侧栏内容 + 底部设备/设置栏
 class WorkbenchSidebar extends ConsumerWidget {
   const WorkbenchSidebar({required this.child, super.key});
 
@@ -23,19 +23,28 @@ class WorkbenchSidebar extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 8),
-          _NavRow(
-            icon: Icons.forum_outlined,
-            selectedIcon: Icons.forum,
-            label: '对话',
-            selected: page == shellPageAgents,
-            onTap: () => ref.read(shellPageProvider.notifier).select(shellPageAgents),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+            child: _NewChatButton(
+              onPressed: () {
+                ref.read(shellPageProvider.notifier).select(shellPageAgents);
+                ref.read(newChatRequestProvider.notifier).request();
+              },
+            ),
           ),
           _NavRow(
-            icon: Icons.psychology_outlined,
-            selectedIcon: Icons.psychology,
-            label: '原生会话',
-            selected: page == shellPageDsh,
-            onTap: () => ref.read(shellPageProvider.notifier).select(shellPageDsh),
+            icon: Icons.smart_toy_outlined,
+            selectedIcon: Icons.smart_toy,
+            label: 'Agent 配置',
+            selected: page == shellPageAgentConfig,
+            onTap: () => ref.read(shellPageProvider.notifier).select(shellPageAgentConfig),
+          ),
+          _NavRow(
+            icon: Icons.memory_outlined,
+            selectedIcon: Icons.memory,
+            label: '模型配置',
+            selected: page == shellPageModelConfig,
+            onTap: () => ref.read(shellPageProvider.notifier).select(shellPageModelConfig),
           ),
           const SidebarHairline(),
           Expanded(child: child),
@@ -45,6 +54,39 @@ class WorkbenchSidebar extends ConsumerWidget {
             onSettings: () => ref.read(shellPageProvider.notifier).select(shellPageSettings),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NewChatButton extends StatelessWidget {
+  const _NewChatButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.primary,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onPressed,
+        child: SizedBox(
+          height: 38,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.add_rounded, size: 18, color: scheme.onPrimary),
+              const SizedBox(width: 6),
+              Text(
+                '新建对话',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: scheme.onPrimary),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

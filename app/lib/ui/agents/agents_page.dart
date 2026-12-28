@@ -4,8 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
 import '../../state/detail_panel.dart';
+import '../../state/dsh_state.dart';
+import '../../state/shell_nav.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
+import '../dsh/session_view.dart';
 import 'agents_sidebar.dart';
 import 'conversation_view.dart';
 import 'create_dialog.dart';
@@ -20,8 +23,10 @@ class AgentsPage extends ConsumerStatefulWidget {
 }
 
 class _AgentsPageState extends ConsumerState<AgentsPage> {
+  // _workspaceId 为 null = 全部对话
   String? _workspaceId;
   String? _conversationId;
+  String? _sessionId;
 
   Future<void> _addWorkspace() async {
     final home = ref.read(appStateProvider).value?.home ?? '/';
@@ -43,11 +48,25 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     if (request == null) return;
     if (!mounted) return;
     await guardApi(context, () async {
+      if (request.nativeDsh) {
+        final workspace = appState.workspaces.where((item) => item.id == request.workspaceId).firstOrNull;
+        final notifier = ref.read(dshSessionsProvider.notifier);
+        final session = await notifier.createSession(cwd: workspace?.path);
+        final model = request.dshModel;
+        if (model != null) await notifier.selectModel(session.sessionId, model);
+        if (!mounted) return;
+        setState(() {
+          _workspaceId = request.workspaceId;
+          _conversationId = null;
+          _sessionId = session.sessionId;
+        });
+        return;
+      }
       final conversation = await ref
           .read(appStateProvider.notifier)
           .createConversation(
             workspaceId: request.workspaceId,
-            agentId: request.agentId,
+            agentId: request.agentId!,
             model: request.model,
             permissionMode: request.permissionMode,
           );
@@ -55,12 +74,22 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       setState(() {
         _workspaceId = conversation.workspaceId;
         _conversationId = conversation.id;
+        _sessionId = null;
       });
     });
   }
 
+  bool _samePath(String? a, String b) {
+    if (a == null) return false;
+    String strip(String value) => value.length > 1 && value.endsWith('/') ? value.substring(0, value.length - 1) : value;
+    return strip(a) == strip(b);
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(newChatRequestProvider, (previous, next) {
+      if (previous != next) _createConversation(_workspaceId);
+    });
     return ref.watch(appStateProvider).when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => EmptyView('工作台加载失败：$error', icon: Icons.cloud_off),
@@ -68,18 +97,25 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     );
   }
 
-  // 选中项对着当前数据校验：被删的工作区/对话自动回退，不残留悬空选中
+  // 选中项对着当前数据校验：被删的工作区/对话/会话自动回退，不残留悬空选中
   Widget _buildPage(AgentsState appState) {
-    final workspaceId = appState.workspaces.any((item) => item.id == _workspaceId)
-        ? _workspaceId
-        : appState.workspaces.firstOrNull?.id;
-    final conversations = appState.conversations.where((item) => item.workspaceId == workspaceId).toList();
+    final workspaceId = appState.workspaces.any((item) => item.id == _workspaceId) ? _workspaceId : null;
+    final workspace = appState.workspaces.where((item) => item.id == workspaceId).firstOrNull;
+    final conversations = workspaceId == null
+        ? appState.conversations
+        : appState.conversations.where((item) => item.workspaceId == workspaceId).toList();
     final conversationId = conversations.any((item) => item.id == _conversationId) ? _conversationId : null;
+    final allSessions = ref.watch(dshSessionsProvider).value?.sessions ?? const <SessionSummary>[];
+    final sessions = workspace == null
+        ? allSessions
+        : allSessions.where((session) => _samePath(session.cwd, workspace.path)).toList();
+    final sessionId = sessions.any((item) => item.sessionId == _sessionId) ? _sessionId : null;
     final conversationCounts = <String, int>{};
     for (final conversation in appState.conversations) {
       conversationCounts[conversation.workspaceId] = (conversationCounts[conversation.workspaceId] ?? 0) + 1;
     }
     final agentLabels = {for (final item in appState.catalog) item.id: item.label};
+    final workspacePaths = {for (final item in appState.workspaces) item.id: item.path};
     final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -95,26 +131,40 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
               conversations: conversations,
               agentLabels: agentLabels,
               conversationId: conversationId,
+              workspacePaths: workspacePaths,
+              home: appState.home,
+              nativeSessions: sessions,
+              selectedSessionId: sessionId,
               onSelectWorkspace: (id) => setState(() {
                 _workspaceId = id;
                 _conversationId = null;
+                _sessionId = null;
               }),
-              onSelectConversation: (id) => setState(() => _conversationId = id),
+              onSelectConversation: (id) => setState(() {
+                _conversationId = id;
+                _sessionId = null;
+              }),
+              onSelectSession: (id) => setState(() {
+                _sessionId = id;
+                _conversationId = null;
+              }),
               onConversationDeleted: (id) {
                 if (id == _conversationId) setState(() => _conversationId = null);
               },
               onAddWorkspace: _addWorkspace,
-              onCreateConversation: (id) => _createConversation(id),
+              onCreateConversation: _createConversation,
             ),
             const VerticalDivider(width: 1),
             Expanded(
-              child: conversationId == null
-                  ? const EmptyView('选择或新建一个对话', icon: Icons.forum_outlined)
-                  : ConversationView(
+              child: conversationId != null
+                  ? ConversationView(
                       key: ValueKey(conversationId),
                       conversationId: conversationId,
                       onDeleted: () => setState(() => _conversationId = null),
-                    ),
+                    )
+                  : sessionId != null
+                  ? DshSessionView(key: ValueKey(sessionId), sessionId: sessionId)
+                  : const EmptyView('选择或新建一个对话', icon: Icons.forum_outlined),
             ),
             if (panelConversationId != null) ...[
               const VerticalDivider(width: 1),

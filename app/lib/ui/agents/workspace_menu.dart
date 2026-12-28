@@ -7,31 +7,63 @@ import '../common/guard.dart';
 import '../common/widgets.dart';
 import 'dialogs.dart';
 
-/// 工作区切换弹层：选择工作区、管理（重命名/置顶/分组/移除）与添加入口
-Future<void> showWorkspaceSheet(
+/// 工作区下拉菜单：锚在上方切换行的弹出层（不走底部弹层），含「全部对话」、工作区管理与添加入口
+Future<void> showWorkspaceMenu(
   BuildContext context, {
+  required Rect anchor,
   required List<WorkspaceRecord> workspaces,
   required Map<String, int> conversationCounts,
   required String? selectedId,
-  required void Function(String id) onSelect,
+  required void Function(String? id) onSelect,
   required void Function(String workspaceId) onCreateConversation,
   required VoidCallback onAddWorkspace,
 }) {
-  return showModalBottomSheet<void>(
+  final scrim = Theme.of(context).colorScheme.scrim;
+  return showGeneralDialog<void>(
     context: context,
-    builder: (context) => WorkspaceSheet(
-      workspaces: workspaces,
-      conversationCounts: conversationCounts,
-      selectedId: selectedId,
-      onSelect: onSelect,
-      onCreateConversation: onCreateConversation,
-      onAddWorkspace: onAddWorkspace,
-    ),
+    barrierDismissible: true,
+    barrierLabel: '关闭工作区菜单',
+    barrierColor: scrim.withValues(alpha: 0.24),
+    transitionDuration: const Duration(milliseconds: 120),
+    pageBuilder: (context, _, _) {
+      final theme = Theme.of(context);
+      final media = MediaQuery.sizeOf(context);
+      final width = anchor.width < 240 ? 240.0 : anchor.width;
+      final left = anchor.left.clamp(8.0, (media.width - width - 8).clamp(8.0, double.infinity)).toDouble();
+      final maxHeight = (media.height - anchor.bottom - 16).clamp(160.0, 420.0).toDouble();
+      return Stack(
+        children: [
+          Positioned(
+            left: left,
+            top: anchor.bottom + 4,
+            width: width,
+            child: Material(
+              color: theme.colorScheme.surfaceContainerHigh,
+              elevation: 8,
+              borderRadius: BorderRadius.circular(12),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: WorkspaceMenu(
+                  workspaces: workspaces,
+                  conversationCounts: conversationCounts,
+                  selectedId: selectedId,
+                  onSelect: onSelect,
+                  onCreateConversation: onCreateConversation,
+                  onAddWorkspace: onAddWorkspace,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+    transitionBuilder: (context, animation, _, child) => FadeTransition(opacity: animation, child: child),
   );
 }
 
-class WorkspaceSheet extends ConsumerStatefulWidget {
-  const WorkspaceSheet({
+class WorkspaceMenu extends ConsumerStatefulWidget {
+  const WorkspaceMenu({
     required this.workspaces,
     required this.conversationCounts,
     required this.selectedId,
@@ -44,15 +76,15 @@ class WorkspaceSheet extends ConsumerStatefulWidget {
   final List<WorkspaceRecord> workspaces;
   final Map<String, int> conversationCounts;
   final String? selectedId;
-  final void Function(String id) onSelect;
+  final void Function(String? id) onSelect;
   final void Function(String workspaceId) onCreateConversation;
   final VoidCallback onAddWorkspace;
 
   @override
-  ConsumerState<WorkspaceSheet> createState() => _WorkspaceSheetState();
+  ConsumerState<WorkspaceMenu> createState() => _WorkspaceMenuState();
 }
 
-class _WorkspaceSheetState extends ConsumerState<WorkspaceSheet> {
+class _WorkspaceMenuState extends ConsumerState<WorkspaceMenu> {
   void _dismiss() {
     if (mounted) Navigator.of(context).pop();
   }
@@ -95,6 +127,7 @@ class _WorkspaceSheetState extends ConsumerState<WorkspaceSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final mutedStyle = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
+    final total = widget.conversationCounts.values.fold<int>(0, (sum, count) => sum + count);
     String? lastGroup;
     final rows = <Widget>[];
     for (final workspace in widget.workspaces) {
@@ -145,39 +178,50 @@ class _WorkspaceSheetState extends ConsumerState<WorkspaceSheet> {
         ),
       );
     }
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-            child: Row(
-              children: [
-                Expanded(child: Text('工作区', style: theme.textTheme.titleSmall)),
-                Text('${widget.workspaces.length} 个', style: mutedStyle),
-              ],
-            ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            children: [
+              Expanded(child: Text('工作区', style: theme.textTheme.titleSmall)),
+              Text('${widget.workspaces.length} 个', style: mutedStyle),
+            ],
           ),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.only(bottom: 8),
-              children: [
-                ...rows,
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.add, size: 18),
-                  title: Text('添加工作区', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
-                  onTap: () {
-                    _dismiss();
-                    widget.onAddWorkspace();
-                  },
-                ),
-              ],
-            ),
+        ),
+        Flexible(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 6),
+            children: [
+              ListTile(
+                dense: true,
+                selected: widget.selectedId == null,
+                leading: const Icon(Icons.forum_outlined, size: 18),
+                title: Text('全部对话', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
+                trailing: Text('$total', style: mutedStyle),
+                onTap: () {
+                  _dismiss();
+                  widget.onSelect(null);
+                },
+              ),
+              const Divider(height: 8),
+              ...rows,
+              const Divider(height: 8),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.add, size: 18),
+                title: Text('添加工作区', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
+                onTap: () {
+                  _dismiss();
+                  widget.onAddWorkspace();
+                },
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
