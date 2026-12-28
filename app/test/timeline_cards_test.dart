@@ -5,7 +5,9 @@ import 'package:fleet/state/turn_groups.dart';
 import 'package:fleet/ui/agents/cards.dart';
 import 'package:fleet/ui/agents/request_cards.dart';
 import 'package:fleet/ui/agents/turn_summary_card.dart';
+import 'package:fleet/ui/common/copy_button.dart';
 import 'package:fleet/ui/common/widgets.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -172,5 +174,31 @@ void main() {
     await tester.pump();
     expect(controller.position.maxScrollExtent.isFinite, isTrue);
     expect(find.widgetWithText(FilledButton, '允许'), findsOneWidget);
+  });
+
+  testWidgets('用户气泡：复制按钮 hover 才显形，占位常驻不引起布局跳动', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final timeline = replayEvents([
+      {'type': 'user-message', 'text': '梳理一下分支'},
+    ], turnLive: false);
+    await tester.pumpWidget(_list(_cards(timeline), controller));
+    await tester.pump();
+
+    final opacity = find.ancestor(of: find.byType(CopyButton), matching: find.byType(AnimatedOpacity));
+    expect(opacity, findsOneWidget);
+    expect(tester.widget<AnimatedOpacity>(opacity).opacity, 0);
+    final bubble = find.byType(SelectableText);
+    final before = tester.getTopLeft(bubble);
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: tester.getCenter(bubble));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimatedOpacity>(opacity).opacity, 1);
+    expect(tester.getTopLeft(bubble), before);
+
+    await gesture.removePointer();
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimatedOpacity>(opacity).opacity, 0);
   });
 }

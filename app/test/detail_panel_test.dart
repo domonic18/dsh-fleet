@@ -2,11 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/state/detail_data.dart';
 import 'package:fleet/state/detail_panel.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/conversation_header.dart';
 import 'package:fleet/ui/agents/detail_panel.dart';
-import 'package:fleet/ui/agents/detail_panel_tabs.dart';
 import 'package:fleet/ui/agents/diff_card.dart';
 
 const _conversation = ConversationRecord(
@@ -26,7 +26,7 @@ const _agent = CatalogItem(
   kind: 'claude-code',
   label: 'Claude Code',
   available: true,
-  permissionModes: [],
+  permissionModes: ['default', 'plan'],
   defaultModel: 'sonnet',
   defaultPermissionMode: 'plan',
 );
@@ -71,6 +71,11 @@ Future<void> _pumpPanel(
   String initialTab = detailTabInfo,
   List<TimelineEntry>? entries,
   VoidCallback? onClose,
+  VoidCallback? onRename,
+  bool conversationRunning = false,
+  void Function(Rect anchor)? onPickModel,
+  void Function(Rect anchor)? onPickMode,
+  void Function(Rect anchor)? onOpenAgentSettings,
 }) async {
   var tab = initialTab;
   await tester.pumpWidget(
@@ -87,10 +92,14 @@ Future<void> _pumpPanel(
                 agent: _agent,
                 workspaceName: 'demo',
                 entries: entries ?? _entries(),
-                conversationRunning: false,
+                conversationRunning: conversationRunning,
                 tab: tab,
                 onTab: (next) => setState(() => tab = next),
                 onClose: onClose ?? () {},
+                onRename: onRename ?? () {},
+                onPickModel: onPickModel ?? (_) {},
+                onPickMode: onPickMode ?? (_) {},
+                onOpenAgentSettings: onOpenAgentSettings ?? (_) {},
               ),
             ),
           ),
@@ -153,15 +162,29 @@ void main() {
   });
 
   group('DetailPanelBody', () {
-    testWidgets('信息 tab：agent 卡、详情行、计数与全部 chip', (tester) async {
+    testWidgets('信息 tab：标题、统计卡、可点行与次要信息', (tester) async {
       await _pumpPanel(tester);
       expect(find.text('对话详情'), findsOneWidget);
       expect(find.text('Claude Code'), findsOneWidget);
-      expect(find.text('模型：claude-opus-4-7'), findsOneWidget);
+      expect(find.text('修一个 bug'), findsOneWidget);
+      expect(find.text('共 1 轮'), findsOneWidget);
+      // 统计卡：时长 / 步骤 / 改动文件 / tokens 每秒
+      expect(find.text('12 秒'), findsOneWidget);
+      expect(find.text('时长'), findsOneWidget);
+      expect(find.text('步骤'), findsOneWidget);
+      expect(find.text('改动文件'), findsOneWidget);
+      expect(find.text('tokens/秒'), findsOneWidget);
+      expect(find.text('4.2'), findsOneWidget);
+      expect(find.text('已用 150 tokens · 费用 \$0.05'), findsOneWidget);
+      // 可点行
+      expect(find.text('工作区'), findsOneWidget);
       expect(find.text('demo'), findsOneWidget);
-      expect(find.text('sonnet'), findsOneWidget);
-      expect(find.text('实际 claude-opus-4-7'), findsOneWidget);
+      expect(find.text('模型'), findsOneWidget);
+      expect(find.text('claude-opus-4-7'), findsOneWidget);
+      expect(find.text('权限模式'), findsOneWidget);
       expect(find.text('plan'), findsOneWidget);
+      expect(find.text('Agent 设置'), findsOneWidget);
+      // 次要信息
       expect(find.text('空闲'), findsOneWidget);
       expect(find.text('回合 1 · 工具 2 · 审批 1 · 提问 1'), findsOneWidget);
       expect(find.text('信息'), findsOneWidget);
@@ -170,11 +193,69 @@ void main() {
       expect(find.text('进度'), findsOneWidget);
     });
 
-    testWidgets('关闭按钮回调 onClose', (tester) async {
+    testWidgets('行点击回传锚点矩形；运行中行不可点', (tester) async {
+      Rect? modelAnchor;
+      var agentSettings = 0;
+      await _pumpPanel(
+        tester,
+        onPickModel: (anchor) => modelAnchor = anchor,
+        onOpenAgentSettings: (_) => agentSettings++,
+      );
+      await tester.tap(find.text('模型'));
+      await tester.pump();
+      expect(modelAnchor, isNotNull);
+      expect(modelAnchor!.width, greaterThan(0));
+      await tester.tap(find.text('Agent 设置'));
+      await tester.pump();
+      expect(agentSettings, 1);
+
+      Rect? runningAnchor;
+      await _pumpPanel(tester, conversationRunning: true, onPickModel: (anchor) => runningAnchor = anchor);
+      await tester.tap(find.text('模型'));
+      await tester.pump();
+      expect(runningAnchor, isNull);
+      expect(find.text('模型'), findsOneWidget);
+    });
+
+    testWidgets('无回调时隐藏模型/权限模式/Agent 设置行', (tester) async {
+      var tab = detailTabInfo;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 300,
+              height: 580,
+              child: StatefulBuilder(
+                builder: (context, setState) => DetailPanelBody(
+                  conversation: _conversation,
+                  agent: _agent,
+                  workspaceName: 'demo',
+                  entries: _entries(),
+                  conversationRunning: false,
+                  tab: tab,
+                  onTab: (next) => setState(() => tab = next),
+                  onClose: () {},
+                  onRename: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('工作区'), findsOneWidget);
+      expect(find.text('模型'), findsNothing);
+      expect(find.text('权限模式'), findsNothing);
+      expect(find.text('Agent 设置'), findsNothing);
+    });
+
+    testWidgets('关闭与重命名按钮回调', (tester) async {
       var closed = false;
-      await _pumpPanel(tester, onClose: () => closed = true);
+      var renamed = false;
+      await _pumpPanel(tester, onClose: () => closed = true, onRename: () => renamed = true);
       await tester.tap(find.byTooltip('关闭详情面板'));
+      await tester.tap(find.byTooltip('重命名对话'));
       expect(closed, isTrue);
+      expect(renamed, isTrue);
     });
 
     testWidgets('改动 tab：列出 path +n −m，点击弹窗展开 DiffCard', (tester) async {
@@ -233,6 +314,9 @@ void main() {
       expect(find.text('用量'), findsNothing);
       expect(find.text('进度'), findsNothing);
       expect(find.text('工作区'), findsOneWidget);
+      // 无 usage：时长与速率显示「—」，不渲染已用 tokens 行
+      expect(find.text('—'), findsNWidgets(2));
+      expect(find.textContaining('已用'), findsNothing);
     });
   });
 

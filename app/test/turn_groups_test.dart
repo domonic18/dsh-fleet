@@ -174,6 +174,34 @@ void main() {
       expect(groups[1].finished, isTrue);
     });
 
+    test('回合带出最后一次 TodoWrite 清单；新回合没有则为 null', () {
+      Map<String, dynamic> todo(String id, String content) => {
+        'type': 'item-start',
+        'itemId': id,
+        'kind': 'tool',
+        'toolName': 'TodoWrite',
+        'input': '{"todos":[{"content":"$content","status":"in_progress"}]}',
+      };
+      final groups = groupTurns(
+        _entries([
+          {'type': 'user-message', 'text': '第一问'},
+          todo('td1', '旧清单'),
+          _final('td1'),
+          todo('td2', '新清单'),
+          _final('td2'),
+          {'type': 'turn-end', 'status': 'ok'},
+          {'type': 'user-message', 'text': '第二问'},
+          _start('a2', 'assistant'),
+          _final('a2'),
+          {'type': 'turn-end', 'status': 'ok'},
+        ]),
+        conversationRunning: false,
+      );
+      expect(groups, hasLength(2));
+      expect(groups[0].todos?.map((item) => item.content), ['新清单']);
+      expect(groups[1].todos, isNull);
+    });
+
     test('空时间线返回空', () {
       expect(groupTurns(const [], conversationRunning: false), isEmpty);
     });

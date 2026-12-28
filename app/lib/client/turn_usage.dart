@@ -32,6 +32,23 @@ class TurnUsage {
   // 四维互斥：非缓存输入 / 输出 / 缓存读 / 缓存写
   int get totalTokens => (inputTokens ?? 0) + (outputTokens ?? 0) + (cacheReadTokens ?? 0) + (cacheCreationTokens ?? 0);
 
+  // 缓存命中率：缓存读占提示侧（输入 + 缓存读 + 缓存写）的比例；缺缓存读或分母为 0 时无意义
+  int? get cacheHitPercent {
+    final read = cacheReadTokens;
+    if (read == null) return null;
+    final prompt = (inputTokens ?? 0) + read + (cacheCreationTokens ?? 0);
+    return prompt == 0 ? null : (read / prompt * 100).round();
+  }
+
+  // 输出速率（tokens/秒）：只有输出与时长都在时才有意义
+  String? formatOutputRate() {
+    final output = outputTokens;
+    final ms = durationMs;
+    if (output == null || ms == null || ms <= 0) return null;
+    final rate = output / (ms / 1000);
+    return rate >= 100 ? rate.round().toString() : rate.toStringAsFixed(1);
+  }
+
   String formatTokens() => _formatCount(totalTokens);
 
   String formatDuration() => _formatDuration(durationMs);
