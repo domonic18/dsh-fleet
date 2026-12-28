@@ -8,6 +8,7 @@ import '../../state/settings_state.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
 import '../agents/mode_sheet.dart' show dangerousModes;
+import '../shell/sidebar_frame.dart';
 import '../theme/status_colors.dart';
 import 'agent_edit_dialog.dart';
 
@@ -52,59 +53,67 @@ class SettingsPage extends ConsumerWidget {
     final directory = ref.watch(agentDirectoryProvider);
     final appState = ref.watch(appStateProvider).value;
     final engine = ref.watch(dshSessionsProvider).value?.engine;
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            _SectionHeader(label: 'Agent 目录', onAdd: () => _add(context, ref)),
-            directory.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
-              data: (data) => Column(
+    return Row(
+      children: [
+        const WorkbenchSidebar(child: SizedBox.shrink()),
+        const VerticalDivider(width: 1),
+        Expanded(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
-                  for (final agent in data.agents)
-                    _AgentTile(
-                      agent: agent,
-                      item: appState?.catalog.where((item) => item.id == agent.id).firstOrNull,
-                      userManaged: data.userIds.contains(agent.id),
-                      builtin: data.builtinIds.contains(agent.id),
-                      onEdit: () => _edit(context, ref, agent),
-                      onRemove: () => _remove(context, ref, agent, builtin: data.builtinIds.contains(agent.id)),
+                  _SectionHeader(label: 'Agent 目录', onAdd: () => _add(context, ref)),
+                  directory.when(
+                    loading: () => const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(child: CircularProgressIndicator()),
                     ),
+                    error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
+                    data: (data) => Column(
+                      children: [
+                        for (final agent in data.agents)
+                          _AgentTile(
+                            agent: agent,
+                            item: appState?.catalog.where((item) => item.id == agent.id).firstOrNull,
+                            userManaged: data.userIds.contains(agent.id),
+                            builtin: data.builtinIds.contains(agent.id),
+                            onEdit: () => _edit(context, ref, agent),
+                            onRemove: () => _remove(context, ref, agent, builtin: data.builtinIds.contains(agent.id)),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  const _SectionHeader(label: '关于'),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        ListTile(leading: const Icon(Icons.memory_outlined), title: const Text('DSH 引擎'), subtitle: Text(engine ?? '未连接')),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(Icons.folder_outlined),
+                          title: const Text('Agent 数据目录'),
+                          subtitle: SelectableText(appState?.dataDir ?? '—'),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(Icons.home_outlined),
+                          title: const Text('默认工作区目录'),
+                          subtitle: SelectableText(appState?.home ?? '—'),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
-            const _SectionHeader(label: '关于'),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  ListTile(leading: const Icon(Icons.memory_outlined), title: const Text('DSH 引擎'), subtitle: Text(engine ?? '未连接')),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.folder_outlined),
-                    title: const Text('Agent 数据目录'),
-                    subtitle: SelectableText(appState?.dataDir ?? '—'),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.home_outlined),
-                    title: const Text('默认工作区目录'),
-                    subtitle: SelectableText(appState?.home ?? '—'),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

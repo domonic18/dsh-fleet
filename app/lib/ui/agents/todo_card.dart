@@ -15,6 +15,7 @@ class TodoCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final colors = AppStatusColors.of(context);
     final done = todos.where((todo) => todo.status == 'completed').length;
+    final next = todos.where((todo) => todo.status == 'in_progress').firstOrNull;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: Padding(
@@ -26,21 +27,36 @@ class TodoCard extends StatelessWidget {
               children: [
                 Icon(Icons.checklist_rounded, size: 16, color: scheme.onSurfaceVariant),
                 const SizedBox(width: 8),
-                Expanded(child: Text('任务进度', style: theme.textTheme.titleSmall?.copyWith(fontSize: 13))),
+                Text('任务进度', style: theme.textTheme.titleSmall?.copyWith(fontSize: 13)),
+                const SizedBox(width: 8),
                 Text('$done/${todos.length}', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                const Spacer(),
+                SizedBox(
+                  width: 56,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: done / todos.length,
+                      minHeight: 3,
+                      backgroundColor: scheme.surfaceContainerHighest,
+                      color: colors.running,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(Icons.expand_more_rounded, size: 16, color: scheme.onSurfaceVariant),
               ],
             ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: done / todos.length,
-                minHeight: 3,
-                backgroundColor: scheme.surfaceContainerHighest,
-                color: colors.running,
+            if (next != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '下一步：${next.content}',
+                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 12, color: scheme.onSurfaceVariant),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             for (final todo in todos)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),

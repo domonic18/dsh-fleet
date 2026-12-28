@@ -11,6 +11,7 @@ String effectivePermissionMode(ConversationRecord conversation, CatalogItem agen
     conversation.permissionMode ?? agent.defaultPermissionMode ?? '默认权限';
 
 // 输入区上方的模型/权限胶囊：ACP 驱动不消费 model 不显示模型胶囊
+// 模型已并入对话头部胶囊，输入区只留权限胶囊时传 showModel: false
 class AgentCapsules extends StatelessWidget {
   const AgentCapsules({
     required this.conversation,
@@ -18,6 +19,8 @@ class AgentCapsules extends StatelessWidget {
     required this.running,
     required this.onModel,
     required this.onMode,
+    this.showModel = true,
+    this.showPermission = true,
     super.key,
   });
 
@@ -26,11 +29,13 @@ class AgentCapsules extends StatelessWidget {
   final bool running;
   final VoidCallback onModel;
   final VoidCallback onMode;
+  final bool showModel;
+  final bool showPermission;
 
   @override
   Widget build(BuildContext context) {
-    final showModel = conversation.kind != acpKind;
-    final showMode = agent.permissionModes.isNotEmpty;
+    final showModel = this.showModel && conversation.kind != acpKind;
+    final showMode = showPermission && agent.permissionModes.isNotEmpty;
     if (!showModel && !showMode) return const SizedBox.shrink();
     return Row(
       children: [

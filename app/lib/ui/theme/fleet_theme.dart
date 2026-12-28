@@ -67,13 +67,6 @@ ThemeData fleetTheme() {
       selectedTileColor: scheme.surfaceContainerHigh,
       iconColor: scheme.onSurfaceVariant,
     ),
-    navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: scheme.surfaceContainerLowest,
-      indicatorColor: scheme.surfaceContainerHigh,
-      selectedIconTheme: IconThemeData(color: scheme.primary),
-      unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
-      labelType: NavigationRailLabelType.all,
-    ),
     popupMenuTheme: PopupMenuThemeData(
       color: scheme.surfaceContainerHigh,
       shape: flatBorder,

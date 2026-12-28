@@ -60,20 +60,30 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
         Expanded(
           child: state.text.isEmpty && state.events.isEmpty
               ? const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline)
-              : ListView(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  children: [
-                    if (state.text.isNotEmpty) _TextCard(state.text, running: state.running),
-                    if (state.events.isNotEmpty) _EventsSection(state.events),
-                  ],
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: ListView(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      children: [
+                        if (state.text.isNotEmpty) _TextCard(state.text, running: state.running),
+                        if (state.events.isNotEmpty) _EventsSection(state.events),
+                      ],
+                    ),
+                  ),
                 ),
         ),
-        PromptComposer(
-          controller: _inputController,
-          running: state.running,
-          onSend: _send,
-          onCancel: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).cancel()),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: PromptComposer(
+              controller: _inputController,
+              running: state.running,
+              onSend: _send,
+              onCancel: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).cancel()),
+            ),
+          ),
         ),
       ],
     );
@@ -89,22 +99,39 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: theme.colorScheme.outlineVariant))),
-      child: Row(
-        children: [
-          Icon(Icons.psychology_outlined, size: 18, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              sessionId,
-              style: theme.textTheme.titleMedium?.copyWith(fontFamily: 'monospace', fontWeight: FontWeight.w600),
-              overflow: TextOverflow.ellipsis,
-            ),
+    final scheme = theme.colorScheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: Row(
+            children: [
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
+                  decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(14)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.psychology_outlined, size: 16, color: scheme.onSurfaceVariant),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          sessionId,
+                          style: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace', fontWeight: FontWeight.w600),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      StatusChip(running ? 'running' : 'idle'),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          StatusChip(running ? 'running' : 'idle'),
-        ],
+        ),
       ),
     );
   }

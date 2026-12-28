@@ -5,6 +5,7 @@ import '../../client/dto.dart';
 import '../../state/dsh_state.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
+import '../shell/sidebar_frame.dart';
 import 'session_view.dart';
 
 class DshPage extends ConsumerStatefulWidget {
@@ -78,46 +79,58 @@ class _Sidebar extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
-    return SizedBox(
-      width: 260,
-      child: Material(
-        color: scheme.surfaceContainerLowest,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
-              child: Row(
-                children: [
-                  Expanded(child: Text('原生会话', style: theme.textTheme.titleSmall)),
-                  StatusChip(dshState.engine),
-                ],
+    return WorkbenchSidebar(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 12, 4),
+            child: Row(
+              children: [
+                Expanded(child: Text('最近', style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface))),
+                StatusChip(dshState.engine),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 2, 10, 4),
+            child: Material(
+              color: scheme.surface.withValues(alpha: 0),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: scheme.outlineVariant)),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: onCreate,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.add, size: 16, color: scheme.onSurfaceVariant),
+                      const SizedBox(width: 8),
+                      Text('新建会话', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
+                    ],
+                  ),
+                ),
               ),
             ),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.add, size: 18),
-              title: Text('新建会话', style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
-              onTap: onCreate,
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+              children: [
+                for (final session in dshState.sessions)
+                  ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                    selected: session.sessionId == sessionId,
+                    leading: const Icon(Icons.chat_bubble_outline, size: 18),
+                    title: Text(_shortSessionId(session.sessionId), style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, fontFamily: 'monospace')),
+                    subtitle: session.cwd == null ? null : Text(session.cwd!, style: muted, overflow: TextOverflow.ellipsis),
+                    onTap: () => onSelect(session.sessionId),
+                  ),
+              ],
             ),
-            const Divider(height: 17),
-            Expanded(
-              child: ListView(
-                children: [
-                  for (final session in dshState.sessions)
-                    ListTile(
-                      dense: true,
-                      selected: session.sessionId == sessionId,
-                      leading: const Icon(Icons.chat_bubble_outline, size: 18),
-                      title: Text(_shortSessionId(session.sessionId), style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, fontFamily: 'monospace')),
-                      subtitle: session.cwd == null ? null : Text(session.cwd!, style: muted, overflow: TextOverflow.ellipsis),
-                      onTap: () => onSelect(session.sessionId),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

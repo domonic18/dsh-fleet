@@ -5,7 +5,7 @@ import '../theme/status_colors.dart';
 import 'cards.dart';
 import 'request_cards.dart';
 
-/// 已结束回合的过程摘要：折叠成一行「已完成 · N 次工具调用 · N 条消息」，展开按序还原过程条目
+/// 已结束回合的过程摘要：折叠成一行「已完成 · N 次工具调用 · N 条消息」+ 统计脚注，展开按序还原过程条目
 class TurnSummaryCard extends StatefulWidget {
   const TurnSummaryCard(
     this.group, {
@@ -35,7 +35,7 @@ class _TurnSummaryCardState extends State<TurnSummaryCard> {
     final muted = theme.colorScheme.onSurfaceVariant;
     final (icon, tint, prefix) = switch (group.status) {
       'error' => (Icons.error_outline, colors.failed, '失败'),
-      'interrupted' => (Icons.pause_circle_outlined, colors.pending, '中断'),
+      'interrupted' => (Icons.pause_circle_outline, colors.pending, '中断'),
       'cancelled' => (Icons.cancel_outlined, colors.muted, '已取消'),
       _ => (Icons.check_circle_outline, colors.ok, '已完成'),
     };
@@ -48,39 +48,62 @@ class _TurnSummaryCardState extends State<TurnSummaryCard> {
       if (questionCount > 0) '$questionCount 次提问',
     ];
     final usage = group.finished ? group.usage : null;
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ExpansionTile(
-        dense: true,
-        initiallyExpanded: false,
-        onExpansionChanged: (value) => setState(() => _expanded = value),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-        leading: Icon(icon, size: 18, color: tint),
-        title: Text(parts.join(' · '), style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, color: muted)),
-        iconColor: muted,
-        collapsedIconColor: muted,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (usage != null)
-              Tooltip(
-                message: usage.describe(),
-                child: Text(usage.formatSummary(group.toolCount), style: theme.textTheme.labelSmall?.copyWith(color: muted)),
-              ),
-            const SizedBox(width: 4),
-            Icon(_expanded ? Icons.expand_less : Icons.expand_more, size: 18, color: muted),
-          ],
-        ),
-        childrenPadding: const EdgeInsets.only(bottom: 8),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final entry in group.process)
+          // 无卡片底：dsh-Go 的扁平摘要行，展开后才露出过程条目
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icon, size: 16, color: tint),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(parts.join(' · '), style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, color: muted)),
+                      ),
+                      Icon(_expanded ? Icons.expand_less : Icons.expand_more, size: 18, color: muted),
+                    ],
+                  ),
+                  if (usage != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 24, top: 2),
+                      child: Tooltip(
+                        message: usage.describe(),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(usage.formatSummary(group.toolCount), style: theme.textTheme.labelSmall?.copyWith(color: muted)),
+                            Icon(Icons.chevron_right_rounded, size: 14, color: muted),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (_expanded)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: TimelineCard(
-                entry,
-                conversationId: widget.conversationId,
-                onRespond: widget.onRespond,
-                conversationRunning: widget.conversationRunning,
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final entry in group.process)
+                    TimelineCard(
+                      entry,
+                      conversationId: widget.conversationId,
+                      onRespond: widget.onRespond,
+                      conversationRunning: widget.conversationRunning,
+                    ),
+                ],
               ),
             ),
         ],

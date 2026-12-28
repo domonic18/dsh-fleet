@@ -91,10 +91,10 @@ class _UserBubble extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-        constraints: const BoxConstraints(maxWidth: 620),
+        constraints: const BoxConstraints(maxWidth: 560),
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: const BorderRadius.all(Radius.circular(14)).copyWith(bottomRight: const Radius.circular(4)),
+          color: scheme.secondaryContainer,
+          borderRadius: const BorderRadius.all(Radius.circular(16)).copyWith(bottomRight: const Radius.circular(6)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,9 +147,15 @@ class _AssistantText extends StatelessWidget {
                   if (usage != null && !running) ...[
                     Tooltip(
                       message: usage.describe(),
-                      child: Text(
-                        usage.formatSummary(toolCount),
-                        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            usage.formatSummary(toolCount),
+                            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                          Icon(Icons.chevron_right_rounded, size: 14, color: theme.colorScheme.onSurfaceVariant),
+                        ],
                       ),
                     ),
                     if (failed) const SizedBox(width: 8),

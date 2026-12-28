@@ -166,6 +166,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           conversation: conversation,
           agent: agent,
           panelOpen: panelOpen,
+          onModel: agent == null || conversation.kind == acpKind ? null : () => _pickModel(conversation, agent),
           onRename: () => renameConversationFlow(context, ref, conversation),
           onDetail: () => showConversationDetailDialog(
             context,
@@ -193,7 +194,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
               ? const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline)
               : Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 840),
+                    constraints: const BoxConstraints(maxWidth: 720),
                     child: ListView.builder(
                       controller: _scrollController,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

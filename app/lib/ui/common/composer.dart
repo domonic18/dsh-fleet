@@ -26,16 +26,27 @@ class PromptComposer extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-      padding: const EdgeInsets.fromLTRB(4, 4, 6, 4),
+      padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (onAttach != null) IconButton(tooltip: '添加附件', icon: const Icon(Icons.add_rounded, size: 22), onPressed: onAttach),
+          if (onAttach != null)
+            IconButton(
+              tooltip: '添加附件',
+              icon: const Icon(Icons.add_rounded, size: 20),
+              style: IconButton.styleFrom(
+                shape: const CircleBorder(),
+                side: BorderSide(color: scheme.outlineVariant),
+                minimumSize: const Size(34, 34),
+                padding: EdgeInsets.zero,
+              ),
+              onPressed: onAttach,
+            ),
           Expanded(
             child: CallbackShortcuts(
               // Web 多行 TextField 不触发 onSubmitted，用快捷键区分 Enter 发送 / Shift+Enter 换行
