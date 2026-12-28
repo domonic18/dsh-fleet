@@ -192,16 +192,11 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
         Expanded(
           child: rows.isEmpty
               ? const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline)
-              : Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    child: ListView.builder(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      itemCount: rows.length,
-                      itemBuilder: (context, index) => rows[index],
-                    ),
-                  ),
+              : ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) => ReadingRow(rows[index]),
                 ),
         ),
         ComposerArea(

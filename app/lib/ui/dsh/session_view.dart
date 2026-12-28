@@ -60,18 +60,13 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
         Expanded(
           child: state.text.isEmpty && state.events.isEmpty
               ? const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline)
-              : Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    child: ListView(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      children: [
-                        if (state.text.isNotEmpty) _TextCard(state.text, running: state.running),
-                        if (state.events.isNotEmpty) _EventsSection(state.events),
-                      ],
-                    ),
-                  ),
+              : ListView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  children: [
+                    if (state.text.isNotEmpty) ReadingRow(_TextCard(state.text, running: state.running)),
+                    if (state.events.isNotEmpty) ReadingRow(_EventsSection(state.events)),
+                  ],
                 ),
         ),
         Center(
