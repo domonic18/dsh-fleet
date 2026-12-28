@@ -1,9 +1,13 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help install typecheck lint test agents-smoke fleet-smoke engine-smoke app-check app-build check start
+PORT ?= 8899
+FLEET_SSH_HOST ?= fleet-mini
+FLEET_LOCAL_PORT ?= $(PORT)
+
+.PHONY: help install typecheck lint test agents-smoke fleet-smoke engine-smoke app-check app-build check start tunnel deploy-staging
 
 help: ## 列出所有可用目标
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 install: ## 安装依赖(pnpm install)
 	pnpm install
@@ -34,5 +38,11 @@ app-build: ## 构建 Flutter Web 产物(app/build/web;server 静态下发的就�
 
 check: typecheck lint test agents-smoke fleet-smoke engine-smoke app-check app-build ## 质量闸门:server 类型 + lint + 测试 + Agent/HTTP/引擎冒烟,app analyze + test + build
 
-start: ## 起服务(打印监听地址)
-	pnpm run start
+start: ## 起服务(固定 127.0.0.1:$(PORT),PORT= 可改)
+	PORT=$(PORT) pnpm run start
+
+tunnel: ## SSH 隧道到 mini 测试环境(主机别名 FLEET_SSH_HOST 走 ~/.ssh/config;浏览器开 127.0.0.1:$(FLEET_LOCAL_PORT))
+	ssh -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L $(FLEET_LOCAL_PORT):127.0.0.1:$(PORT) $(FLEET_SSH_HOST)
+
+deploy-staging: ## 部署测试环境(mini 本机跑;develop 合并的 CI 部署也是它)
+	scripts/deploy-staging.sh
