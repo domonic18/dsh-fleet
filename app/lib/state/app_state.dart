@@ -2,20 +2,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../client/api.dart';
 import '../client/dto.dart';
+import 'app_notifications.dart';
 
 class AppStateNotifier extends AsyncNotifier<AgentsState> {
   @override
   Future<AgentsState> build() async => AgentsState.fromJson(await getJson('/api/agents/state'));
 
+  // 快照收敛时对照旧值派发系统通知（回合收尾 / 待审批数增加）
+  AgentsState _apply(AgentsState next) {
+    final previous = state.value;
+    if (previous != null) {
+      for (final notice in notifyTransitions(previous, next)) {
+        ref.read(appNotificationsProvider).deliver(notice);
+      }
+    }
+    return next;
+  }
+
   // 动作成功后重拉 state，不做乐观更新
   Future<void> refresh() async {
-    state = await AsyncValue.guard(() async => AgentsState.fromJson(await getJson('/api/agents/state')));
+    state = await AsyncValue.guard(() async => _apply(AgentsState.fromJson(await getJson('/api/agents/state'))));
   }
 
   // 后台同步（如对话状态翻转）：失败保留旧快照，不把页面打成错误态
   Future<void> sync() async {
     try {
-      state = AsyncData(AgentsState.fromJson(await getJson('/api/agents/state')));
+      state = AsyncData(_apply(AgentsState.fromJson(await getJson('/api/agents/state'))));
     } catch (_) {
       /* 下次状态翻转再试 */
     }

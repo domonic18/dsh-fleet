@@ -6,7 +6,8 @@ const shellPageSettings = 1;
 // 设置页分区：详情面板「Agent 设置」行跨页跳转要落到指定分区
 const settingsSectionAgents = 0;
 const settingsSectionModels = 1;
-const settingsSectionAbout = 2;
+const settingsSectionAppearance = 2;
+const settingsSectionAbout = 3;
 
 class ShellNavController extends Notifier<int> {
   @override

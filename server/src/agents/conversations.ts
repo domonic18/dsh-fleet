@@ -1,4 +1,5 @@
 import type { EventLog } from "./event-log.js";
+import { withQueued } from "./queue.js";
 import type {
   AgentsStore,
   ConfigureConversationInput,
@@ -182,8 +183,16 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     const conversation =
       store.getConversation(conversationId) ?? (hard ? store.listDeletedConversations().find((record) => record.id === conversationId) : undefined);
     if (conversation === undefined) return { ok: false, error: "对话不存在", notFound: true };
-    // prompt 在解析附件、还没翻 running：此时删掉会被随后的状态写入复活，直接拒绝
-    if (pendingPrompts.has(conversationId)) return { ok: false, error: "对话正在发送消息，稍后再试", conflict: true };
+    // 先清排队再杀进程：否则回合收尾的 drain 会把排队消息续跑起来，删掉的对话又拉起回合
+    await log.enqueue(conversationId, async () => {
+      const record = store.getConversation(conversationId);
+      if (record === undefined || record.queued === undefined) return;
+      try {
+        await store.putConversation(withQueued(record, []));
+      } catch {
+        /* 清不掉也无妨：删除收尾还会再写一次 */
+      }
+    });
     killRuntime(conversationId);
     const chain = log.awaitChain(conversationId);
     if (chain !== undefined) await chain;
@@ -196,10 +205,21 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
       const before = store.getConversation(conversationId);
       if (before === undefined) return { ok: true };
       if (before.status === "running") await log.emitEvent(conversationId, { type: "turn-end", status: "cancelled" });
-      const latest = store.getConversation(conversationId) ?? before;
-      await store.putConversation({ ...latest, status: "idle", deletedAt: iso() });
-      log.forget(conversationId);
-      return { ok: true };
+      // 收尾会在链上排 drain：软删写入也进链串行，deletedAt 不会被链上晚到的写入抹掉
+      const result = (await log.enqueue(conversationId, async (): Promise<MutationResult> => {
+        const latest = store.getConversation(conversationId);
+        if (latest === undefined) return { ok: true };
+        // 等链期间 drain 可能已续跑排队消息：链内不能 await emitEvent（死锁），直接杀进程
+        if (latest.status === "running") killRuntime(conversationId);
+        try {
+          await store.putConversation(withQueued({ ...latest, status: "idle", deletedAt: iso() }, []));
+        } catch {
+          return { ok: false, error: "对话删除失败" };
+        }
+        return { ok: true };
+      })) as MutationResult;
+      if (result.ok) log.forget(conversationId);
+      return result;
     } catch {
       return { ok: false, error: "对话删除失败" };
     }

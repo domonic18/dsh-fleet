@@ -1,5 +1,5 @@
 import { createTimeline } from "./conversation.js";
-import type { AgentsStore, BroadcastListener, BroadcastPayload, DeltaPayload, MetaPatch, TranscriptEvent, TurnEndEvent } from "./types.js";
+import type { AgentsStore, BroadcastListener, BroadcastPayload, DeltaPayload, MetaPatch, TranscriptEvent, TurnEndEvent, TurnStatus } from "./types.js";
 
 export interface EventLog {
   broadcast(conversationId: string, payload: BroadcastPayload): void;
@@ -14,7 +14,7 @@ export interface EventLog {
   clearListeners(): void;
 }
 
-export function createEventLog(deps: { store: AgentsStore; iso(): string }): EventLog {
+export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurnEnd?(conversationId: string, status: TurnStatus): void }): EventLog {
   const { store, iso } = deps;
   const listeners = new Map<string, Set<BroadcastListener>>();
   const seqCounters = new Map<string, number>();
@@ -71,6 +71,8 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string }): Eve
       return;
     }
     broadcast(conversationId, { kind: "status", conversation: updated });
+    // 回合收尾喂给排队续跑：本函数在事件链任务内，不能 await 对方的 enqueue（会死锁）
+    deps.onTurnEnd?.(conversationId, event.status);
   }
 
   // 回合收尾前给未 final 的条目补终态，规则同投影 finalize：审批/提问 pending→cancelled，其余 interrupted。

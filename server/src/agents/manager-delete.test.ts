@@ -81,15 +81,16 @@ describe("agents manager soft delete and restore", () => {
     expect(turn).toBe("idle");
   });
 
-  it("refuses to delete while a prompt is still being prepared", async () => {
+  it("delete right after prompt serializes on the chain and wins without resurrection", async () => {
     const ctx = setup();
     const { conversation } = await workspaceAndConversation(ctx);
     const pending = ctx.manager.prompt(conversation.id, { text: "hi" });
-    expect(await ctx.manager.deleteConversation(conversation.id)).toEqual({ ok: false, error: "对话正在发送消息，稍后再试", conflict: true });
-    await pending;
-    await settle();
-    expect(ctx.store.getConversation(conversation.id)?.status).toBe("running");
-    expect(ctx.store.listDeletedConversations()).toEqual([]);
+    expect(await ctx.manager.deleteConversation(conversation.id)).toEqual({ ok: true });
+    expect(await pending).toEqual({ ok: true });
+    expect(ctx.store.getConversation(conversation.id)).toBeUndefined();
+    expect(ctx.store.listDeletedConversations()).toEqual([expect.objectContaining({ id: conversation.id, status: "idle", deletedAt: expect.any(String) })]);
+    expect(ctx.calls[0]?.driver.disposed).toBe(true);
+    expect(eventsOf(ctx, conversation.id).at(-1)).toEqual({ type: "turn-end", status: "cancelled" });
   });
 });
 

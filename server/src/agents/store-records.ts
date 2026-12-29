@@ -25,6 +25,7 @@ const CONVERSATION_KEYS = new Set([
   "pinned",
   "deletedAt",
   "lastSeenAt",
+  "queued",
 ]);
 const TRANSCRIPT_KEYS = new Set(["conversationId", "seq", "at", "event"]);
 
@@ -103,8 +104,31 @@ export function conversationProblems(record: unknown): string[] {
   if (record.pinned !== undefined && typeof record.pinned !== "boolean") problems.push("pinned 须为布尔");
   if (record.deletedAt !== undefined && !isIsoMs(record.deletedAt)) problems.push("deletedAt 须为 ISO 毫秒时间");
   if (record.lastSeenAt !== undefined && !isIsoMs(record.lastSeenAt)) problems.push("lastSeenAt 须为 ISO 毫秒时间");
+  if (record.queued !== undefined) problems.push(...queuedProblems(record.queued));
   for (const key of Object.keys(record)) {
     if (!CONVERSATION_KEYS.has(key)) problems.push(`未知字段 ${key}`);
+  }
+  return problems;
+}
+
+function queuedProblems(value: unknown): string[] {
+  if (!Array.isArray(value)) return ["queued 须为数组"];
+  const problems: string[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) {
+      problems.push("queued 项须为对象");
+      continue;
+    }
+    if (typeof item.text !== "string") problems.push("queued.text 须为字符串");
+    if (item.attachmentIds !== undefined) {
+      const ids = item.attachmentIds;
+      if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || id.length === 0)) {
+        problems.push("queued.attachmentIds 须为字符串数组");
+      }
+    }
+    for (const key of Object.keys(item)) {
+      if (key !== "text" && key !== "attachmentIds") problems.push(`queued 未知字段 ${key}`);
+    }
   }
   return problems;
 }

@@ -125,6 +125,8 @@ class ConversationController extends Notifier<ConversationState?> {
   );
 
   Future<void> cancel() => postJson('/api/agents/conversation/cancel', {'conversationId': conversationId});
+
+  Future<void> clearQueue() => postJson('/api/agents/conversation/clearQueue', {'conversationId': conversationId});
 }
 
 // autoDispose：只保持当前打开对话的 SSE，切走即断，切回快照重建
