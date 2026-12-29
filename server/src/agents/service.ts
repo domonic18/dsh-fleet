@@ -1,5 +1,5 @@
 import { createAttachmentStore } from "./attachments.js";
-import { buildCatalog } from "./catalog.js";
+import { buildCatalog, installSource } from "./catalog.js";
 import { builtinAgentIds, normalizeAgents } from "./config.js";
 import { createAgentDirectory, parseAgentSave } from "./directory.js";
 import { startDriver } from "./driver.js";
@@ -55,6 +55,15 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
     const list = entries();
     const items = buildCatalog(list, probe);
     const entryById = new Map(list.map((entry) => [entry.id, entry]));
+    for (const item of items) {
+      const entry = entryById.get(item.id);
+      if (entry === undefined || !item.available) continue;
+      const path = probe.commandPath(entry.command);
+      if (path === undefined) continue;
+      item.path = path;
+      const source = installSource(path, dataDir);
+      if (source !== undefined) item.source = source;
+    }
     await Promise.all(
       items.map(async (item) => {
         const entry = entryById.get(item.id);

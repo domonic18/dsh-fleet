@@ -5,18 +5,20 @@ import '../../client/dto.dart';
 import '../../state/agent_install.dart';
 import '../../state/app_state.dart';
 import '../../state/settings_state.dart';
+import '../common/copy_button.dart';
 import '../common/page_frame.dart';
 import '../common/settings_kit.dart';
 import '../common/widgets.dart';
 import '../theme/status_colors.dart';
 import 'agent_actions.dart';
 import 'agent_icons.dart';
+import 'cli_path_dialog.dart';
 import 'effort_picker.dart';
 import 'install_actions.dart';
 import 'mode_picker.dart';
 import 'model_picker.dart';
 
-/// 单个 Agent 的设置页（对齐 dsh-Go AgentSettingsPage）：对话详情面板「Agent 设置」行推入
+/// 单个 Agent 的设置页（对齐 dsh-Go AgentSettingsPage）：对话详情面板「Agent 设置」行与 Agent 目录行推入
 class AgentSettingsPage extends ConsumerWidget {
   const AgentSettingsPage({required this.agentId, super.key});
 
@@ -36,8 +38,16 @@ class AgentSettingsPage extends ConsumerWidget {
         data: (_) => const EmptyView('Agent 不存在', icon: Icons.search_off),
       );
     } else {
-      final item = ref.watch(appStateProvider).value?.catalog.where((entry) => entry.id == agentId).firstOrNull;
-      body = _SettingsBody(agent: agent, item: item, userIds: directory.value!.userIds, builtinIds: directory.value!.builtinIds);
+      final state = ref.watch(appStateProvider).value;
+      final item = state?.catalog.where((entry) => entry.id == agentId).firstOrNull;
+      final running = state?.conversations.any((conversation) => conversation.agentId == agentId && conversation.status == 'running') ?? false;
+      body = _SettingsBody(
+        agent: agent,
+        item: item,
+        running: running,
+        userIds: directory.value!.userIds,
+        builtinIds: directory.value!.builtinIds,
+      );
     }
     return Scaffold(
       body: Stack(
@@ -55,17 +65,24 @@ class AgentSettingsPage extends ConsumerWidget {
 }
 
 class _SettingsBody extends ConsumerWidget {
-  const _SettingsBody({required this.agent, required this.item, required this.userIds, required this.builtinIds});
+  const _SettingsBody({
+    required this.agent,
+    required this.item,
+    required this.running,
+    required this.userIds,
+    required this.builtinIds,
+  });
 
   final AgentEntry agent;
   final CatalogItem? item;
+  // 该 Agent 有运行中的对话 → hero 右侧「使用中」胶囊
+  final bool running;
   final List<String> userIds;
   final List<String> builtinIds;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final scheme = Theme.of(context).colorScheme;
     final install = ref.watch(agentInstallsProvider)[agent.id];
     final installing = install?.running ?? false;
     final available = item?.available ?? false;
@@ -87,8 +104,17 @@ class _SettingsBody extends ConsumerWidget {
     final statusColor = installing ? scheme.primary : (available ? AppStatusColors.of(context).ok : scheme.error);
     final showDefaults = agent.kind != acpKind;
     final version = item?.version;
+    final source = item?.source;
+    final heroParts = [
+      status,
+      if (version != null && version.isNotEmpty) version,
+      if (source != null && source.isNotEmpty) source,
+    ];
     final kindLabel = agentKindLabels[agent.kind] ?? agent.kind;
-    final command = [agent.command, ...agent.args].join(' ');
+    final cliPath = item?.path ?? agent.command;
+    // 命令里带斜杠 = 用户或安装器显式指定的路径；裸命令名走 PATH 自动检测
+    final explicitPath = agent.command.contains('/');
+    final mono = TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: scheme.onSurfaceVariant);
 
     Future<void> pickModel(Rect anchor) async {
       final selection = await showModelPicker(context, anchor: anchor, agent: catalog, current: agent.defaultModel);
@@ -115,6 +141,12 @@ class _SettingsBody extends ConsumerWidget {
       await saveAgentDefaults(context, ref, agent, mode: selection);
     }
 
+    Future<void> editCliPath() async {
+      final command = await showCliPathDialog(context, initial: agent.command);
+      if (command == null || command == agent.command || !context.mounted) return;
+      await saveAgentCommand(context, ref, agent, command);
+    }
+
     Future<void> remove() async {
       final removed = await removeAgentFlow(context, ref, agent, builtin: builtin);
       if (removed && context.mounted) Navigator.of(context).pop();
@@ -128,7 +160,7 @@ class _SettingsBody extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(24, 64, 24, 40),
           children: [
             PageHero(
-              leading: AgentIcon(agentId: agent.id, kind: agent.kind, size: 56),
+              leading: _HeroTile(child: AgentIcon(agentId: agent.id, kind: agent.kind, size: 40)),
               title: agent.label,
               subtitle: Row(
                 children: [
@@ -140,7 +172,7 @@ class _SettingsBody extends ConsumerWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      '$status · $kindLabel · ${agent.id}',
+                      heroParts.join(' · '),
                       style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -150,6 +182,7 @@ class _SettingsBody extends ConsumerWidget {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (running) const Padding(padding: EdgeInsets.only(right: 8), child: _InUsePill()),
                   InstallProgressGlyph(agentId: agent.id, label: agent.label, progress: install),
                   if (!available && installable && !installing)
                     Padding(
@@ -166,14 +199,14 @@ class _SettingsBody extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Text(
-                  '未检测到启动命令；请先安装 CLI，或在下方「编辑配置」里指定可执行文件路径',
+                  '未检测到启动命令；请先安装 CLI，或在下方「自定义 CLI 路径」里指定可执行文件',
                   style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
                 ),
               ),
             if (showDefaults) ...[
               const SettingsGroupTitle('新对话默认值'),
               SettingsGroupCard(
-                footnote: '仅影响之后新建的对话；已有对话可在头部胶囊单独覆盖',
+                footnote: '只对之后新开的对话生效；「默认」就是用 ${agent.label} 自己的设置，已有对话可在头部胶囊单独覆盖',
                 children: [
                   SettingsRow(
                     icon: Icons.memory_outlined,
@@ -197,22 +230,46 @@ class _SettingsBody extends ConsumerWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
             ],
+            if (version != null && version.isNotEmpty) ...[
+              SettingsGroupCard(children: [SettingsRow(icon: Icons.info_outline, title: '版本', value: version)]),
+              const SizedBox(height: 28),
+            ],
+            const SettingsGroupTitle('CLI 与路径'),
+            SettingsGroupCard(
+              children: [
+                SettingsRow(
+                  icon: Icons.terminal_outlined,
+                  title: '程序路径',
+                  subtitleWidget: SelectableText(cliPath, style: mono),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (source != null && source.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 2),
+                          child: Text(source, style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant)),
+                        ),
+                      CopyButton(cliPath, tooltip: '复制路径'),
+                    ],
+                  ),
+                ),
+                SettingsRow(
+                  icon: Icons.alt_route,
+                  title: '自定义 CLI 路径',
+                  subtitle: explicitPath ? agent.command : '自动检测',
+                  onTap: editCliPath,
+                ),
+              ],
+            ),
+            const SizedBox(height: 28),
             const SettingsGroupTitle('配置'),
             SettingsGroupCard(
               children: [
                 SettingsRow(icon: Icons.category_outlined, title: '类型', value: '$kindLabel · ${agent.id}'),
-                SettingsRow(
-                  icon: Icons.terminal_outlined,
-                  title: '启动命令',
-                  subtitleWidget: SelectableText(
-                    command,
-                    style: TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: scheme.onSurfaceVariant),
-                  ),
-                ),
-                if (version != null && version.isNotEmpty)
-                  SettingsRow(icon: Icons.info_outline, title: '版本', value: version),
+                if (agent.args.isNotEmpty)
+                  SettingsRow(icon: Icons.data_object, title: '启动参数', subtitleWidget: SelectableText(agent.args.join(' '), style: mono)),
                 SettingsRow(
                   icon: Icons.edit_outlined,
                   title: '编辑配置',
@@ -227,6 +284,54 @@ class _SettingsBody extends ConsumerWidget {
                   ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// hero 品牌标底砖（dsh-Go 72 圆角方砖）
+class _HeroTile extends StatelessWidget {
+  const _HeroTile({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Center(child: child),
+    );
+  }
+}
+
+class _InUsePill extends StatelessWidget {
+  const _InUsePill();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: '该 Agent 有正在运行的对话',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(999)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: AppStatusColors.of(context).ok),
+            ),
+            const SizedBox(width: 6),
+            Text('使用中', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           ],
         ),
       ),

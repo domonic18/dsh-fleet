@@ -286,7 +286,7 @@ describe("agents service wiring", () => {
     const binaryPath = join(root, "data", "install", "claude-code", binaryCandidates("claude-code")[0] ?? "x");
     expect(service.entries().find((entry) => entry.id === "claude-code")).toMatchObject({ command: binaryPath, kind: "claude-code", preset: false });
     expect(service.userIds()).toContain("claude-code");
-    expect((await service.catalog()).find((item) => item.id === "claude-code")).toMatchObject({ available: true, version: "2.1.0" });
+    expect((await service.catalog()).find((item) => item.id === "claude-code")).toMatchObject({ available: true, version: "2.1.0", path: binaryPath, source: "npm" });
     expect(existsSync(join(root, "data", "agents", "claude-code.json"))).toBe(true);
   });
 });

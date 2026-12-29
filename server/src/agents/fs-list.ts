@@ -60,7 +60,12 @@ export function executableFile(path: string): boolean {
   }
 }
 
-export function createFsProbe(env: NodeJS.ProcessEnv = process.env): Probe {
+export interface FsProbe extends Probe {
+  // PATH 上解析到的绝对路径（绝对命令可执行时原样返回）；找不到 undefined
+  commandPath(command: string): string | undefined;
+}
+
+export function createFsProbe(env: NodeJS.ProcessEnv = process.env): FsProbe {
   function fileExists(path: string): boolean {
     if (path.length === 0) return false;
     try {
@@ -70,16 +75,20 @@ export function createFsProbe(env: NodeJS.ProcessEnv = process.env): Probe {
     }
   }
 
-  function commandExists(command: string): boolean {
-    if (command.length === 0) return false;
-    if (command.includes("/")) return isAbsolute(command) ? executableFile(command) : false;
+  function commandPath(command: string): string | undefined {
+    if (command.length === 0) return undefined;
+    if (command.includes("/")) return isAbsolute(command) && executableFile(command) ? command : undefined;
     const dirs = String(env.PATH ?? "")
       .split(delimiter)
       .filter((part) => part.length > 0);
-    return dirs.some((dir) => executableFile(join(dir, command)));
+    for (const dir of dirs) {
+      const candidate = join(dir, command);
+      if (executableFile(candidate)) return candidate;
+    }
+    return undefined;
   }
 
-  return { fileExists, commandExists };
+  return { fileExists, commandExists: (command) => commandPath(command) !== undefined, commandPath };
 }
 
 export function homeDirectory(): string {

@@ -30,6 +30,9 @@ export interface CatalogItem {
   defaultEffort?: string;
   // `<command> --version` 探测结果；只有可用的 claude-code / codex 条目才有
   version?: string;
+  // PATH 上解析到的绝对路径（available 条目才有）+ 按路径推断的安装来源（Homebrew / npm；认不出不带）
+  path?: string;
+  source?: string;
 }
 
 export interface AgentResult {

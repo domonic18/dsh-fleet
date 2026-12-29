@@ -62,11 +62,24 @@ describe("createFsProbe", () => {
     expect(probe.fileExists(join(root, "missing.txt"))).toBe(false);
     expect(probe.fileExists("")).toBe(false);
     expect(probe.commandExists("agents-probe-tool")).toBe(true);
+    expect(probe.commandPath("agents-probe-tool")).toBe(tool);
     expect(probe.commandExists("missing-tool")).toBe(false);
+    expect(probe.commandPath("missing-tool")).toBeUndefined();
     expect(probe.commandExists(tool)).toBe(true);
+    expect(probe.commandPath(tool)).toBe(tool);
     expect(probe.commandExists(join(root, "plain.txt"))).toBe(false);
-    expect(probe.commandExists("relative/tool")).toBe(false);
+    expect(probe.commandPath("relative/tool")).toBeUndefined();
     expect(probe.commandExists("")).toBe(false);
+  });
+
+  it("resolves to the first PATH directory holding an executable", () => {
+    const first = tempRoot();
+    const second = tempRoot();
+    writeFileSync(join(second, "agents-probe-first"), "#!/bin/sh\n", { mode: 0o755 });
+    const probe = createFsProbe({ PATH: `${first}:${second}` });
+    expect(probe.commandPath("agents-probe-first")).toBe(join(second, "agents-probe-first"));
+    writeFileSync(join(first, "agents-probe-first"), "#!/bin/sh\n", { mode: 0o755 });
+    expect(probe.commandPath("agents-probe-first")).toBe(join(first, "agents-probe-first"));
   });
 
   it("handles empty or missing PATH", () => {
