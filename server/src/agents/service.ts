@@ -10,6 +10,7 @@ import { createAgentsManager } from "./manager.js";
 import type { AgentsManager, ManagerDeps } from "./manager.js";
 import { createModelProbe } from "./model-probe.js";
 import { createAgentsStoreFs, defaultAgentsDataDir } from "./store-fs.js";
+import { createVersionProbe } from "./version-probe.js";
 import type { AttachmentStore } from "./attachments.js";
 import type { AgentEntry, AgentModel, AgentResult, CatalogItem, ResolvedAgent } from "./types.js";
 
@@ -26,7 +27,7 @@ export interface AgentsServiceOptions {
 export interface AgentsService {
   manager: AgentsManager;
   attachments: AttachmentStore;
-  catalog(): CatalogItem[];
+  catalog(): Promise<CatalogItem[]>;
   entries(): AgentEntry[];
   userIds(): string[];
   builtinIds(): string[];
@@ -45,10 +46,28 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
   const fsOptions = warn === undefined ? { dataDir } : { dataDir, warn };
   const probe = createFsProbe(options.env);
   const modelProbe = createModelProbe();
+  const versionProbe = createVersionProbe();
   const configAgents = options.configAgents;
   const directory = createAgentDirectory(fsOptions);
   const entries = (): AgentEntry[] => normalizeAgents(configAgents, directory.list());
-  const catalog = (): CatalogItem[] => buildCatalog(entries(), probe);
+  // 版本探测只给可用的 claude / codex 条目（version-probe 内部按 kind 过滤）；失败不显示不阻塞目录
+  const catalog = async (): Promise<CatalogItem[]> => {
+    const list = entries();
+    const items = buildCatalog(list, probe);
+    const entryById = new Map(list.map((entry) => [entry.id, entry]));
+    await Promise.all(
+      items.map(async (item) => {
+        const entry = entryById.get(item.id);
+        if (entry === undefined || !item.available) return;
+        try {
+          item.version = await versionProbe.version(entry);
+        } catch {
+          /* 探测失败不显示版本 */
+        }
+      }),
+    );
+    return items;
+  };
   const resolveAgent = (agentId: string): ResolvedAgent | undefined => {
     const list = entries();
     const entry = list.find((candidate) => candidate.id === agentId);

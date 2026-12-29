@@ -97,7 +97,7 @@ async function main(): Promise<void> {
   });
   const manager = service.manager;
   try {
-    assert(service.catalog().find((item) => item.id === "fake-claude")?.available === true, "注入的假 Agent 通过可用性探测");
+    assert((await service.catalog()).find((item) => item.id === "fake-claude")?.available === true, "注入的假 Agent 通过可用性探测");
 
     const added = await manager.addWorkspace(root);
     if (added.workspace === undefined) throw new Error("工作区未创建");

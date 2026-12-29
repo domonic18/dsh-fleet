@@ -76,6 +76,7 @@ class InfoTab extends StatelessWidget {
       model: model,
       permissionMode: permissionMode,
       effortText: effort == null || effort.isEmpty ? '默认' : effortLabel(effort),
+      version: agent?.version,
       statusText: statusLabel(conversation.status),
       createdAt: conversation.createdAt,
       updatedAt: conversation.updatedAt,
@@ -104,6 +105,7 @@ class SessionInfoTab extends StatelessWidget {
     required this.updatedAt,
     required this.sessionId,
     required this.idLabel,
+    this.version,
     this.actionsEnabled = true,
     this.onPickModel,
     this.onPickEffort,
@@ -123,6 +125,8 @@ class SessionInfoTab extends StatelessWidget {
   final String updatedAt;
   final String sessionId;
   final String idLabel;
+  // 服务端探测的 Agent CLI 版本；缺失（自定义 / ACP / 探测失败）不显示该行
+  final String? version;
   final bool actionsEnabled;
   final void Function(Rect anchor)? onPickModel;
   final void Function(Rect anchor)? onPickEffort;
@@ -188,6 +192,7 @@ class SessionInfoTab extends StatelessWidget {
                 DetailRow('状态', statusText),
                 DetailRow('创建时间', createdAt),
                 DetailRow('更新时间', updatedAt),
+                if (version != null && version!.isNotEmpty) DetailRow('版本', version!),
                 DetailRow(idLabel, sessionId, selectable: true),
                 const Divider(height: 16),
                 DetailCounts(turns: data.turns, tools: data.tools, approvals: data.approvals, questions: data.questions),

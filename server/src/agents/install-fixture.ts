@@ -50,7 +50,7 @@ const prefix = args[args.indexOf("--prefix") + 1];
 for (const relative of JSON.parse(process.env.FAKE_NPM_BINARIES)) {
   const target = join(prefix, relative);
   mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, "#!/bin/sh\nexit 0\n");
+  writeFileSync(target, "#!/bin/sh\necho '2.1.0 (Claude Code)'\nexit 0\n");
   chmodSync(target, 0o755);
 }
 process.stdout.write("added 1 package in 1s\n");
