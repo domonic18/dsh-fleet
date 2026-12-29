@@ -75,3 +75,62 @@ export interface EngineSessionItem {
 export type WorkspaceFrame =
   | { type: "baseline"; value: { archivedSessionIds?: unknown; pinnedSessionIds?: unknown } }
   | { type: "pinned" | "archived"; archivedSessionIds?: unknown; pinnedSessionIds?: unknown };
+
+export interface SkillEntry {
+  name: string;
+  description: string;
+  whenToUse?: string;
+  path?: string;
+  modelInvocable: boolean;
+}
+
+export type McpManagedServerStatus =
+  | { state: "connected"; toolCount: number; connectedAt: number }
+  | { state: "connecting"; attempt: number }
+  | { state: "reconnecting"; attempt: number; maxAttempts: number; nextRetryAtMs: number; lastError: string }
+  | { state: "waiting-authorization"; reason: string; lastError: string }
+  | { state: "waiting-credentials"; lastError: string }
+  | { state: "closed"; result: { closeConfirmed: boolean; cleanupError?: string } }
+  | { state: "disabled" }
+  | { state: "failed"; reason: "load" | "cleanup" | "gave-up" | "reconnect-disabled" | "unclosed-generation"; lastError?: string };
+
+export interface McpManagedServerView {
+  name: string;
+  configured: boolean;
+  status: McpManagedServerStatus;
+  authorization?: { phase: string; authorizationUrl?: string; lastError?: string };
+}
+
+export interface McpProbeResult {
+  ok: boolean;
+  stage?: "connect" | "list";
+  serverInfo?: { name: string; version: string };
+  toolNames?: string[];
+  truncated?: boolean;
+  message?: string;
+  durationMs: number;
+  closeConfirmed: boolean;
+  cleanupError?: string;
+}
+
+export type SettingsPathOp =
+  | { op: "set"; path: string[]; value: unknown }
+  | { op: "unset"; path: string[] };
+
+export interface SettingsNamespaceView {
+  ns: string;
+  applies: string;
+  revision: number;
+  autoGenerate?: boolean;
+  schema?: unknown;
+  value: unknown;
+  base?: unknown;
+  user?: unknown;
+  secrets: unknown[];
+}
+
+export interface SettingsDescribeValue {
+  writable: boolean;
+  hasDocument: boolean;
+  namespaces: SettingsNamespaceView[];
+}

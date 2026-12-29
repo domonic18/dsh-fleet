@@ -2,13 +2,9 @@
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { Duplex } from "node:stream";
-
-const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-
-interface WsFrame {
-  opcode: number;
-  payload: Buffer;
-}
+import { createFakeMcp } from "./dsh-fake-mcp.js";
+import { decodeFrames, encodeText, WS_GUID } from "./dsh-fake-ws.js";
+import type { FakeMcp } from "./dsh-fake-mcp.js";
 
 interface FollowStream {
   streamId: string;
@@ -22,6 +18,7 @@ export interface FakeDsh {
   followStreams: FollowStream[];
   workspaceStreams: FollowStream[];
   cancels: string[];
+  mcp: FakeMcp;
   sessionList: "ok" | "error" | "absent";
   // 归档时若命中则拒绝 workspace/session-active（镜像宿主对运行中会话的约束）
   runningSession: string | undefined;
@@ -30,46 +27,6 @@ export interface FakeDsh {
   killSockets(): void;
   revokeCookies(): void;
   close(): Promise<void>;
-}
-
-function encodeText(text: string): Buffer {
-  const payload = Buffer.from(text, "utf8");
-  if (payload.length < 126) return Buffer.concat([Buffer.from([0x81, payload.length]), payload]);
-  const header = Buffer.alloc(4);
-  header[0] = 0x81;
-  header[1] = 126;
-  header.writeUInt16BE(payload.length, 2);
-  return Buffer.concat([header, payload]);
-}
-
-function decodeFrames(buffer: Buffer): { frames: WsFrame[]; rest: Buffer } {
-  const frames: WsFrame[] = [];
-  let offset = 0;
-  while (offset + 2 <= buffer.length) {
-    const opcode = buffer.readUInt8(offset) & 0x0f;
-    const masked = (buffer.readUInt8(offset + 1) & 0x80) !== 0;
-    let length = buffer.readUInt8(offset + 1) & 0x7f;
-    let headerSize = 2;
-    if (length === 126) {
-      if (offset + 4 > buffer.length) break;
-      length = buffer.readUInt16BE(offset + 2);
-      headerSize = 4;
-    } else if (length === 127) {
-      if (offset + 10 > buffer.length) break;
-      length = Number(buffer.readBigUInt64BE(offset + 2));
-      headerSize = 10;
-    }
-    const maskSize = masked ? 4 : 0;
-    if (offset + headerSize + maskSize + length > buffer.length) break;
-    const mask = masked ? buffer.subarray(offset + headerSize, offset + headerSize + 4) : undefined;
-    const payload = Buffer.from(buffer.subarray(offset + headerSize + maskSize, offset + headerSize + maskSize + length));
-    if (mask !== undefined) {
-      for (let i = 0; i < payload.length; i += 1) payload.writeUInt8(payload.readUInt8(i) ^ mask.readUInt8(i % 4), i);
-    }
-    frames.push({ opcode, payload });
-    offset += headerSize + maskSize + length;
-  }
-  return { frames, rest: buffer.subarray(offset) };
 }
 
 function readBody(request: IncomingMessage): Promise<string> {
@@ -100,6 +57,7 @@ export async function startFakeDsh(): Promise<FakeDsh> {
   const archived = new Set<string>();
   const pinned = new Set<string>();
   const rpcSeq = new Map<string, number>();
+  const mcp = createFakeMcp(sendFrame);
 
   function sendFrame(socket: Duplex, frame: unknown): void {
     if (socket.destroyed) return;
@@ -273,6 +231,7 @@ export async function startFakeDsh(): Promise<FakeDsh> {
           pushWorkspace({ type: "archived", archivedSessionIds: [...archived] });
           return;
         }
+        if (mcp.handle(method, args, envelope, fail)) return;
         envelope(null);
         return;
       }
@@ -309,6 +268,8 @@ export async function startFakeDsh(): Promise<FakeDsh> {
         } else if (message.type === "open" && message.endpoint === "workspace/follow") {
           workspaceStreams.push({ streamId: message.streamId, socket });
           sendFrame(socket, { type: "item", streamId: message.streamId, value: { type: "baseline", value: { items: [], archivedSessionIds: [...archived], pinnedSessionIds: [...pinned] } } });
+        } else if (message.type === "open" && message.endpoint === "mcpManager/watch") {
+          mcp.openWatch(message.streamId, socket);
         } else if (message.type === "cancel") {
           cancels.push(message.streamId);
         }
@@ -330,6 +291,7 @@ export async function startFakeDsh(): Promise<FakeDsh> {
     followStreams,
     workspaceStreams,
     cancels,
+    mcp,
     get sessionList() {
       return state.sessionList;
     },

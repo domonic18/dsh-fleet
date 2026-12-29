@@ -11,7 +11,9 @@ import '../dsh/dsh_settings_page.dart';
 import '../shell/sidebar_frame.dart';
 import 'agent_config_section.dart';
 import 'appearance_section.dart';
+import 'mcp_section.dart';
 import 'model_config_section.dart';
+import 'skill_section.dart';
 
 /// 设置页（dsh-Go 式两栏）：左侧栏骨架里放「返回应用」+ 分区菜单，右侧内容区；IndexedStack 保住各分区状态。
 /// 分区走 settingsSectionProvider（单 Agent 设置走 agents/agent_settings_page 独立页）；
@@ -48,7 +50,14 @@ class SettingsPage extends ConsumerWidget {
         Expanded(
           child: IndexedStack(
             index: section,
-            children: const [AgentConfigSection(), ModelConfigSection(), AppearanceSection(), _AboutSection()],
+            children: const [
+              AgentConfigSection(),
+              ModelConfigSection(),
+              McpSection(),
+              SkillSection(),
+              AppearanceSection(),
+              _AboutSection(),
+            ],
           ),
         ),
       ],
@@ -81,6 +90,20 @@ class _SettingsNav extends StatelessWidget {
           label: '模型与 API',
           selected: index == settingsSectionModelApi,
           onTap: () => onSelect(settingsSectionModelApi),
+        ),
+        SidebarNavRow(
+          icon: Icons.hub_outlined,
+          selectedIcon: Icons.hub,
+          label: 'MCP',
+          selected: index == settingsSectionMcp,
+          onTap: () => onSelect(settingsSectionMcp),
+        ),
+        SidebarNavRow(
+          icon: Icons.auto_awesome_outlined,
+          selectedIcon: Icons.auto_awesome,
+          label: '技能',
+          selected: index == settingsSectionSkills,
+          onTap: () => onSelect(settingsSectionSkills),
         ),
         SidebarNavRow(
           icon: Icons.palette_outlined,

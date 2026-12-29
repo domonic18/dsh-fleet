@@ -2,7 +2,18 @@ import { randomUUID } from "node:crypto";
 import { connectPeer } from "./connect.js";
 import { decodeResponse, DshRpcError, encodeRequest } from "./envelope.js";
 import { MuxTransport } from "./transport.js";
-import type { EngineSessionItem, FollowValue, ModelsCatalog, WorkspaceFrame } from "./types.js";
+import type {
+  EngineSessionItem,
+  FollowValue,
+  McpManagedServerView,
+  McpProbeResult,
+  ModelsCatalog,
+  SettingsDescribeValue,
+  SettingsNamespaceView,
+  SettingsPathOp,
+  SkillEntry,
+  WorkspaceFrame,
+} from "./types.js";
 
 export type { FollowValue } from "./types.js";
 
@@ -153,6 +164,43 @@ export class DshClient {
 
   followWorkspace(): AsyncGenerator<WorkspaceFrame, void, undefined> {
     return this.#transport.stream("workspace/follow", {}) as AsyncGenerator<WorkspaceFrame, void, undefined>;
+  }
+
+  async listSkills(sessionId: string): Promise<SkillEntry[]> {
+    const value = (await this.call("skills/list", { request: { sessionId } })) as { skills?: unknown };
+    if (value === null || typeof value !== "object" || !Array.isArray(value.skills)) {
+      throw new DshRpcError("client/bad-response", "skills/list 未返回 skills 数组", value);
+    }
+    return value.skills.filter(
+      (item): item is SkillEntry =>
+        item !== null && typeof item === "object" && typeof (item as SkillEntry).name === "string",
+    );
+  }
+
+  async settingsDescribe(): Promise<SettingsDescribeValue> {
+    const value = (await this.call("settings/describe", {})) as Partial<SettingsDescribeValue>;
+    if (value === null || typeof value !== "object" || !Array.isArray(value.namespaces)) {
+      throw new DshRpcError("client/bad-response", "settings/describe 未返回 namespaces 数组", value);
+    }
+    return { writable: value.writable !== false, hasDocument: value.hasDocument === true, namespaces: value.namespaces };
+  }
+
+  async settingsMutate(ns: string, ops: SettingsPathOp[], expectedRevision?: number): Promise<SettingsNamespaceView> {
+    const args: Record<string, unknown> = { ns, ops };
+    if (expectedRevision !== undefined) args.expectedRevision = expectedRevision;
+    return (await this.call("settings/mutate", args)) as SettingsNamespaceView;
+  }
+
+  watchMcpServers(): AsyncGenerator<McpManagedServerView[], void, undefined> {
+    return this.#transport.stream("mcpManager/watch", {}) as AsyncGenerator<McpManagedServerView[], void, undefined>;
+  }
+
+  async probeMcpServer(name: string): Promise<McpProbeResult> {
+    return (await this.call("mcpManager/probe", { name })) as McpProbeResult;
+  }
+
+  async restartMcpServer(name: string): Promise<void> {
+    await this.call("mcpManager/restart", { name });
   }
 
   close(): void {

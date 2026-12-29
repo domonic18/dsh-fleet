@@ -22,6 +22,7 @@ import '../common/widgets.dart';
 import 'dsh_detail_dialog.dart';
 import 'dsh_labels.dart';
 import 'dsh_pickers.dart';
+import 'dsh_skill_picker.dart';
 
 class DshSessionView extends ConsumerStatefulWidget {
   const DshSessionView({required this.sessionId, this.conversationsOpen = false, this.onToggleConversations, super.key});
@@ -162,6 +163,7 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
           onSend: _send,
           onCancel: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).cancel()),
           onPermission: (anchor) => pickDshPermissionFlow(context, ref, widget.sessionId, anchor),
+          onSkill: (anchor) => pickDshSkillFlow(context, widget.sessionId, anchor, _inputController),
           effortLabel: efforts.isEmpty ? null : dshEffortLabel(modelCatalog, projection.modelRef),
           onEffort: efforts.isEmpty ? null : (anchor) => pickDshEffortFlow(context, ref, widget.sessionId, anchor),
           onWithdrawQueue: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).clearQueue()),
@@ -182,6 +184,7 @@ class _ComposerArea extends StatelessWidget {
     required this.onSend,
     required this.onCancel,
     required this.onPermission,
+    required this.onSkill,
     required this.onWithdrawQueue,
     this.effortLabel,
     this.onEffort,
@@ -195,6 +198,7 @@ class _ComposerArea extends StatelessWidget {
   final VoidCallback onSend;
   final VoidCallback onCancel;
   final void Function(Rect anchor) onPermission;
+  final void Function(Rect anchor) onSkill;
   final VoidCallback onWithdrawQueue;
   final String? effortLabel;
   final void Function(Rect anchor)? onEffort;
@@ -234,13 +238,16 @@ class _ComposerArea extends StatelessWidget {
                       dangerous: dshDangerousPresets.contains(preset),
                     )
                   : null,
-              trailing: effortLabel != null && onEffort != null
-                  ? SessionCapsule(
-                      icon: Icons.psychology_outlined,
-                      label: effortLabel,
-                      onPressed: running ? null : onEffort,
-                    )
-                  : null,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SessionCapsule(icon: Icons.auto_awesome_outlined, label: '技能', onPressed: onSkill),
+                  if (effortLabel != null && onEffort != null) ...[
+                    const SizedBox(width: 6),
+                    SessionCapsule(icon: Icons.psychology_outlined, label: effortLabel, onPressed: running ? null : onEffort),
+                  ],
+                ],
+              ),
               hint: '给 DSH 发消息…',
             ),
           ],
