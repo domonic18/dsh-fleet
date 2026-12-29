@@ -5,6 +5,7 @@ import '../../client/dto.dart';
 import '../../state/app_state.dart';
 import '../common/guard.dart';
 import 'bot_avatar_picker.dart';
+import 'bot_memory_page.dart';
 import 'dialogs.dart';
 
 Future<void> renameBotFlow(BuildContext context, WidgetRef ref, WorkspaceRecord bot) async {
@@ -50,6 +51,10 @@ Future<void> handleBotAction(BuildContext context, WidgetRef ref, WorkspaceRecor
     await togglePinBotFlow(context, ref, bot);
     return;
   }
+  if (action == 'memory') {
+    Navigator.of(context).push(BotMemoryPage.route(bot));
+    return;
+  }
   if (action == 'remove') await removeBotFlow(context, ref, bot);
 }
 
@@ -57,5 +62,6 @@ List<PopupMenuEntry<String>> botActionMenuItems(WorkspaceRecord bot) => [
   const PopupMenuItem(value: 'avatar', child: Text('更换头像')),
   const PopupMenuItem(value: 'rename', child: Text('重命名机器人')),
   PopupMenuItem(value: 'pin', child: Text(bot.pinned == true ? '取消置顶' : '置顶')),
+  const PopupMenuItem(value: 'memory', child: Text('记忆')),
   const PopupMenuItem(value: 'remove', child: Text('移除机器人')),
 ];

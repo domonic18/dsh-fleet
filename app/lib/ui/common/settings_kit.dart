@@ -137,6 +137,7 @@ class SettingsRow extends StatelessWidget {
     this.onTap,
     this.onTapAnchor,
     this.destructive = false,
+    this.titleMaxLines = 1,
     super.key,
   });
 
@@ -151,6 +152,7 @@ class SettingsRow extends StatelessWidget {
   final VoidCallback? onTap;
   final void Function(Rect anchor)? onTapAnchor;
   final bool destructive;
+  final int titleMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -193,6 +195,7 @@ class SettingsRow extends StatelessWidget {
                     Text(
                       title,
                       style: TextStyle(fontSize: 15, height: 1.4, color: titleColor),
+                      maxLines: titleMaxLines,
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (subtitle != null)
