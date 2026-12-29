@@ -299,6 +299,14 @@ describe("agents manager pin and workspace update", () => {
     expect(grouped.workspace?.group).toBe("fleet");
     expect((await ctx.manager.updateWorkspace(id, { group: "" })).workspace).not.toHaveProperty("group");
     expect(await ctx.manager.updateWorkspace(id, { group: "x".repeat(25) })).toEqual({ ok: false, error: "分组名须为 1-24 字符" });
+    const avatar = await ctx.manager.updateWorkspace(id, { avatarIcon: " rocket ", avatarColor: "#3B82F6" });
+    expect(avatar.workspace?.avatarIcon).toBe("rocket");
+    expect(avatar.workspace?.avatarColor).toBe("#3b82f6");
+    const clearedAvatar = await ctx.manager.updateWorkspace(id, { avatarIcon: "", avatarColor: "" });
+    expect(clearedAvatar.workspace).not.toHaveProperty("avatarIcon");
+    expect(clearedAvatar.workspace).not.toHaveProperty("avatarColor");
+    expect(await ctx.manager.updateWorkspace(id, { avatarIcon: "Bad Icon" })).toEqual({ ok: false, error: "头像图标不合法" });
+    expect(await ctx.manager.updateWorkspace(id, { avatarColor: "blue" })).toEqual({ ok: false, error: "头像颜色须为 #rrggbb" });
     expect(await ctx.manager.updateWorkspace("nope", { pinned: true })).toEqual({ ok: false, error: "工作区不存在", notFound: true });
   });
 

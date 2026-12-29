@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../common/widgets.dart';
+import 'bot_avatar.dart';
 import 'bot_overview.dart';
 
 /// 飞书式机器人消息行：头像（带运行/待确认状态点）+ 名称 +「机器人」标签 + 预览 + 时间 + 未读
@@ -31,7 +31,10 @@ class BotTile extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _BotAvatar(running: summary.running, pending: summary.pending),
+                BotAvatar.forBot(
+                  summary.workspace,
+                  status: summary.running ? 'running' : (summary.pending ? 'pending' : null),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -89,44 +92,6 @@ class BotTile extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _BotAvatar extends StatelessWidget {
-  const _BotAvatar({required this.running, required this.pending});
-
-  final bool running;
-  final bool pending;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final status = running ? 'running' : (pending ? 'pending' : null);
-    return SizedBox(
-      width: 40,
-      height: 40,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(color: scheme.primaryContainer, shape: BoxShape.circle),
-            child: Icon(Icons.smart_toy_outlined, size: 20, color: scheme.onPrimaryContainer),
-          ),
-          if (status != null)
-            Positioned(
-              right: -1,
-              bottom: -1,
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(color: scheme.surfaceContainerLowest, shape: BoxShape.circle),
-                child: StatusDot(status),
-              ),
-            ),
-        ],
       ),
     );
   }

@@ -3,6 +3,8 @@ import type { AgentsStore, MutationResult, WorkspaceRecord, WorkspaceResult, Wor
 
 const MAX_NAME = 200;
 const MAX_GROUP = 24;
+const AVATAR_ICON = /^[a-z][a-z0-9_]{0,23}$/;
+const AVATAR_COLOR = /^#[0-9a-f]{6}$/;
 
 export interface WorkspaceCrudDeps {
   store: AgentsStore;
@@ -66,6 +68,18 @@ export function createWorkspaceCrud(deps: WorkspaceCrudDeps): WorkspaceCrud {
       if (group.length > MAX_GROUP) return { ok: false, error: "分组名须为 1-24 字符" };
       if (group.length === 0) delete updated.group;
       else updated.group = group;
+    }
+    if (input.avatarIcon !== undefined) {
+      const icon = input.avatarIcon.trim();
+      if (icon.length === 0) delete updated.avatarIcon;
+      else if (!AVATAR_ICON.test(icon)) return { ok: false, error: "头像图标不合法" };
+      else updated.avatarIcon = icon;
+    }
+    if (input.avatarColor !== undefined) {
+      const color = input.avatarColor.trim().toLowerCase();
+      if (color.length === 0) delete updated.avatarColor;
+      else if (!AVATAR_COLOR.test(color)) return { ok: false, error: "头像颜色须为 #rrggbb" };
+      else updated.avatarColor = color;
     }
     try {
       await store.putWorkspace(updated);

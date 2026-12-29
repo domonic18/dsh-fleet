@@ -4,14 +4,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
 import '../common/text_field_dialog.dart';
+import 'bot_avatar.dart';
+import 'bot_avatar_picker.dart';
 import 'list_groups.dart';
 
 class CreateBotRequest {
-  const CreateBotRequest({required this.path, this.name});
+  const CreateBotRequest({required this.path, this.name, this.avatarIcon, this.avatarColor});
 
   final String path;
   // null/空 = 用目录名
   final String? name;
+  // null = 默认头像（smart_toy / 主题色）
+  final String? avatarIcon;
+  final String? avatarColor;
 }
 
 Future<CreateBotRequest?> showCreateBotDialog(BuildContext context, String home) {
@@ -76,6 +81,8 @@ class _CreateBotDialogState extends ConsumerState<_CreateBotDialog> {
   late final _nameController = TextEditingController();
   late final _pathController = TextEditingController(text: widget.home);
   late String _browsing = widget.home;
+  String? _avatarIcon;
+  String? _avatarColor;
 
   @override
   void dispose() {
@@ -95,7 +102,9 @@ class _CreateBotDialogState extends ConsumerState<_CreateBotDialog> {
     final path = _pathController.text.trim();
     if (path.isEmpty) return;
     final name = _nameController.text.trim();
-    Navigator.of(context).pop(CreateBotRequest(path: path, name: name.isEmpty ? null : name));
+    Navigator.of(context).pop(
+      CreateBotRequest(path: path, name: name.isEmpty ? null : name, avatarIcon: _avatarIcon, avatarColor: _avatarColor),
+    );
   }
 
   @override
@@ -105,14 +114,29 @@ class _CreateBotDialogState extends ConsumerState<_CreateBotDialog> {
       title: const Text('创建机器人'),
       content: SizedBox(
         width: 480,
-        height: 420,
+        height: 500,
         child: Column(
           children: [
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(labelText: '机器人名称（可选）', hintText: '默认使用目录名', isDense: true),
+            Row(
+              children: [
+                BotAvatar(iconId: _avatarIcon, colorHex: _avatarColor, size: 44),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _nameController,
+                    decoration: const InputDecoration(labelText: '机器人名称（可选）', hintText: '默认使用目录名', isDense: true),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
+            BotAvatarPicker(
+              iconId: _avatarIcon,
+              colorHex: _avatarColor,
+              onIconChanged: (value) => setState(() => _avatarIcon = value),
+              onColorChanged: (value) => setState(() => _avatarColor = value),
+            ),
+            const SizedBox(height: 6),
             TextField(
               controller: _pathController,
               decoration: const InputDecoration(labelText: '工作目录', isDense: true),

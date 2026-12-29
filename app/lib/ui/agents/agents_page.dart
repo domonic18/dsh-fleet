@@ -115,7 +115,12 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     if (request == null || request.path.isEmpty) return;
     if (!mounted) return;
     await guardApi(context, () async {
-      final workspace = await ref.read(appStateProvider.notifier).addWorkspace(request.path, name: request.name);
+      final workspace = await ref.read(appStateProvider.notifier).addWorkspace(
+        request.path,
+        name: request.name,
+        avatarIcon: request.avatarIcon,
+        avatarColor: request.avatarColor,
+      );
       if (!mounted) return;
       _switchSelection(() {
         _workspaceId = workspace.id;

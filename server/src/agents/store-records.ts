@@ -8,7 +8,7 @@ const SAFE_CONVERSATION_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const CONVERSATION_STATUSES = new Set(["idle", "running", "error"]);
 export const EVENT_TYPES = ["user-message", "turn-start", "turn-end", "item-start", "item-update", "item-final"];
 const EVENT_TYPE_SET = new Set(EVENT_TYPES);
-const WORKSPACE_KEYS = new Set(["id", "path", "name", "addedAt", "pinned", "group"]);
+const WORKSPACE_KEYS = new Set(["id", "path", "name", "addedAt", "pinned", "group", "avatarIcon", "avatarColor"]);
 const CONVERSATION_KEYS = new Set([
   "id",
   "workspaceId",
@@ -83,6 +83,9 @@ export function workspaceProblems(record: unknown): string[] {
   if (!isIsoMs(record.addedAt)) problems.push("addedAt 须为 ISO 毫秒时间");
   if (record.pinned !== undefined && typeof record.pinned !== "boolean") problems.push("pinned 须为布尔");
   if (record.group !== undefined && !isName(record.group)) problems.push("group 须为非空字符串");
+  for (const key of ["avatarIcon", "avatarColor"]) {
+    if (record[key] !== undefined && !isName(record[key])) problems.push(`${key} 须为非空字符串`);
+  }
   for (const key of Object.keys(record)) {
     if (!WORKSPACE_KEYS.has(key)) problems.push(`未知字段 ${key}`);
   }

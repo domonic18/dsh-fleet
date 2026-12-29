@@ -84,6 +84,12 @@ describe("workspaceProblems", () => {
     expect(workspaceProblems(workspace({ pinned: "yes" }))).toContain("pinned 须为布尔");
     expect(workspaceProblems(workspace({ group: "" }))).toContain("group 须为非空字符串");
   });
+
+  it("accepts optional avatar icon/color and rejects empty values", () => {
+    expect(workspaceProblems(workspace({ avatarIcon: "rocket", avatarColor: "#3b82f6" }))).toEqual([]);
+    expect(workspaceProblems(workspace({ avatarIcon: "" }))).toContain("avatarIcon 须为非空字符串");
+    expect(workspaceProblems(workspace({ avatarColor: 1 }))).toContain("avatarColor 须为非空字符串");
+  });
 });
 
 describe("conversationProblems", () => {

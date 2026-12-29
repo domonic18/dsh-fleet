@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import 'bot_actions.dart';
+import 'bot_avatar.dart';
 
 // 机器人还没有对话时的空态：名称 + 新建对话 + 机器人操作菜单
 class EmptyChat extends ConsumerWidget {
@@ -19,7 +20,7 @@ class EmptyChat extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.smart_toy_outlined, size: 44, color: scheme.onSurfaceVariant),
+          BotAvatar.forBot(workspace, size: 64),
           const SizedBox(height: 12),
           Text(workspace.name, style: theme.textTheme.titleMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),

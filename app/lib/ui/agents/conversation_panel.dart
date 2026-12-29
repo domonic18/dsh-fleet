@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../shell/sidebar_frame.dart';
 import 'bot_actions.dart';
+import 'bot_avatar.dart';
 import 'conversation_list.dart';
 
 /// 中间对话区的左侧面板：当前机器人的对话/DSH 会话列表 + 机器人操作（由头部「对话列表」图标开合）
@@ -56,6 +57,8 @@ class ConversationPanel extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(14, 10, 6, 8),
               child: Row(
                 children: [
+                  BotAvatar.forBot(workspace, size: 22),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       workspace.name,
