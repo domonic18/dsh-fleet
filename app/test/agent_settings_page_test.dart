@@ -178,7 +178,9 @@ void main() {
 
     await tester.tap(find.text('思考深度'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('低'));
+    final track = tester.getRect(find.byKey(const ValueKey('effort-slider')));
+    // 档位 [默认, 低, 中, 高, 最高]，点第 1 档（低）
+    await tester.tapAt(Offset(track.left + 13 + 0.25 * (track.width - 26), track.center.dy));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('权限模式'));

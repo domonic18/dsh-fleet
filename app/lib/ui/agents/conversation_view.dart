@@ -12,6 +12,7 @@ import '../../state/prefs.dart';
 import '../../state/turn_groups.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
+import 'capsules.dart';
 import 'composer_area.dart';
 import 'conversation_actions.dart';
 import 'conversation_header.dart';
@@ -101,7 +102,13 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
   }
 
   Future<void> _pickEffort(ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
-    final selection = await showEffortPicker(context, anchor: anchor, agent: agent, current: conversation.effort);
+    final selection = await showEffortPicker(
+      context,
+      anchor: anchor,
+      agent: agent,
+      current: conversation.effort,
+      subtitle: effectiveModel(conversation, agent),
+    );
     if (selection == null || selection == (conversation.effort ?? '')) return;
     if (!mounted) return;
     await guardApi(
@@ -176,9 +183,6 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           agent: agent,
           panelOpen: panelOpen,
           onModel: agent == null || conversation.kind == acpKind ? null : (anchor) => _pickModel(conversation, agent, anchor),
-          onEffort: agent == null || conversation.kind == acpKind || agent.efforts.isEmpty
-              ? null
-              : (anchor) => _pickEffort(conversation, agent, anchor),
           onRename: () => renameConversationFlow(context, ref, conversation),
           onDetail: () => showConversationDetailDialog(
             context,
@@ -230,6 +234,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           onCancel: () => guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).cancel()),
           onModel: (catalogItem, anchor) => _pickModel(conversation, catalogItem, anchor),
           onMode: (catalogItem, anchor) => _pickMode(conversation, catalogItem, anchor),
+          onEffort: (catalogItem, anchor) => _pickEffort(conversation, catalogItem, anchor),
           onRemovePending: _removePending,
           onAttach: agent?.kind == 'codex' ? null : () => guardApi(context, _attach),
           onWithdrawQueue: () => guardApi(

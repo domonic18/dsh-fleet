@@ -105,8 +105,6 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
           panelOpen: panelOpen,
           onModel: (anchor) => pickDshModelFlow(context, ref, widget.sessionId, anchor),
           model: dshModelLabel(modelCatalog, projection.modelRef),
-          onEffort: efforts.isEmpty ? null : (anchor) => pickDshEffortFlow(context, ref, widget.sessionId, anchor),
-          effort: efforts.isEmpty ? null : dshEffortLabel(modelCatalog, projection.modelRef),
           onRename: () => renameSessionFlow(context, ref, summary),
           onDetail: () => showDshDetailDialog(
             context,
@@ -159,6 +157,8 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
           onSend: _send,
           onCancel: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).cancel()),
           onPermission: (anchor) => pickDshPermissionFlow(context, ref, widget.sessionId, anchor),
+          effortLabel: efforts.isEmpty ? null : dshEffortLabel(modelCatalog, projection.modelRef),
+          onEffort: efforts.isEmpty ? null : (anchor) => pickDshEffortFlow(context, ref, widget.sessionId, anchor),
           onWithdrawQueue: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).clearQueue()),
         ),
       ],
@@ -166,7 +166,7 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
   }
 }
 
-/// DSH 输入区：权限胶囊 + 排队 chip + 输入框，与时间线同宽（720）居中
+/// DSH 输入区：权限胶囊 + 排队 chip + 输入框（内含思考深度胶囊），与时间线同宽（720）居中
 class _ComposerArea extends StatelessWidget {
   const _ComposerArea({
     required this.controller,
@@ -178,6 +178,8 @@ class _ComposerArea extends StatelessWidget {
     required this.onCancel,
     required this.onPermission,
     required this.onWithdrawQueue,
+    this.effortLabel,
+    this.onEffort,
   });
 
   final TextEditingController controller;
@@ -189,11 +191,15 @@ class _ComposerArea extends StatelessWidget {
   final VoidCallback onCancel;
   final void Function(Rect anchor) onPermission;
   final VoidCallback onWithdrawQueue;
+  final String? effortLabel;
+  final void Function(Rect anchor)? onEffort;
 
   @override
   Widget build(BuildContext context) {
     final preset = projection.permissionPreset ?? permissionCatalog?.defaultPreset;
     final showPermission = projection.permissionPreset != null || (permissionCatalog?.options.isNotEmpty ?? false);
+    final effortLabel = this.effortLabel;
+    final onEffort = this.onEffort;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
@@ -228,6 +234,13 @@ class _ComposerArea extends StatelessWidget {
               enterSends: enterSends,
               onSend: onSend,
               onCancel: onCancel,
+              trailing: effortLabel != null && onEffort != null
+                  ? SessionCapsule(
+                      icon: Icons.psychology_outlined,
+                      label: effortLabel,
+                      onPressed: running ? null : onEffort,
+                    )
+                  : null,
               hint: '给 DeepSeek 原生会话发消息…',
             ),
           ],
