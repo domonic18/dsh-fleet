@@ -1,0 +1,190 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../client/api.dart';
+import '../client/dto_file_tree.dart';
+
+// 展开目录每进一级换一个 path 重新 watch
+final fileTreeProvider = FutureProvider.autoDispose.family<FileTreeListing, String>((ref, path) async =>
+    FileTreeListing.fromJson(await postJson('/api/agents/fs/tree', {'path': path})));
+
+// git 状态与目录列表分开取：展开目录不重跑 git
+final gitStatusProvider = FutureProvider.autoDispose.family<GitStatusDto, String>((ref, path) async {
+  final map = await postJson('/api/agents/git/status', {'path': path});
+  return GitStatusDto.fromJson(map['status']);
+});
+
+/// 展开目录的读取状态：listing 与 error 同空 = 加载中
+class FileTreeDirState {
+  const FileTreeDirState.loading()
+    : listing = null,
+      error = null;
+  const FileTreeDirState.ready(this.listing) : error = null;
+  const FileTreeDirState.failed(this.error) : listing = null;
+
+  final FileTreeListing? listing;
+  final String? error;
+}
+
+enum FileTreeMessageKind { loading, failed, truncated, empty }
+
+sealed class FileTreeLine {
+  const FileTreeLine();
+}
+
+class FileTreeEntryLine extends FileTreeLine {
+  const FileTreeEntryLine({required this.entry, required this.depth, this.gitCode, this.absent = false, this.changed = false});
+
+  final FileTreeEntry entry;
+  final int depth;
+  final String? gitCode;
+  // git 记为删除且磁盘上已不存在：合成行
+  final bool absent;
+  // 本会话 Agent 改过该文件 / 该目录下有本会话改动
+  final bool changed;
+}
+
+class FileTreeMessageLine extends FileTreeLine {
+  const FileTreeMessageLine({required this.kind, required this.depth, required this.path, this.message});
+
+  final FileTreeMessageKind kind;
+  final int depth;
+  // 所属目录（重试 / 展开用）
+  final String path;
+  final String? message;
+}
+
+String _stripSlash(String path) => path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+
+String _parentOf(String path) {
+  final index = path.lastIndexOf('/');
+  return index <= 0 ? '/' : path.substring(0, index);
+}
+
+bool _within(String path, String dir) => path == dir || path.startsWith(dir.isEmpty ? '/' : '$dir/');
+
+String _basename(String path) => path.substring(path.lastIndexOf('/') + 1);
+
+// 工具 diff 里的路径可能是相对工作区的写法，换成绝对路径
+String resolveTreePath(String root, String path) => path.startsWith('/') ? _stripSlash(path) : '${_stripSlash(root)}/$path';
+
+/// root 之下、path 之上的各级目录（由近及远）；path 不在 root 下返回空
+List<String> ancestorDirs(String root, String path) {
+  final rootDir = _stripSlash(root);
+  if (!_within(path, rootDir)) return const [];
+  final dirs = <String>[];
+  var current = _parentOf(path);
+  while (current.length > rootDir.length && current != '/') {
+    dirs.add(current);
+    current = _parentOf(current);
+  }
+  return dirs;
+}
+
+int _rank(String code) => switch (code) { 'U' => 0, 'M' => 1, 'D' => 2, 'A' => 3, 'R' => 4, '?' => 5, _ => 9 };
+
+/// git 条目按仓库根换成绝对路径，只留工作区内的；重命名原路径按删除计；目录继承子孙标记（冲突 > 修改 > 删除 > 新增 > 重命名 > 未跟踪）
+({Map<String, String> codes, int changed}) gitCodesByPath(GitRepository git, String root) {
+  final rootDir = _stripSlash(root);
+  final gitDir = _stripSlash(git.root);
+  final codes = <String, String>{};
+  var changed = 0;
+  void add(String path, String code) {
+    codes[path] = code;
+    changed += 1;
+    for (final dir in ancestorDirs(rootDir, path)) {
+      final current = codes[dir];
+      if (current == null || _rank(code) < _rank(current)) codes[dir] = code;
+    }
+  }
+  for (final entry in git.entries) {
+    final from = entry.from;
+    if (from != null) {
+      final fromPath = '$gitDir/$from';
+      if (_within(fromPath, rootDir)) add(fromPath, 'D');
+    }
+    final path = '$gitDir/${entry.path}';
+    if (_within(path, rootDir)) add(path, entry.code);
+  }
+  return (codes: codes, changed: changed);
+}
+
+/// 工具栏的 git 提示：可读仓库报工作区内变更数，不可用给原因
+String? gitHintLabel(GitStatusDto? git, {int changed = 0}) => switch (git) {
+  null => null,
+  GitRepository(:final truncated) => truncated ? '变更过多' : (changed == 0 ? null : '$changed 处变更'),
+  GitUnavailable(:final reason) => switch (reason) {
+    'not-repository' => '非 git 仓库',
+    'git-unavailable' => '未检测到 git',
+    'timeout' => 'git 状态超时',
+    'too-large' => '变更过多',
+    _ => 'git 状态不可用',
+  },
+};
+
+/// 平铺虚拟树：只走进已展开的目录（未展开的目录不读取），目录先于文件、子目录紧跟其目录行；git 删除且磁盘缺失的文件合成 absent 行并入文件段
+List<FileTreeLine> buildFileTreeLines({
+  required String root,
+  required Set<String> expanded,
+  required FileTreeDirState Function(String path) stateOf,
+  required Map<String, String> gitByPath,
+  required Set<String> changedPaths,
+  required Set<String> changedDirs,
+}) {
+  final lines = <FileTreeLine>[];
+  final deletedByDir = <String, Set<String>>{};
+  for (final item in gitByPath.entries) {
+    if (item.value != 'D') continue;
+    deletedByDir.putIfAbsent(_parentOf(item.key), () => <String>{}).add(item.key);
+  }
+
+  void walk(String dirPath, int depth) {
+    final state = stateOf(dirPath);
+    final listing = state.listing;
+    if (listing == null) {
+      lines.add(
+        FileTreeMessageLine(
+          kind: state.error == null ? FileTreeMessageKind.loading : FileTreeMessageKind.failed,
+          depth: depth,
+          path: dirPath,
+          message: state.error,
+        ),
+      );
+      return;
+    }
+    final files = <FileTreeEntryLine>[];
+    for (final entry in listing.entries) {
+      final gitCode = gitByPath[entry.path];
+      if (entry.isDir) {
+        lines.add(FileTreeEntryLine(entry: entry, depth: depth, gitCode: gitCode, changed: changedDirs.contains(entry.path)));
+        if (expanded.contains(entry.path)) walk(entry.path, depth + 1);
+      } else {
+        files.add(FileTreeEntryLine(entry: entry, depth: depth, gitCode: gitCode, changed: changedPaths.contains(entry.path)));
+      }
+    }
+    final names = {for (final entry in listing.entries) entry.name};
+    var merged = false;
+    for (final path in deletedByDir[dirPath] ?? const <String>{}) {
+      final name = _basename(path);
+      if (names.contains(name)) continue;
+      files.add(
+        FileTreeEntryLine(
+          entry: FileTreeEntry(name: name, path: path, kind: 'file'),
+          depth: depth,
+          gitCode: 'D',
+          absent: true,
+        ),
+      );
+      merged = true;
+    }
+    if (merged) files.sort((a, b) => a.entry.name.toLowerCase().compareTo(b.entry.name.toLowerCase()));
+    lines.addAll(files);
+    if (listing.entries.isEmpty) {
+      lines.add(FileTreeMessageLine(kind: FileTreeMessageKind.empty, depth: depth, path: dirPath));
+    } else if (listing.truncated) {
+      lines.add(FileTreeMessageLine(kind: FileTreeMessageKind.truncated, depth: depth, path: dirPath));
+    }
+  }
+
+  walk(_stripSlash(root), 0);
+  return lines;
+}

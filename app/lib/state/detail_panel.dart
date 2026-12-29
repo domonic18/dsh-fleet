@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const detailTabInfo = 'info';
 const detailTabDiff = 'diff';
+const detailTabFiles = 'files';
 const detailTabUsage = 'usage';
 const detailTabTodo = 'todo';
 

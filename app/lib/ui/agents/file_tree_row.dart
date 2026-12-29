@@ -1,0 +1,153 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../state/file_tree.dart';
+import '../theme/status_colors.dart';
+import 'list_groups.dart';
+
+Color gitCodeColor(AppStatusColors colors, String code) => switch (code) {
+  'A' || '?' => colors.gitAdded,
+  'D' => colors.gitDeleted,
+  'R' => colors.gitRenamed,
+  'U' => colors.gitConflict,
+  _ => colors.gitModified,
+};
+
+const _codeExts = {'dart', 'ts', 'tsx', 'js', 'jsx', 'mjs', 'py', 'rs', 'go', 'java', 'kt', 'c', 'h', 'cc', 'cpp', 'hpp', 'cs', 'rb', 'php', 'swift', 'css', 'scss', 'html', 'vue', 'svelte'};
+const _dataExts = {'json', 'jsonc', 'yaml', 'yml', 'toml', 'xml', 'ini', 'lock', 'env', 'cfg'};
+const _imageExts = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico', 'bmp'};
+const _shellExts = {'sh', 'bash', 'zsh', 'fish'};
+const _textExts = {'md', 'markdown', 'txt', 'rst', 'log'};
+
+IconData treeFileIcon(String name) {
+  final dot = name.lastIndexOf('.');
+  final ext = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+  if (_codeExts.contains(ext)) return Icons.code;
+  if (_dataExts.contains(ext)) return Icons.data_object;
+  if (_imageExts.contains(ext)) return Icons.image_outlined;
+  if (_shellExts.contains(ext)) return Icons.terminal;
+  if (_textExts.contains(ext)) return Icons.article_outlined;
+  return Icons.description_outlined;
+}
+
+String formatFileSize(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+}
+
+String formatFileMtime(int unixSeconds) => formatMessageTime(DateTime.fromMillisecondsSinceEpoch(unixSeconds * 1000));
+
+/// 单行紧凑（VS Code 式）：chevron 或扩展名图标 + 名称（git 色，删除划线，dotfile 淡化）+ 本会话改动点 + 字母徽标；大小与时间只在 tooltip
+class FileTreeRow extends StatelessWidget {
+  const FileTreeRow({required this.line, required this.expanded, this.onToggle, this.onOpen, super.key});
+
+  final FileTreeEntryLine line;
+  final bool expanded;
+  final VoidCallback? onToggle;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final colors = AppStatusColors.of(context);
+    final entry = line.entry;
+    final code = line.gitCode;
+    final gitColor = code == null ? null : gitCodeColor(colors, code);
+    final nameColor = gitColor ?? (entry.name.startsWith('.') ? colors.muted : null);
+    final meta = entry.isDir ? null : '${formatFileSize(entry.size)} · ${formatFileMtime(entry.mtime)}';
+    return Tooltip(
+      message: meta == null ? entry.path : '${entry.path}\n$meta',
+      waitDuration: const Duration(milliseconds: 500),
+      child: InkWell(
+        onTap: entry.isDir ? onToggle : onOpen,
+        child: SizedBox(
+          height: 26,
+          child: Padding(
+            padding: EdgeInsets.only(left: 4 + line.depth * 12.0),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 18,
+                  child: Center(
+                    child: entry.isDir
+                        ? Icon(expanded ? Icons.expand_more : Icons.chevron_right, size: 16, color: gitColor ?? colors.muted)
+                        : Icon(treeFileIcon(entry.name), size: 15, color: gitColor ?? scheme.onSurfaceVariant),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    entry.name,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12.5,
+                      color: nameColor,
+                      decoration: code == 'D' ? TextDecoration.lineThrough : null,
+                      decorationColor: nameColor,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (line.changed)
+                  Semantics(
+                    label: '本会话改动',
+                    container: true,
+                    child: Container(width: 6, height: 6, decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle)),
+                  ),
+                if (code != null) ...[
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    width: 12,
+                    child: Text(code, style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: gitColor)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 状态行：加载中 / 读取失败（带重试）/ 截断提示 / 空目录
+class FileTreeMessageRow extends StatelessWidget {
+  const FileTreeMessageRow({required this.line, this.onRetry, super.key});
+
+  final FileTreeMessageLine line;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final failed = line.kind == FileTreeMessageKind.failed;
+    final text = switch (line.kind) {
+      FileTreeMessageKind.loading => '加载中…',
+      FileTreeMessageKind.truncated => '仅显示前 500 项',
+      FileTreeMessageKind.empty => '空目录',
+      FileTreeMessageKind.failed => line.message ?? '读取目录失败',
+    };
+    return Padding(
+      padding: EdgeInsets.only(left: 26 + line.depth * 12.0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodySmall?.copyWith(color: failed ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (failed && onRetry != null)
+            TextButton(
+              onPressed: onRetry,
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              child: const Text('重试'),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -5,6 +5,16 @@ import '../../state/timeline.dart';
 import '../common/copy_button.dart';
 import '../theme/status_colors.dart';
 
+/// 放大查看单个改动（改动 tab 与文件树共用）
+Future<void> showDiffDialog(BuildContext context, DiffInfo diff) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: Text(diff.path, style: const TextStyle(fontFamily: 'monospace', fontSize: 14)),
+    content: SizedBox(width: 640, child: SingleChildScrollView(child: DiffCard(diff, initiallyExpanded: true))),
+    actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('关闭'))],
+  ),
+);
+
 class DiffCard extends StatefulWidget {
   const DiffCard(this.diff, {this.initiallyExpanded = false, super.key});
 

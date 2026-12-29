@@ -3,7 +3,12 @@ import { buildCatalog, installSource } from "./catalog.js";
 import { builtinAgentIds, normalizeAgents } from "./config.js";
 import { createAgentDirectory, parseAgentSave } from "./directory.js";
 import { startDriver } from "./driver.js";
-import { createFsProbe } from "./fs-list.js";
+import { createFsProbe, listDirectories } from "./fs-list.js";
+import type { DirectoryListing } from "./fs-list.js";
+import type { FileTreeListing } from "./fs-tree.js";
+import { listEntries } from "./fs-tree.js";
+import { createGitStatus } from "./git-status.js";
+import type { GitStatusResult } from "./git-status.js";
 import { createInstaller, isInstallable } from "./install.js";
 import type { InstallStatus } from "./install.js";
 import { createAgentsManager } from "./manager.js";
@@ -36,6 +41,9 @@ export interface AgentsService {
   removeAgent(id: string): Promise<AgentResult>;
   startInstall(agentId: string): AgentResult;
   installStatus(agentId: string): InstallStatus;
+  fileTree(path: string): FileTreeListing;
+  listDirectories(path: string): DirectoryListing;
+  gitStatus(path: string): Promise<GitStatusResult>;
   dispose(): void;
   dataDir: string;
 }
@@ -47,6 +55,7 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
   const probe = createFsProbe(options.env);
   const modelProbe = createModelProbe();
   const versionProbe = createVersionProbe();
+  const gitStatus = createGitStatus({ commandPath: probe.commandPath });
   const configAgents = options.configAgents;
   const directory = createAgentDirectory(fsOptions);
   const entries = (): AgentEntry[] => normalizeAgents(configAgents, directory.list());
@@ -174,6 +183,9 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
     removeAgent,
     startInstall,
     installStatus: installer.status,
+    fileTree: listEntries,
+    listDirectories,
+    gitStatus,
     dispose,
     dataDir,
   };

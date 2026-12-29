@@ -8,6 +8,7 @@ import '../../state/dsh_state.dart';
 import '../agents/agent_icons.dart';
 import '../agents/detail_panel_frame.dart';
 import '../agents/detail_panel_tabs.dart';
+import '../agents/file_tree_tab.dart';
 import '../agents/list_groups.dart';
 import '../agents/session_actions.dart';
 import '../common/widgets.dart';
@@ -30,7 +31,8 @@ class DshDetailPanel extends ConsumerWidget {
     }
     final running = projection.running;
     final data = DetailData.from(projection.entries, conversationRunning: running);
-    final (:tabs, :active) = buildDetailTabs(data, panel.tab);
+    final workingDirectory = projection.workingDirectory;
+    final (:tabs, :active) = buildDetailTabs(data, panel.tab, files: workingDirectory != null);
     final modelCatalog = ref.watch(dshModelsProvider).value;
     final permissionCatalog = ref.watch(dshPermissionsProvider).value;
     final efforts = dshEffortsFor(modelCatalog, projection.modelRef);
@@ -50,6 +52,12 @@ class DshDetailPanel extends ConsumerWidget {
       onTab: (tab) => ref.read(detailPanelProvider.notifier).selectTab(tab),
       child: switch (active) {
         detailTabDiff => DiffTab(diffs: data.diffs),
+        detailTabFiles => FileTreeTab(
+          rootPath: workingDirectory!,
+          diffs: data.diffs,
+          toolRevision: data.finishedTools,
+          running: running,
+        ),
         detailTabUsage => UsageTab(groups: data.groups, total: data.totalUsage!, totalSteps: data.totalSteps),
         detailTabTodo => TodoTab(todos: data.latestTodo!),
         _ => SessionInfoTab(
