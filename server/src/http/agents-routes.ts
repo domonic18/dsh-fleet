@@ -127,6 +127,14 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         if (group !== undefined) {
           input.group = group;
         }
+        const avatarIcon = optionalString(body, "avatarIcon");
+        if (avatarIcon !== undefined) {
+          input.avatarIcon = avatarIcon;
+        }
+        const avatarColor = optionalString(body, "avatarColor");
+        if (avatarColor !== undefined) {
+          input.avatarColor = avatarColor;
+        }
         sendResult(response, await manager.updateWorkspace(requireString(body, "id"), input));
       },
     ],

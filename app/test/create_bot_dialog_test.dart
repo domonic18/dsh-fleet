@@ -41,6 +41,8 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField).last).controller?.text, '/Users/me');
 
     await tester.enterText(find.byType(TextField).first, '我的机器人');
+    await tester.tap(find.byKey(const ValueKey('bot-avatar-icon-rocket')));
+    await tester.tap(find.byKey(const ValueKey('bot-avatar-color-#f97316')));
     await tester.tap(find.text('proj'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byType(TextField).last).controller?.text, '/Users/me/proj');
@@ -49,6 +51,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(result?.path, '/Users/me/proj');
     expect(result?.name, '我的机器人');
+    expect(result?.avatarIcon, 'rocket');
+    expect(result?.avatarColor, '#f97316');
   });
 
   testWidgets('创建机器人对话框：名称留空提交 null（用目录名）', (tester) async {
@@ -77,6 +81,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(result?.path, '/Users/me');
     expect(result?.name, isNull);
+    expect(result?.avatarIcon, isNull);
+    expect(result?.avatarColor, isNull);
   });
 
   testWidgets('移除机器人先确认：文案点明工作区对话一并删除', (tester) async {

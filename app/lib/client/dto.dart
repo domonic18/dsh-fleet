@@ -10,6 +10,8 @@ class WorkspaceRecord {
     required this.addedAt,
     this.pinned,
     this.group,
+    this.avatarIcon,
+    this.avatarColor,
   });
 
   factory WorkspaceRecord.fromJson(Map<String, dynamic> json) => WorkspaceRecord(
@@ -19,6 +21,8 @@ class WorkspaceRecord {
     addedAt: json['addedAt'] as String,
     pinned: json['pinned'] as bool?,
     group: json['group'] as String?,
+    avatarIcon: json['avatarIcon'] as String?,
+    avatarColor: json['avatarColor'] as String?,
   );
 
   final String id;
@@ -27,6 +31,9 @@ class WorkspaceRecord {
   final String addedAt;
   final bool? pinned;
   final String? group;
+  // 预设头像图标 id（缺省 smart_toy）与 #rrggbb 底色（缺省主题色）
+  final String? avatarIcon;
+  final String? avatarColor;
 }
 
 class ConversationRecord {

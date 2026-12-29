@@ -66,6 +66,8 @@ export interface WorkspaceRecord {
   addedAt: string;
   pinned?: boolean;
   group?: string;
+  avatarIcon?: string;
+  avatarColor?: string;
 }
 
 export type ConversationStatus = "idle" | "running" | "error";
@@ -322,6 +324,8 @@ export interface WorkspaceUpdateInput {
   name?: string;
   pinned?: boolean;
   group?: string;
+  avatarIcon?: string;
+  avatarColor?: string;
 }
 
 export interface ConfigureConversationInput {

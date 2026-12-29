@@ -2,6 +2,7 @@ import 'package:fleet/client/dto.dart';
 import 'package:fleet/client/sse.dart';
 import 'package:fleet/state/conversation.dart';
 import 'package:fleet/state/timeline.dart';
+import 'package:fleet/ui/agents/bot_avatar.dart';
 import 'package:fleet/ui/agents/conversation_panel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,6 +65,7 @@ void main() {
     expect(find.text('alpha'), findsOneWidget);
     expect(find.text('修一个 bug'), findsOneWidget);
     expect(find.text('s-1'), findsOneWidget);
+    expect(tester.widget<BotAvatar>(find.byType(BotAvatar)).size, 22);
 
     await tester.tap(find.byTooltip('新建对话'));
     expect(created, 'w1');
@@ -73,6 +75,7 @@ void main() {
 
     await tester.tap(find.byTooltip('机器人操作'));
     await tester.pumpAndSettle();
+    expect(find.text('更换头像'), findsOneWidget);
     expect(find.text('重命名机器人'), findsOneWidget);
     expect(find.text('置顶'), findsOneWidget);
     expect(find.text('移除机器人'), findsOneWidget);

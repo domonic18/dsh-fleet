@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
 import '../common/guard.dart';
+import 'bot_avatar_picker.dart';
 import 'dialogs.dart';
 
 Future<void> renameBotFlow(BuildContext context, WidgetRef ref, WorkspaceRecord bot) async {
@@ -11,6 +12,19 @@ Future<void> renameBotFlow(BuildContext context, WidgetRef ref, WorkspaceRecord 
   if (name == null || name.isEmpty || name == bot.name) return;
   if (!context.mounted) return;
   await guardApi(context, () => ref.read(appStateProvider.notifier).updateWorkspace(bot.id, name: name));
+}
+
+Future<void> changeBotAvatarFlow(BuildContext context, WidgetRef ref, WorkspaceRecord bot) async {
+  final selection = await showBotAvatarPickerDialog(context, iconId: bot.avatarIcon, colorHex: bot.avatarColor);
+  if (selection == null || !context.mounted) return;
+  await guardApi(
+    context,
+    () => ref.read(appStateProvider.notifier).updateWorkspace(
+      bot.id,
+      avatarIcon: selection.iconId ?? '',
+      avatarColor: selection.colorHex ?? '',
+    ),
+  );
 }
 
 Future<void> togglePinBotFlow(BuildContext context, WidgetRef ref, WorkspaceRecord bot) async {
@@ -24,6 +38,10 @@ Future<void> removeBotFlow(BuildContext context, WidgetRef ref, WorkspaceRecord 
 }
 
 Future<void> handleBotAction(BuildContext context, WidgetRef ref, WorkspaceRecord bot, String action) async {
+  if (action == 'avatar') {
+    await changeBotAvatarFlow(context, ref, bot);
+    return;
+  }
   if (action == 'rename') {
     await renameBotFlow(context, ref, bot);
     return;
@@ -36,6 +54,7 @@ Future<void> handleBotAction(BuildContext context, WidgetRef ref, WorkspaceRecor
 }
 
 List<PopupMenuEntry<String>> botActionMenuItems(WorkspaceRecord bot) => [
+  const PopupMenuItem(value: 'avatar', child: Text('更换头像')),
   const PopupMenuItem(value: 'rename', child: Text('重命名机器人')),
   PopupMenuItem(value: 'pin', child: Text(bot.pinned == true ? '取消置顶' : '置顶')),
   const PopupMenuItem(value: 'remove', child: Text('移除机器人')),

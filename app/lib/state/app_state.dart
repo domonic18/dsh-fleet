@@ -33,13 +33,17 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
     }
   }
 
-  // name 非空且与默认目录名不同时再改名（创建机器人对话框的机器人名称）
-  Future<WorkspaceRecord> addWorkspace(String path, {String? name}) async {
+  // 创建机器人：名称/头像按需补一次 update（name 空串用默认目录名）
+  Future<WorkspaceRecord> addWorkspace(String path, {String? name, String? avatarIcon, String? avatarColor}) async {
     final map = await postJson('/api/agents/workspace/add', {'path': path});
     var workspace = WorkspaceRecord.fromJson(map['workspace'] as Map<String, dynamic>);
     final trimmed = name?.trim() ?? '';
-    if (trimmed.isNotEmpty && trimmed != workspace.name) {
-      final updated = await postJson('/api/agents/workspace/update', {'id': workspace.id, 'name': trimmed});
+    final body = <String, dynamic>{'id': workspace.id};
+    if (trimmed.isNotEmpty && trimmed != workspace.name) body['name'] = trimmed;
+    if (avatarIcon != null) body['avatarIcon'] = avatarIcon;
+    if (avatarColor != null) body['avatarColor'] = avatarColor;
+    if (body.length > 1) {
+      final updated = await postJson('/api/agents/workspace/update', body);
       workspace = WorkspaceRecord.fromJson(updated['workspace'] as Map<String, dynamic>);
     }
     await refresh();
@@ -51,12 +55,21 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
     await refresh();
   }
 
-  // group 传空串 = 清除分组，不传 = 不改（镜像 server update 语义）
-  Future<void> updateWorkspace(String id, {String? name, bool? pinned, String? group}) async {
+  // group/avatar 传空串 = 清除，不传 = 不改（镜像 server update 语义）
+  Future<void> updateWorkspace(
+    String id, {
+    String? name,
+    bool? pinned,
+    String? group,
+    String? avatarIcon,
+    String? avatarColor,
+  }) async {
     final body = <String, dynamic>{'id': id};
     if (name != null) body['name'] = name;
     if (pinned != null) body['pinned'] = pinned;
     if (group != null) body['group'] = group;
+    if (avatarIcon != null) body['avatarIcon'] = avatarIcon;
+    if (avatarColor != null) body['avatarColor'] = avatarColor;
     await postJson('/api/agents/workspace/update', body);
     await refresh();
   }

@@ -189,6 +189,16 @@ describe("agents routes", () => {
     const cleared = json((await post(base, "/api/agents/workspace/update", { id: workspace.id, pinned: false, group: "" })).text);
     expect(cleared.workspace).not.toHaveProperty("pinned");
     expect(cleared.workspace).not.toHaveProperty("group");
+    const avatar = json(
+      (await post(base, "/api/agents/workspace/update", { id: workspace.id, avatarIcon: "rocket", avatarColor: "#3B82F6" })).text,
+    );
+    expect(avatar.workspace).toMatchObject({ avatarIcon: "rocket", avatarColor: "#3b82f6" });
+    const clearedAvatar = json(
+      (await post(base, "/api/agents/workspace/update", { id: workspace.id, avatarIcon: "", avatarColor: "" })).text,
+    );
+    expect(clearedAvatar.workspace).not.toHaveProperty("avatarIcon");
+    expect(clearedAvatar.workspace).not.toHaveProperty("avatarColor");
+    expect((await post(base, "/api/agents/workspace/update", { id: workspace.id, avatarColor: "blue" })).status).toBe(400);
     expect((await post(base, "/api/agents/workspace/update", { id: "nope", pinned: true })).status).toBe(404);
     const badField = await post(base, "/api/agents/workspace/update", { id: workspace.id, pinned: 1 });
     expect(badField.status).toBe(400);
