@@ -163,51 +163,69 @@ class _ConversationListState extends ConsumerState<ConversationList> {
     );
   }
 
-  Widget _nativeTile(SessionSummary session, ThemeData theme, TextStyle subtitleStyle) {
+  Widget _nativeTile(SessionSummary session, ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final selected = session.sessionId == widget.selectedNativeId;
     final cwd = session.cwd;
     final titled = session.title != null && session.title!.isNotEmpty;
-    return ListTile(
-      dense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-      selected: session.sessionId == widget.selectedNativeId,
-      leading: const AgentIcon.dsh(),
-      title: Row(
-        children: [
-          if (session.pinned == true) ...[
-            Icon(Icons.push_pin, size: 12, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(width: 4),
-          ],
-          Expanded(
-            child: Text(
-              sessionTitle(session),
-              // copyWith(null) 保留主题字体：有标题走正文字体，回落短 id 时才用等宽
-              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, fontFamily: titled ? null : 'monospace'),
-              overflow: TextOverflow.ellipsis,
+    final dir = cwd == null || cwd.isEmpty ? '引擎默认目录' : abbreviateDir(cwd, widget.home);
+    return Semantics(
+      selected: selected,
+      child: Tooltip(
+        message: dir,
+        waitDuration: const Duration(milliseconds: 500),
+        child: Material(
+          color: selected ? scheme.primary.withValues(alpha: 0.16) : scheme.surface.withValues(alpha: 0),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onSelectNative == null ? null : () => widget.onSelectNative!(session.sessionId),
+            child: SizedBox(
+              height: 44,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 12, right: 4),
+                child: Row(
+                  children: [
+                    if (session.pinned == true) ...[
+                      Icon(Icons.push_pin, size: 14, color: selected ? scheme.primary : scheme.onSurfaceVariant),
+                      const SizedBox(width: 6),
+                    ],
+                    Expanded(
+                      child: Text(
+                        sessionTitle(session),
+                        // copyWith(null) 保留主题字体：有标题走正文字体，回落短 id 时才用等宽
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: titled ? 15 : 13.5,
+                          height: 1.4,
+                          fontFamily: titled ? null : 'monospace',
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                          color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: '原生会话操作',
+                      iconSize: 16,
+                      padding: EdgeInsets.zero,
+                      onSelected: (action) {
+                        if (action == 'pin') _togglePinSession(session);
+                        if (action == 'rename') renameSessionFlow(context, ref, session);
+                        if (action == 'archive') archiveSessionFlow(context, ref, session);
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(value: 'pin', child: Text(session.pinned == true ? '取消置顶' : '置顶')),
+                        const PopupMenuItem(value: 'rename', child: Text('重命名')),
+                        const PopupMenuItem(value: 'archive', child: Text('归档会话')),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ],
+        ),
       ),
-      subtitle: Text(
-        cwd == null || cwd.isEmpty ? '引擎默认目录' : abbreviateDir(cwd, widget.home),
-        style: subtitleStyle.copyWith(fontSize: 10.5),
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: PopupMenuButton<String>(
-        tooltip: '原生会话操作',
-        iconSize: 16,
-        padding: EdgeInsets.zero,
-        onSelected: (action) {
-          if (action == 'pin') _togglePinSession(session);
-          if (action == 'rename') renameSessionFlow(context, ref, session);
-          if (action == 'archive') archiveSessionFlow(context, ref, session);
-        },
-        itemBuilder: (context) => [
-          PopupMenuItem(value: 'pin', child: Text(session.pinned == true ? '取消置顶' : '置顶')),
-          const PopupMenuItem(value: 'rename', child: Text('重命名')),
-          const PopupMenuItem(value: 'archive', child: Text('归档会话')),
-        ],
-      ),
-      onTap: widget.onSelectNative == null ? null : () => widget.onSelectNative!(session.sessionId),
     );
   }
 
@@ -283,7 +301,7 @@ class _ConversationListState extends ConsumerState<ConversationList> {
                     for (final conversation in conversations) _conversationTile(conversation, theme, subtitleStyle),
                     if (natives.isNotEmpty) ...[
                       const SectionLabel('原生会话'),
-                      for (final session in natives) _nativeTile(session, theme, subtitleStyle),
+                      for (final session in natives) _nativeTile(session, theme),
                     ],
                   ],
                 ),

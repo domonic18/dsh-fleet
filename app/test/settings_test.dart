@@ -11,6 +11,7 @@ import 'package:fleet/state/settings_state.dart';
 import 'package:fleet/state/shell_nav.dart';
 import 'package:fleet/ui/agents/capsules.dart';
 import 'package:fleet/ui/agents/agent_edit_dialog.dart';
+import 'package:fleet/ui/agents/agent_settings_page.dart';
 import 'package:fleet/ui/settings/agent_config_section.dart';
 import 'package:fleet/ui/settings/settings_page.dart';
 
@@ -117,24 +118,36 @@ Widget _host(Widget page, AgentDirectory data, {AppStateNotifier? app, AgentInst
 AgentDirectory _directory({List<String> userIds = const []}) =>
     AgentDirectory(agents: [_builtin, _custom], userIds: userIds, builtinIds: ['claude-code', 'codex']);
 
-Future<void> _openMenu(WidgetTester tester, String agentLabel) async {
-  await tester.tap(find.descendant(of: find.ancestor(of: find.text(agentLabel), matching: find.byType(ListTile)).first, matching: find.byType(PopupMenuButton<String>)));
+Future<void> _openMenu(WidgetTester tester, String agentId) async {
+  await tester.tap(find.descendant(of: find.byKey(ValueKey('agent-row-$agentId')), matching: find.byTooltip('Agent 操作')));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('Agent 配置分区列出目录条目：可用性、默认值', (tester) async {
+  testWidgets('Agent 配置分区列出目录条目：可用性、启动命令', (tester) async {
     await tester.pumpWidget(_host(const AgentConfigSection(), _directory()));
     await tester.pumpAndSettle();
     expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('claude-code · Claude Code · claude'), findsOneWidget);
-    expect(find.text('默认模型 sonnet · 默认权限 bypassPermissions'), findsOneWidget);
     expect(find.text('mine · ACP · mine acp'), findsOneWidget);
     // 非用户管理的条目只有「编辑」
-    await _openMenu(tester, 'Claude Code');
+    await _openMenu(tester, 'claude-code');
     expect(find.text('编辑'), findsOneWidget);
     expect(find.text('恢复默认'), findsNothing);
     expect(find.text('删除'), findsNothing);
+  });
+  testWidgets('点 Agent 行推入 Agent 设置页，左上角返回回到列表', (tester) async {
+    final app = _FakeApp();
+    await tester.pumpWidget(_host(const AgentConfigSection(), _directory(), app: app, installs: _FakeInstalls(app)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('agent-row-claude-code')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AgentSettingsPage), findsOneWidget);
+    expect(find.text('新对话默认值'), findsOneWidget);
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AgentSettingsPage), findsNothing);
+    expect(find.text('Agent 目录'), findsOneWidget);
   });
 
   testWidgets('设置页两栏：左侧分区菜单，默认 Agent 配置，切分区换内容，左上角返回应用', (tester) async {
@@ -144,9 +157,9 @@ void main() {
     expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('dsh 0.3.0'), findsNothing);
 
-    await tester.tap(find.text('模型配置'));
+    await tester.tap(find.text('模型与 API'));
     await tester.pumpAndSettle();
-    expect(find.text('Agent 默认模型'), findsOneWidget);
+    expect(find.text('外部 Agent 默认模型'), findsOneWidget);
     expect(find.text('Agent 目录'), findsNothing);
 
     await tester.tap(find.text('关于'));
@@ -167,13 +180,13 @@ void main() {
     final data = _directory(userIds: ['claude-code', 'mine']);
     await tester.pumpWidget(_host(const AgentConfigSection(), data));
     await tester.pumpAndSettle();
-    await _openMenu(tester, 'Claude Code');
+    await _openMenu(tester, 'claude-code');
     await tester.tap(find.text('恢复默认'));
     await tester.pumpAndSettle();
     expect(find.text('恢复默认？'), findsOneWidget);
     await tester.tap(find.text('恢复默认').last);
     await tester.pumpAndSettle();
-    await _openMenu(tester, 'Mine');
+    await _openMenu(tester, 'mine');
     await tester.tap(find.text('删除'));
     await tester.pumpAndSettle();
     expect(find.text('删除 Agent？'), findsOneWidget);

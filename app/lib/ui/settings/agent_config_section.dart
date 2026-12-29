@@ -8,13 +8,14 @@ import '../../state/settings_state.dart';
 import '../agents/agent_actions.dart';
 import '../agents/agent_edit_dialog.dart';
 import '../agents/agent_icons.dart';
+import '../agents/agent_settings_page.dart';
 import '../agents/install_actions.dart';
-import '../agents/mode_picker.dart' show dangerousModes;
 import '../common/guard.dart';
+import '../common/settings_kit.dart';
 import '../common/widgets.dart';
 import '../theme/status_colors.dart';
 
-/// 设置页「Agent 配置」分区：目录列表 + 增删改
+/// 设置页「Agent」分区：Agent 实体管理（目录列表 + 安装/增删改），默认模型与 API 调用配置在「模型与 API」
 class AgentConfigSection extends ConsumerWidget {
   const AgentConfigSection({super.key});
 
@@ -26,54 +27,53 @@ class AgentConfigSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final directory = ref.watch(agentDirectoryProvider);
     final appState = ref.watch(appStateProvider).value;
     final installs = ref.watch(agentInstallsProvider);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-              child: Text('Agent 配置', style: theme.textTheme.titleLarge),
+    return SettingsPageBody(
+      title: 'Agent 配置',
+      subtitle: '管理可用 Agent 的启动命令与安装状态；默认模型与思考深度在「模型与 API」里设置',
+      children: [
+        SettingsGroupTitle(
+          'Agent 目录',
+          trailing: IconButton(
+            tooltip: '添加 Agent',
+            onPressed: () => _add(context, ref),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerHigh,
+              foregroundColor: scheme.onSurface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-              child: Text(
-                '管理可用 Agent 的启动命令、默认模型与权限；单个对话可在头部模型胶囊覆盖',
-                style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
-            _SectionHeader(label: 'Agent 目录', onAdd: () => _add(context, ref)),
-            directory.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
-              data: (data) => Column(
-                children: [
-                  for (final agent in data.agents)
-                    _AgentTile(
-                      agent: agent,
-                      item: appState?.catalog.where((item) => item.id == agent.id).firstOrNull,
-                      install: installs[agent.id],
-                      userManaged: data.userIds.contains(agent.id),
-                      builtin: data.builtinIds.contains(agent.id),
-                      onEdit: () => editAgentFlow(context, ref, agent),
-                      onRemove: () => removeAgentFlow(context, ref, agent, builtin: data.builtinIds.contains(agent.id)),
-                      onInstall: () => _install(context, ref, agent),
-                    ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+        directory.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
+          data: (data) => SettingsGroupCard(
+            children: [
+              for (final agent in data.agents)
+                _AgentTile(
+                  agent: agent,
+                  item: appState?.catalog.where((item) => item.id == agent.id).firstOrNull,
+                  install: installs[agent.id],
+                  userManaged: data.userIds.contains(agent.id),
+                  builtin: data.builtinIds.contains(agent.id),
+                  onOpen: () => Navigator.of(context).push(AgentSettingsPage.route(agent.id)),
+                  onEdit: () => editAgentFlow(context, ref, agent),
+                  onRemove: () => removeAgentFlow(context, ref, agent, builtin: data.builtinIds.contains(agent.id)),
+                  onInstall: () => _install(context, ref, agent),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -84,26 +84,6 @@ class AgentConfigSection extends ConsumerWidget {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.label, this.onAdd});
-
-  final String label;
-  final VoidCallback? onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: Theme.of(context).textTheme.titleMedium)),
-          if (onAdd != null) IconButton(tooltip: '添加 Agent', onPressed: onAdd, icon: const Icon(Icons.add)),
-        ],
-      ),
-    );
-  }
-}
-
 class _AgentTile extends StatelessWidget {
   const _AgentTile({
     required this.agent,
@@ -111,6 +91,7 @@ class _AgentTile extends StatelessWidget {
     required this.install,
     required this.userManaged,
     required this.builtin,
+    required this.onOpen,
     required this.onEdit,
     required this.onRemove,
     required this.onInstall,
@@ -121,6 +102,7 @@ class _AgentTile extends StatelessWidget {
   final AgentInstallProgress? install;
   final bool userManaged;
   final bool builtin;
+  final VoidCallback onOpen;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
   final VoidCallback onInstall;
@@ -131,46 +113,54 @@ class _AgentTile extends StatelessWidget {
     final scheme = theme.colorScheme;
     final available = item?.available ?? false;
     final installable = item?.installable ?? false;
-    final grey = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     final command = [agent.command, ...agent.args].join(' ');
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: AgentIcon(agentId: agent.id, kind: agent.kind, size: 20),
-        title: Row(
+    return InkWell(
+      key: ValueKey('agent-row-${agent.id}'),
+      borderRadius: BorderRadius.circular(14),
+      onTap: onOpen,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+        child: Row(
           children: [
-            Expanded(child: Text(agent.label, overflow: TextOverflow.ellipsis)),
-            Tooltip(
-              message: available ? '可用' : '未检测到 CLI',
-              child: Icon(Icons.circle, size: 10, color: available ? AppStatusColors.of(context).ok : scheme.error),
-            ),
-          ],
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${agent.id} · ${agentKindLabels[agent.kind] ?? agent.kind} · $command', style: grey),
-            if (agent.defaultModel != null || agent.defaultPermissionMode != null)
-              Text(
-                [
-                  if (agent.defaultModel != null) '默认模型 ${agent.defaultModel}',
-                  if (agent.defaultPermissionMode != null) '默认权限 ${agent.defaultPermissionMode}',
-                ].join(' · '),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: dangerousModes.contains(agent.defaultPermissionMode) ? scheme.error : scheme.primary,
-                ),
+            AgentIcon(agentId: agent.id, kind: agent.kind, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          agent.label,
+                          style: TextStyle(fontSize: 15, height: 1.4, color: scheme.onSurface),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message: available ? '可用' : '未检测到 CLI',
+                        child: Icon(Icons.circle, size: 8, color: available ? AppStatusColors.of(context).ok : scheme.error),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${agent.id} · ${agentKindLabels[agent.kind] ?? agent.kind} · $command',
+                    style: TextStyle(fontSize: 12, height: 1.45, color: scheme.onSurfaceVariant),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+            ),
             InstallProgressGlyph(agentId: agent.id, label: agent.label, progress: install),
             if (!available && installable && install?.running != true)
               TextButton(onPressed: onInstall, child: const Text('安装')),
             PopupMenuButton<String>(
               tooltip: 'Agent 操作',
+              iconSize: 18,
+              padding: EdgeInsets.zero,
               onSelected: (action) => action == 'edit' ? onEdit() : onRemove(),
               itemBuilder: (context) => [
                 const PopupMenuItem(value: 'edit', child: Text('编辑')),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
 import '../../state/shell_nav.dart';
+import '../common/settings_kit.dart';
 import '../common/widgets.dart';
 import '../shell/sidebar_frame.dart';
 import 'agent_config_section.dart';
@@ -11,7 +12,8 @@ import 'appearance_section.dart';
 import 'model_config_section.dart';
 
 /// 设置页（dsh-Go 式两栏）：左侧栏骨架里放「返回应用」+ 分区菜单，右侧内容区；IndexedStack 保住各分区状态。
-/// 分区走 settingsSectionProvider（单 Agent 设置走 agents/agent_settings_page 独立页）。
+/// 分区走 settingsSectionProvider（单 Agent 设置走 agents/agent_settings_page 独立页）；
+/// 「Agent」（Agent 实体管理）与「模型与 API」（模型/API 调用配置）分成两个设置项。
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
@@ -67,16 +69,16 @@ class _SettingsNav extends StatelessWidget {
         SidebarNavRow(
           icon: Icons.smart_toy_outlined,
           selectedIcon: Icons.smart_toy,
-          label: 'Agent 配置',
+          label: 'Agent',
           selected: index == settingsSectionAgents,
           onTap: () => onSelect(settingsSectionAgents),
         ),
         SidebarNavRow(
-          icon: Icons.memory_outlined,
-          selectedIcon: Icons.memory,
-          label: '模型配置',
-          selected: index == settingsSectionModels,
-          onTap: () => onSelect(settingsSectionModels),
+          icon: Icons.api_outlined,
+          selectedIcon: Icons.api,
+          label: '模型与 API',
+          selected: index == settingsSectionModelApi,
+          onTap: () => onSelect(settingsSectionModelApi),
         ),
         SidebarNavRow(
           icon: Icons.palette_outlined,
@@ -102,40 +104,28 @@ class _AboutSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final appState = ref.watch(appStateProvider).value;
     final engine = ref.watch(dshSessionsProvider).value?.engine;
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    final valueStyle = TextStyle(fontSize: 12, height: 1.45, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    return SettingsPageBody(
+      title: '关于',
+      children: [
+        SettingsGroupCard(
           children: [
-            Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 8), child: Text('关于', style: theme.textTheme.titleLarge)),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  ListTile(leading: const Icon(Icons.memory_outlined), title: const Text('DSH 引擎'), subtitle: Text(engine ?? '未连接')),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.folder_outlined),
-                    title: const Text('Agent 数据目录'),
-                    subtitle: SelectableText(appState?.dataDir ?? '—'),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.home_outlined),
-                    title: const Text('默认工作区目录'),
-                    subtitle: SelectableText(appState?.home ?? '—'),
-                  ),
-                ],
-              ),
+            SettingsRow(icon: Icons.memory_outlined, title: 'DSH 引擎', subtitle: engine ?? '未连接'),
+            SettingsRow(
+              icon: Icons.folder_outlined,
+              title: 'Agent 数据目录',
+              subtitleWidget: SelectableText(appState?.dataDir ?? '—', style: valueStyle),
+            ),
+            SettingsRow(
+              icon: Icons.home_outlined,
+              title: '默认工作区目录',
+              subtitleWidget: SelectableText(appState?.home ?? '—', style: valueStyle),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }

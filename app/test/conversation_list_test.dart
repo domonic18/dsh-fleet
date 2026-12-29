@@ -83,7 +83,7 @@ void main() {
     expect(agentFallbackIcon('other', 'unknown'), Icons.smart_toy_outlined);
   });
 
-  testWidgets('对话行显示 Agent 图标与工作目录，原生会话区显示短 id 与 cwd', (tester) async {
+  testWidgets('对话行显示 Agent 图标与工作目录，原生会话区显示短 id 与 cwd 悬停提示', (tester) async {
     String? selectedNative;
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
@@ -108,11 +108,11 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.byType(SvgPicture), findsNWidgets(2));
+    expect(find.byType(SvgPicture), findsOneWidget);
     expect(find.text('~/proj'), findsOneWidget);
     expect(find.text('原生会话'), findsOneWidget);
     expect(find.text('abc123456789'), findsOneWidget);
-    expect(find.text('~/native'), findsOneWidget);
+    expect(find.byTooltip('~/native'), findsOneWidget);
 
     await tester.tap(find.text('abc123456789'));
     expect(selectedNative, 'session-abc123456789xyz');

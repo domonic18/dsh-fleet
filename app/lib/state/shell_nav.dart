@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 const shellPageAgents = 0;
 const shellPageSettings = 1;
 
-// 设置页分区
+// 设置页分区：Agent 实体管理 与 模型与 API 调用配置 分成两个设置项
 const settingsSectionAgents = 0;
-const settingsSectionModels = 1;
+const settingsSectionModelApi = 1;
 const settingsSectionAppearance = 2;
 const settingsSectionAbout = 3;
 
