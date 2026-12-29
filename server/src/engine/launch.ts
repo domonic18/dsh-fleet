@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
+import { DSH_COMMAND } from "./home.js";
 import type { EngineHome } from "./home.js";
 
 const TOKEN_URL = /http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9_-]+/;
@@ -18,7 +19,7 @@ export function launchEngine(home: EngineHome): Promise<LaunchedEngine> {
       () => reject(new Error(`引擎 ${BOOT_TIMEOUT_MS}ms 内未打印 token URL`)),
       BOOT_TIMEOUT_MS,
     );
-    const child = spawn("dsh", ["--profile", home.profile, "--no-open", "--host", "127.0.0.1", "--port", "0"], {
+    const child = spawn(DSH_COMMAND, ["--profile", home.profile, "--no-open", "--host", "127.0.0.1", "--port", "0"], {
       cwd: home.dir,
       env: home.engineEnv(),
       stdio: ["ignore", "pipe", "pipe"],

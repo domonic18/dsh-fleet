@@ -2,8 +2,8 @@ import { buildDriverArgs } from "./args.js";
 import { createLineBuffer } from "./line-buffer.js";
 import { codexInitializeParams } from "./protocol/codex-helpers.js";
 import { classifyMessage, notification, parseJsonLine, request, rpcErrorMessage } from "./protocol/jsonrpc.js";
-import { defaultProbeSpawn, shutdownProbeProcess } from "./probe-process.js";
-import type { ProbeProcess, SpawnFn } from "./probe-process.js";
+import { defaultProbeSpawn, shutdownProbeProcess } from "../probe/probe-process.js";
+import type { ProbeProcess, SpawnFn } from "../probe/probe-process.js";
 import type { AgentEntry, AgentModel } from "./types.js";
 
 const TTL_MS = 10 * 60 * 1000;

@@ -84,6 +84,11 @@ class _FakeDsh extends DshSessionsNotifier {
   Future<DshState> build() async => const DshState(engine: 'dsh 0.3.0', sessions: [], source: 'test');
 }
 
+class _BrokenDsh extends DshSessionsNotifier {
+  @override
+  Future<DshState> build() async => throw Exception('引擎不可用');
+}
+
 const _models = ModelsCatalog(
   defaultRef: DshModelRef(provider: 'mm', model: 'default-m'),
   routableProviders: ['mm'],
@@ -109,11 +114,15 @@ Widget _host(
   required AppStateNotifier app,
   AgentInstallsNotifier? installs,
   List<AgentModel> models = const [AgentModel(id: 'sonnet')],
+  bool initialNativeDsh = false,
+  DshSessionsNotifier? dsh,
 }) => ProviderScope(
+  // 同一测试里多次 pumpWidget：不带 key 会复用旧容器，换不掉 dshSessionsProvider 的假实现
+  key: UniqueKey(),
   overrides: [
     appStateProvider.overrideWith(() => app),
     if (installs != null) agentInstallsProvider.overrideWith(() => installs),
-    dshSessionsProvider.overrideWith(_FakeDsh.new),
+    dshSessionsProvider.overrideWith(() => dsh ?? _FakeDsh()),
     dshModelsProvider.overrideWith((ref) async => _models),
     agentModelsProvider.overrideWith((ref, agentId) async => models),
   ],
@@ -121,7 +130,12 @@ Widget _host(
     home: Scaffold(
       body: Builder(
         builder: (context) => TextButton(
-          onPressed: () => showCreateConversationDialog(context, workspaces: const [_workspace], initialWorkspaceId: 'w1').then(onResult),
+          onPressed: () => showCreateConversationDialog(
+            context,
+            workspaces: const [_workspace],
+            initialWorkspaceId: 'w1',
+            initialNativeDsh: initialNativeDsh,
+          ).then(onResult),
           child: const Text('open'),
         ),
       ),
@@ -160,6 +174,33 @@ void main() {
     expect(request!.workspaceId, 'w1');
     expect(request!.dshModel?.provider, 'mm');
     expect(request!.dshModel?.model, 'chat');
+  });
+
+  testWidgets('initialNativeDsh 预选 DeepSeek 原生；引擎不可用时回落首个可用 Agent', (tester) async {
+    CreateConversationRequest? request;
+    AgentsState state() => AgentsState(workspaces: const [_workspace], conversations: const [], catalog: _catalog, home: '/');
+    await tester.pumpWidget(_host((value) => request = value, app: _FakeApp(state()), initialNativeDsh: true));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('DeepSeek 原生（DSH）'), findsOneWidget);
+    expect(find.text('模型（可选）'), findsOneWidget);
+    expect(find.text('权限模式（可选）'), findsNothing);
+    await tester.tap(find.text('创建'));
+    await tester.pumpAndSettle();
+    expect(request?.nativeDsh, isTrue);
+    expect(request?.dshModel, isNull);
+
+    // 状态接口失败 = 引擎不可用：DSH 项禁用，回落首个可用 Agent 而非停在禁用项上
+    //（换了容器就得换 notifier 实例：同一个实例不能挂到两个 ProviderScope 上）
+    await tester.pumpWidget(_host((value) => request = value, app: _FakeApp(state()), initialNativeDsh: true, dsh: _BrokenDsh()));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Claude Code'), findsOneWidget);
+    expect(find.text('DeepSeek 原生（DSH）（引擎不可用）'), findsNothing);
+    await tester.tap(find.text('创建'));
+    await tester.pumpAndSettle();
+    expect(request?.nativeDsh, isFalse);
+    expect(request?.agentId, 'claude-code');
   });
 
   testWidgets('模型下拉不重复列出 default 别名', (tester) async {

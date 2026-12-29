@@ -12,6 +12,7 @@ import 'package:fleet/state/shell_nav.dart';
 import 'package:fleet/ui/agents/capsules.dart';
 import 'package:fleet/ui/agents/agent_edit_dialog.dart';
 import 'package:fleet/ui/agents/agent_settings_page.dart';
+import 'package:fleet/ui/dsh/dsh_settings_page.dart';
 import 'package:fleet/ui/settings/agent_config_section.dart';
 import 'package:fleet/ui/settings/settings_page.dart';
 
@@ -102,7 +103,12 @@ class _FakeInstalls extends AgentInstallsNotifier {
 
 class _FakeDsh extends DshSessionsNotifier {
   @override
-  Future<DshState> build() async => DshState(engine: 'dsh 0.3.0', sessions: [], source: 'test');
+  Future<DshState> build() async => const DshState(
+    engine: 'ready',
+    sessions: [],
+    source: 'engine',
+    engineInfo: EngineInfo(version: '0.3.0-rc.4', path: '/opt/homebrew/bin/dsh', source: 'Homebrew'),
+  );
 }
 
 Widget _host(Widget page, AgentDirectory data, {AppStateNotifier? app, AgentInstallsNotifier? installs}) => ProviderScope(
@@ -155,7 +161,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Agent 目录'), findsOneWidget);
     expect(find.text('Claude Code'), findsOneWidget);
-    expect(find.text('dsh 0.3.0'), findsNothing);
+    expect(find.text('可用 · 0.3.0-rc.4'), findsNothing);
 
     await tester.tap(find.text('模型与 API'));
     await tester.pumpAndSettle();
@@ -164,9 +170,16 @@ void main() {
 
     await tester.tap(find.text('关于'));
     await tester.pumpAndSettle();
-    expect(find.text('dsh 0.3.0'), findsOneWidget);
+    // 关于页 DSH 引擎行：中文状态 + 版本，点击推入 DSH 设置页
+    expect(find.text('可用 · 0.3.0-rc.4'), findsOneWidget);
     expect(find.text('/data'), findsOneWidget);
     expect(find.text('/home'), findsOneWidget);
+    await tester.tap(find.text('DSH 引擎'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DshSettingsPage), findsOneWidget);
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.text('DSH 引擎'), findsOneWidget);
 
     final container = ProviderScope.containerOf(tester.element(find.byType(SettingsPage)));
     container.read(shellPageProvider.notifier).select(shellPageSettings);

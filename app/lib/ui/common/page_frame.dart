@@ -25,6 +25,26 @@ class PageBackButton extends StatelessWidget {
   }
 }
 
+/// 推入页头部的品牌标底砖（dsh-Go 72 圆角方砖）
+class HeroTile extends StatelessWidget {
+  const HeroTile({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Center(child: child),
+    );
+  }
+}
+
 /// 推入页头部（dsh-Go PageHero）：品牌标 + 标题 + 副标题 + 右侧操作
 class PageHero extends StatelessWidget {
   const PageHero({required this.leading, required this.title, this.subtitle, this.trailing, super.key});
