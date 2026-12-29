@@ -10,6 +10,7 @@ import '../../state/todo_list.dart';
 import '../../state/turn_groups.dart';
 import '../common/widgets.dart';
 import '../theme/status_colors.dart';
+import 'capsules.dart';
 import 'detail_panel_frame.dart';
 import 'detail_rows.dart';
 import 'detail_stats.dart';
@@ -65,7 +66,7 @@ class InfoTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final model = conversation.resolvedModel ?? conversation.model ?? agent?.defaultModel ?? '默认模型';
+    final model = effectiveModel(conversation, agent);
     final permissionMode = conversation.permissionMode ?? agent?.defaultPermissionMode ?? '默认';
     final effort = conversation.effort ?? agent?.defaultEffort;
     return SessionInfoTab(

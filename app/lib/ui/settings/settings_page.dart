@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
 import '../../state/shell_nav.dart';
+import '../common/widgets.dart';
 import '../shell/sidebar_frame.dart';
 import 'agent_config_section.dart';
 import 'appearance_section.dart';
 import 'model_config_section.dart';
 
-/// 设置页（dsh-Go 式两栏）：左侧栏骨架里放分区菜单（缩进为「设置」导航的子项），右侧内容区；IndexedStack 保住各分区状态。
+/// 设置页（dsh-Go 式两栏）：左侧栏骨架里放「返回应用」+ 分区菜单，右侧内容区；IndexedStack 保住各分区状态。
 /// 分区走 settingsSectionProvider（单 Agent 设置走 agents/agent_settings_page 独立页）。
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -19,7 +20,21 @@ class SettingsPage extends ConsumerWidget {
     final section = ref.watch(settingsSectionProvider);
     return Row(
       children: [
-        WorkbenchSidebar(
+        SidebarScaffold(
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 8),
+              SidebarNavRow(
+                icon: Icons.arrow_back_rounded,
+                selectedIcon: Icons.arrow_back_rounded,
+                label: '返回应用',
+                selected: false,
+                onTap: () => ref.read(shellPageProvider.notifier).select(shellPageAgents),
+              ),
+              const SidebarHairline(),
+            ],
+          ),
           child: _SettingsNav(
             index: section,
             onSelect: (index) => ref.read(settingsSectionProvider.notifier).select(index),
@@ -45,42 +60,39 @@ class _SettingsNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 6),
-          SidebarNavRow(
-            icon: Icons.smart_toy_outlined,
-            selectedIcon: Icons.smart_toy,
-            label: 'Agent 配置',
-            selected: index == settingsSectionAgents,
-            onTap: () => onSelect(settingsSectionAgents),
-          ),
-          SidebarNavRow(
-            icon: Icons.memory_outlined,
-            selectedIcon: Icons.memory,
-            label: '模型配置',
-            selected: index == settingsSectionModels,
-            onTap: () => onSelect(settingsSectionModels),
-          ),
-          SidebarNavRow(
-            icon: Icons.palette_outlined,
-            selectedIcon: Icons.palette,
-            label: '外观',
-            selected: index == settingsSectionAppearance,
-            onTap: () => onSelect(settingsSectionAppearance),
-          ),
-          SidebarNavRow(
-            icon: Icons.info_outlined,
-            selectedIcon: Icons.info,
-            label: '关于',
-            selected: index == settingsSectionAbout,
-            onTap: () => onSelect(settingsSectionAbout),
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionLabel('设置'),
+        SidebarNavRow(
+          icon: Icons.smart_toy_outlined,
+          selectedIcon: Icons.smart_toy,
+          label: 'Agent 配置',
+          selected: index == settingsSectionAgents,
+          onTap: () => onSelect(settingsSectionAgents),
+        ),
+        SidebarNavRow(
+          icon: Icons.memory_outlined,
+          selectedIcon: Icons.memory,
+          label: '模型配置',
+          selected: index == settingsSectionModels,
+          onTap: () => onSelect(settingsSectionModels),
+        ),
+        SidebarNavRow(
+          icon: Icons.palette_outlined,
+          selectedIcon: Icons.palette,
+          label: '外观',
+          selected: index == settingsSectionAppearance,
+          onTap: () => onSelect(settingsSectionAppearance),
+        ),
+        SidebarNavRow(
+          icon: Icons.info_outlined,
+          selectedIcon: Icons.info,
+          label: '关于',
+          selected: index == settingsSectionAbout,
+          onTap: () => onSelect(settingsSectionAbout),
+        ),
+      ],
     );
   }
 }

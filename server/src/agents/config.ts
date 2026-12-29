@@ -26,7 +26,8 @@ const BUILTIN_ENTRIES: AgentEntry[] = [
     args: [],
     files: [],
     preset: false,
-    models: ["default", "opus", "sonnet", "haiku"],
+    // 不列 "default" 别名：界面已有「默认」项（不传 --model，走 CLI 默认），并存会重复
+    models: ["opus", "sonnet", "haiku"],
   },
   { id: "codex", kind: "codex", label: "Codex", command: "codex", args: [], files: [], preset: false },
   { id: "acp-gemini", kind: "acp", label: "Gemini CLI (ACP)", command: "gemini", args: ["--experimental-acp"], files: [], preset: true },

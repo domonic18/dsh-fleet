@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 const shellPageAgents = 0;
 const shellPageSettings = 1;
 
-// 设置页分区：详情面板「Agent 设置」行跨页跳转要落到指定分区
+// 设置页分区
 const settingsSectionAgents = 0;
 const settingsSectionModels = 1;
 const settingsSectionAppearance = 2;

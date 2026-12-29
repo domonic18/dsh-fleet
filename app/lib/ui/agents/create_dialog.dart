@@ -8,10 +8,12 @@ import '../../state/agent_install.dart';
 import '../../state/agent_models.dart';
 import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
+import '../common/segmented_pill.dart';
 import 'create_dialog_dsh.dart';
 import 'effort_picker.dart';
 import 'install_actions.dart';
 import 'mode_picker.dart' show confirmDangerousMode, dangerousModes, modeLabel, modeWithNote;
+import 'model_labels.dart';
 
 // 下拉里的哨兵值：'' = 默认，_customModelTag = 展开自由输入框，其余为禁用的状态占位项
 const _customModelTag = '__custom__';
@@ -103,7 +105,8 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
       loading: () => [DropdownMenuItem(enabled: false, value: _loadingTag, child: Text('目录加载中…', style: greyStyle))],
       error: (_, _) => [DropdownMenuItem(enabled: false, value: _errorTag, child: Text('目录拉取失败', style: greyStyle))],
       data: (items) => [
-        for (final model in items) DropdownMenuItem(value: model.id, child: Text(model.label ?? model.id)),
+        for (final model in items.where((model) => !isDefaultModelAlias(model.id)))
+          DropdownMenuItem(value: model.id, child: Text(model.label ?? model.id)),
       ],
     );
     return [
@@ -116,17 +119,9 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
   String _defaultModeLabel(CatalogItem agent) =>
       agent.defaultPermissionMode == null ? '默认' : '默认（${agent.defaultPermissionMode}）';
 
-  String _defaultEffortLabel(CatalogItem agent) =>
-      agent.defaultEffort == null ? '默认' : '默认（${effortLabel(agent.defaultEffort!)}）';
-
   List<DropdownMenuItem<String>> _permissionModeItems(CatalogItem agent, Color error) => [
     DropdownMenuItem(value: '', child: Text(_defaultModeLabel(agent))),
     for (final mode in agent.permissionModes) DropdownMenuItem(value: mode, child: modeWithNote(mode, error)),
-  ];
-
-  List<DropdownMenuItem<String>> _effortItems(CatalogItem agent) => [
-    DropdownMenuItem(value: '', child: Text(_defaultEffortLabel(agent))),
-    for (final effort in agent.efforts) DropdownMenuItem(value: effort, child: Text(effortLabel(effort))),
   ];
 
   String? get _requestModel {
@@ -240,12 +235,20 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
             ],
             if (showEffort) ...[
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
+              Text(
+                '思考深度（可选）',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 6),
+              SegmentedPill<String>(
                 key: ValueKey('effort-${agent.id}'),
-                initialValue: _effort,
-                decoration: const InputDecoration(labelText: '思考深度（可选）'),
-                items: _effortItems(agent),
-                onChanged: (value) => setState(() => _effort = value ?? ''),
+                height: 38,
+                segments: [
+                  const PillSegment('', '默认'),
+                  for (final effort in agent.efforts) PillSegment(effort, effortLabel(effort)),
+                ],
+                selected: _effort,
+                onChanged: (value) => setState(() => _effort = value),
               ),
             ],
             if (showMode) ...[

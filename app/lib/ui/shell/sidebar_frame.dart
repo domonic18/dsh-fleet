@@ -18,14 +18,14 @@ class ShellNavItem {
 
 const shellNavItems = [
   ShellNavItem(page: shellPageAgents, label: '对话', icon: Icons.chat_bubble_outline_rounded, selectedIcon: Icons.chat_bubble_rounded),
-  ShellNavItem(page: shellPageSettings, label: '设置', icon: Icons.settings_outlined, selectedIcon: Icons.settings_rounded),
 ];
 
-/// 全局左侧栏骨架：新建对话 + 功能导航 + 页面自有侧栏内容 + 底部设备/设置栏（仿 Codex）
-class WorkbenchSidebar extends ConsumerWidget {
-  const WorkbenchSidebar({required this.child, super.key});
+/// 侧栏公共外框：固定宽 + 底色 + 页头（可选）+ 页面自有内容 + 底部状态行/设置入口（设置唯一入口，仿 Codex）
+class SidebarScaffold extends ConsumerWidget {
+  const SidebarScaffold({required this.child, this.header, super.key});
 
   final Widget child;
+  final Widget? header;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,26 +39,7 @@ class WorkbenchSidebar extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
-              child: _NewChatButton(
-                onPressed: () {
-                  ref.read(shellPageProvider.notifier).select(shellPageAgents);
-                  ref.read(newChatRequestProvider.notifier).request();
-                },
-              ),
-            ),
-            for (final item in shellNavItems)
-              SidebarNavRow(
-                icon: item.icon,
-                selectedIcon: item.selectedIcon,
-                label: item.label,
-                selected: page == item.page,
-                onTap: () => ref.read(shellPageProvider.notifier).select(item.page),
-              ),
-            const SizedBox(height: 2),
-            const SidebarHairline(),
+            ?header,
             Expanded(child: child),
             const SidebarHairline(),
             _Footer(
@@ -68,6 +49,46 @@ class WorkbenchSidebar extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 对话页侧栏骨架：新建对话 + 功能导航 + 页面自有侧栏内容 + 底部状态行（仿 Codex）
+class WorkbenchSidebar extends ConsumerWidget {
+  const WorkbenchSidebar({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final page = ref.watch(shellPageProvider);
+    return SidebarScaffold(
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+            child: _NewChatButton(
+              onPressed: () {
+                ref.read(shellPageProvider.notifier).select(shellPageAgents);
+                ref.read(newChatRequestProvider.notifier).request();
+              },
+            ),
+          ),
+          for (final item in shellNavItems)
+            SidebarNavRow(
+              icon: item.icon,
+              selectedIcon: item.selectedIcon,
+              label: item.label,
+              selected: page == item.page,
+              onTap: () => ref.read(shellPageProvider.notifier).select(item.page),
+            ),
+          const SizedBox(height: 2),
+          const SidebarHairline(),
+        ],
+      ),
+      child: child,
     );
   }
 }

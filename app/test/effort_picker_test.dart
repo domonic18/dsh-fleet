@@ -62,17 +62,18 @@ void main() {
     expect(effectiveEffortLabel(overridden, _agent), '高');
   });
 
-  testWidgets('思考深度菜单：默认项注明 Agent 默认值，选中项打勾，点选返回 id', (tester) async {
+  testWidgets('思考深度菜单：分段胶囊展示默认与各档位，点选返回 id', (tester) async {
     Object? picked;
     await tester.pumpWidget(_host(current: 'high', onResult: (value) => picked = value));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('思考深度'), findsOneWidget);
-    expect(find.text('默认（中）'), findsOneWidget);
+    expect(find.text('默认'), findsOneWidget);
     expect(find.text('低'), findsOneWidget);
+    expect(find.text('中'), findsOneWidget);
+    expect(find.text('高'), findsOneWidget);
     expect(find.text('极高'), findsOneWidget);
     expect(find.text('切换后自下一条消息起生效'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsOneWidget);
 
     await tester.tap(find.text('极高'));
     await tester.pumpAndSettle();
@@ -84,7 +85,7 @@ void main() {
     await tester.pumpWidget(_host(current: 'high', onResult: (value) => picked = value));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('默认（中）'));
+    await tester.tap(find.text('默认'));
     await tester.pumpAndSettle();
     expect(picked, '');
   });

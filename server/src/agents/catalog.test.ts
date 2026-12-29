@@ -41,7 +41,7 @@ describe("buildCatalog", () => {
       installable: true,
       permissionModes: ["default", "acceptEdits", "plan", "bypassPermissions"],
       efforts: ["low", "medium", "high", "xhigh", "max"],
-      models: ["default", "opus", "sonnet", "haiku"],
+      models: ["opus", "sonnet", "haiku"],
     });
     expect(items[1]?.available).toBe(false);
     expect(items[1]?.installable).toBe(true);

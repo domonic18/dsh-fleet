@@ -8,6 +8,7 @@ import 'package:fleet/state/agent_install.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/settings_state.dart';
+import 'package:fleet/state/shell_nav.dart';
 import 'package:fleet/ui/agents/capsules.dart';
 import 'package:fleet/ui/agents/agent_edit_dialog.dart';
 import 'package:fleet/ui/settings/agent_config_section.dart';
@@ -136,7 +137,7 @@ void main() {
     expect(find.text('删除'), findsNothing);
   });
 
-  testWidgets('设置页两栏：左侧分区菜单，默认 Agent 配置，切分区换内容', (tester) async {
+  testWidgets('设置页两栏：左侧分区菜单，默认 Agent 配置，切分区换内容，左上角返回应用', (tester) async {
     await tester.pumpWidget(_host(const SettingsPage(), _directory()));
     await tester.pumpAndSettle();
     expect(find.text('Agent 目录'), findsOneWidget);
@@ -153,6 +154,13 @@ void main() {
     expect(find.text('dsh 0.3.0'), findsOneWidget);
     expect(find.text('/data'), findsOneWidget);
     expect(find.text('/home'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(SettingsPage)));
+    container.read(shellPageProvider.notifier).select(shellPageSettings);
+    await tester.pumpAndSettle();
+    expect(find.text('返回应用'), findsOneWidget);
+    await tester.tap(find.text('返回应用'));
+    expect(container.read(shellPageProvider), shellPageAgents);
   });
 
   testWidgets('内置覆盖条目可恢复默认，自定义条目可删除', (tester) async {
@@ -253,6 +261,24 @@ void main() {
     expect(effectivePermissionMode(plain, agent), 'bypassPermissions');
     expect(effectiveModel(pinned, agent), 'opus');
     expect(effectivePermissionMode(pinned, agent), 'plan');
+    // CLI 实际报告模型优先于对话配置，显示短名（去 vendor 前缀与日期后缀）
+    const resolved = ConversationRecord(
+      id: 'c',
+      workspaceId: 'w',
+      agentId: 'claude-code',
+      kind: 'claude-code',
+      title: '',
+      createdAt: '',
+      updatedAt: '',
+      status: 'idle',
+      model: 'sonnet',
+      resolvedModel: 'anthropic/claude-opus-4-7-20260101',
+    );
+    expect(effectiveModel(resolved, agent), 'claude-opus-4-7');
+    const aliasOnly = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: 'idle', model: 'default');
+    expect(effectiveModel(aliasOnly, agent), 'sonnet');
+    const bare = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: 'idle');
+    expect(effectiveModel(bare, null), '默认模型');
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: AgentCapsules(conversation: plain, agent: agent, running: false, onModel: (_) {}, onMode: (_) {}),
