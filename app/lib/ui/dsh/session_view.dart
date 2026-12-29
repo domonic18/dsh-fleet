@@ -159,6 +159,7 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
           onPermission: (anchor) => pickDshPermissionFlow(context, ref, widget.sessionId, anchor),
           effortLabel: efforts.isEmpty ? null : dshEffortLabel(modelCatalog, projection.modelRef),
           onEffort: efforts.isEmpty ? null : (anchor) => pickDshEffortFlow(context, ref, widget.sessionId, anchor),
+          modelLabel: dshModelLabel(modelCatalog, projection.modelRef),
           onWithdrawQueue: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).clearQueue()),
         ),
       ],
@@ -166,7 +167,7 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
   }
 }
 
-/// DSH 输入区：权限胶囊 + 排队 chip + 输入框（内含思考深度胶囊），与时间线同宽（720）居中
+/// DSH 输入区：排队 chip + 输入框（底行左侧权限模式、右侧模型思考深度胶囊），与时间线同宽（720）居中
 class _ComposerArea extends StatelessWidget {
   const _ComposerArea({
     required this.controller,
@@ -178,6 +179,7 @@ class _ComposerArea extends StatelessWidget {
     required this.onCancel,
     required this.onPermission,
     required this.onWithdrawQueue,
+    this.modelLabel,
     this.effortLabel,
     this.onEffort,
   });
@@ -191,6 +193,7 @@ class _ComposerArea extends StatelessWidget {
   final VoidCallback onCancel;
   final void Function(Rect anchor) onPermission;
   final VoidCallback onWithdrawQueue;
+  final String? modelLabel;
   final String? effortLabel;
   final void Function(Rect anchor)? onEffort;
 
@@ -198,6 +201,7 @@ class _ComposerArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final preset = projection.permissionPreset ?? permissionCatalog?.defaultPreset;
     final showPermission = projection.permissionPreset != null || (permissionCatalog?.options.isNotEmpty ?? false);
+    final modelLabel = this.modelLabel;
     final effortLabel = this.effortLabel;
     final onEffort = this.onEffort;
     return Center(
@@ -207,19 +211,6 @@ class _ComposerArea extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (showPermission)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SessionCapsule(
-                    icon: Icons.shield_outlined,
-                    label: dshPermissionLabel(permissionCatalog, projection.permissionPreset),
-                    onPressed: running || permissionCatalog == null ? null : onPermission,
-                    dangerous: dshDangerousPresets.contains(preset),
-                  ),
-                ),
-              ),
             if (projection.queue.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -234,10 +225,17 @@ class _ComposerArea extends StatelessWidget {
               enterSends: enterSends,
               onSend: onSend,
               onCancel: onCancel,
-              trailing: effortLabel != null && onEffort != null
-                  ? SessionCapsule(
-                      icon: Icons.psychology_outlined,
-                      label: effortLabel,
+              leading: showPermission
+                  ? PermissionComposerButton(
+                      label: dshPermissionLabel(permissionCatalog, projection.permissionPreset),
+                      dangerous: dshDangerousPresets.contains(preset),
+                      onPressed: running || permissionCatalog == null ? null : onPermission,
+                    )
+                  : null,
+              trailing: modelLabel != null && effortLabel != null && onEffort != null
+                  ? ModelEffortPill(
+                      model: modelLabel,
+                      effort: effortLabel,
                       onPressed: running ? null : onEffort,
                     )
                   : null,
