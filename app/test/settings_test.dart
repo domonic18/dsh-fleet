@@ -134,7 +134,7 @@ void main() {
     await tester.pumpWidget(_host(const AgentConfigSection(), _directory()));
     await tester.pumpAndSettle();
     expect(find.text('Claude Code'), findsOneWidget);
-    expect(find.text('claude-code · Claude Code · claude'), findsOneWidget);
+    expect(find.text('Claude Code · claude'), findsOneWidget);
     expect(find.text('mine · ACP · mine acp'), findsOneWidget);
     // 非用户管理的条目只有「编辑」
     await _openMenu(tester, 'claude-code');
@@ -264,8 +264,10 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('编辑 Agent'), findsOneWidget);
-    final idField = tester.widget<TextFormField>(find.byType(TextFormField).at(0));
-    expect(idField.enabled, isFalse);
+    expect(find.text('id'), findsNothing);
+    expect(find.text('类型'), findsOneWidget);
+    final nameField = tester.widget<TextFormField>(find.byType(TextFormField).at(0));
+    expect(nameField.controller?.text, 'Claude Code');
     expect(find.text('sonnet'), findsWidgets);
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
@@ -277,6 +279,30 @@ void main() {
       'defaultModel': 'sonnet',
       'defaultPermissionMode': 'bypassPermissions',
     });
+  });
+
+  testWidgets('编辑已有条目：id 与类型不同时仍锁定展示 id 字段', (tester) async {
+    Map<String, dynamic>? payload;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => payload = await showAgentEditDialog(context, existing: _custom),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('id'), findsOneWidget);
+    expect(find.text('类型'), findsOneWidget);
+    final idField = tester.widget<TextFormField>(find.byType(TextFormField).at(0));
+    expect(idField.controller?.text, 'mine');
+    expect(idField.enabled, isFalse);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(payload, {'id': 'mine', 'label': 'Mine', 'command': 'mine', 'args': ['acp']});
   });
 
   testWidgets('胶囊显示 Agent 默认值，对话自身配置优先', (tester) async {

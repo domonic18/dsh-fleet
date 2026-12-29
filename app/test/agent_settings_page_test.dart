@@ -146,7 +146,7 @@ void main() {
     _tallViewport(tester);
     await tester.pumpWidget(_host('claude-code', _directory()));
     await tester.pumpAndSettle();
-    expect(find.text('Claude Code'), findsOneWidget);
+    expect(find.text('Claude Code'), findsNWidgets(2));
     expect(find.text('可用 · 2.1.123 · Homebrew'), findsOneWidget);
     expect(find.text('使用中'), findsNothing);
     expect(find.text('新对话默认值'), findsOneWidget);
@@ -166,7 +166,7 @@ void main() {
     expect(find.text('自定义 CLI 路径'), findsOneWidget);
     expect(find.text('自动检测'), findsOneWidget);
     expect(find.text('类型'), findsOneWidget);
-    expect(find.text('Claude Code · claude-code'), findsOneWidget);
+    expect(find.text('ID'), findsNothing);
     expect(find.text('启动参数'), findsOneWidget);
     expect(find.text('--print'), findsOneWidget);
     expect(find.text('编辑配置'), findsOneWidget);
@@ -328,6 +328,20 @@ void main() {
       },
     ]);
     expect(find.text('自定义 CLI 路径'), findsOneWidget);
+  });
+
+  testWidgets('id 与类型不同的条目（自定义 ACP 预设）在配置卡单独列出 ID 行', (tester) async {
+    _tallViewport(tester);
+    final lonelyDir = AgentDirectory(agents: const [_lonely], userIds: const [], builtinIds: const []);
+    await tester.pumpWidget(_scope(
+      dir: _FakeDirectory(lonelyDir),
+      app: _FakeApp(_lonelyMissing),
+      child: const MaterialApp(home: AgentSettingsPage(agentId: 'lonely')),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('类型'), findsOneWidget);
+    expect(find.text('ID'), findsOneWidget);
+    expect(find.text('lonely'), findsNWidgets(2));
   });
 
   testWidgets('该 Agent 有运行中的对话：hero 右侧显示「使用中」胶囊', (tester) async {

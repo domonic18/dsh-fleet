@@ -1,11 +1,10 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
-import '../../state/app_state.dart';
 import '../common/text_field_dialog.dart';
 import 'bot_avatar.dart';
 import 'bot_avatar_picker.dart';
+import 'directory_picker.dart';
 import 'list_groups.dart';
 
 class CreateBotRequest {
@@ -19,8 +18,11 @@ class CreateBotRequest {
   final String? avatarColor;
 }
 
-Future<CreateBotRequest?> showCreateBotDialog(BuildContext context, String home) {
-  return showDialog<CreateBotRequest>(context: context, builder: (context) => _CreateBotDialog(home: home));
+Future<CreateBotRequest?> showCreateBotDialog(BuildContext context, String home, {List<String> recentPaths = const []}) {
+  return showDialog<CreateBotRequest>(
+    context: context,
+    builder: (context) => _CreateBotDialog(home: home, recentPaths: recentPaths),
+  );
 }
 
 Future<bool> _confirm(BuildContext context, {required String title, required String message, required String action}) async {
@@ -68,19 +70,19 @@ Future<bool> confirmRemoveBot(BuildContext context, WorkspaceRecord workspace) a
   return confirmed == true;
 }
 
-class _CreateBotDialog extends ConsumerStatefulWidget {
-  const _CreateBotDialog({required this.home});
+class _CreateBotDialog extends StatefulWidget {
+  const _CreateBotDialog({required this.home, this.recentPaths = const []});
 
   final String home;
+  final List<String> recentPaths;
 
   @override
-  ConsumerState<_CreateBotDialog> createState() => _CreateBotDialogState();
+  State<_CreateBotDialog> createState() => _CreateBotDialogState();
 }
 
-class _CreateBotDialogState extends ConsumerState<_CreateBotDialog> {
+class _CreateBotDialogState extends State<_CreateBotDialog> {
   late final _nameController = TextEditingController();
   late final _pathController = TextEditingController(text: widget.home);
-  late String _browsing = widget.home;
   String? _avatarIcon;
   String? _avatarColor;
 
@@ -91,11 +93,15 @@ class _CreateBotDialogState extends ConsumerState<_CreateBotDialog> {
     super.dispose();
   }
 
-  void _navigate(String path) {
-    setState(() {
-      _browsing = path;
-      _pathController.text = path;
-    });
+  Future<void> _pickDirectory() async {
+    final picked = await showDirectoryPickerDialog(
+      context,
+      home: widget.home,
+      initialPath: _pathController.text.trim(),
+      recentPaths: widget.recentPaths,
+    );
+    if (picked == null || !mounted) return;
+    _pathController.value = TextEditingValue(text: picked, selection: TextSelection.collapsed(offset: picked.length));
   }
 
   void _submit() {
@@ -109,13 +115,12 @@ class _CreateBotDialogState extends ConsumerState<_CreateBotDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final listing = ref.watch(fsListProvider(_browsing));
     return AlertDialog(
       title: const Text('创建机器人'),
       content: SizedBox(
         width: 480,
-        height: 500,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
@@ -136,48 +141,17 @@ class _CreateBotDialogState extends ConsumerState<_CreateBotDialog> {
               onIconChanged: (value) => setState(() => _avatarIcon = value),
               onColorChanged: (value) => setState(() => _avatarColor = value),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             TextField(
               controller: _pathController,
-              decoration: const InputDecoration(labelText: '工作目录', isDense: true),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: listing.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, _) => Center(child: Text('目录读取失败：$error')),
-                data: (data) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          data.path,
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                        ),
-                        const Spacer(),
-                        if (data.parent != null)
-                          TextButton.icon(
-                            onPressed: () => _navigate(data.parent!),
-                            icon: const Icon(Icons.arrow_upward, size: 16),
-                            label: const Text('上级'),
-                          ),
-                      ],
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final dir in data.dirs)
-                          ListTile(
-                            dense: true,
-                            leading: const Icon(Icons.folder_outlined, size: 18),
-                            title: Text(dir.name, style: const TextStyle(fontSize: 13)),
-                            onTap: () => _navigate(dir.path),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+              decoration: InputDecoration(
+                labelText: '工作目录',
+                hintText: '输入路径，或点右侧选择目录',
+                isDense: true,
+                suffixIcon: IconButton(
+                  tooltip: '选择目录',
+                  icon: const Icon(Icons.folder_open_outlined, size: 20),
+                  onPressed: _pickDirectory,
                 ),
               ),
             ),

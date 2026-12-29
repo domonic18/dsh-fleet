@@ -110,8 +110,13 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
   }
 
   Future<void> _createBot() async {
-    final home = ref.read(appStateProvider).value?.home ?? '/';
-    final request = await showCreateBotDialog(context, home);
+    final appState = ref.read(appStateProvider).value;
+    final home = appState?.home ?? '/';
+    final request = await showCreateBotDialog(
+      context,
+      home,
+      recentPaths: [for (final workspace in appState?.workspaces ?? const <WorkspaceRecord>[]) workspace.path],
+    );
     if (request == null || request.path.isEmpty) return;
     if (!mounted) return;
     await guardApi(context, () async {

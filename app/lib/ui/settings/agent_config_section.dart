@@ -114,6 +114,7 @@ class _AgentTile extends StatelessWidget {
     final available = item?.available ?? false;
     final installable = item?.installable ?? false;
     final command = [agent.command, ...agent.args].join(' ');
+    final kindLabel = agentKindLabels[agent.kind] ?? agent.kind;
     return InkWell(
       key: ValueKey('agent-row-${agent.id}'),
       borderRadius: BorderRadius.circular(14),
@@ -147,7 +148,7 @@ class _AgentTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${agent.id} · ${agentKindLabels[agent.kind] ?? agent.kind} · $command',
+                    [if (agent.id != agent.kind) agent.id, kindLabel, command].join(' · '),
                     style: TextStyle(fontSize: 12, height: 1.45, color: scheme.onSurfaceVariant),
                     overflow: TextOverflow.ellipsis,
                   ),

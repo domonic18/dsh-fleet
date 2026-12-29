@@ -37,6 +37,8 @@ class _EditDialogState extends State<_EditDialog> {
   late String _defaultPermissionMode = widget.existing?.defaultPermissionMode ?? '';
 
   bool get _isNew => widget.existing == null;
+  // 内置条目的 id 与类型同名（claude-code / Claude Code），编辑时只展示类型不重复列 id
+  bool get _showId => _isNew || widget.existing!.id != widget.existing!.kind;
   List<String> get _modelIds => _lines(_modelsController.text);
   List<String> get _permissionModes => permissionModesByKind[_kind] ?? const [];
 
@@ -94,23 +96,25 @@ class _EditDialogState extends State<_EditDialog> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: FieldBlock(
-                    label: 'id',
-                    child: TextFormField(
-                      controller: _idController,
-                      enabled: _isNew,
-                      decoration: const InputDecoration(hintText: 'my-agent'),
-                      validator: (value) {
-                        if (!_isNew) return null;
-                        final text = value?.trim() ?? '';
-                        if (!_idPattern.hasMatch(text)) return '1-64 位字母、数字、- 或 _';
-                        return null;
-                      },
+                if (_showId) ...[
+                  Expanded(
+                    child: FieldBlock(
+                      label: 'id',
+                      child: TextFormField(
+                        controller: _idController,
+                        enabled: _isNew,
+                        decoration: const InputDecoration(hintText: 'my-agent'),
+                        validator: (value) {
+                          if (!_isNew) return null;
+                          final text = value?.trim() ?? '';
+                          if (!_idPattern.hasMatch(text)) return '1-64 位字母、数字、- 或 _';
+                          return null;
+                        },
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: FieldBlock(
                     label: '类型',
