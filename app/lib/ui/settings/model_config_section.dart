@@ -9,13 +9,15 @@ import '../agents/agent_actions.dart';
 import '../agents/agent_icons.dart';
 import '../agents/effort_picker.dart';
 import '../agents/model_labels.dart';
+import '../common/fleet_dialog.dart';
 import '../common/guard.dart';
 import '../common/segmented_pill.dart';
+import '../common/settings_kit.dart';
 import '../common/widgets.dart';
 
 const _customModelTag = '__custom__';
 
-/// 设置页「模型配置」分区：各 Agent 默认模型 + DeepSeek 原生默认路由
+/// 设置页「模型与 API」分区：API 调用相关配置——DeepSeek 原生默认路由 + 各外部 Agent 默认模型/思考深度
 class ModelConfigSection extends ConsumerWidget {
   const ModelConfigSection({super.key});
 
@@ -31,61 +33,39 @@ class ModelConfigSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final directory = ref.watch(agentDirectoryProvider);
     final catalog = ref.watch(dshModelsProvider);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-              child: Text('模型配置', style: theme.textTheme.titleLarge),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-              child: Text(
-                '各 Agent 的默认模型与思考深度；单个对话里仍可在头部胶囊中覆盖',
-                style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-              child: Text('Agent 默认模型', style: theme.textTheme.titleMedium),
-            ),
-            directory.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
-              data: (data) => Column(
-                children: [
-                  for (final agent in data.agents)
-                    if (agent.kind != acpKind)
-                      _AgentModelTile(agent: agent, onTap: () => _pickDefaultModel(context, ref, agent)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-              child: Text('DeepSeek 原生', style: theme.textTheme.titleMedium),
-            ),
-            catalog.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (error, _) => EmptyView('引擎模型目录不可用：$error', icon: Icons.cloud_off),
-              data: (catalog) => _DshModelCard(catalog),
-            ),
-          ],
+    return SettingsPageBody(
+      title: '模型与 API',
+      subtitle: 'API 调用相关设置：外部 Agent 的默认模型与思考深度，以及 DeepSeek 原生默认路由；单个对话里仍可在头部胶囊中覆盖',
+      children: [
+        const SettingsGroupTitle('外部 Agent 默认模型'),
+        directory.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
+          data: (data) {
+            final agents = [for (final agent in data.agents) if (agent.kind != acpKind) agent];
+            return SettingsGroupCard(
+              children: [
+                for (final agent in agents) _AgentModelTile(agent: agent, onTap: () => _pickDefaultModel(context, ref, agent)),
+              ],
+            );
+          },
         ),
-      ),
+        const SizedBox(height: 24),
+        const SettingsGroupTitle('DeepSeek 原生'),
+        catalog.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (error, _) => EmptyView('引擎模型目录不可用：$error', icon: Icons.cloud_off),
+          data: (catalog) => SettingsGroupCard(children: [_DshModelTile(catalog)]),
+        ),
+      ],
     );
   }
 }
@@ -98,8 +78,7 @@ class _AgentModelTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final scheme = Theme.of(context).colorScheme;
     final model = agent.defaultModel;
     final effort = agent.defaultEffort;
     final hasModel = model != null && model.isNotEmpty;
@@ -108,43 +87,29 @@ class _AgentModelTile extends StatelessWidget {
       hasModel ? '默认模型：$model' : '默认模型：未设置（用 CLI 自身默认）',
       if (hasEffort) '思考深度：${effortLabel(effort)}',
     ];
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: AgentIcon(agentId: agent.id, kind: agent.kind, size: 20),
-        title: Text(agent.label),
-        subtitle: Text(
-          parts.join(' · '),
-          style: theme.textTheme.labelSmall?.copyWith(color: hasModel || hasEffort ? scheme.primary : scheme.onSurfaceVariant),
-        ),
-        trailing: Icon(Icons.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant),
-        onTap: onTap,
-      ),
+    return SettingsRow(
+      leading: AgentIcon(agentId: agent.id, kind: agent.kind, size: 20),
+      title: agent.label,
+      subtitle: parts.join(' · '),
+      subtitleColor: hasModel || hasEffort ? scheme.primary : scheme.onSurfaceVariant,
+      onTap: onTap,
     );
   }
 }
 
-class _DshModelCard extends StatelessWidget {
-  const _DshModelCard(this.catalog);
+class _DshModelTile extends StatelessWidget {
+  const _DshModelTile(this.catalog);
 
   final ModelsCatalog catalog;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final defaultRef = catalog.defaultRef;
     final total = catalog.groups.fold<int>(0, (sum, group) => sum + group.models.length);
-    return Card(
-      margin: EdgeInsets.zero,
-      child: ListTile(
-        leading: const AgentIcon.dsh(size: 20),
-        title: const Text('DeepSeek 原生'),
-        subtitle: Text(
-          defaultRef == null ? '未配置默认路由，使用引擎默认模型' : '默认模型 ${defaultRef.provider}/${defaultRef.model} · $total 个可选模型',
-          style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      ),
+    return SettingsRow(
+      leading: const AgentIcon.dsh(size: 20),
+      title: 'DeepSeek 原生',
+      subtitle: defaultRef == null ? '未配置默认路由，使用引擎默认模型' : '默认模型 ${defaultRef.provider}/${defaultRef.model} · $total 个可选模型',
     );
   }
 }
@@ -185,7 +150,8 @@ class _DefaultModelDialogState extends ConsumerState<_DefaultModelDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final grey = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final scheme = theme.colorScheme;
+    final grey = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     final probed = ref.watch(agentModelsProvider(widget.agent.id));
     final staticModels = widget.agent.models ?? const <String>[];
     final dynamicModels = probed.value ?? const <AgentModel>[];
@@ -201,19 +167,24 @@ class _DefaultModelDialogState extends ConsumerState<_DefaultModelDialog> {
     final showCustomField = _model == _customModelTag && matchedModel == null;
     final saveDisabled = showCustomField && customText.isEmpty;
     final efforts = effortLevelsByKind[widget.agent.kind] ?? const <String>[];
-    return AlertDialog(
-      title: Text('默认模型 · ${widget.agent.label}'),
-      content: SizedBox(
-        width: 380,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DropdownButtonFormField<String>(
+    return FleetDialog(
+      title: '默认模型 · ${widget.agent.label}',
+      maxWidth: 440,
+      actions: [
+        const DialogCancelButton(),
+        DialogPrimaryButton(label: '保存', onPressed: saveDisabled ? null : _save),
+      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FieldBlock(
+            label: '默认模型',
+            child: DropdownButtonFormField<String>(
               key: ValueKey(displayModel),
               initialValue: displayModel,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: '默认模型', isDense: true),
+              decoration: const InputDecoration(),
               items: [
                 const DropdownMenuItem(value: '', child: Text('无（用 CLI 自身默认）')),
                 for (final model in merged) DropdownMenuItem(value: model, child: Text(model)),
@@ -221,43 +192,41 @@ class _DefaultModelDialogState extends ConsumerState<_DefaultModelDialog> {
               ],
               onChanged: (value) => setState(() => _model = value ?? ''),
             ),
-            if (showCustomField) ...[
-              const SizedBox(height: 8),
-              TextField(
+          ),
+          if (showCustomField) ...[
+            const SizedBox(height: 14),
+            FieldBlock(
+              label: '模型名',
+              child: TextField(
                 controller: _customController,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: '模型名', isDense: true),
+                decoration: const InputDecoration(),
               ),
-            ],
-            if (efforts.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                '默认思考深度',
-                style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 6),
-              SegmentedPill<String>(
-                key: ValueKey('default-effort-${widget.agent.id}'),
-                segments: [
-                  const PillSegment('', '默认'),
-                  for (final effort in efforts) PillSegment(effort, effortLabel(effort)),
-                ],
-                selected: _effort,
-                onChanged: (value) => setState(() => _effort = value),
-              ),
-            ],
-            if (probed.isLoading)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text('正在探测模型目录…', style: grey),
-              ),
+            ),
           ],
-        ),
+          if (efforts.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text('默认思考深度', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+            ),
+            SegmentedPill<String>(
+              key: ValueKey('default-effort-${widget.agent.id}'),
+              segments: [
+                const PillSegment('', '默认'),
+                for (final effort in efforts) PillSegment(effort, effortLabel(effort)),
+              ],
+              selected: _effort,
+              onChanged: (value) => setState(() => _effort = value),
+            ),
+          ],
+          if (probed.isLoading)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text('正在探测模型目录…', style: grey),
+            ),
+        ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
-        FilledButton(onPressed: saveDisabled ? null : _save, child: const Text('保存')),
-      ],
     );
   }
 }

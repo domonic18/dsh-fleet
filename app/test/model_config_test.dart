@@ -94,12 +94,12 @@ void main() {
   testWidgets('模型配置页列出非 ACP Agent 默认模型与 DeepSeek 原生默认路由，可改/清默认模型与思考深度', (tester) async {
     await tester.pumpWidget(_host());
     await tester.pumpAndSettle();
-    final titleStyle = Theme.of(tester.element(find.byType(ModelConfigSection))).textTheme.titleLarge;
+    final heading = Theme.of(tester.element(find.byType(ModelConfigSection))).textTheme.headlineSmall?.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3);
     expect(
-      find.byWidgetPredicate((w) => w is Text && w.data == '模型配置' && w.style == titleStyle),
+      find.byWidgetPredicate((w) => w is Text && w.data == '模型与 API' && w.style == heading),
       findsOneWidget,
     );
-    expect(find.text('Agent 默认模型'), findsOneWidget);
+    expect(find.text('外部 Agent 默认模型'), findsOneWidget);
     expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('默认模型：sonnet'), findsOneWidget);
     expect(find.text('默认模型：gpt · 思考深度：高'), findsOneWidget);

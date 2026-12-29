@@ -134,7 +134,7 @@ void main() {
   testWidgets('Agent 设置页：hero 状态、新对话默认值行、配置行与编辑入口', (tester) async {
     await tester.pumpWidget(_host('claude-code', _directory()));
     await tester.pumpAndSettle();
-    expect(find.text('Claude Code'), findsNWidgets(2));
+    expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('可用 · Claude Code · claude-code'), findsOneWidget);
     expect(find.text('新对话默认值'), findsOneWidget);
     expect(find.text('模型'), findsOneWidget);
@@ -213,6 +213,8 @@ void main() {
       ),
     ));
     await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('恢复默认'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('恢复默认'));
     await tester.pumpAndSettle();

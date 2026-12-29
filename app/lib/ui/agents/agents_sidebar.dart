@@ -74,10 +74,15 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
             onAddWorkspace: widget.onAddWorkspace,
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            padding: const EdgeInsets.fromLTRB(10, 12, 10, 6),
             child: Text(
               '最近',
-              style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
           Padding(
@@ -137,7 +142,7 @@ class _FilterChip extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: selected ? scheme.onSurface : scheme.surfaceContainerHigh,
+        color: selected ? scheme.onSurface : scheme.onSurface.withValues(alpha: 0.06),
         shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),

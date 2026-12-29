@@ -74,7 +74,7 @@ ThemeData fleetTheme() {
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       titleTextStyle: text.titleMedium,
     ),
     bottomSheetTheme: BottomSheetThemeData(

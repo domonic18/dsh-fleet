@@ -5,11 +5,12 @@ import '../../client/dto.dart';
 import '../../state/agent_install.dart';
 import '../../state/app_state.dart';
 import '../../state/settings_state.dart';
+import '../common/page_frame.dart';
+import '../common/settings_kit.dart';
 import '../common/widgets.dart';
 import '../theme/status_colors.dart';
 import 'agent_actions.dart';
 import 'agent_icons.dart';
-import 'detail_rows.dart';
 import 'effort_picker.dart';
 import 'install_actions.dart';
 import 'mode_picker.dart';
@@ -27,20 +28,28 @@ class AgentSettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final directory = ref.watch(agentDirectoryProvider);
     final agent = directory.value?.agents.where((item) => item.id == agentId).firstOrNull;
+    final Widget body;
     if (agent == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Agent 设置')),
-        body: directory.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
-          data: (_) => const EmptyView('Agent 不存在', icon: Icons.search_off),
-        ),
+      body = directory.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
+        data: (_) => const EmptyView('Agent 不存在', icon: Icons.search_off),
       );
+    } else {
+      final item = ref.watch(appStateProvider).value?.catalog.where((entry) => entry.id == agentId).firstOrNull;
+      body = _SettingsBody(agent: agent, item: item, userIds: directory.value!.userIds, builtinIds: directory.value!.builtinIds);
     }
-    final item = ref.watch(appStateProvider).value?.catalog.where((entry) => entry.id == agentId).firstOrNull;
     return Scaffold(
-      appBar: AppBar(title: Text(agent.label)),
-      body: _SettingsBody(agent: agent, item: item, userIds: directory.value!.userIds, builtinIds: directory.value!.builtinIds),
+      body: Stack(
+        children: [
+          Positioned.fill(child: body),
+          Positioned(
+            top: 12,
+            left: 16,
+            child: SafeArea(child: PageBackButton(onTap: () => Navigator.of(context).maybePop())),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -57,7 +66,6 @@ class _SettingsBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final muted = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     final install = ref.watch(agentInstallsProvider)[agent.id];
     final installing = install?.running ?? false;
     final available = item?.available ?? false;
@@ -78,6 +86,9 @@ class _SettingsBody extends ConsumerWidget {
     final status = installing ? '安装中…' : (available ? '可用' : '未检测到 CLI');
     final statusColor = installing ? scheme.primary : (available ? AppStatusColors.of(context).ok : scheme.error);
     final showDefaults = agent.kind != acpKind;
+    final version = item?.version;
+    final kindLabel = agentKindLabels[agent.kind] ?? agent.kind;
+    final command = [agent.command, ...agent.args].join(' ');
 
     Future<void> pickModel(Rect anchor) async {
       final selection = await showModelPicker(context, anchor: anchor, agent: catalog, current: agent.defaultModel);
@@ -112,46 +123,33 @@ class _SettingsBody extends ConsumerWidget {
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: const BoxConstraints(maxWidth: settingsContentMaxWidth),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: const EdgeInsets.fromLTRB(24, 64, 24, 40),
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
-              child: Row(
+            PageHero(
+              leading: AgentIcon(agentId: agent.id, kind: agent.kind, size: 56),
+              title: agent.label,
+              subtitle: Row(
                 children: [
-                  AgentIcon(agentId: agent.id, kind: agent.kind, size: 40),
-                  const SizedBox(width: 12),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: statusColor),
+                  ),
+                  const SizedBox(width: 6),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          agent.label,
-                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: statusColor),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                '$status · ${agentKindLabels[agent.kind] ?? agent.kind} · ${agent.id}',
-                                style: muted,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                    child: Text(
+                      '$status · $kindLabel · ${agent.id}',
+                      style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                ],
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   InstallProgressGlyph(agentId: agent.id, label: agent.label, progress: install),
                   if (!available && installable && !installing)
                     Padding(
@@ -166,89 +164,72 @@ class _SettingsBody extends ConsumerWidget {
             ),
             if (!available && !installable && !installing)
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-                child: Text('未检测到启动命令；请先安装 CLI，或在下方「编辑配置」里指定可执行文件路径', style: muted),
-              ),
-            if (showDefaults) ...[
-              const _Heading('新对话默认值'),
-              Card(
-                margin: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    DetailActionRow(
-                      icon: Icons.memory_outlined,
-                      label: '模型',
-                      value: agent.defaultModel?.isNotEmpty == true ? agent.defaultModel! : '默认',
-                      onTap: pickModel,
-                    ),
-                    if (catalog.efforts.isNotEmpty)
-                      DetailActionRow(
-                        icon: Icons.psychology_outlined,
-                        label: '思考深度',
-                        value: agent.defaultEffort?.isNotEmpty == true ? effortLabel(agent.defaultEffort!) : '默认',
-                        onTap: pickEffort,
-                      ),
-                    if (catalog.permissionModes.isNotEmpty)
-                      DetailActionRow(
-                        icon: Icons.shield_outlined,
-                        label: '权限模式',
-                        value: agent.defaultPermissionMode?.isNotEmpty == true ? agent.defaultPermissionMode! : '默认',
-                        onTap: pickMode,
-                      ),
-                  ],
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Text(
+                  '未检测到启动命令；请先安装 CLI，或在下方「编辑配置」里指定可执行文件路径',
+                  style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-                child: Text('仅影响之后新建的对话；已有对话可在头部胶囊单独覆盖', style: muted),
-              ),
-            ],
-            const _Heading('配置'),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Column(
+            if (showDefaults) ...[
+              const SettingsGroupTitle('新对话默认值'),
+              SettingsGroupCard(
+                footnote: '仅影响之后新建的对话；已有对话可在头部胶囊单独覆盖',
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                    child: Column(
-                      children: [
-                        DetailRow('类型', '${agentKindLabels[agent.kind] ?? agent.kind} · ${agent.id}'),
-                        DetailRow('启动命令', [agent.command, ...agent.args].join(' '), selectable: true),
-                      ],
+                  SettingsRow(
+                    icon: Icons.memory_outlined,
+                    title: '模型',
+                    value: agent.defaultModel?.isNotEmpty == true ? agent.defaultModel! : '默认',
+                    onTapAnchor: pickModel,
+                  ),
+                  if (catalog.efforts.isNotEmpty)
+                    SettingsRow(
+                      icon: Icons.psychology_outlined,
+                      title: '思考深度',
+                      value: agent.defaultEffort?.isNotEmpty == true ? effortLabel(agent.defaultEffort!) : '默认',
+                      onTapAnchor: pickEffort,
                     ),
-                  ),
-                  const Divider(height: 1),
-                  DetailActionRow(
-                    icon: Icons.edit_outlined,
-                    label: '编辑配置',
-                    value: '',
-                    onTap: (_) => editAgentFlow(context, ref, agent),
-                  ),
-                  if (userManaged)
-                    DetailActionRow(
-                      icon: builtin ? Icons.restore : Icons.delete_outline,
-                      label: builtin ? '恢复默认' : '删除 Agent',
-                      value: '',
-                      onTap: (_) => remove(),
+                  if (catalog.permissionModes.isNotEmpty)
+                    SettingsRow(
+                      icon: Icons.shield_outlined,
+                      title: '权限模式',
+                      value: agent.defaultPermissionMode?.isNotEmpty == true ? agent.defaultPermissionMode! : '默认',
+                      onTapAnchor: pickMode,
                     ),
                 ],
               ),
+              const SizedBox(height: 24),
+            ],
+            const SettingsGroupTitle('配置'),
+            SettingsGroupCard(
+              children: [
+                SettingsRow(icon: Icons.category_outlined, title: '类型', value: '$kindLabel · ${agent.id}'),
+                SettingsRow(
+                  icon: Icons.terminal_outlined,
+                  title: '启动命令',
+                  subtitleWidget: SelectableText(
+                    command,
+                    style: TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: scheme.onSurfaceVariant),
+                  ),
+                ),
+                if (version != null && version.isNotEmpty)
+                  SettingsRow(icon: Icons.info_outline, title: '版本', value: version),
+                SettingsRow(
+                  icon: Icons.edit_outlined,
+                  title: '编辑配置',
+                  onTap: () => editAgentFlow(context, ref, agent),
+                ),
+                if (userManaged)
+                  SettingsRow(
+                    icon: builtin ? Icons.restore : Icons.delete_outline,
+                    title: builtin ? '恢复默认' : '删除 Agent',
+                    destructive: !builtin,
+                    onTap: remove,
+                  ),
+              ],
             ),
           ],
         ),
       ),
     );
   }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-    child: Text(label, style: Theme.of(context).textTheme.titleMedium),
-  );
 }

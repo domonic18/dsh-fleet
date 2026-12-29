@@ -7,6 +7,7 @@ import 'package:fleet/client/prefs.dart';
 import 'package:fleet/main.dart';
 import 'package:fleet/state/app_notifications.dart';
 import 'package:fleet/state/prefs.dart';
+import 'package:fleet/ui/common/settings_kit.dart';
 import 'package:fleet/ui/settings/appearance_section.dart';
 
 ConversationRecord _conv(String id, String status, {String title = 'T'}) => ConversationRecord(
@@ -44,6 +45,11 @@ class _FakePermission extends NotificationPermissionController {
 Widget _appearance({NotificationPermissionController? permission}) => ProviderScope(
   overrides: [if (permission != null) notificationPermissionProvider.overrideWith(() => permission)],
   child: const MaterialApp(home: Scaffold(body: AppearanceSection())),
+);
+
+Finder _rowSwitch(String label) => find.descendant(
+  of: find.ancestor(of: find.text(label), matching: find.byType(SettingsRow)),
+  matching: find.byType(Switch),
 );
 
 void main() {
@@ -148,7 +154,7 @@ void main() {
       expect(find.text('Enter 发送'), findsOneWidget);
       expect(find.text('桌面通知'), findsOneWidget);
       expect(find.text('当前环境不支持桌面通知'), findsOneWidget);
-      await tester.tap(find.widgetWithText(SwitchListTile, '桌面通知'));
+      await tester.tap(_rowSwitch('桌面通知'));
       await tester.pump();
       expect(find.text('当前环境不支持桌面通知'), findsWidgets);
       final container = ProviderScope.containerOf(tester.element(find.byType(AppearanceSection)));
@@ -166,7 +172,7 @@ void main() {
 
     testWidgets('关闭 Enter 发送写入 prefs', (tester) async {
       await tester.pumpWidget(_appearance());
-      await tester.tap(find.widgetWithText(SwitchListTile, 'Enter 发送'));
+      await tester.tap(_rowSwitch('Enter 发送'));
       await tester.pump();
       final container = ProviderScope.containerOf(tester.element(find.byType(AppearanceSection)));
       expect(container.read(prefsProvider).enterSends, isFalse);
@@ -176,7 +182,7 @@ void main() {
     testWidgets('已授权：开启通知写入 prefs', (tester) async {
       await tester.pumpWidget(_appearance(permission: _FakePermission('granted')));
       expect(find.text('回合完成或等待审批时，页面在后台弹出系统通知'), findsOneWidget);
-      await tester.tap(find.widgetWithText(SwitchListTile, '桌面通知'));
+      await tester.tap(_rowSwitch('桌面通知'));
       await tester.pump();
       final container = ProviderScope.containerOf(tester.element(find.byType(AppearanceSection)));
       expect(container.read(prefsProvider).notifyEnabled, isTrue);
@@ -186,7 +192,7 @@ void main() {
       final permission = _FakePermission('default');
       await tester.pumpWidget(_appearance(permission: permission));
       expect(find.text('开启时浏览器会请求通知权限'), findsOneWidget);
-      await tester.tap(find.widgetWithText(SwitchListTile, '桌面通知'));
+      await tester.tap(_rowSwitch('桌面通知'));
       await tester.pumpAndSettle();
       expect(permission.requests, 1);
       final container = ProviderScope.containerOf(tester.element(find.byType(AppearanceSection)));
@@ -196,7 +202,7 @@ void main() {
     testWidgets('已拒绝：提示去站点设置并在权限未授予前保持关闭（default 拒绝分支）', (tester) async {
       final permission = _FakePermission('default', result: 'denied');
       await tester.pumpWidget(_appearance(permission: permission));
-      await tester.tap(find.widgetWithText(SwitchListTile, '桌面通知'));
+      await tester.tap(_rowSwitch('桌面通知'));
       await tester.pumpAndSettle();
       expect(find.text('未获得通知权限'), findsOneWidget);
       final container = ProviderScope.containerOf(tester.element(find.byType(AppearanceSection)));
