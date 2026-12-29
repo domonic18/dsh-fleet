@@ -188,7 +188,6 @@ void main() {
               enterSends: true,
               onSend: () {},
               onCancel: () {},
-              onModel: (_, _) {},
               onMode: (_, _) {},
               onRemovePending: (_) {},
               onAttach: null,
@@ -232,6 +231,67 @@ void main() {
     expect(find.text('高'), findsNothing);
   });
 
+  testWidgets('输入区权限胶囊：位于输入框底行附件按钮右，点按回传锚点，运行中禁用，无权限模式不显示', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    const conversation = ConversationRecord(
+      id: 'c',
+      workspaceId: 'w',
+      agentId: 'claude-code',
+      kind: 'claude-code',
+      title: '',
+      createdAt: '',
+      updatedAt: '',
+      status: 'idle',
+    );
+    const agent = CatalogItem(
+      id: 'claude-code',
+      kind: 'claude-code',
+      label: 'Claude Code',
+      available: true,
+      permissionModes: ['default', 'plan'],
+    );
+    Rect? anchor;
+    Future<void> pump({required bool running, CatalogItem? item}) => tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ComposerArea(
+          controller: controller,
+          conversation: conversation,
+          agent: item ?? agent,
+          running: running,
+          pending: const [],
+          uploading: false,
+          enterSends: true,
+          onSend: () {},
+          onCancel: () {},
+          onMode: (_, rect) => anchor = rect,
+          onRemovePending: (_) {},
+          onAttach: () {},
+        ),
+      ),
+    ));
+
+    await pump(running: false);
+    expect(find.text('默认权限'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('默认权限')).dy, greaterThanOrEqualTo(tester.getBottomLeft(find.byType(TextField)).dy));
+    expect(tester.getTopLeft(find.text('默认权限')).dx, greaterThan(tester.getTopRight(find.byIcon(Icons.add_rounded)).dx));
+    await tester.tap(find.text('默认权限'));
+    await tester.pump();
+    expect(anchor, isNotNull);
+
+    anchor = null;
+    await pump(running: true);
+    await tester.tap(find.text('默认权限'));
+    await tester.pump();
+    expect(anchor, isNull, reason: '运行中禁用');
+
+    await pump(
+      running: false,
+      item: const CatalogItem(id: 'acp', kind: 'acp', label: 'ACP', available: true, permissionModes: []),
+    );
+    expect(find.text('默认权限'), findsNothing);
+  });
+
   testWidgets('待发排队 chip：显示条数，点「撤回」回调', (tester) async {
     var withdrawn = 0;
     final controller = TextEditingController();
@@ -260,7 +320,6 @@ void main() {
             enterSends: true,
             onSend: () {},
             onCancel: () {},
-            onModel: (_, _) {},
             onMode: (_, _) {},
             onRemovePending: (_) {},
             onAttach: null,

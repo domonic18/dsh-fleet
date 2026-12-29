@@ -281,10 +281,9 @@ void main() {
     expect(effectiveModel(bare, null), '默认模型');
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: AgentCapsules(conversation: plain, agent: agent, running: false, onModel: (_) {}, onMode: (_) {}),
+        body: PermissionCapsule(conversation: plain, agent: agent, running: false, onMode: (_) {}),
       ),
     ));
-    expect(find.text('sonnet'), findsOneWidget);
     expect(find.text('bypassPermissions'), findsOneWidget);
   });
 

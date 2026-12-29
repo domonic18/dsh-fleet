@@ -166,7 +166,7 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
   }
 }
 
-/// DSH 输入区：权限胶囊 + 排队 chip + 输入框（内含思考深度胶囊），与时间线同宽（720）居中
+/// DSH 输入区：排队 chip + 输入框（底行：权限胶囊｜思考深度胶囊 + 发送），与时间线同宽（720）居中
 class _ComposerArea extends StatelessWidget {
   const _ComposerArea({
     required this.controller,
@@ -207,19 +207,6 @@ class _ComposerArea extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (showPermission)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SessionCapsule(
-                    icon: Icons.shield_outlined,
-                    label: dshPermissionLabel(permissionCatalog, projection.permissionPreset),
-                    onPressed: running || permissionCatalog == null ? null : onPermission,
-                    dangerous: dshDangerousPresets.contains(preset),
-                  ),
-                ),
-              ),
             if (projection.queue.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -234,6 +221,14 @@ class _ComposerArea extends StatelessWidget {
               enterSends: enterSends,
               onSend: onSend,
               onCancel: onCancel,
+              leading: showPermission
+                  ? SessionCapsule(
+                      icon: Icons.shield_outlined,
+                      label: dshPermissionLabel(permissionCatalog, projection.permissionPreset),
+                      onPressed: running || permissionCatalog == null ? null : onPermission,
+                      dangerous: dshDangerousPresets.contains(preset),
+                    )
+                  : null,
               trailing: effortLabel != null && onEffort != null
                   ? SessionCapsule(
                       icon: Icons.psychology_outlined,
