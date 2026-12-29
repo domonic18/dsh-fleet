@@ -35,6 +35,8 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   let options: ProtocolOptions = { cwd: "" };
   let ready = false;
   let threadId: string | undefined;
+  let threadEffortSent = false;
+  let threadRetried = false;
   let turnActive = false;
   let cancelRequested = false;
   let interruptSent = false;
@@ -120,6 +122,21 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     sendLine(request(id, method, params));
   }
 
+  // 首回合带思考深度握手；app-server 不认时回退不带重试一次（thread/start 与 thread/resume 同）
+  function openThread(withEffort: boolean): void {
+    const effort = withEffort && typeof options.effort === "string" && options.effort.length > 0 ? options.effort : undefined;
+    threadEffortSent = effort !== undefined;
+    if (typeof options.sessionRef === "string" && options.sessionRef.length > 0) {
+      const params: Record<string, unknown> = { threadId: options.sessionRef };
+      if (effort !== undefined) params.config = { model_reasoning_effort: effort };
+      sendThreadRequest("thread/resume", params);
+      return;
+    }
+    const params: Record<string, unknown> = { ...codexThreadParams(options) };
+    if (effort === undefined) delete params.config;
+    sendThreadRequest("thread/start", params);
+  }
+
   function handleResponse(message: JsonMessage): void {
     const pending = pendingRequests.get(message.id as number);
     pendingRequests.delete(message.id as number);
@@ -130,15 +147,16 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
         return;
       }
       sendLine(notification("initialized", {}));
-      if (typeof options.sessionRef === "string" && options.sessionRef.length > 0) {
-        sendThreadRequest("thread/resume", { threadId: options.sessionRef });
-      } else {
-        sendThreadRequest("thread/start", codexThreadParams(options));
-      }
+      openThread(true);
       return;
     }
     if (kind === "thread") {
       if (message.error !== undefined && message.error !== null) {
+        if (threadEffortSent && !threadRetried) {
+          threadRetried = true;
+          openThread(false);
+          return;
+        }
         failHandshake(`会话不可用：${rpcErrorMessage(message.error)}。请新建对话。`);
         return;
       }
@@ -242,6 +260,8 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     nextId = 1;
     ready = false;
     threadId = undefined;
+    threadEffortSent = false;
+    threadRetried = false;
     turnActive = false;
     cancelRequested = false;
     interruptSent = false;

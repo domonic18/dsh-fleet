@@ -58,20 +58,23 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
     required String agentId,
     String? model,
     String? permissionMode,
+    String? effort,
   }) async {
     final body = <String, dynamic>{'workspaceId': workspaceId, 'agentId': agentId};
     if (model != null) body['model'] = model;
     if (permissionMode != null) body['permissionMode'] = permissionMode;
+    if (effort != null) body['effort'] = effort;
     final map = await postJson('/api/agents/conversation/create', body);
     await refresh();
     return ConversationRecord.fromJson(map['conversation'] as Map<String, dynamic>);
   }
 
   // 空串 = 清除配置，null = 不改（镜像 server configure 语义）
-  Future<void> configureConversation(String conversationId, {String? model, String? permissionMode}) async {
+  Future<void> configureConversation(String conversationId, {String? model, String? permissionMode, String? effort}) async {
     final body = <String, dynamic>{'conversationId': conversationId};
     if (model != null) body['model'] = model;
     if (permissionMode != null) body['permissionMode'] = permissionMode;
+    if (effort != null) body['effort'] = effort;
     await postJson('/api/agents/conversation/configure', body);
     await refresh();
   }

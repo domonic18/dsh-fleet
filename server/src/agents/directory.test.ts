@@ -58,6 +58,22 @@ describe("parseAgentSave", () => {
     expect(parsed).toEqual({ entry: { id: "x", kind: "codex", label: "X", command: "codex", args: [], files: [], preset: false } });
   });
 
+  it("validates defaultEffort against the kind", () => {
+    const parsed = parseAgentSave({ id: "x", kind: "claude-code", label: "X", command: "claude", defaultEffort: "high" });
+    expect(parsed).toEqual({
+      entry: { id: "x", kind: "claude-code", label: "X", command: "claude", args: [], files: [], preset: false, defaultEffort: "high" },
+    });
+    expect(parseAgentSave({ id: "x", kind: "claude-code", label: "X", command: "claude", defaultEffort: "minimal" })).toEqual({
+      problems: ["defaultEffort 不适用该类型"],
+    });
+    expect(parseAgentSave({ id: "x", kind: "acp", label: "X", command: "a", defaultEffort: "high" })).toEqual({
+      problems: ["defaultEffort 不适用该类型"],
+    });
+    expect(parseAgentSave({ id: "x", kind: "codex", label: "X", command: "codex", defaultEffort: "minimal" })).toMatchObject({
+      entry: { defaultEffort: "minimal" },
+    });
+  });
+
   it("keeps kind for existing entries and rejects kind changes", () => {
     const existing: AgentEntry = { id: "my-claude", kind: "claude-code", label: "旧", command: "claude", args: [], files: [], preset: false };
     expect(parseAgentSave({ id: "my-claude", label: "新", command: "claude" }, existing)).toEqual({

@@ -39,11 +39,11 @@ function memoryTable<T>(): Table<T> {
 export const AGENTS: Record<string, ResolvedAgent> = {
   "claude-code": {
     entry: { id: "claude-code", kind: "claude-code", label: "Claude Code", command: "claude", args: [], files: [], preset: false },
-    item: { id: "claude-code", kind: "claude-code", label: "Claude Code", available: true, installable: true, permissionModes: ["default", "acceptEdits", "plan"] },
+    item: { id: "claude-code", kind: "claude-code", label: "Claude Code", available: true, installable: true, permissionModes: ["default", "acceptEdits", "plan"], efforts: ["low", "medium", "high", "xhigh", "max"] },
   },
   codex: {
     entry: { id: "codex", kind: "codex", label: "Codex", command: "codex", args: [], files: [], preset: false },
-    item: { id: "codex", kind: "codex", label: "Codex", available: false, installable: true, permissionModes: ["read-only", "auto", "full-access"] },
+    item: { id: "codex", kind: "codex", label: "Codex", available: false, installable: true, permissionModes: ["read-only", "auto", "full-access"], efforts: ["minimal", "low", "medium", "high", "xhigh"] },
   },
 };
 

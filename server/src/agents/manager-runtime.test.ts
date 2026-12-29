@@ -144,16 +144,27 @@ describe("agents manager configuration and history", () => {
     await settle();
     const payloads: BroadcastPayload[] = [];
     ctx.manager.subscribe(conversation.id, (p) => payloads.push(p));
-    const updated = await ctx.manager.configureConversation(conversation.id, { model: "", permissionMode: "acceptEdits" });
+    const updated = await ctx.manager.configureConversation(conversation.id, {
+      model: "",
+      permissionMode: "acceptEdits",
+      effort: "high",
+    });
     expect(updated.ok).toBe(true);
     expect(updated.conversation).not.toHaveProperty("model");
     expect(updated.conversation?.permissionMode).toBe("acceptEdits");
+    expect(updated.conversation?.effort).toBe("high");
     expect(ctx.calls[0]?.driver.disposed).toBe(true);
     expect(payloads).toContainEqual({ kind: "status", conversation: updated.conversation });
     expect(await ctx.manager.configureConversation(conversation.id, { permissionMode: "bogus" })).toEqual({
       ok: false,
       error: "无效的权限模式",
     });
+    expect(await ctx.manager.configureConversation(conversation.id, { effort: "minimal" })).toEqual({
+      ok: false,
+      error: "无效的思考深度",
+    });
+    const cleared = await ctx.manager.configureConversation(conversation.id, { effort: "" });
+    expect(cleared.conversation).not.toHaveProperty("effort");
     expect(await ctx.manager.configureConversation(conversation.id, { model: "x".repeat(121) })).toEqual({
       ok: false,
       error: "模型名过长",

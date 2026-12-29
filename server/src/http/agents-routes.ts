@@ -146,6 +146,10 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         if (permissionMode !== undefined) {
           input.permissionMode = permissionMode;
         }
+        const effort = optionalString(body, "effort");
+        if (effort !== undefined) {
+          input.effort = effort;
+        }
         sendResult(response, await manager.createConversation(input));
       },
     ],
@@ -161,6 +165,10 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         const permissionMode = optionalString(body, "permissionMode");
         if (permissionMode !== undefined) {
           input.permissionMode = permissionMode;
+        }
+        const effort = optionalString(body, "effort");
+        if (effort !== undefined) {
+          input.effort = effort;
         }
         sendResult(response, await manager.configureConversation(requireString(body, "conversationId"), input));
       },

@@ -20,6 +20,7 @@ export function buildDriverArgs(kind: AgentKind, entry: { args: string[] } | und
     if (kind === "claude-code") args.push("--permission-prompt-tool", "stdio");
     pushIf(args, "--permission-mode", conversation.permissionMode);
     pushIf(args, "--model", conversation.model);
+    if (kind === "claude-code") pushIf(args, "--effort", conversation.effort);
     pushIf(args, "--resume", conversation.agentSessionRef);
     return args;
   }

@@ -12,9 +12,10 @@ import '../theme/status_colors.dart';
 import 'detail_rows.dart';
 import 'detail_stats.dart';
 import 'diff_card.dart';
+import 'effort_picker.dart';
 import 'todo_card.dart';
 
-/// 信息页（仿 dsh-Go）：标题 + 共 N 轮 → 统计卡 → 可点的行（工作区 / 模型 / 权限模式 / Agent 设置）→ 次要信息卡
+/// 信息页（仿 dsh-Go）：标题 + 共 N 轮 → 统计卡 → 可点的行（工作区 / 模型 / 思考深度 / 权限模式 / Agent 设置）→ 次要信息卡
 class InfoTab extends StatelessWidget {
   const InfoTab({
     required this.conversation,
@@ -24,6 +25,7 @@ class InfoTab extends StatelessWidget {
     this.actionsEnabled = true,
     this.onPickModel,
     this.onPickMode,
+    this.onPickEffort,
     this.onOpenAgentSettings,
     super.key,
   });
@@ -34,9 +36,10 @@ class InfoTab extends StatelessWidget {
   final DetailData data;
   // 运行中不可改配置：行仍显示但不可点
   final bool actionsEnabled;
-  // 为空表示该行不可点（ACP 不消费模型、无权限模式时隐藏整行）
+  // 为空表示该行不可点（ACP 不消费模型、无权限模式/无思考深度时隐藏整行）
   final void Function(Rect anchor)? onPickModel;
   final void Function(Rect anchor)? onPickMode;
+  final void Function(Rect anchor)? onPickEffort;
   final void Function(Rect anchor)? onOpenAgentSettings;
 
   @override
@@ -45,6 +48,8 @@ class InfoTab extends StatelessWidget {
     final muted = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final model = conversation.resolvedModel ?? conversation.model ?? agent?.defaultModel ?? '默认模型';
     final permissionMode = conversation.permissionMode ?? agent?.defaultPermissionMode ?? '默认';
+    final effort = conversation.effort ?? agent?.defaultEffort;
+    final effortText = effort == null || effort.isEmpty ? '默认' : effortLabel(effort);
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
       children: [
@@ -69,6 +74,13 @@ class InfoTab extends StatelessWidget {
                   label: '模型',
                   value: model,
                   onTap: actionsEnabled ? onPickModel : null,
+                ),
+              if (onPickEffort != null)
+                DetailActionRow(
+                  icon: Icons.psychology_outlined,
+                  label: '思考深度',
+                  value: effortText,
+                  onTap: actionsEnabled ? onPickEffort : null,
                 ),
               if (onPickMode != null)
                 DetailActionRow(

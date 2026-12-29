@@ -12,6 +12,7 @@ import '../common/guard.dart';
 import 'agent_icons.dart';
 import 'conversation_actions.dart';
 import 'detail_panel_tabs.dart';
+import 'effort_picker.dart';
 import 'mode_picker.dart';
 import 'model_picker.dart';
 
@@ -52,6 +53,16 @@ class DetailPanel extends ConsumerWidget {
       );
     }
 
+    Future<void> pickEffort(Rect anchor) async {
+      if (agent == null) return;
+      final selection = await showEffortPicker(context, anchor: anchor, agent: agent, current: conversation.effort);
+      if (selection == null || selection == (conversation.effort ?? '') || !context.mounted) return;
+      await guardApi(
+        context,
+        () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, effort: selection),
+      );
+    }
+
     return DetailPanelBody(
       conversation: conversation,
       agent: agent,
@@ -65,6 +76,7 @@ class DetailPanel extends ConsumerWidget {
       // ACP 驱动不消费 model；无权限模式的 Agent 不显示该行
       onPickModel: agent == null || conversation.kind == acpKind ? null : pickModel,
       onPickMode: agent == null || agent.permissionModes.isEmpty ? null : pickMode,
+      onPickEffort: agent == null || conversation.kind == acpKind || agent.efforts.isEmpty ? null : pickEffort,
       onOpenAgentSettings: (_) {
         ref.read(shellPageProvider.notifier).select(shellPageSettings);
         ref.read(settingsSectionProvider.notifier).select(settingsSectionAgents);
@@ -86,6 +98,7 @@ class DetailPanelBody extends StatelessWidget {
     required this.onRename,
     this.onPickModel,
     this.onPickMode,
+    this.onPickEffort,
     this.onOpenAgentSettings,
     super.key,
   });
@@ -101,6 +114,7 @@ class DetailPanelBody extends StatelessWidget {
   final VoidCallback onRename;
   final void Function(Rect anchor)? onPickModel;
   final void Function(Rect anchor)? onPickMode;
+  final void Function(Rect anchor)? onPickEffort;
   final void Function(Rect anchor)? onOpenAgentSettings;
 
   @override
@@ -190,6 +204,7 @@ class DetailPanelBody extends StatelessWidget {
                 data: data,
                 onPickModel: onPickModel,
                 onPickMode: onPickMode,
+                onPickEffort: onPickEffort,
                 onOpenAgentSettings: onOpenAgentSettings,
                 // 运行中服务端拒绝改配置（409），行保持显示但不可点
                 actionsEnabled: !conversationRunning,

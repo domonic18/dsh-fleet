@@ -40,6 +40,14 @@ describe("buildDriverArgs", () => {
     expect(args.slice(-2)).toEqual(["--model", "m1"]);
   });
 
+  it("adds --effort for Claude Code only", () => {
+    const args = buildDriverArgs("claude-code", { args: [] }, { effort: "high" });
+    expect(args.slice(-2)).toEqual(["--effort", "high"]);
+    expect(buildDriverArgs("claude-code", { args: [] }, { effort: "" })).not.toContain("--effort");
+    expect(buildDriverArgs("workbuddy", { args: [] }, { effort: "high" })).not.toContain("--effort");
+    expect(buildDriverArgs("acp", { args: [] }, { effort: "high" })).not.toContain("--effort");
+  });
+
   it("appends app-server for codex and keeps acp args as-is", () => {
     expect(buildDriverArgs("codex", { args: [] }, { model: "m", agentSessionRef: "t" })).toEqual(["app-server"]);
     expect(buildDriverArgs("codex", { args: ["--extra"] }, {})).toEqual(["--extra", "app-server"]);

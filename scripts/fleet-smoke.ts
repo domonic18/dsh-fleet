@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAgentsService } from "../server/src/agents/service.js";
-import type { ConversationRecord, TimelineItem, WorkspaceRecord } from "../server/src/agents/types.js";
+import type { TimelineItem } from "../server/src/agents/conversation.js";
+import type { ConversationRecord, WorkspaceRecord } from "../server/src/agents/types.js";
 import { createFleetServer, listen } from "../server/src/server.js";
 
 const TURN_TIMEOUT_MS = 10_000;

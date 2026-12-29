@@ -67,11 +67,16 @@ describe("agents manager conversations", () => {
       ok: false,
       error: "模型名过长",
     });
+    expect(await ctx.manager.createConversation({ workspaceId: ws, agentId: "claude-code", effort: "minimal" })).toEqual({
+      ok: false,
+      error: "无效的思考深度",
+    });
     const created = await ctx.manager.createConversation({
       workspaceId: ws,
       agentId: "claude-code",
       model: "  m1  ",
       permissionMode: "plan",
+      effort: "high",
     });
     expect(created).toMatchObject({
       ok: true,
@@ -84,6 +89,7 @@ describe("agents manager conversations", () => {
         status: "idle",
         model: "m1",
         permissionMode: "plan",
+        effort: "high",
       },
     });
   });

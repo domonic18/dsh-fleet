@@ -8,6 +8,8 @@ import '../../state/agent_install.dart';
 import '../../state/agent_models.dart';
 import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
+import 'create_dialog_dsh.dart';
+import 'effort_picker.dart';
 import 'install_actions.dart';
 import 'mode_picker.dart' show confirmDangerousMode, dangerousModes, modeLabel, modeWithNote;
 
@@ -18,7 +20,7 @@ const _errorTag = '__error__';
 const _dshAgentTag = '__dsh__';
 
 class CreateConversationRequest {
-  const CreateConversationRequest({required this.workspaceId, this.agentId, this.model, this.permissionMode, this.dshModel});
+  const CreateConversationRequest({required this.workspaceId, this.agentId, this.model, this.permissionMode, this.effort, this.dshModel});
 
   final String workspaceId;
 
@@ -26,6 +28,7 @@ class CreateConversationRequest {
   final String? agentId;
   final String? model;
   final String? permissionMode;
+  final String? effort;
   final DshModelRef? dshModel;
 
   bool get nativeDsh => agentId == null;
@@ -58,7 +61,8 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
       : widget.workspaces.firstOrNull?.id;
   String _model = '';
   String _permissionMode = '';
-  String _dshModel = '';
+  String _effort = '';
+  DshModelRef? _dshRequest;
   // 拒绝高危确认后 FormField 内部仍停在刚选项，须换 key 重建回滚显示
   int _modeFieldEpoch = 0;
   // 选中「点击安装」项不改变选中 Agent，同样换 key 让下拉回滚显示
@@ -79,13 +83,14 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
   bool get _native => _agentId == _dshAgentTag;
   CatalogItem? get _agent => _catalog.where((item) => item.id == _agentId).firstOrNull;
 
-  // 换 Agent 后模型目录与可用权限模式都变了，选择一律回落默认
+  // 换 Agent 后模型目录、可用权限模式与思考深度都变了，选择一律回落默认
   void _selectAgent(String? value) {
     setState(() {
       _agentId = value;
       _model = '';
-      _dshModel = '';
+      _dshRequest = null;
       _permissionMode = '';
+      _effort = '';
       _customModelController.clear();
     });
   }
@@ -111,9 +116,17 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
   String _defaultModeLabel(CatalogItem agent) =>
       agent.defaultPermissionMode == null ? '默认' : '默认（${agent.defaultPermissionMode}）';
 
+  String _defaultEffortLabel(CatalogItem agent) =>
+      agent.defaultEffort == null ? '默认' : '默认（${effortLabel(agent.defaultEffort!)}）';
+
   List<DropdownMenuItem<String>> _permissionModeItems(CatalogItem agent, Color error) => [
     DropdownMenuItem(value: '', child: Text(_defaultModeLabel(agent))),
     for (final mode in agent.permissionModes) DropdownMenuItem(value: mode, child: modeWithNote(mode, error)),
+  ];
+
+  List<DropdownMenuItem<String>> _effortItems(CatalogItem agent) => [
+    DropdownMenuItem(value: '', child: Text(_defaultEffortLabel(agent))),
+    for (final effort in agent.efforts) DropdownMenuItem(value: effort, child: Text(effortLabel(effort))),
   ];
 
   String? get _requestModel {
@@ -122,16 +135,6 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
       return text.isEmpty ? null : text;
     }
     return _model == '' ? null : _model;
-  }
-
-  DshModelRef? _requestDshModel() {
-    if (_dshModel.isEmpty) return null;
-    final defaultRef = ref.read(dshModelsProvider).value?.defaultRef;
-    final defaultKey = defaultRef == null ? '' : '${defaultRef.provider}/${defaultRef.model}';
-    if (_dshModel == defaultKey) return null;
-    final slash = _dshModel.indexOf('/');
-    if (slash <= 0 || slash == _dshModel.length - 1) return null;
-    return DshModelRef(provider: _dshModel.substring(0, slash), model: _dshModel.substring(slash + 1));
   }
 
   String _agentOptionLabel(CatalogItem item, AgentInstallProgress? progress) {
@@ -178,41 +181,6 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
     );
   }
 
-  Widget _dshModelField() {
-    final catalogue = ref.watch(dshModelsProvider);
-    final theme = Theme.of(context);
-    final greyStyle = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    return catalogue.when(
-      loading: () => Text('模型目录加载中…', style: greyStyle),
-      error: (_, _) => Text('模型目录不可用，将使用引擎默认模型', style: greyStyle),
-      data: (catalog) {
-        final defaultRef = catalog.defaultRef;
-        final defaultKey = defaultRef == null ? '' : '${defaultRef.provider}/${defaultRef.model}';
-        final options = [
-          for (final group in catalog.groups)
-            for (final model in group.models)
-              (value: '${group.id}/${model.id}', label: '${model.name}（${group.name}）'),
-        ];
-        if (options.isEmpty) return Text('无可用模型，将使用引擎默认模型', style: greyStyle);
-        return DropdownButtonFormField<String>(
-          initialValue: _dshModel.isEmpty ? defaultKey : _dshModel,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: '模型（可选）'),
-          items: [
-            DropdownMenuItem(
-              value: defaultKey,
-              child: Text(defaultRef == null ? '引擎默认' : '引擎默认（${defaultRef.provider}/${defaultRef.model}）', overflow: TextOverflow.ellipsis),
-            ),
-            for (final option in options)
-              if (option.value != defaultKey)
-                DropdownMenuItem(value: option.value, child: Text(option.label, overflow: TextOverflow.ellipsis)),
-          ],
-          onChanged: (value) => setState(() => _dshModel = value ?? ''),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // 首次拿到目录时才定默认选中（state 异步，首次 build 可能仍在加载）
@@ -229,6 +197,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
     final error = Theme.of(context).colorScheme.error;
     // ACP 驱动不消费 model 与权限模式，两个下拉都隐藏；原生会话有模型无权限模式
     final showModel = native || (agent != null && agent.kind != acpKind);
+    final showEffort = !native && agent != null && agent.efforts.isNotEmpty;
     final showMode = !native && agent != null && agent.permissionModes.isNotEmpty;
     return AlertDialog(
       title: const Text('新建对话'),
@@ -252,7 +221,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
             if (showModel) ...[
               const SizedBox(height: 12),
               if (native)
-                _dshModelField()
+                DshModelSection(onChanged: (selection) => _dshRequest = selection)
               else
                 DropdownButtonFormField<String>(
                   initialValue: _model,
@@ -268,6 +237,16 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
                   decoration: const InputDecoration(labelText: '模型名', isDense: true),
                 ),
               ],
+            ],
+            if (showEffort) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                key: ValueKey('effort-${agent.id}'),
+                initialValue: _effort,
+                decoration: const InputDecoration(labelText: '思考深度（可选）'),
+                items: _effortItems(agent),
+                onChanged: (value) => setState(() => _effort = value ?? ''),
+              ),
             ],
             if (showMode) ...[
               const SizedBox(height: 12),
@@ -306,12 +285,13 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
               ? null
               : () => Navigator.of(context).pop(
                   native
-                      ? CreateConversationRequest(workspaceId: _workspaceId!, dshModel: _requestDshModel())
+                      ? CreateConversationRequest(workspaceId: _workspaceId!, dshModel: _dshRequest)
                       : CreateConversationRequest(
                           workspaceId: _workspaceId!,
                           agentId: _agentId!,
                           model: _requestModel,
                           permissionMode: _permissionMode == '' ? null : _permissionMode,
+                          effort: _effort == '' ? null : _effort,
                         ),
                 ),
           child: const Text('创建'),

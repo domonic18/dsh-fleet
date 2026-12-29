@@ -41,6 +41,7 @@ class ConversationRecord {
     required this.status,
     this.model,
     this.permissionMode,
+    this.effort,
     this.agentSessionRef,
     this.resolvedModel,
     this.pinned,
@@ -59,6 +60,7 @@ class ConversationRecord {
     status: json['status'] as String,
     model: json['model'] as String?,
     permissionMode: json['permissionMode'] as String?,
+    effort: json['effort'] as String?,
     agentSessionRef: json['agentSessionRef'] as String?,
     resolvedModel: json['resolvedModel'] as String?,
     pinned: json['pinned'] as bool?,
@@ -76,6 +78,7 @@ class ConversationRecord {
   final String status;
   final String? model;
   final String? permissionMode;
+  final String? effort;
   final String? agentSessionRef;
   final String? resolvedModel;
   final bool? pinned;
@@ -109,10 +112,12 @@ class CatalogItem {
     required this.label,
     required this.available,
     required this.permissionModes,
+    this.efforts = const [],
     this.installable = false,
     this.models,
     this.defaultModel,
     this.defaultPermissionMode,
+    this.defaultEffort,
   });
 
   factory CatalogItem.fromJson(Map<String, dynamic> json) => CatalogItem(
@@ -121,10 +126,12 @@ class CatalogItem {
     label: json['label'] as String,
     available: json['available'] as bool,
     permissionModes: (json['permissionModes'] as List).cast<String>(),
+    efforts: (json['efforts'] as List?)?.cast<String>() ?? const [],
     installable: json['installable'] as bool? ?? false,
     models: json['models'] == null ? null : (json['models'] as List).cast<String>(),
     defaultModel: json['defaultModel'] as String?,
     defaultPermissionMode: json['defaultPermissionMode'] as String?,
+    defaultEffort: json['defaultEffort'] as String?,
   );
 
   final String id;
@@ -135,9 +142,11 @@ class CatalogItem {
   // 服务端有钉版本 npm 一键安装通道（claude-code / codex）
   final bool installable;
   final List<String> permissionModes;
+  final List<String> efforts;
   final List<String>? models;
   final String? defaultModel;
   final String? defaultPermissionMode;
+  final String? defaultEffort;
 }
 
 // 镜像 GET /api/agents/install/status：stage 为 idle/starting/output/retrying/complete/failed
@@ -212,6 +221,14 @@ const permissionModesByKind = {
   'acp': <String>[],
 };
 
+// 镜像 server config.ts EFFORT_LEVELS，设置页新建 Agent 默认值下拉用
+const effortLevelsByKind = {
+  'claude-code': ['low', 'medium', 'high', 'xhigh', 'max'],
+  'workbuddy': <String>[],
+  'codex': ['minimal', 'low', 'medium', 'high', 'xhigh'],
+  'acp': <String>[],
+};
+
 // 目录条目：内置 + FLEET_AGENTS_CONFIG + 设置页写入的合成结果（server normalizeAgents）
 class AgentEntry {
   const AgentEntry({
@@ -224,6 +241,7 @@ class AgentEntry {
     this.models,
     this.defaultModel,
     this.defaultPermissionMode,
+    this.defaultEffort,
   });
 
   factory AgentEntry.fromJson(Map<String, dynamic> json) => AgentEntry(
@@ -236,6 +254,7 @@ class AgentEntry {
     models: json['models'] == null ? null : (json['models'] as List).cast<String>(),
     defaultModel: json['defaultModel'] as String?,
     defaultPermissionMode: json['defaultPermissionMode'] as String?,
+    defaultEffort: json['defaultEffort'] as String?,
   );
 
   final String id;
@@ -247,6 +266,7 @@ class AgentEntry {
   final List<String>? models;
   final String? defaultModel;
   final String? defaultPermissionMode;
+  final String? defaultEffort;
 }
 
 class AgentDirectory {

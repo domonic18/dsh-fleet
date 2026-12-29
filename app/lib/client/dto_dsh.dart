@@ -31,23 +31,56 @@ class DshState {
 }
 
 class DshModelRef {
-  const DshModelRef({required this.provider, required this.model});
+  const DshModelRef({required this.provider, required this.model, this.reasoningEffort});
 
-  factory DshModelRef.fromJson(Map<String, dynamic> json) =>
-      DshModelRef(provider: json['provider'] as String, model: json['model'] as String);
+  factory DshModelRef.fromJson(Map<String, dynamic> json) => DshModelRef(
+    provider: json['provider'] as String,
+    model: json['model'] as String,
+    reasoningEffort: json['reasoningEffort'] as String?,
+  );
 
   final String provider;
   final String model;
+  final String? reasoningEffort;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DshModelRef && other.provider == provider && other.model == model && other.reasoningEffort == reasoningEffort;
+
+  @override
+  int get hashCode => Object.hash(provider, model, reasoningEffort);
+}
+
+class DshEffort {
+  const DshEffort({required this.id, this.name});
+
+  factory DshEffort.fromJson(Map<String, dynamic> json) =>
+      DshEffort(id: json['id'] as String, name: json['name'] as String?);
+
+  final String id;
+  final String? name;
 }
 
 class ModelOption {
-  const ModelOption({required this.id, required this.name});
+  const ModelOption({required this.id, required this.name, this.efforts = const [], this.defaultEffort});
 
-  factory ModelOption.fromJson(Map<String, dynamic> json) =>
-      ModelOption(id: json['id'] as String, name: json['name'] as String);
+  factory ModelOption.fromJson(Map<String, dynamic> json) {
+    final reasoning = json['reasoning'];
+    final efforts = reasoning is Map<String, dynamic> && reasoning['efforts'] is List
+        ? (reasoning['efforts'] as List).whereType<Map<String, dynamic>>().map(DshEffort.fromJson).toList()
+        : const <DshEffort>[];
+    return ModelOption(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      efforts: efforts,
+      defaultEffort: reasoning is Map<String, dynamic> ? reasoning['defaultEffort'] as String? : null,
+    );
+  }
 
   final String id;
   final String name;
+  final List<DshEffort> efforts;
+  final String? defaultEffort;
 }
 
 class ProviderGroup {

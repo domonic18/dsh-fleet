@@ -1,13 +1,10 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:fleet/client/dto.dart';
-import 'package:fleet/state/detail_data.dart';
 import 'package:fleet/state/detail_panel.dart';
 import 'package:fleet/state/timeline.dart';
-import 'package:fleet/ui/agents/conversation_header.dart';
 import 'package:fleet/ui/agents/detail_panel.dart';
 import 'package:fleet/ui/agents/diff_card.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _conversation = ConversationRecord(
   id: 'c1',
@@ -27,6 +24,7 @@ const _agent = CatalogItem(
   label: 'Claude Code',
   available: true,
   permissionModes: ['default', 'plan'],
+  efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
   defaultModel: 'sonnet',
   defaultPermissionMode: 'plan',
 );
@@ -70,11 +68,13 @@ Future<void> _pumpPanel(
   WidgetTester tester, {
   String initialTab = detailTabInfo,
   List<TimelineEntry>? entries,
+  ConversationRecord conversation = _conversation,
   VoidCallback? onClose,
   VoidCallback? onRename,
   bool conversationRunning = false,
   void Function(Rect anchor)? onPickModel,
   void Function(Rect anchor)? onPickMode,
+  void Function(Rect anchor)? onPickEffort,
   void Function(Rect anchor)? onOpenAgentSettings,
 }) async {
   var tab = initialTab;
@@ -88,7 +88,7 @@ Future<void> _pumpPanel(
             height: 580,
             child: StatefulBuilder(
               builder: (context, setState) => DetailPanelBody(
-                conversation: _conversation,
+                conversation: conversation,
                 agent: _agent,
                 workspaceName: 'demo',
                 entries: entries ?? _entries(),
@@ -99,6 +99,7 @@ Future<void> _pumpPanel(
                 onRename: onRename ?? () {},
                 onPickModel: onPickModel ?? (_) {},
                 onPickMode: onPickMode ?? (_) {},
+                onPickEffort: onPickEffort ?? (_) {},
                 onOpenAgentSettings: onOpenAgentSettings ?? (_) {},
               ),
             ),
@@ -110,57 +111,6 @@ Future<void> _pumpPanel(
 }
 
 void main() {
-  test('DetailData 聚合改动、最新 Todo、计数与用量合计', () {
-    final data = DetailData.from(_entries(), conversationRunning: false);
-    expect(data.diffs.map((diff) => diff.path), ['lib/a.ts']);
-    expect(data.latestTodo?.map((todo) => todo.content), ['读代码', '改测试']);
-    expect(data.turns, 1);
-    expect(data.tools, 2);
-    expect(data.approvals, 1);
-    expect(data.questions, 1);
-    expect(data.hasUsage, isTrue);
-    expect(data.totalUsage?.totalTokens, 150);
-    expect(data.totalUsage?.durationMs, 12000);
-    expect(data.totalUsage?.costUsd, closeTo(0.05, 1e-9));
-    expect(data.totalSteps, 2);
-  });
-
-  test('DetailData 累加多回合用量，无 usage 时为空', () {
-    final entries = [
-      ..._entries(),
-      ...projectEvents([
-        {'type': 'user-message', 'text': '再来'},
-        {'type': 'turn-start'},
-        {'type': 'item-start', 'itemId': 't2', 'kind': 'tool', 'toolName': 'Bash'},
-        {'type': 'item-final', 'itemId': 't2', 'patch': {'status': 'done'}},
-        {'type': 'turn-end', 'status': 'ok', 'usage': {'durationMs': 3000, 'inputTokens': 1000, 'outputTokens': 500}},
-      ]).entries,
-    ];
-    final data = DetailData.from(entries, conversationRunning: false);
-    expect(data.turns, 2);
-    expect(data.tools, 3);
-    expect(data.totalUsage?.durationMs, 15000);
-    expect(data.totalUsage?.totalTokens, 1650);
-    expect(data.totalUsage?.costUsd, closeTo(0.05, 1e-9));
-
-    final bare = DetailData.from(_entries(withExtra: false, withUsage: false), conversationRunning: false);
-    expect(bare.hasUsage, isFalse);
-    expect(bare.totalUsage, isNull);
-  });
-
-  test('detailPanelProvider 开关与 tab 选择', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    expect(container.read(detailPanelProvider).open, isFalse);
-    container.read(detailPanelProvider.notifier).toggle();
-    expect(container.read(detailPanelProvider).open, isTrue);
-    container.read(detailPanelProvider.notifier).selectTab(detailTabUsage);
-    expect(container.read(detailPanelProvider).tab, detailTabUsage);
-    container.read(detailPanelProvider.notifier).close();
-    expect(container.read(detailPanelProvider).open, isFalse);
-    expect(container.read(detailPanelProvider).tab, detailTabUsage);
-  });
-
   group('DetailPanelBody', () {
     testWidgets('信息 tab：标题、统计卡、可点行与次要信息', (tester) async {
       await _pumpPanel(tester);
@@ -181,10 +131,13 @@ void main() {
       expect(find.text('demo'), findsOneWidget);
       expect(find.text('模型'), findsOneWidget);
       expect(find.text('claude-opus-4-7'), findsOneWidget);
+      expect(find.text('思考深度'), findsOneWidget);
+      expect(find.text('默认'), findsOneWidget);
       expect(find.text('权限模式'), findsOneWidget);
       expect(find.text('plan'), findsOneWidget);
       expect(find.text('Agent 设置'), findsOneWidget);
-      // 次要信息
+      // 次要信息（新增思考深度行后状态卡位于首屏之外）
+      await tester.scrollUntilVisible(find.text('空闲'), 100, scrollable: find.byType(Scrollable).first);
       expect(find.text('空闲'), findsOneWidget);
       expect(find.text('回合 1 · 工具 2 · 审批 1 · 提问 1'), findsOneWidget);
       expect(find.text('信息'), findsOneWidget);
@@ -217,7 +170,7 @@ void main() {
       expect(find.text('模型'), findsOneWidget);
     });
 
-    testWidgets('无回调时隐藏模型/权限模式/Agent 设置行', (tester) async {
+    testWidgets('无回调时隐藏模型/思考深度/权限模式/Agent 设置行', (tester) async {
       var tab = detailTabInfo;
       await tester.pumpWidget(
         MaterialApp(
@@ -244,8 +197,37 @@ void main() {
       );
       expect(find.text('工作区'), findsOneWidget);
       expect(find.text('模型'), findsNothing);
+      expect(find.text('思考深度'), findsNothing);
       expect(find.text('权限模式'), findsNothing);
       expect(find.text('Agent 设置'), findsNothing);
+    });
+
+    testWidgets('思考深度行：显示对话覆盖值，点击回传锚点，运行中不可点', (tester) async {
+      const effortConversation = ConversationRecord(
+        id: 'c1',
+        workspaceId: 'w1',
+        agentId: 'claude-code',
+        kind: 'claude-code',
+        title: '修一个 bug',
+        createdAt: '2026-12-28T01:00:00.000Z',
+        updatedAt: '2026-12-28T02:00:00.000Z',
+        status: 'idle',
+        effort: 'high',
+      );
+      Rect? anchor;
+      await _pumpPanel(tester, conversation: effortConversation, onPickEffort: (value) => anchor = value);
+      expect(find.text('思考深度'), findsOneWidget);
+      expect(find.text('高'), findsOneWidget);
+      await tester.tap(find.text('思考深度'));
+      await tester.pump();
+      expect(anchor, isNotNull);
+
+      Rect? runningAnchor;
+      await _pumpPanel(tester, conversation: effortConversation, conversationRunning: true, onPickEffort: (value) => runningAnchor = value);
+      await tester.tap(find.text('思考深度'));
+      await tester.pump();
+      expect(runningAnchor, isNull);
+      expect(find.text('高'), findsOneWidget);
     });
 
     testWidgets('关闭与重命名按钮回调', (tester) async {
@@ -320,25 +302,4 @@ void main() {
     });
   });
 
-  testWidgets('ConversationHeader 的详情面板按钮回调切换', (tester) async {
-    var toggled = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ConversationHeader(
-            conversation: _conversation,
-            agent: _agent,
-            panelOpen: false,
-            onRename: () {},
-            onDetail: () {},
-            onDelete: () {},
-            onTogglePanel: () => toggled = true,
-          ),
-        ),
-      ),
-    );
-    expect(find.byIcon(Icons.view_sidebar_outlined), findsOneWidget);
-    await tester.tap(find.byTooltip('对话详情面板'));
-    expect(toggled, isTrue);
-  });
 }

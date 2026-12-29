@@ -35,6 +35,13 @@ export function parsePermissionMode(resolved: ResolvedAgent, permissionMode: str
   return { value: permissionMode };
 }
 
+export function parseEffort(resolved: ResolvedAgent, effort: string | undefined): ParsedValue {
+  if (effort === undefined) return { skip: true };
+  if (effort === "") return { value: "" };
+  if (!resolved.item.efforts.includes(effort)) return { error: "无效的思考深度" };
+  return { value: effort };
+}
+
 export interface ConversationCrudDeps {
   store: AgentsStore;
   log: EventLog;
@@ -83,6 +90,8 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     if (model.error !== undefined) return { ok: false, error: model.error };
     const permissionMode = parsePermissionMode(resolved, input.permissionMode);
     if (permissionMode.error !== undefined) return { ok: false, error: permissionMode.error };
+    const effort = parseEffort(resolved, input.effort);
+    if (effort.error !== undefined) return { ok: false, error: effort.error };
     const at = iso();
     const record: ConversationRecord = {
       id: newId(),
@@ -97,6 +106,7 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     };
     if (model.value) record.model = model.value;
     if (permissionMode.value) record.permissionMode = permissionMode.value;
+    if (effort.value) record.effort = effort.value;
     try {
       await store.putConversation(record);
     } catch {
@@ -134,6 +144,8 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     if (model.error !== undefined) return { ok: false, error: model.error };
     const permissionMode = parsePermissionMode(resolved, input.permissionMode);
     if (permissionMode.error !== undefined) return { ok: false, error: permissionMode.error };
+    const effort = parseEffort(resolved, input.effort);
+    if (effort.error !== undefined) return { ok: false, error: effort.error };
     const updated = { ...conversation, updatedAt: iso() };
     if (!model.skip) {
       if (model.value) updated.model = model.value;
@@ -142,6 +154,10 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
     if (!permissionMode.skip) {
       if (permissionMode.value) updated.permissionMode = permissionMode.value;
       else delete updated.permissionMode;
+    }
+    if (!effort.skip) {
+      if (effort.value) updated.effort = effort.value;
+      else delete updated.effort;
     }
     const result = await updateConversation(conversationId, updated, "对话配置写入失败");
     if (result.ok) killRuntime(conversationId);

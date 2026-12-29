@@ -39,9 +39,10 @@ export interface CodexThreadParams {
   model?: string;
   approvalPolicy: string;
   sandbox: string;
+  config?: Record<string, unknown>;
 }
 
-export function codexThreadParams(options: { cwd?: string; model?: string; permissionMode?: string } = {}): CodexThreadParams {
+export function codexThreadParams(options: { cwd?: string; model?: string; permissionMode?: string; effort?: string } = {}): CodexThreadParams {
   const mode = typeof options.permissionMode === "string" && options.permissionMode.length > 0 ? options.permissionMode : "auto";
   const params: CodexThreadParams =
     mode === "read-only"
@@ -51,6 +52,8 @@ export function codexThreadParams(options: { cwd?: string; model?: string; permi
         : { approvalPolicy: "on-request", sandbox: "workspace-write" };
   if (options.cwd !== undefined) params.cwd = options.cwd;
   if (typeof options.model === "string" && options.model.length > 0) params.model = options.model;
+  // 思考深度走 thread config（0.180.0 schema：thread/start|resume 的 config 为自由映射，无顶层该参数）
+  if (typeof options.effort === "string" && options.effort.length > 0) params.config = { model_reasoning_effort: options.effort };
   return params;
 }
 

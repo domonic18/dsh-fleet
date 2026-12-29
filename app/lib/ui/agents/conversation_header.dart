@@ -4,8 +4,9 @@ import '../../client/dto.dart';
 import '../common/anchored_menu.dart';
 import '../common/widgets.dart';
 import 'capsules.dart';
+import 'effort_picker.dart';
 
-/// 对话头部：浮动标题胶囊（标题 + 状态点 + Agent）｜模型胶囊 + 详情面板 + 操作菜单
+/// 对话头部：浮动标题胶囊（标题 + 状态点 + Agent）｜模型/思考深度胶囊 + 详情面板 + 操作菜单
 class ConversationHeader extends StatelessWidget {
   const ConversationHeader({
     required this.conversation,
@@ -16,6 +17,7 @@ class ConversationHeader extends StatelessWidget {
     required this.onDelete,
     required this.onTogglePanel,
     this.onModel,
+    this.onEffort,
     super.key,
   });
 
@@ -28,6 +30,8 @@ class ConversationHeader extends StatelessWidget {
   final VoidCallback onTogglePanel;
   // 为空（ACP / 无 Agent）时隐藏模型胶囊；回调带胶囊锚点，菜单在其下方展开
   final void Function(Rect anchor)? onModel;
+  // 为空（ACP / 无思考深度可选）时隐藏思考深度胶囊
+  final void Function(Rect anchor)? onEffort;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +40,9 @@ class ConversationHeader extends StatelessWidget {
     final muted = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     final agent = this.agent;
     final onModel = this.onModel;
+    final onEffort = this.onEffort;
     final model = agent == null || onModel == null ? null : effectiveModel(conversation, agent);
+    final effort = agent == null || onEffort == null || agent.efforts.isEmpty ? null : effectiveEffortLabel(conversation, agent);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 960),
@@ -80,7 +86,11 @@ class ConversationHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              if (model != null && onModel != null) _ModelPill(label: model, onTap: onModel),
+              if (model != null && onModel != null) _HeaderPill(label: model, onTap: onModel),
+              if (effort != null && onEffort != null) ...[
+                if (model != null) const SizedBox(width: 6),
+                _HeaderPill(icon: Icons.psychology_outlined, label: effort, onTap: onEffort),
+              ],
               IconButton(
                 tooltip: '对话详情面板',
                 onPressed: onTogglePanel,
@@ -111,11 +121,12 @@ class ConversationHeader extends StatelessWidget {
   }
 }
 
-class _ModelPill extends StatelessWidget {
-  const _ModelPill({required this.label, required this.onTap});
+class _HeaderPill extends StatelessWidget {
+  const _HeaderPill({required this.label, required this.onTap, this.icon});
 
   final String label;
   final void Function(Rect anchor) onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +145,10 @@ class _ModelPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (icon != null) ...[
+                Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 5),
+              ],
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 140),
                 child: Text(label, style: TextStyle(fontSize: 12.5, color: scheme.onSurface), overflow: TextOverflow.ellipsis),
