@@ -97,6 +97,53 @@ void main() {
     expect(modelAnchor, isNotNull);
   });
 
+  testWidgets('ConversationHeader 副标题：内置条目类型与展示名同名时不重复拼', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ConversationHeader(
+            conversation: _conversation,
+            agent: _agent,
+            panelOpen: false,
+            onRename: () {},
+            onDetail: () {},
+            onDelete: () {},
+            onTogglePanel: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Claude Code'), findsOneWidget);
+    expect(find.text('Claude Code · claude-code'), findsNothing);
+
+    const customAgent = CatalogItem(id: 'mine', kind: 'acp', label: 'Mine', available: true, permissionModes: []);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ConversationHeader(
+            conversation: const ConversationRecord(
+              id: 'c2',
+              workspaceId: 'w1',
+              agentId: 'mine',
+              kind: 'acp',
+              title: 't',
+              createdAt: '',
+              updatedAt: '',
+              status: 'idle',
+            ),
+            agent: customAgent,
+            panelOpen: false,
+            onRename: () {},
+            onDetail: () {},
+            onDelete: () {},
+            onTogglePanel: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Mine · acp'), findsOneWidget);
+  });
+
   testWidgets('ConversationHeader 无 onModel 回调时不显示模型胶囊', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

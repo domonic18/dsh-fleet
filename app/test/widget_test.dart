@@ -173,7 +173,7 @@ void main() {
       await open(tester, () async => snapshot);
       expect(find.text('修一个 bug'), findsOneWidget);
       expect(find.text('Claude Code'), findsOneWidget);
-      expect(find.text('claude-code · claude-code'), findsOneWidget);
+      expect(find.text('claude-code'), findsOneWidget);
       expect(find.text('demo'), findsOneWidget);
       expect(find.text('sonnet'), findsOneWidget);
       expect(find.text('实际 claude-opus-4-7'), findsOneWidget);

@@ -267,7 +267,8 @@ class _SettingsBody extends ConsumerWidget {
             const SettingsGroupTitle('配置'),
             SettingsGroupCard(
               children: [
-                SettingsRow(icon: Icons.category_outlined, title: '类型', value: '$kindLabel · ${agent.id}'),
+                SettingsRow(icon: Icons.category_outlined, title: '类型', value: kindLabel),
+                if (agent.id != agent.kind) SettingsRow(icon: Icons.tag, title: 'ID', value: agent.id),
                 if (agent.args.isNotEmpty)
                   SettingsRow(icon: Icons.data_object, title: '启动参数', subtitleWidget: SelectableText(agent.args.join(' '), style: mono)),
                 SettingsRow(

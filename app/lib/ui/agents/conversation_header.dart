@@ -37,10 +37,14 @@ class ConversationHeader extends StatelessWidget {
     final agent = this.agent;
     final onModel = this.onModel;
     final model = agent == null || onModel == null ? null : effectiveModel(conversation, agent);
+    final label = agent?.label ?? conversation.agentId;
+    // 内置条目的展示名已等于类型（Claude Code / claude-code），不再重复拼类型
+    final kindLabel = agentKindLabels[conversation.kind] ?? conversation.kind;
+    final subtitle = kindLabel == label || conversation.kind == label ? label : '$label · ${conversation.kind}';
     return SessionHeaderBar(
       title: conversation.title.isEmpty ? '新对话' : conversation.title,
       status: conversation.status,
-      subtitle: '${agent?.label ?? conversation.agentId} · ${conversation.kind}',
+      subtitle: subtitle,
       panelOpen: panelOpen,
       onRename: onRename,
       onDetail: onDetail,
