@@ -3,6 +3,7 @@ import 'package:fleet/state/agent_models.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/settings_state.dart';
 import 'package:fleet/ui/agents/agent_actions.dart';
+import 'package:fleet/ui/dsh/dsh_settings_page.dart';
 import 'package:fleet/ui/settings/model_config_section.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,12 +48,23 @@ class _FakeDirectory extends AgentDirectoryNotifier {
   }
 }
 
+class _FakeDsh extends DshSessionsNotifier {
+  @override
+  Future<DshState> build() async => const DshState(
+    engine: 'ready',
+    sessions: [],
+    source: 'engine',
+    engineInfo: EngineInfo(version: '0.3.0-rc.4', path: '/opt/homebrew/bin/dsh', source: 'Homebrew'),
+  );
+}
+
 Widget _host() => ProviderScope(
   overrides: [
     agentDirectoryProvider.overrideWith(
       () => _FakeDirectory(const AgentDirectory(agents: [_builtin, _acp, _codexWithEffort], userIds: [], builtinIds: ['claude-code'])),
     ),
     agentModelsProvider.overrideWith((ref, agentId) async => const [AgentModel(id: 'opus'), AgentModel(id: 'sonnet')]),
+    dshSessionsProvider.overrideWith(_FakeDsh.new),
     dshModelsProvider.overrideWith(
       (ref) async => const ModelsCatalog(
         defaultRef: DshModelRef(provider: 'gateway', model: 'DeepSeek-Flash'),
@@ -62,6 +74,7 @@ Widget _host() => ProviderScope(
         ],
       ),
     ),
+    dshPermissionsProvider.overrideWith((ref) async => const DshPermissionCatalog(options: [], defaultPreset: 'default')),
   ],
   child: const MaterialApp(home: Scaffold(body: ModelConfigSection())),
 );
@@ -144,5 +157,23 @@ void main() {
     expect(notifier.saved, hasLength(2));
     expect(notifier.saved.last.containsKey('defaultModel'), isFalse);
     expect(notifier.saved.last.containsKey('defaultEffort'), isFalse);
+  });
+
+  testWidgets('点「DeepSeek 原生」行推入 DSH 设置页，返回回到分区', (tester) async {
+    // DSH 设置页比默认视口长，ListView 懒构建
+    tester.view.physicalSize = const Size(1000, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_host());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('DeepSeek 原生').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(DshSettingsPage), findsOneWidget);
+    expect(find.text('可用 · 0.3.0-rc.4 · Homebrew'), findsOneWidget);
+    expect(find.text('新对话默认值'), findsOneWidget);
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DshSettingsPage), findsNothing);
+    expect(find.text('外部 Agent 默认模型'), findsOneWidget);
   });
 }

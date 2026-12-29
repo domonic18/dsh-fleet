@@ -160,7 +160,7 @@ class _SettingsBody extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(24, 64, 24, 40),
           children: [
             PageHero(
-              leading: _HeroTile(child: AgentIcon(agentId: agent.id, kind: agent.kind, size: 40)),
+              leading: HeroTile(child: AgentIcon(agentId: agent.id, kind: agent.kind, size: 40)),
               title: agent.label,
               subtitle: Row(
                 children: [
@@ -287,26 +287,6 @@ class _SettingsBody extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// hero 品牌标底砖（dsh-Go 72 圆角方砖）
-class _HeroTile extends StatelessWidget {
-  const _HeroTile({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 72,
-      height: 72,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Center(child: child),
     );
   }
 }

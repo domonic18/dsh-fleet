@@ -14,6 +14,8 @@ import '../common/guard.dart';
 import '../common/segmented_pill.dart';
 import '../common/settings_kit.dart';
 import '../common/widgets.dart';
+import '../dsh/dsh_labels.dart';
+import '../dsh/dsh_settings_page.dart';
 
 const _customModelTag = '__custom__';
 
@@ -63,7 +65,9 @@ class ModelConfigSection extends ConsumerWidget {
             child: Center(child: CircularProgressIndicator()),
           ),
           error: (error, _) => EmptyView('引擎模型目录不可用：$error', icon: Icons.cloud_off),
-          data: (catalog) => SettingsGroupCard(children: [_DshModelTile(catalog)]),
+          data: (catalog) => SettingsGroupCard(
+            children: [_DshModelTile(catalog, onTap: () => Navigator.of(context).push(DshSettingsPage.route()))],
+          ),
         ),
       ],
     );
@@ -98,18 +102,18 @@ class _AgentModelTile extends StatelessWidget {
 }
 
 class _DshModelTile extends StatelessWidget {
-  const _DshModelTile(this.catalog);
+  const _DshModelTile(this.catalog, {required this.onTap});
 
   final ModelsCatalog catalog;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final defaultRef = catalog.defaultRef;
-    final total = catalog.groups.fold<int>(0, (sum, group) => sum + group.models.length);
     return SettingsRow(
       leading: const AgentIcon.dsh(size: 20),
       title: 'DeepSeek 原生',
-      subtitle: defaultRef == null ? '未配置默认路由，使用引擎默认模型' : '默认模型 ${defaultRef.provider}/${defaultRef.model} · $total 个可选模型',
+      subtitle: dshDefaultModelSummary(catalog),
+      onTap: onTap,
     );
   }
 }

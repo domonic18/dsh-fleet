@@ -107,13 +107,14 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     await guardApi(context, () => ref.read(appStateProvider.notifier).addWorkspace(path));
   }
 
-  Future<void> _createConversation(String? workspaceId) async {
+  Future<void> _createConversation(String? workspaceId, {bool nativeDsh = false}) async {
     final appState = ref.read(appStateProvider).value;
     if (appState == null) return;
     final request = await showCreateConversationDialog(
       context,
       workspaces: appState.workspaces,
       initialWorkspaceId: workspaceId,
+      initialNativeDsh: nativeDsh,
     );
     if (request == null) return;
     if (!mounted) return;
@@ -158,8 +159,8 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<int>(newChatRequestProvider, (previous, next) {
-      if (previous != next) _createConversation(_workspaceId);
+    ref.listen<NewChatRequest>(newChatRequestProvider, (previous, next) {
+      if (previous?.seq != next.seq) _createConversation(_workspaceId, nativeDsh: next.nativeDsh);
     });
     return ref.watch(appStateProvider).when(
       loading: () => const Center(child: CircularProgressIndicator()),

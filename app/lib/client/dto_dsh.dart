@@ -16,18 +16,32 @@ class SessionSummary {
   final bool? pinned;
 }
 
+/// 本机 dsh 命令的版本 / PATH 解析路径 / 安装来源；与引擎是否启动无关，探测不到的项缺省
+class EngineInfo {
+  const EngineInfo({this.version, this.path, this.source});
+
+  factory EngineInfo.fromJson(Map<String, dynamic> json) =>
+      EngineInfo(version: json['version'] as String?, path: json['path'] as String?, source: json['source'] as String?);
+
+  final String? version;
+  final String? path;
+  final String? source;
+}
+
 class DshState {
-  const DshState({required this.engine, required this.sessions, required this.source});
+  const DshState({required this.engine, required this.sessions, required this.source, this.engineInfo});
 
   factory DshState.fromJson(Map<String, dynamic> json) => DshState(
     engine: json['engine'] as String,
     sessions: (json['sessions'] as List).map((item) => SessionSummary.fromJson(item as Map<String, dynamic>)).toList(),
     source: json['source'] as String,
+    engineInfo: json['engineInfo'] == null ? null : EngineInfo.fromJson(json['engineInfo'] as Map<String, dynamic>),
   );
 
   final String engine;
   final List<SessionSummary> sessions;
   final String source;
+  final EngineInfo? engineInfo;
 }
 
 class DshPermissionOption {

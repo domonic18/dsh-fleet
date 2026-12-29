@@ -4,6 +4,7 @@ import type { EngineSessionItem } from "../dsh-client/types.js";
 import { trackWorkspace } from "../dsh-client/workspace-tracker.js";
 import type { WorkspaceSets } from "../dsh-client/workspace-tracker.js";
 import type { EngineState } from "../engine/engine.js";
+import type { EngineInfo, EngineInfoProbe } from "../engine/info.js";
 import { HttpError } from "./errors.js";
 
 export interface DshEndpoint {
@@ -28,13 +29,16 @@ export interface SessionsResult {
   source: "engine" | "registry";
 }
 
+// engineInfo（版本/路径/安装来源）由组合根注入、与引擎是否启动无关：没注入探测（冒烟/领养端点）不带键，未装 dsh 时是空对象
 export interface DshState extends SessionsResult {
   engine: EngineState;
+  engineInfo?: EngineInfo;
 }
 
 export interface DshBridgeOptions {
   engine?: EngineLike;
   endpoint?: DshEndpoint;
+  engineInfo?: EngineInfoProbe;
   warn?(message: string): void;
 }
 
@@ -54,7 +58,7 @@ export interface DshBridge {
 
 // Engine 不暴露 port/token：要么领养外部端点（engine-smoke/单测），要么经 engine.start() 拿到并记下
 export function createDshBridge(options: DshBridgeOptions = {}): DshBridge {
-  const { engine, warn } = options;
+  const { engine, engineInfo, warn } = options;
   const adopted = options.endpoint;
   let recorded: DshEndpoint | undefined;
   let booting: Promise<DshEndpoint> | undefined;
@@ -204,16 +208,17 @@ export function createDshBridge(options: DshBridgeOptions = {}): DshBridge {
     });
   }
 
-  // state 永不降级：有活 client 走引擎路径（失败回注册表），没有也不触发启动
+  // state 永不降级：有活 client 走引擎路径（失败回注册表），没有也不触发启动；引擎信息与启动状态无关，一并下发
   async function state(): Promise<DshState> {
+    const info = engineInfo === undefined ? {} : { engineInfo: await engineInfo() };
     if (cached !== undefined && cached.deadReason === undefined) {
       try {
-        return { engine: engineState(), ...(await listSessions(cached)) };
+        return { engine: engineState(), ...info, ...(await listSessions(cached)) };
       } catch {
         /* 引擎路径失败，降级注册表 */
       }
     }
-    return { engine: engineState(), ...registryResult() };
+    return { engine: engineState(), ...info, ...registryResult() };
   }
 
   function registerSession(ref: SessionRef): void {

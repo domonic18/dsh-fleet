@@ -38,6 +38,8 @@ describe("dsh routes", () => {
     expect(state.ok).toBe(true);
     expect(state.engine).toBe("ready");
     expect(state.source).toBe("registry");
+    // 没注入引擎信息探测（冒烟/领养端点）就不带 engineInfo 键
+    expect("engineInfo" in state).toBe(false);
     expect(fake.connects).toBe(0);
     const models = json((await raw(base, "GET", "/api/dsh/models")).text);
     expect((models.catalog as { default: { model: string } }).default.model).toBe("fake-1");
@@ -223,7 +225,10 @@ describe("dsh routes", () => {
         return fake.endpoint;
       },
     };
-    const bridge = createDshBridge({ engine });
+    const bridge = createDshBridge({
+      engine,
+      engineInfo: async () => ({ version: "0.3.0-rc.4", path: "/opt/homebrew/bin/dsh", source: "Homebrew" }),
+    });
     const server = createFleetServer({ dsh: bridge });
     cleanups.push(async () => {
       bridge.dispose();
@@ -231,7 +236,10 @@ describe("dsh routes", () => {
       await new Promise((resolve) => server.close(() => resolve(null)));
     });
     const base = await listen(server);
-    expect(json((await raw(base, "GET", "/api/dsh/state")).text).engine).toBe("idle");
+    const idleState = json((await raw(base, "GET", "/api/dsh/state")).text);
+    expect(idleState.engine).toBe("idle");
+    // 引擎未启动也带版本/路径/来源：它们只看本机 dsh 命令，与引擎状态无关
+    expect(idleState.engineInfo).toEqual({ version: "0.3.0-rc.4", path: "/opt/homebrew/bin/dsh", source: "Homebrew" });
     expect(fake.connects).toBe(0);
     expect(json((await raw(base, "GET", "/api/dsh/models")).text).ok).toBe(true);
     expect(record.starts).toBe(1);

@@ -40,18 +40,21 @@ Future<CreateConversationRequest?> showCreateConversationDialog(
   BuildContext context, {
   required List<WorkspaceRecord> workspaces,
   required String? initialWorkspaceId,
+  bool initialNativeDsh = false,
 }) {
   return showDialog<CreateConversationRequest>(
     context: context,
-    builder: (context) => _CreateDialog(workspaces: workspaces, initialWorkspaceId: initialWorkspaceId),
+    builder: (context) => _CreateDialog(workspaces: workspaces, initialWorkspaceId: initialWorkspaceId, initialNativeDsh: initialNativeDsh),
   );
 }
 
 class _CreateDialog extends ConsumerStatefulWidget {
-  const _CreateDialog({required this.workspaces, required this.initialWorkspaceId});
+  const _CreateDialog({required this.workspaces, required this.initialWorkspaceId, required this.initialNativeDsh});
 
   final List<WorkspaceRecord> workspaces;
   final String? initialWorkspaceId;
+  // DSH 设置页「用它聊天」预选原生会话；引擎不可用时回落首个可用 Agent
+  final bool initialNativeDsh;
 
   @override
   ConsumerState<_CreateDialog> createState() => _CreateDialogState();
@@ -179,7 +182,17 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
   @override
   Widget build(BuildContext context) {
     // 首次拿到目录时才定默认选中（state 异步，首次 build 可能仍在加载）
-    _agentId ??= _catalog.where((item) => item.available).firstOrNull?.id;
+    if (_agentId == null) {
+      final firstAvailable = _catalog.where((item) => item.available).firstOrNull?.id;
+      if (!widget.initialNativeDsh) {
+        _agentId = firstAvailable;
+      } else {
+        // 引擎状态未决时先不定默认，等下一次 build；引擎不可用时回落首个可用 Agent
+        //（Riverpod 3 构建失败后是带 error 的 loading 态，不能拿 isLoading 当「未决」）
+        final dsh = ref.watch(dshSessionsProvider);
+        if (dsh.hasValue || dsh.hasError) _agentId = dsh.hasError ? firstAvailable : _dshAgentTag;
+      }
+    }
     if (widget.workspaces.isEmpty) {
       return AlertDialog(
         title: const Text('新建对话'),

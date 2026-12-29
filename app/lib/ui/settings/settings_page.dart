@@ -6,6 +6,8 @@ import '../../state/dsh_state.dart';
 import '../../state/shell_nav.dart';
 import '../common/settings_kit.dart';
 import '../common/widgets.dart';
+import '../dsh/dsh_labels.dart';
+import '../dsh/dsh_settings_page.dart';
 import '../shell/sidebar_frame.dart';
 import 'agent_config_section.dart';
 import 'appearance_section.dart';
@@ -105,14 +107,16 @@ class _AboutSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appState = ref.watch(appStateProvider).value;
-    final engine = ref.watch(dshSessionsProvider).value?.engine;
+    final dsh = ref.watch(dshSessionsProvider).value;
     final valueStyle = TextStyle(fontSize: 12, height: 1.45, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final version = dsh?.engineInfo?.version;
+    final engineLabel = [dshEngineLabel(dsh?.engine), ?version].join(' · ');
     return SettingsPageBody(
       title: '关于',
       children: [
         SettingsGroupCard(
           children: [
-            SettingsRow(icon: Icons.memory_outlined, title: 'DSH 引擎', subtitle: engine ?? '未连接'),
+            SettingsRow(icon: Icons.memory_outlined, title: 'DSH 引擎', subtitle: engineLabel, onTap: () => Navigator.of(context).push(DshSettingsPage.route())),
             SettingsRow(
               icon: Icons.folder_outlined,
               title: 'Agent 数据目录',
