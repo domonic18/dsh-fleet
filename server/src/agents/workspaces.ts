@@ -1,5 +1,6 @@
 import { normalizeWorkspacePath, workspaceId, workspaceName } from "./store-records.js";
-import type { AgentsStore, MutationResult, WorkspaceRecord, WorkspaceResult, WorkspaceUpdateInput } from "./types.js";
+import type { AgentsStore, MutationResult, WorkspaceMemoryView, WorkspaceRecord, WorkspaceResult, WorkspaceUpdateInput } from "./types.js";
+import { readMemory, WorkspaceMemoryError, writeMemory } from "./workspace-memory.js";
 
 const MAX_NAME = 200;
 const MAX_GROUP = 24;
@@ -17,6 +18,8 @@ export interface WorkspaceCrud {
   addWorkspace(inputPath: string): Promise<WorkspaceResult>;
   updateWorkspace(id: string, input: WorkspaceUpdateInput): Promise<WorkspaceResult>;
   removeWorkspace(id: string): Promise<MutationResult>;
+  readWorkspaceMemory(id: string): WorkspaceMemoryView;
+  writeWorkspaceMemory(id: string, content: string): WorkspaceMemoryView;
 }
 
 export function createWorkspaceCrud(deps: WorkspaceCrudDeps): WorkspaceCrud {
@@ -104,5 +107,19 @@ export function createWorkspaceCrud(deps: WorkspaceCrudDeps): WorkspaceCrud {
     return { ok: true };
   }
 
-  return { listWorkspaces, addWorkspace, updateWorkspace, removeWorkspace };
+  function memoryTarget(id: string): WorkspaceRecord {
+    const workspace = store.getWorkspace(id);
+    if (workspace === undefined) throw new WorkspaceMemoryError(404, "工作区不存在");
+    return workspace;
+  }
+
+  function readWorkspaceMemory(id: string): WorkspaceMemoryView {
+    return readMemory(memoryTarget(id).path);
+  }
+
+  function writeWorkspaceMemory(id: string, content: string): WorkspaceMemoryView {
+    return writeMemory(memoryTarget(id).path, content);
+  }
+
+  return { listWorkspaces, addWorkspace, updateWorkspace, removeWorkspace, readWorkspaceMemory, writeWorkspaceMemory };
 }

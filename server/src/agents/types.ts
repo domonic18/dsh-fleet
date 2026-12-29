@@ -342,6 +342,14 @@ export interface WorkspaceResult {
   workspace?: WorkspaceRecord;
 }
 
+// 机器人记忆 = 工作区根 AGENTS.md；claudeMd 描述 CLAUDE.md 是否引用了它
+export interface WorkspaceMemoryView {
+  path: string;
+  exists: boolean;
+  content: string;
+  claudeMd: { exists: boolean; importsAgents: boolean };
+}
+
 export interface ConversationResult {
   ok: boolean;
   error?: string;

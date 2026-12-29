@@ -3,6 +3,7 @@ import { ATTACHMENT_LIMITS, AttachmentError } from "../agents/attachments.js";
 import { homeDirectory, listDirectories } from "../agents/fs-list.js";
 import type { AgentsService } from "../agents/service.js";
 import type { AgentDirectoryListing, ConfigureConversationInput, CreateConversationInput, WorkspaceUpdateInput } from "../agents/types.js";
+import { WorkspaceMemoryError } from "../agents/workspace-memory.js";
 import { handleAgentsEvents } from "./agents-events.js";
 import { optionalBool, optionalString, optionalStringArray, readJsonBody, requireBool, requireString } from "./body.js";
 import { HttpError, sendBinary, sendJson, sendResult } from "./errors.js";
@@ -17,7 +18,8 @@ interface Call {
 type Handler = (call: Call) => Promise<void>;
 
 function toHttpError(error: unknown): unknown {
-  return error instanceof AttachmentError ? new HttpError(error.status, error.message) : error;
+  if (error instanceof AttachmentError || error instanceof WorkspaceMemoryError) return new HttpError(error.status, error.message);
+  return error;
 }
 
 export function createAgentsRoutes(service: AgentsService): RouteHandler {
@@ -136,6 +138,31 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
           input.avatarColor = avatarColor;
         }
         sendResult(response, await manager.updateWorkspace(requireString(body, "id"), input));
+      },
+    ],
+    [
+      "GET /api/agents/workspace/memory",
+      async ({ response, query }) => {
+        const id = query.get("id") ?? "";
+        if (id.length === 0) throw new HttpError(400, "缺少参数：id");
+        try {
+          sendJson(response, 200, { ok: true, memory: manager.readWorkspaceMemory(id) });
+        } catch (error) {
+          throw toHttpError(error);
+        }
+      },
+    ],
+    [
+      "POST /api/agents/workspace/memory/write",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        const content = body["content"];
+        if (typeof content !== "string") throw new HttpError(400, "缺少参数：content");
+        try {
+          sendJson(response, 200, { ok: true, memory: manager.writeWorkspaceMemory(requireString(body, "id"), content) });
+        } catch (error) {
+          throw toHttpError(error);
+        }
       },
     ],
     [
