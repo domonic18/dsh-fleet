@@ -54,7 +54,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     }
   }
 
-  // 切换选中（工作区/对话/原生会话/新建）的公共收尾：丢掉空草稿、作废撤销重开，再应用变更
+  // 切换选中（工作区/对话/DSH 会话/新建）的公共收尾：丢掉空草稿、作废撤销重开，再应用变更
   void _switchSelection(VoidCallback update) {
     _discardEmptyDraft();
     setState(() {
@@ -107,19 +107,19 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     await guardApi(context, () => ref.read(appStateProvider.notifier).addWorkspace(path));
   }
 
-  Future<void> _createConversation(String? workspaceId, {bool nativeDsh = false}) async {
+  Future<void> _createConversation(String? workspaceId, {bool dshAgent = false}) async {
     final appState = ref.read(appStateProvider).value;
     if (appState == null) return;
     final request = await showCreateConversationDialog(
       context,
       workspaces: appState.workspaces,
       initialWorkspaceId: workspaceId,
-      initialNativeDsh: nativeDsh,
+      initialDshAgent: dshAgent,
     );
     if (request == null) return;
     if (!mounted) return;
     await guardApi(context, () async {
-      if (request.nativeDsh) {
+      if (request.isDsh) {
         final workspace = appState.workspaces.where((item) => item.id == request.workspaceId).firstOrNull;
         final notifier = ref.read(dshSessionsProvider.notifier);
         final session = await notifier.createSession(cwd: workspace?.path);
@@ -160,7 +160,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen<NewChatRequest>(newChatRequestProvider, (previous, next) {
-      if (previous?.seq != next.seq) _createConversation(_workspaceId, nativeDsh: next.nativeDsh);
+      if (previous?.seq != next.seq) _createConversation(_workspaceId, dshAgent: next.dshAgent);
     });
     return ref.watch(appStateProvider).when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -210,7 +210,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
               conversationId: conversationId,
               workspacePaths: workspacePaths,
               home: appState.home,
-              nativeSessions: sessions,
+              dshSessions: sessions,
               selectedSessionId: sessionId,
               onSelectWorkspace: (id) => _switchSelection(() {
                 _workspaceId = id;

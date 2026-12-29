@@ -9,6 +9,7 @@ import '../../state/agent_models.dart';
 import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
 import '../common/segmented_pill.dart';
+import '../dsh/dsh_labels.dart';
 import 'create_dialog_dsh.dart';
 import 'effort_picker.dart';
 import 'install_actions.dart';
@@ -26,35 +27,35 @@ class CreateConversationRequest {
 
   final String workspaceId;
 
-  // null = DeepSeek 原生会话（走 dsh 引擎，不经外部 Agent 服务）
+  // null = DSH（走 dsh 引擎，不经外部 Agent 服务）
   final String? agentId;
   final String? model;
   final String? permissionMode;
   final String? effort;
   final DshModelRef? dshModel;
 
-  bool get nativeDsh => agentId == null;
+  bool get isDsh => agentId == null;
 }
 
 Future<CreateConversationRequest?> showCreateConversationDialog(
   BuildContext context, {
   required List<WorkspaceRecord> workspaces,
   required String? initialWorkspaceId,
-  bool initialNativeDsh = false,
+  bool initialDshAgent = false,
 }) {
   return showDialog<CreateConversationRequest>(
     context: context,
-    builder: (context) => _CreateDialog(workspaces: workspaces, initialWorkspaceId: initialWorkspaceId, initialNativeDsh: initialNativeDsh),
+    builder: (context) => _CreateDialog(workspaces: workspaces, initialWorkspaceId: initialWorkspaceId, initialDshAgent: initialDshAgent),
   );
 }
 
 class _CreateDialog extends ConsumerStatefulWidget {
-  const _CreateDialog({required this.workspaces, required this.initialWorkspaceId, required this.initialNativeDsh});
+  const _CreateDialog({required this.workspaces, required this.initialWorkspaceId, required this.initialDshAgent});
 
   final List<WorkspaceRecord> workspaces;
   final String? initialWorkspaceId;
-  // DSH 设置页「用它聊天」预选原生会话；引擎不可用时回落首个可用 Agent
-  final bool initialNativeDsh;
+  // DSH 设置页「用它聊天」预选 DSH；引擎不可用时回落首个可用 Agent
+  final bool initialDshAgent;
 
   @override
   ConsumerState<_CreateDialog> createState() => _CreateDialogState();
@@ -85,7 +86,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
     super.dispose();
   }
 
-  bool get _native => _agentId == _dshAgentTag;
+  bool get _dsh => _agentId == _dshAgentTag;
   CatalogItem? get _agent => _catalog.where((item) => item.id == _agentId).firstOrNull;
 
   // 换 Agent 后模型目录、可用权限模式与思考深度都变了，选择一律回落默认
@@ -160,7 +161,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
         DropdownMenuItem(
           value: _dshAgentTag,
           enabled: !dshUnavailable,
-          child: Text(dshUnavailable ? 'DeepSeek 原生（DSH）（引擎不可用）' : 'DeepSeek 原生（DSH）'),
+          child: Text(dshUnavailable ? '$dshAgentLabel（引擎不可用）' : dshAgentLabel),
         ),
       ],
       onChanged: (value) {
@@ -184,7 +185,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
     // 首次拿到目录时才定默认选中（state 异步，首次 build 可能仍在加载）
     if (_agentId == null) {
       final firstAvailable = _catalog.where((item) => item.available).firstOrNull?.id;
-      if (!widget.initialNativeDsh) {
+      if (!widget.initialDshAgent) {
         _agentId = firstAvailable;
       } else {
         // 引擎状态未决时先不定默认，等下一次 build；引擎不可用时回落首个可用 Agent
@@ -200,13 +201,13 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
         actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('关闭'))],
       );
     }
-    final native = _native;
+    final dsh = _dsh;
     final agent = _agent;
     final error = Theme.of(context).colorScheme.error;
-    // ACP 驱动不消费 model 与权限模式，两个下拉都隐藏；原生会话有模型无权限模式
-    final showModel = native || (agent != null && agent.kind != acpKind);
-    final showEffort = !native && agent != null && agent.efforts.isNotEmpty;
-    final showMode = !native && agent != null && agent.permissionModes.isNotEmpty;
+    // ACP 驱动不消费 model 与权限模式，两个下拉都隐藏；DSH 有模型无权限模式
+    final showModel = dsh || (agent != null && agent.kind != acpKind);
+    final showEffort = !dsh && agent != null && agent.efforts.isNotEmpty;
+    final showMode = !dsh && agent != null && agent.permissionModes.isNotEmpty;
     return AlertDialog(
       title: const Text('新建对话'),
       content: SizedBox(
@@ -228,7 +229,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
             _agentField(),
             if (showModel) ...[
               const SizedBox(height: 12),
-              if (native)
+              if (dsh)
                 DshModelSection(onChanged: (selection) => _dshRequest = selection)
               else
                 DropdownButtonFormField<String>(
@@ -238,7 +239,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
                   items: _modelItems(agent!),
                   onChanged: (value) => setState(() => _model = value ?? ''),
                 ),
-              if (!native && _model == _customModelTag) ...[
+              if (!dsh && _model == _customModelTag) ...[
                 const SizedBox(height: 8),
                 TextField(
                   controller: _customModelController,
@@ -300,7 +301,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
           onPressed: _workspaceId == null || _agentId == null
               ? null
               : () => Navigator.of(context).pop(
-                  native
+                  dsh
                       ? CreateConversationRequest(workspaceId: _workspaceId!, dshModel: _dshRequest)
                       : CreateConversationRequest(
                           workspaceId: _workspaceId!,

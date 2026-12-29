@@ -11,7 +11,7 @@ import '../common/settings_kit.dart';
 import 'dsh_labels.dart';
 import 'dsh_pickers.dart' show dshPermissionLabel;
 
-/// DSH（DeepSeek 原生）设置页（对齐 dsh-Go DSH 配置页）：「模型与 API」的 DeepSeek 原生行与「关于」的 DSH 引擎行推入
+/// DSH 设置页（对齐 dsh-Go DSH 配置页）：「模型与 API」的 DSH 行与「关于」的「DSH 引擎」行推入
 class DshSettingsPage extends ConsumerWidget {
   const DshSettingsPage({super.key});
 
@@ -39,12 +39,12 @@ class _DshSettingsBody extends ConsumerWidget {
 
   final AsyncValue<DshState> dsh;
 
-  // 回对话页并打开预选「DeepSeek 原生」的新建对话框；与侧栏「新建对话」同一条触发链。
+  // 回对话页并打开预选 DSH 的新建对话框；与侧栏「新建对话」同一条触发链。
   // 必须同步 pop：maybePop 的 pop 跑在微任务里，监听方同步 push 的新建对话框会先占栈顶，maybePop 见栈顶变了就放弃
   void _chatWithDsh(BuildContext context, WidgetRef ref) {
     Navigator.of(context).pop();
     ref.read(shellPageProvider.notifier).select(shellPageAgents);
-    ref.read(newChatRequestProvider.notifier).request(nativeDsh: true);
+    ref.read(newChatRequestProvider.notifier).request(dshAgent: true);
   }
 
   @override
@@ -69,7 +69,7 @@ class _DshSettingsBody extends ConsumerWidget {
           children: [
             PageHero(
               leading: const HeroTile(child: AgentIcon.dsh(size: 40)),
-              title: 'DeepSeek 原生',
+              title: dshAgentLabel,
               subtitle: Row(
                 children: [
                   Container(

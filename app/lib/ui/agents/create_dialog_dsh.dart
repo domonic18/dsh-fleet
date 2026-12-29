@@ -19,7 +19,7 @@ DshModelRef? resolveDshModelRef(ModelsCatalog catalog, String modelKey, String e
   return DshModelRef(provider: key.substring(0, slash), model: key.substring(slash + 1), reasoningEffort: effort);
 }
 
-// DSH 原生模型 + 思考深度：可选档位随 /api/dsh/models 目录中当前模型的 reasoning 变化
+// DSH 模型 + 思考深度：可选档位随 /api/dsh/models 目录中当前模型的 reasoning 变化
 class DshModelSection extends ConsumerStatefulWidget {
   const DshModelSection({required this.onChanged, super.key});
 

@@ -43,7 +43,7 @@ Future<void> _pumpSidebar(WidgetTester tester) async {
               conversationId: null,
               workspacePaths: const {},
               home: '/Users/me',
-              nativeSessions: const [SessionSummary(sessionId: 's-1', cwd: '/Users/me/native')],
+              dshSessions: const [SessionSummary(sessionId: 's-1', cwd: '/Users/me/native')],
               selectedSessionId: null,
               onSelectWorkspace: (_) {},
               onSelectConversation: (_) {},
@@ -69,26 +69,26 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('「最近」下方筛选 chip：切「运行中」后列表只剩运行中对话、原生会话隐藏', (tester) async {
+  testWidgets('「最近」下方筛选 chip：切「运行中」后列表只剩运行中对话、DSH 会话隐藏', (tester) async {
     await _pumpSidebar(tester);
     expect(find.text('最近'), findsOneWidget);
     expect(find.text('全部'), findsOneWidget);
     expect(find.text('运行中'), findsOneWidget);
     expect(find.text('待确认'), findsOneWidget);
     expect(find.text('修一个 bug'), findsOneWidget);
-    expect(find.text('原生会话'), findsOneWidget);
+    expect(find.text('s-1'), findsOneWidget);
 
     await tester.tap(find.text('运行中'));
     await _settle(tester);
     expect(find.text('最近'), findsOneWidget);
     expect(find.text('跑一个任务'), findsOneWidget);
     expect(find.text('修一个 bug'), findsNothing);
-    expect(find.text('原生会话'), findsNothing);
+    expect(find.text('s-1'), findsNothing);
 
     // 切回全部恢复
     await tester.tap(find.text('全部'));
     await _settle(tester);
     expect(find.text('修一个 bug'), findsOneWidget);
-    expect(find.text('原生会话'), findsOneWidget);
+    expect(find.text('s-1'), findsOneWidget);
   });
 }

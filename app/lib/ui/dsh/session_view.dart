@@ -20,6 +20,7 @@ import '../common/guard.dart';
 import '../common/queue_chip.dart';
 import '../common/widgets.dart';
 import 'dsh_detail_dialog.dart';
+import 'dsh_labels.dart';
 import 'dsh_pickers.dart';
 
 class DshSessionView extends ConsumerStatefulWidget {
@@ -101,7 +102,7 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
         SessionHeaderBar(
           title: projection.title?.isNotEmpty == true ? projection.title! : shortSessionId(widget.sessionId),
           status: running ? 'running' : 'idle',
-          subtitle: 'DeepSeek 原生 · dsh',
+          subtitle: '$dshAgentLabel · dsh',
           panelOpen: panelOpen,
           onModel: (anchor) => pickDshModelFlow(context, ref, widget.sessionId, anchor),
           model: dshModelLabel(modelCatalog, projection.modelRef),
@@ -236,7 +237,7 @@ class _ComposerArea extends StatelessWidget {
                       onPressed: running ? null : onEffort,
                     )
                   : null,
-              hint: '给 DeepSeek 原生会话发消息…',
+              hint: '给 DSH 发消息…',
             ),
           ],
         ),

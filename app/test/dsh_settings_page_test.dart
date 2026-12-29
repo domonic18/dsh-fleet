@@ -103,7 +103,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.byType(DshSettingsPage), findsOneWidget);
-    expect(find.text('DeepSeek 原生'), findsOneWidget);
+    expect(find.text('DSH'), findsOneWidget);
     expect(find.text('可用 · 0.3.0-rc.4 · Homebrew'), findsOneWidget);
     expect(find.text('新对话默认值'), findsOneWidget);
     expect(find.text('模型和思考深度'), findsOneWidget);
@@ -126,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DshSettingsPage), findsNothing);
     expect(container.read(shellPageProvider), shellPageAgents);
-    expect(container.read(newChatRequestProvider), (seq: 1, nativeDsh: true));
+    expect(container.read(newChatRequestProvider), (seq: 1, dshAgent: true));
     expect(find.text('新建对话'), findsOneWidget);
     Navigator.of(tester.element(find.text('新建对话'))).pop();
     await tester.pumpAndSettle();
@@ -152,7 +152,7 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(find.byType(DshSettingsPage)));
     await tester.tap(find.text('用它聊天'));
     await tester.pumpAndSettle();
-    expect(container.read(newChatRequestProvider), (seq: 1, nativeDsh: true));
+    expect(container.read(newChatRequestProvider), (seq: 1, dshAgent: true));
   });
 
   testWidgets('引擎状态请求失败：显示未连接，「用它聊天」禁用', (tester) async {

@@ -11,9 +11,10 @@ import '../agents/detail_panel_tabs.dart';
 import '../agents/list_groups.dart';
 import '../agents/session_actions.dart';
 import '../common/widgets.dart';
+import 'dsh_labels.dart';
 import 'dsh_pickers.dart';
 
-/// 右侧详情面板的原生会话版：数据取 DshSessionProjection，tab 与对话页一致
+/// 右侧详情面板的 DSH 会话版：数据取 DshSessionProjection，tab 与对话页一致
 class DshDetailPanel extends ConsumerWidget {
   const DshDetailPanel({required this.sessionId, super.key});
 
@@ -36,7 +37,7 @@ class DshDetailPanel extends ConsumerWidget {
     final title = projection.title?.isNotEmpty == true ? projection.title! : shortSessionId(sessionId);
     return DetailPanelFrame(
       icon: AgentIcon.dsh(size: 20, running: running),
-      agentLabel: 'DeepSeek 原生',
+      agentLabel: dshAgentLabel,
       renameTooltip: '重命名会话',
       onRename: () => renameSessionFlow(
         context,

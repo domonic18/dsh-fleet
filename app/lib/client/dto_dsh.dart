@@ -1,4 +1,4 @@
-// 纯 Dart DTO：原生 DSH 会话与模型目录（镜像 /api/dsh 响应形状）
+// 纯 Dart DTO：DSH 会话与模型目录（镜像 /api/dsh 响应形状）
 class SessionSummary {
   const SessionSummary({required this.sessionId, this.cwd, this.title, this.pinned});
 

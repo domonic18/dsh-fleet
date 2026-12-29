@@ -1,5 +1,5 @@
 // 纯 Dart DTO：镜像 server 端 /api 响应形状，不 import Flutter
-// 原生 DSH 会话/模型目录 DTO 拆在 dto_dsh.dart（单文件行数约束），此处 export 让既有 import 不必改
+// DSH 会话/模型目录 DTO 拆在 dto_dsh.dart（单文件行数约束），此处 export 让既有 import 不必改
 export 'dto_dsh.dart';
 
 class WorkspaceRecord {

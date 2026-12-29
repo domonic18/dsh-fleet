@@ -65,7 +65,7 @@ void main() {
     expect(tester.getSize(send), const Size(30, 30));
   });
 
-  testWidgets('queueOnRunning=false（DSH 原生会话）：运行中只能取消，Enter 不发送且无发送按钮', (tester) async {
+  testWidgets('queueOnRunning=false（DSH 会话）：运行中只能取消，Enter 不发送且无发送按钮', (tester) async {
     var sent = 0;
     final controller = TextEditingController();
     addTearDown(controller.dispose);

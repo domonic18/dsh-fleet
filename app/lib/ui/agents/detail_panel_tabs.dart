@@ -91,7 +91,7 @@ class InfoTab extends StatelessWidget {
   }
 }
 
-/// 信息页通用内容（仿 dsh-Go）：标题 + 共 N 轮 → 统计卡 → 可点行 → 次要信息卡；对话与原生会话共用
+/// 信息页通用内容（仿 dsh-Go）：标题 + 共 N 轮 → 统计卡 → 可点行 → 次要信息卡；对话与 DSH 会话共用
 class SessionInfoTab extends StatelessWidget {
   const SessionInfoTab({
     required this.title,

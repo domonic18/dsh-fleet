@@ -104,7 +104,7 @@ void main() {
     expect(agentDefaultModelPayload(_codexWithEffort, 'gpt', defaultEffort: '').containsKey('defaultEffort'), isFalse);
   });
 
-  testWidgets('模型配置页列出非 ACP Agent 默认模型与 DeepSeek 原生默认路由，可改/清默认模型与思考深度', (tester) async {
+  testWidgets('模型配置页列出非 ACP Agent 默认模型与 DSH 默认路由，可改/清默认模型与思考深度', (tester) async {
     await tester.pumpWidget(_host());
     await tester.pumpAndSettle();
     final heading = Theme.of(tester.element(find.byType(ModelConfigSection))).textTheme.headlineSmall?.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3);
@@ -117,7 +117,7 @@ void main() {
     expect(find.text('默认模型：sonnet'), findsOneWidget);
     expect(find.text('默认模型：gpt · 思考深度：高'), findsOneWidget);
     expect(find.text('Mine'), findsNothing);
-    expect(find.text('DeepSeek 原生'), findsNWidgets(2));
+    expect(find.text('DSH'), findsNWidgets(2));
     expect(find.text('默认模型 gateway/DeepSeek-Flash · 1 个可选模型'), findsOneWidget);
 
     await tester.tap(find.text('Claude Code'));
@@ -159,14 +159,14 @@ void main() {
     expect(notifier.saved.last.containsKey('defaultEffort'), isFalse);
   });
 
-  testWidgets('点「DeepSeek 原生」行推入 DSH 设置页，返回回到分区', (tester) async {
+  testWidgets('点「DSH」行推入 DSH 设置页，返回回到分区', (tester) async {
     // DSH 设置页比默认视口长，ListView 懒构建
     tester.view.physicalSize = const Size(1000, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_host());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('DeepSeek 原生').last);
+    await tester.tap(find.text('DSH').last);
     await tester.pumpAndSettle();
     expect(find.byType(DshSettingsPage), findsOneWidget);
     expect(find.text('可用 · 0.3.0-rc.4 · Homebrew'), findsOneWidget);
