@@ -119,6 +119,8 @@ class CatalogItem {
     this.defaultPermissionMode,
     this.defaultEffort,
     this.version,
+    this.path,
+    this.source,
   });
 
   factory CatalogItem.fromJson(Map<String, dynamic> json) => CatalogItem(
@@ -134,6 +136,8 @@ class CatalogItem {
     defaultPermissionMode: json['defaultPermissionMode'] as String?,
     defaultEffort: json['defaultEffort'] as String?,
     version: json['version'] as String?,
+    path: json['path'] as String?,
+    source: json['source'] as String?,
   );
 
   final String id;
@@ -151,6 +155,9 @@ class CatalogItem {
   final String? defaultEffort;
   // 服务端 `<command> --version` 探测结果（只有 claude-code / codex 可用条目才有）
   final String? version;
+  // 服务端在 PATH 上解析出的绝对路径（可用条目才有）与按路径推断的安装来源（Homebrew / npm）
+  final String? path;
+  final String? source;
 }
 
 // 镜像 GET /api/agents/install/status：stage 为 idle/starting/output/retrying/complete/failed

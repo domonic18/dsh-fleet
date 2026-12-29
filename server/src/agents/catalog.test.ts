@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCatalog, isAvailable } from "./catalog.js";
+import { buildCatalog, installSource, isAvailable } from "./catalog.js";
 import type { Probe } from "./catalog.js";
 import { normalizeAgents } from "./config.js";
 
@@ -26,6 +26,16 @@ describe("isAvailable", () => {
         probe({ commands: ["node"], files: ["/cli.mjs"] }),
       ),
     ).toBe(true);
+  });
+});
+
+describe("installSource", () => {
+  it("infers Homebrew / npm from path prefixes and stays silent otherwise", () => {
+    expect(installSource("/opt/homebrew/bin/claude", "/data")).toBe("Homebrew");
+    expect(installSource("/usr/local/bin/claude", "/data")).toBe("Homebrew");
+    expect(installSource("/data/install/claude-code/node_modules/.bin/claude", "/data")).toBe("npm");
+    expect(installSource("/Users/x/.nvm/versions/node/v1/bin/codex", "/data")).toBe("npm");
+    expect(installSource("/Users/x/bin/claude", "/data")).toBeUndefined();
   });
 });
 

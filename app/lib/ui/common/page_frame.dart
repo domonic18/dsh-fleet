@@ -25,7 +25,7 @@ class PageBackButton extends StatelessWidget {
   }
 }
 
-/// 推入页头部（dsh-Go PageHero）：56dp 品牌标 + 标题 + 副标题 + 右侧操作
+/// 推入页头部（dsh-Go PageHero）：品牌标 + 标题 + 副标题 + 右侧操作
 class PageHero extends StatelessWidget {
   const PageHero({required this.leading, required this.title, this.subtitle, this.trailing, super.key});
 
@@ -50,7 +50,7 @@ class PageHero extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: theme.textTheme.headlineSmall?.copyWith(fontSize: 20, fontWeight: FontWeight.w600, height: 1.3),
+                  style: theme.textTheme.headlineSmall?.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3),
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 4), child: subtitle!),
