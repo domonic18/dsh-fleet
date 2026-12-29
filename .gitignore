@@ -11,6 +11,9 @@ coverage/
 # 运行时数据(独立 DSH_HOME 与服务自有数据,不入库)
 .dsh-fleet/
 
+# 本机会话桥接(cc-connect 落盘的消息附件)
+.cc-connect/
+
 # 本机过渡性文档
 docs/plan/
 
