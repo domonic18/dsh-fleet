@@ -24,7 +24,7 @@ async function startAgentsServer(): Promise<{ base: URL; ctx: SetupCtx; service:
     ...real,
     manager: ctx.manager,
     attachments: ctx.attachments,
-    catalog: () => Object.values(AGENTS).map((agent) => agent.item),
+    catalog: async () => Object.values(AGENTS).map((agent) => agent.item),
     models: async (agentId) => {
       const agent = AGENTS[agentId];
       return agent === undefined ? undefined : (agent.entry.models ?? []).map((id) => ({ id }));

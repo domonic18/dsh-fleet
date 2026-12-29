@@ -118,6 +118,7 @@ class CatalogItem {
     this.defaultModel,
     this.defaultPermissionMode,
     this.defaultEffort,
+    this.version,
   });
 
   factory CatalogItem.fromJson(Map<String, dynamic> json) => CatalogItem(
@@ -132,6 +133,7 @@ class CatalogItem {
     defaultModel: json['defaultModel'] as String?,
     defaultPermissionMode: json['defaultPermissionMode'] as String?,
     defaultEffort: json['defaultEffort'] as String?,
+    version: json['version'] as String?,
   );
 
   final String id;
@@ -147,6 +149,8 @@ class CatalogItem {
   final String? defaultModel;
   final String? defaultPermissionMode;
   final String? defaultEffort;
+  // 服务端 `<command> --version` 探测结果（只有 claude-code / codex 可用条目才有）
+  final String? version;
 }
 
 // 镜像 GET /api/agents/install/status：stage 为 idle/starting/output/retrying/complete/failed

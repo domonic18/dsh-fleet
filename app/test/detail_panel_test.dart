@@ -69,6 +69,7 @@ Future<void> _pumpPanel(
   String initialTab = detailTabInfo,
   List<TimelineEntry>? entries,
   ConversationRecord conversation = _conversation,
+  CatalogItem agent = _agent,
   VoidCallback? onClose,
   VoidCallback? onRename,
   bool conversationRunning = false,
@@ -89,7 +90,7 @@ Future<void> _pumpPanel(
             child: StatefulBuilder(
               builder: (context, setState) => DetailPanelBody(
                 conversation: conversation,
-                agent: _agent,
+                agent: agent,
                 workspaceName: 'demo',
                 entries: entries ?? _entries(),
                 conversationRunning: conversationRunning,
@@ -228,6 +229,28 @@ void main() {
       await tester.pump();
       expect(runningAnchor, isNull);
       expect(find.text('高'), findsOneWidget);
+    });
+
+    testWidgets('版本行：catalog 带 version 时显示，缺省隐藏', (tester) async {
+      const versioned = CatalogItem(
+        id: 'claude-code',
+        kind: 'claude-code',
+        label: 'Claude Code',
+        available: true,
+        permissionModes: ['default', 'plan'],
+        efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+        defaultModel: 'sonnet',
+        defaultPermissionMode: 'plan',
+        version: '2.1.123',
+      );
+      await _pumpPanel(tester, agent: versioned);
+      await tester.scrollUntilVisible(find.text('2.1.123'), 100, scrollable: find.byType(Scrollable).first);
+      expect(find.text('版本'), findsOneWidget);
+      expect(find.text('2.1.123'), findsOneWidget);
+
+      await _pumpPanel(tester);
+      await tester.scrollUntilVisible(find.text('空闲'), 100, scrollable: find.byType(Scrollable).first);
+      expect(find.text('版本'), findsNothing);
     });
 
     testWidgets('关闭与重命名按钮回调', (tester) async {

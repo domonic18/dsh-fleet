@@ -279,14 +279,14 @@ describe("agents service wiring", () => {
     disposables.push(service);
     expect(service.startInstall("nope")).toEqual({ ok: false, error: "Agent 不存在", notFound: true });
     expect(service.startInstall("acp-gemini")).toEqual({ ok: false, error: "该 Agent 不支持在此主机一键安装" });
-    expect(service.catalog().find((item) => item.id === "claude-code")).toMatchObject({ available: false, installable: true });
+    expect((await service.catalog()).find((item) => item.id === "claude-code")).toMatchObject({ available: false, installable: true });
     expect(service.startInstall("claude-code")).toEqual({ ok: true });
     await settle(() => service.installStatus("claude-code").running);
     expect(service.installStatus("claude-code").result).toEqual({ ok: true });
     const binaryPath = join(root, "data", "install", "claude-code", binaryCandidates("claude-code")[0] ?? "x");
     expect(service.entries().find((entry) => entry.id === "claude-code")).toMatchObject({ command: binaryPath, kind: "claude-code", preset: false });
     expect(service.userIds()).toContain("claude-code");
-    expect(service.catalog().find((item) => item.id === "claude-code")).toMatchObject({ available: true });
+    expect((await service.catalog()).find((item) => item.id === "claude-code")).toMatchObject({ available: true, version: "2.1.0" });
     expect(existsSync(join(root, "data", "agents", "claude-code.json"))).toBe(true);
   });
 });

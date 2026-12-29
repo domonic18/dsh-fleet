@@ -30,7 +30,7 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
           workspaces: manager.listWorkspaces(),
           conversations: manager.listConversations(),
           pendingRequests: manager.pendingRequests(),
-          catalog: service.catalog(),
+          catalog: await service.catalog(),
           home: homeDirectory(),
           dataDir: service.dataDir,
         });

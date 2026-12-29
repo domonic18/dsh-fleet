@@ -25,9 +25,11 @@ void main() {
       'efforts': ['low', 'high'],
       'defaultEffort': 'low',
       'defaultModel': 'sonnet',
+      'version': '2.1.123',
     });
     expect(item.efforts, ['low', 'high']);
     expect(item.defaultEffort, 'low');
+    expect(item.version, '2.1.123');
 
     final legacy = CatalogItem.fromJson({
       'id': 'x',
@@ -38,6 +40,7 @@ void main() {
     });
     expect(legacy.efforts, isEmpty);
     expect(legacy.defaultEffort, isNull);
+    expect(legacy.version, isNull);
 
     final entry = AgentEntry.fromJson({
       'id': 'claude-code',

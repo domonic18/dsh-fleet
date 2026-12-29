@@ -28,6 +28,8 @@ export interface CatalogItem {
   defaultModel?: string;
   defaultPermissionMode?: string;
   defaultEffort?: string;
+  // `<command> --version` 探测结果；只有可用的 claude-code / codex 条目才有
+  version?: string;
 }
 
 export interface AgentResult {

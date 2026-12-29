@@ -1,27 +1,15 @@
-import { spawn as nodeSpawn } from "node:child_process";
 import { buildDriverArgs } from "./args.js";
 import { createLineBuffer } from "./line-buffer.js";
 import { codexInitializeParams } from "./protocol/codex-helpers.js";
 import { classifyMessage, notification, parseJsonLine, request, rpcErrorMessage } from "./protocol/jsonrpc.js";
+import { defaultProbeSpawn, shutdownProbeProcess } from "./probe-process.js";
+import type { ProbeProcess, SpawnFn } from "./probe-process.js";
 import type { AgentEntry, AgentModel } from "./types.js";
 
 const TTL_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 5000;
-const TERM_GRACE_MS = 500;
 const INITIALIZE_ID = 1;
 const MODEL_LIST_ID = 2;
-
-export interface ProbeProcess {
-  stdin: { write(line: string): unknown; end(): void } | null;
-  stdout: { setEncoding(encoding: string): unknown; on(event: "data", listener: (chunk: string) => void): unknown } | null;
-  on(event: "error", listener: (error: Error) => void): unknown;
-  on(event: "close", listener: () => void): unknown;
-  kill(signal?: NodeJS.Signals): void;
-  exitCode: number | null;
-  signalCode: NodeJS.Signals | null;
-}
-
-export type SpawnFn = (command: string, args: string[]) => ProbeProcess;
 
 export interface ModelProbe {
   listModels(entry: AgentEntry): Promise<AgentModel[]>;
@@ -31,10 +19,6 @@ export interface ModelProbeOptions {
   spawn?: SpawnFn;
   now?(): number;
   timeoutMs?: number;
-}
-
-function defaultSpawn(command: string, args: string[]): ProbeProcess {
-  return nodeSpawn(command, args, { env: process.env, stdio: ["pipe", "pipe", "ignore"] }) as unknown as ProbeProcess;
 }
 
 // model/list 属 experimentalApi，响应形状可能变：result.data ?? result 裸数组，id/model 双取，过滤 hidden
@@ -60,39 +44,12 @@ export function parseModelList(result: unknown): AgentModel[] {
   return models;
 }
 
-export function createModelProbe(options: ModelProbeOptions = {}): ModelProbe {  const spawnFn = options.spawn ?? defaultSpawn;
+export function createModelProbe(options: ModelProbeOptions = {}): ModelProbe {
+  const spawnFn = options.spawn ?? defaultProbeSpawn;
   const now = options.now ?? ((): number => Date.now());
   const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
   const cache = new Map<string, { at: number; models: AgentModel[] }>();
   const inflight = new Map<string, Promise<AgentModel[]>>();
-
-  function shutdown(child: ProbeProcess): void {
-    try {
-      child.stdin?.end();
-    } catch {
-      /* stdin 已关闭 */
-    }
-    if (child.exitCode !== null || child.signalCode !== null) return;
-    const exited = (): boolean => child.exitCode !== null || child.signalCode !== null;
-    const timer = setTimeout(() => {
-      if (exited()) return;
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        /* 进程已退出 */
-      }
-      const killer = setTimeout(() => {
-        if (exited()) return;
-        try {
-          child.kill("SIGKILL");
-        } catch {
-          /* 进程已退出 */
-        }
-      }, TERM_GRACE_MS);
-      killer.unref();
-    }, TERM_GRACE_MS);
-    timer.unref();
-  }
 
   function probeOnce(entry: AgentEntry): Promise<AgentModel[]> {
     return new Promise((resolve, reject) => {
@@ -112,7 +69,7 @@ export function createModelProbe(options: ModelProbeOptions = {}): ModelProbe { 
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        shutdown(child);
+        shutdownProbeProcess(child);
         if (error !== undefined) reject(error);
         else resolve(models);
       }
