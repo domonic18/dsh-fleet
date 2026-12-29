@@ -3,22 +3,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto_dsh.dart';
 import '../../client/sse.dart' show SseStatus;
-import '../../client/turn_usage.dart';
 import '../../state/detail_data.dart';
 import '../../state/detail_panel.dart';
 import '../../state/dsh_projection.dart';
 import '../../state/dsh_state.dart';
 import '../../state/prefs.dart';
-import '../../state/timeline.dart';
 import '../../state/turn_groups.dart';
-import '../agents/cards.dart';
 import '../agents/capsules.dart';
 import '../agents/list_groups.dart';
-import '../agents/retry_row.dart';
 import '../agents/session_actions.dart';
 import '../agents/session_header.dart';
 import '../agents/todo_bar.dart';
-import '../agents/turn_summary_card.dart';
+import '../agents/turn_rows.dart';
 import '../common/composer.dart';
 import '../common/guard.dart';
 import '../common/queue_chip.dart';
@@ -70,36 +66,14 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
     });
   }
 
-  // 回合 → 行：与外部 Agent 对话页同构（用户气泡、可见条目、过程摘要折叠、统计脚注、失败重试）
-  List<Widget> _rows(List<TurnGroup> groups, bool running) {
-    void respond(String requestId, Map<String, dynamic> decision) {}
-    Widget card(TimelineEntry entry, {TurnUsage? usage, int toolCount = 0}) => TimelineCard(
-      entry,
-      conversationId: widget.sessionId,
-      onRespond: respond,
-      conversationRunning: running,
-      usage: usage,
-      toolCount: toolCount,
-    );
-    final rows = <Widget>[];
-    for (final group in groups) {
-      if (group.user case final user?) rows.add(card(user));
-      ItemEntry? lastAssistant;
-      for (final entry in group.visible.whereType<ItemEntry>()) {
-        if (entry.item.kind == 'assistant') lastAssistant = entry;
-      }
-      for (final entry in group.visible) {
-        final withUsage = group.finished && group.usage != null && identical(entry, lastAssistant);
-        rows.add(card(entry, usage: withUsage ? group.usage : null, toolCount: group.toolCount));
-      }
-      if (group.process.isNotEmpty) {
-        rows.add(TurnSummaryCard(group, conversationId: widget.sessionId, onRespond: respond, conversationRunning: running));
-      }
-    }
-    final retry = retryableGroup(groups, conversationRunning: running);
-    if (retry != null) rows.add(RetryRow(onRetry: () => _retry(retry)));
-    return rows;
-  }
+  // 回合 → 行：与外部 Agent 对话页同构（用户气泡、可见条目、过程摘要折叠、统计脚注、操作行只挂最后一条回复、失败重试）
+  List<Widget> _rows(List<TurnGroup> groups, bool running) => buildTurnRows(
+    groups,
+    conversationId: widget.sessionId,
+    running: running,
+    onRespond: (_, _) {},
+    onRetry: _retry,
+  );
 
   @override
   Widget build(BuildContext context) {

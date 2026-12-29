@@ -9,8 +9,8 @@ import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/settings_state.dart';
 import 'package:fleet/ui/agents/capsules.dart';
+import 'package:fleet/ui/agents/agent_edit_dialog.dart';
 import 'package:fleet/ui/settings/agent_config_section.dart';
-import 'package:fleet/ui/settings/agent_edit_dialog.dart';
 import 'package:fleet/ui/settings/settings_page.dart';
 
 const _builtin = AgentEntry(
@@ -280,10 +280,11 @@ void main() {
     expect(find.byTooltip('npm install @openai/codex@0.180.0'), findsOneWidget);
 
     installs.pending.complete();
-    // 完成提示排在「开始安装」snackbar 之后，先让前者超时退场
-    await tester.pump(const Duration(seconds: 5));
+    // 完成提示直接顶掉「开始安装」那条，不必等前者超时
+    await tester.pump();
     await tester.pumpAndSettle();
     expect(find.text('「Codex」安装完成，可以直接使用了'), findsOneWidget);
+    expect(find.text('开始安装「Codex」…'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('安装'), findsNothing);
   });

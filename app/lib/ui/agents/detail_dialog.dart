@@ -5,6 +5,7 @@ import '../../client/dto.dart';
 import '../../client/download.dart';
 import '../../state/conversation_export.dart';
 import '../../state/timeline.dart';
+import '../common/notices.dart';
 import 'detail_rows.dart';
 
 // 详情与导出都走 GET 快照而非内存时间线：导出的是完整落盘转录，不受流式中间态影响
@@ -45,7 +46,7 @@ class _DetailDialogState extends State<_DetailDialog> {
       downloadText(exportFileName(widget.conversation.title, extension), render(await _snapshot), mime: mime);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导出失败：$error')));
+      showNotice(context, '导出失败：$error');
     }
   }
 

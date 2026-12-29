@@ -169,6 +169,8 @@ void main() {
     expect(data.totalUsage?.outputTokens, 30);
     expect(data.totalUsage?.cacheReadTokens, 30);
     expect(data.totalUsage?.cacheCreationTokens, 5);
+    final end = projection.entries.whereType<TurnEndEntry>().single;
+    expect(end.endedAt, DateTime.fromMillisecondsSinceEpoch(5000));
   });
 
   test('审批事件：asked/decided 收敛为只读审批卡，未决在快照收敛成 cancelled', () {

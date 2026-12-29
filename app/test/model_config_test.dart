@@ -2,6 +2,7 @@ import 'package:fleet/client/dto.dart';
 import 'package:fleet/state/agent_models.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/settings_state.dart';
+import 'package:fleet/ui/agents/agent_actions.dart';
 import 'package:fleet/ui/settings/model_config_section.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

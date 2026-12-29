@@ -287,7 +287,11 @@ class DshTimeline {
     }
     _streams.dropAll();
     final usage = _flushUsage(time);
-    _timeline.apply({'type': 'turn-end', 'status': status, 'usage': ?usage});
+    _timeline.apply({
+      'type': 'turn-end',
+      'status': status,
+      'usage': ?usage,
+    }, at: time == null ? null : DateTime.fromMillisecondsSinceEpoch(time));
     _running = false;
     _turnStartMs = null;
     _resetUsage();

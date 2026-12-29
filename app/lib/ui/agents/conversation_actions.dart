@@ -5,6 +5,7 @@ import '../../client/api.dart';
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
 import '../common/guard.dart';
+import '../common/notices.dart';
 import 'dialogs.dart';
 import 'list_groups.dart';
 
@@ -32,22 +33,16 @@ Future<void> deleteConversationFlow(
   await guardApi(context, () async {
     await ref.read(appStateProvider.notifier).deleteConversation(conversation.id);
     onDeleted();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('已删除「${conversationTitle(conversation)}」'),
-        duration: const Duration(seconds: 5),
-        action: SnackBarAction(
-          label: '撤销',
-          onPressed: () async {
-            try {
-              await container.read(appStateProvider.notifier).restoreConversation(conversation.id);
-              onRestored?.call();
-            } on ApiException catch (error) {
-              messenger.showSnackBar(SnackBar(content: Text(error.message)));
-            }
-          },
-        ),
-      ),
+    messenger.showUndoNotice(
+      '已删除「${conversationTitle(conversation)}」',
+      onUndo: () async {
+        try {
+          await container.read(appStateProvider.notifier).restoreConversation(conversation.id);
+          onRestored?.call();
+        } on ApiException catch (error) {
+          messenger.showNotice(error.message);
+        }
+      },
     );
   });
 }

@@ -5,31 +5,13 @@ import '../../client/dto.dart';
 import '../../state/agent_models.dart';
 import '../../state/dsh_state.dart';
 import '../../state/settings_state.dart';
+import '../agents/agent_actions.dart';
 import '../agents/agent_icons.dart';
 import '../agents/effort_picker.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
 
 const _customModelTag = '__custom__';
-
-// directory/save 要求带全量条目字段，只改 defaultModel/defaultEffort；空串 = 清除对应默认值
-Map<String, dynamic> agentDefaultModelPayload(AgentEntry agent, String defaultModel, {String? defaultEffort}) {
-  final payload = <String, dynamic>{
-    'id': agent.id,
-    'label': agent.label,
-    'command': agent.command,
-    'args': agent.args,
-  };
-  final models = agent.models;
-  if (models != null && models.isNotEmpty) payload['models'] = models;
-  final permissionMode = agent.defaultPermissionMode;
-  if (permissionMode != null && permissionMode.isNotEmpty) payload['defaultPermissionMode'] = permissionMode;
-  final trimmed = defaultModel.trim();
-  if (trimmed.isNotEmpty) payload['defaultModel'] = trimmed;
-  final effort = (defaultEffort ?? agent.defaultEffort)?.trim() ?? '';
-  if (effort.isNotEmpty) payload['defaultEffort'] = effort;
-  return payload;
-}
 
 /// 设置页「模型配置」分区：各 Agent 默认模型 + DeepSeek 原生默认路由
 class ModelConfigSection extends ConsumerWidget {

@@ -10,7 +10,7 @@ import 'appearance_section.dart';
 import 'model_config_section.dart';
 
 /// 设置页（dsh-Go 式两栏）：左侧栏骨架里放分区菜单（缩进为「设置」导航的子项），右侧内容区；IndexedStack 保住各分区状态。
-/// 分区走 settingsSectionProvider，详情面板「Agent 设置」行可跨页直接落到 Agent 配置。
+/// 分区走 settingsSectionProvider（单 Agent 设置走 agents/agent_settings_page 独立页）。
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 

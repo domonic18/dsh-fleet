@@ -54,6 +54,15 @@ void main() {
     });
   });
 
+  group('formatMessageTime', () {
+    test('今天/昨天带前缀，更早给月-日，跨年带年份', () {
+      expect(formatMessageTime(DateTime(2026, 12, 23, 8, 5), now: now), '今天 08:05');
+      expect(formatMessageTime(DateTime(2026, 12, 22, 22, 23), now: now), '昨天 22:23');
+      expect(formatMessageTime(DateTime(2026, 12, 1, 9, 5), now: now), '12-01 09:05');
+      expect(formatMessageTime(DateTime(2025, 12, 23, 9, 5), now: now), '2025-12-23 09:05');
+    });
+  });
+
   group('isEmptyDraft', () {
     test('无标题、空闲、未置顶才是空草稿', () {
       expect(isEmptyDraft(conversation('a', now)), isTrue);

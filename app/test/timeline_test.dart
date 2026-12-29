@@ -128,20 +128,22 @@ void main() {
       expect(byId(timeline, 'e1')?.status, 'failed');
     });
 
-    test('turn-end 生成 TurnEndEntry 并携带 usage', () {
+    test('turn-end 生成 TurnEndEntry 并携带 usage 与落库时刻', () {
       final timeline = Timeline();
       timeline.apply({'type': 'turn-start'});
       timeline.apply({
         'type': 'turn-end',
         'status': 'ok',
         'usage': {'durationMs': 12000, 'inputTokens': 100, 'outputTokens': 20},
-      });
+      }, at: DateTime.utc(2026, 12, 23, 12, 30));
       final entry = timeline.entries.single as TurnEndEntry;
       expect(entry.status, 'ok');
       expect(entry.usage?.totalTokens, 120);
       expect(entry.usage?.formatDuration(), '12 秒');
+      expect(entry.endedAt, DateTime.utc(2026, 12, 23, 12, 30));
       timeline.apply({'type': 'turn-end', 'status': 'cancelled'});
       expect((timeline.entries.last as TurnEndEntry).usage, isNull);
+      expect((timeline.entries.last as TurnEndEntry).endedAt, isNull);
     });
 
     test('input delta 累积，未知条目/事件忽略', () {
@@ -199,6 +201,51 @@ void main() {
       expect(timeline.turn, 'idle');
       expect(timeline.items['p1']?.status, 'cancelled');
       expect(timeline.items['p1']?.finished, isTrue);
+    });
+  });
+
+  group('replayRecords', () {
+    test('回放带落库时刻的记录：turn-end 得到 endedAt，其余事件照常投影', () {
+      final timeline = replayRecords([
+        {
+          'at': '2026-12-23T12:00:00.000Z',
+          'event': {'type': 'user-message', 'text': 'hi'},
+        },
+        {
+          'at': '2026-12-23T12:00:01.000Z',
+          'event': {'type': 'turn-start'},
+        },
+        {
+          'at': '2026-12-23T12:00:02.000Z',
+          'event': {'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant', 'text': 'ok'},
+        },
+        {
+          'at': '2026-12-23T12:00:03.000Z',
+          'event': {
+            'type': 'item-final',
+            'itemId': 'a1',
+            'patch': {'text': 'ok'},
+          },
+        },
+        {
+          'at': '2026-12-23T12:30:00.000Z',
+          'event': {'type': 'turn-end', 'status': 'ok'},
+        },
+        'junk',
+        {'at': 'not-a-date', 'event': {'type': 'turn-end', 'status': 'ok'}},
+      ], turnLive: false);
+      expect(timeline.turn, 'idle');
+      final ends = timeline.entries.whereType<TurnEndEntry>().toList();
+      expect(ends.first.endedAt, DateTime.parse('2026-12-23T12:30:00.000Z').toLocal());
+      expect(ends.last.endedAt, isNull);
+    });
+
+    test('非法时间串与非字符串 at 忽略', () {
+      expect(parseEventTime('2026-12-23T12:00:00.000Z'), DateTime.utc(2026, 12, 23, 12).toLocal());
+      expect(parseEventTime(''), isNull);
+      expect(parseEventTime('not-a-date'), isNull);
+      expect(parseEventTime(123), isNull);
+      expect(parseEventTime(null), isNull);
     });
   });
 

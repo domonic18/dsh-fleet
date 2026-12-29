@@ -5,16 +5,13 @@ import '../../client/attachment_api.dart';
 import '../../client/dto.dart';
 import '../../client/file_picker.dart';
 import '../../client/sse.dart' show SseStatus;
-import '../../client/turn_usage.dart';
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
 import '../../state/detail_panel.dart';
 import '../../state/prefs.dart';
-import '../../state/timeline.dart';
 import '../../state/turn_groups.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
-import 'cards.dart';
 import 'composer_area.dart';
 import 'conversation_actions.dart';
 import 'conversation_header.dart';
@@ -22,9 +19,8 @@ import 'detail_dialog.dart';
 import 'effort_picker.dart';
 import 'mode_picker.dart';
 import 'model_picker.dart';
-import 'retry_row.dart';
 import 'todo_bar.dart';
-import 'turn_summary_card.dart';
+import 'turn_rows.dart';
 
 class ConversationView extends ConsumerStatefulWidget {
   const ConversationView({required this.conversationId, required this.onDeleted, required this.onRestored, super.key});
@@ -141,36 +137,14 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     );
   }
 
-  // 回合 → 行：用户气泡、可见条目、末尾的过程摘要卡（展开才显示推理/工具/审批/提问）；回合统计挂在该回合最后一条助手消息脚注；
-  // 可重试的失败/取消回合末尾追加「重试」
-  List<Widget> _rows(List<TurnGroup> groups, bool running) {
-    Widget card(TimelineEntry entry, {TurnUsage? usage, int toolCount = 0}) => TimelineCard(
-      entry,
-      conversationId: widget.conversationId,
-      onRespond: _respond,
-      conversationRunning: running,
-      usage: usage,
-      toolCount: toolCount,
-    );
-    final rows = <Widget>[];
-    for (final group in groups) {
-      if (group.user case final user?) rows.add(card(user));
-      ItemEntry? lastAssistant;
-      for (final entry in group.visible.whereType<ItemEntry>()) {
-        if (entry.item.kind == 'assistant') lastAssistant = entry;
-      }
-      for (final entry in group.visible) {
-        final withUsage = group.finished && group.usage != null && identical(entry, lastAssistant);
-        rows.add(card(entry, usage: withUsage ? group.usage : null, toolCount: group.toolCount));
-      }
-      if (group.process.isNotEmpty) {
-        rows.add(TurnSummaryCard(group, conversationId: widget.conversationId, onRespond: _respond, conversationRunning: running));
-      }
-    }
-    final retry = retryableGroup(groups, conversationRunning: running);
-    if (retry != null) rows.add(RetryRow(onRetry: () => _retry(retry)));
-    return rows;
-  }
+  // 回合 → 行：用户气泡、可见条目、末尾的过程摘要卡；操作行（复制/时间/统计）只挂该回合最后一条助手回复
+  List<Widget> _rows(List<TurnGroup> groups, bool running) => buildTurnRows(
+    groups,
+    conversationId: widget.conversationId,
+    running: running,
+    onRespond: _respond,
+    onRetry: _retry,
+  );
 
   @override
   Widget build(BuildContext context) {

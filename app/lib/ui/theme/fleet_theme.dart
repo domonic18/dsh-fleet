@@ -91,8 +91,10 @@ ThemeData fleetTheme() {
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: scheme.inverseSurface,
-      contentTextStyle: text.bodyMedium?.copyWith(color: scheme.onInverseSurface),
+      contentTextStyle: text.bodySmall?.copyWith(color: scheme.onInverseSurface),
+      actionTextColor: scheme.inversePrimary,
       behavior: SnackBarBehavior.floating,
+      elevation: 0,
       shape: flatBorder,
     ),
     scrollbarTheme: ScrollbarThemeData(thumbColor: WidgetStatePropertyAll(scheme.outlineVariant)),

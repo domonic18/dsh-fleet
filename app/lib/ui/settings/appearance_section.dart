@@ -4,14 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/notifications.dart';
 import '../../state/app_notifications.dart';
 import '../../state/prefs.dart';
+import '../common/notices.dart';
 
 /// 设置页「外观」分区：字号档位（全局 textScaler）+ Enter 发送行为 + 桌面通知开关
 class AppearanceSection extends ConsumerWidget {
   const AppearanceSection({super.key});
 
-  void _notice(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _notice(BuildContext context, String message) => showNotice(context, message);
 
   Future<void> _toggleNotify(BuildContext context, WidgetRef ref, bool value) async {
     final prefs = ref.read(prefsProvider.notifier);

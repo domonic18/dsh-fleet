@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../../client/api.dart';
 import '../../state/agent_install.dart';
+import '../common/notices.dart';
 
 // 一键安装无确认：只有钉版本 npm 包一种形态、从不跑脚本；结果走 snackbar，失败原因附在文案里
 Future<bool> installAgentWithNotice(BuildContext context, WidgetRef ref, CatalogItem item) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   void notice(String text) {
-    if (messenger != null && messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(text)));
+    if (messenger != null && messenger.mounted) messenger.showNotice(text);
   }
   final notifier = ref.read(agentInstallsProvider.notifier);
   if (notifier.isRunning(item.id)) {

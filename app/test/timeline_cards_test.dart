@@ -3,8 +3,10 @@
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/state/turn_groups.dart';
 import 'package:fleet/ui/agents/cards.dart';
+import 'package:fleet/ui/agents/list_groups.dart';
 import 'package:fleet/ui/agents/request_cards.dart';
 import 'package:fleet/ui/agents/retry_row.dart';
+import 'package:fleet/ui/agents/turn_rows.dart';
 import 'package:fleet/ui/agents/turn_summary_card.dart';
 import 'package:fleet/ui/common/copy_button.dart';
 import 'package:fleet/ui/common/widgets.dart';
@@ -186,6 +188,81 @@ void main() {
     await tester.pump();
     expect(controller.position.maxScrollExtent.isFinite, isTrue);
     expect(find.widgetWithText(FilledButton, '允许'), findsOneWidget);
+  });
+
+  testWidgets('操作行只挂回合最后一条助手回复：复制 + 收尾时间戳，中间回复不挂', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final endedAt = DateTime.now().subtract(const Duration(minutes: 5));
+    final timeline = replayRecords([
+      {
+        'at': '2026-12-23T12:00:00.000Z',
+        'event': {'type': 'user-message', 'text': '你好'},
+      },
+      {
+        'at': '2026-12-23T12:00:01.000Z',
+        'event': {'type': 'turn-start'},
+      },
+      {
+        'at': '2026-12-23T12:00:02.000Z',
+        'event': {'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant', 'text': '第一条'},
+      },
+      {
+        'at': '2026-12-23T12:00:03.000Z',
+        'event': {
+          'type': 'item-final',
+          'itemId': 'a1',
+          'patch': {'text': '第一条'},
+        },
+      },
+      {
+        'at': '2026-12-23T12:00:04.000Z',
+        'event': {'type': 'item-start', 'itemId': 'a2', 'kind': 'assistant', 'text': '最后一条'},
+      },
+      {
+        'at': '2026-12-23T12:00:05.000Z',
+        'event': {
+          'type': 'item-final',
+          'itemId': 'a2',
+          'patch': {'text': '最后一条'},
+        },
+      },
+      {
+        'at': endedAt.toUtc().toIso8601String(),
+        'event': {
+          'type': 'turn-end',
+          'status': 'ok',
+          'usage': {'durationMs': 5000, 'inputTokens': 10, 'outputTokens': 5},
+        },
+      },
+    ], turnLive: false);
+    final groups = groupTurns(timeline.entries, conversationRunning: false);
+    expect(groups, hasLength(1));
+    final rows = buildTurnRows(groups, conversationId: _conversationId, running: false, onRespond: (_, _) {}, onRetry: (_) {});
+    await tester.pumpWidget(_list(rows, controller));
+    await tester.pump();
+    expect(controller.position.maxScrollExtent.isFinite, isTrue);
+    final copy = find.byTooltip('复制回复');
+    expect(copy, findsOneWidget);
+    expect(tester.widget<CopyButton>(find.ancestor(of: copy, matching: find.byType(CopyButton))).text, '最后一条');
+    expect(find.text(formatMessageTime(endedAt)), findsOneWidget);
+  });
+
+  testWidgets('运行中回合不显示复制/时间操作行', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final timeline = replayEvents([
+      {'type': 'user-message', 'text': '在跑'},
+      {'type': 'turn-start'},
+      {'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant', 'text': '流式中'},
+      {'type': 'item-delta', 'itemId': 'a1', 'field': 'text', 'delta': '…'},
+    ], turnLive: true);
+    final groups = groupTurns(timeline.entries, conversationRunning: true);
+    final rows = buildTurnRows(groups, conversationId: _conversationId, running: true, onRespond: (_, _) {}, onRetry: (_) {});
+    await tester.pumpWidget(_list(rows, controller));
+    await tester.pump();
+    expect(controller.position.maxScrollExtent.isFinite, isTrue);
+    expect(find.byTooltip('复制回复'), findsNothing);
   });
 
   testWidgets('用户气泡：复制按钮 hover 才显形，占位常驻不引起布局跳动', (tester) async {
