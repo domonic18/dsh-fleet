@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-/// 弹窗内输入框统一外观：填充圆角 14 输入框（dsh-Go 表单风格），只作用于 FleetDialog 内部
-InputDecorationTheme _dialogInputDecorationTheme(ColorScheme scheme) {
+/// 表单输入框统一外观：填充圆角 14 输入框（dsh-Go 表单风格），FleetDialog 与推入式表单页共用
+InputDecorationTheme fleetInputDecorationTheme(ColorScheme scheme) {
   final radius = BorderRadius.circular(14);
   final border = OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.7)));
   return InputDecorationTheme(
@@ -43,7 +43,7 @@ class FleetDialog extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: Theme(
-          data: theme.copyWith(inputDecorationTheme: _dialogInputDecorationTheme(scheme)),
+          data: theme.copyWith(inputDecorationTheme: fleetInputDecorationTheme(scheme)),
           child: Material(
             color: scheme.surfaceContainerLow,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),

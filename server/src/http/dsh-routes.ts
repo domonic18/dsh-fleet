@@ -1,9 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { DshClient, ModelSelection } from "../dsh-client/client.js";
-import { DshRpcError } from "../dsh-client/envelope.js";
 import { optionalString, readJsonBody, requireBool, requireString } from "./body.js";
 import type { DshBridge } from "./dsh-bridge.js";
 import { handleDshEvents } from "./dsh-events.js";
+import { createDshMcpRoutes } from "./dsh-mcp-routes.js";
+import { manage, rpc as rpcOn } from "./dsh-rpc.js";
 import { HttpError, sendJson } from "./errors.js";
 import type { RouteHandler } from "./route.js";
 
@@ -19,37 +20,9 @@ interface Call {
 
 type Handler = (call: Call) => Promise<void>;
 
-// 宿主错误码 → HTTP 状态与中文文案；message 缺省时透传宿主消息，其余按 502 透传
-const RPC_ERRORS: Record<string, { status: number; message?: string }> = {
-  "session/not-found": { status: 404, message: "会话不存在" },
-  "session/title-invalid": { status: 400, message: "标题不能为空" },
-  "workspace/session-active": { status: 409, message: "会话运行中，无法归档" },
-  "session/queue-item-not-found": { status: 404, message: "排队消息不存在" },
-  "gateway/bad-request": { status: 400 },
-};
-
-function toHttpError(error: DshRpcError): HttpError {
-  const known = RPC_ERRORS[error.code];
-  return known === undefined
-    ? new HttpError(502, error.message, { cause: error })
-    : new HttpError(known.status, known.message ?? error.message, { cause: error });
-}
-
 export function createDshRoutes(bridge: DshBridge): RouteHandler {
-  // 宿主 RPC 错误码映射：manage 走桥（归档/置顶集合写回桥内）；rpc 额外取共享 client 直调
-  async function manage<T>(run: () => Promise<T>): Promise<T> {
-    try {
-      return await run();
-    } catch (error) {
-      if (error instanceof HttpError) throw error;
-      if (error instanceof DshRpcError) throw toHttpError(error);
-      throw error;
-    }
-  }
-
-  function rpc<T>(run: (client: DshClient) => Promise<T>): Promise<T> {
-    return manage(async () => run(await bridge.client()));
-  }
+  const rpc = <T>(run: (client: DshClient) => Promise<T>): Promise<T> => rpcOn(bridge, run);
+  const mcpRoutes = createDshMcpRoutes(bridge);
 
   const routes = new Map<string, Handler>([
     [
@@ -171,6 +144,15 @@ export function createDshRoutes(bridge: DshBridge): RouteHandler {
       },
     ],
     [
+      "GET /api/dsh/skills",
+      async ({ response, query }) => {
+        const sessionId = query.get("sessionId") ?? "";
+        if (sessionId.length === 0) throw new HttpError(400, "缺少参数：sessionId");
+        const skills = await rpc((client) => client.listSkills(sessionId));
+        sendJson(response, 200, { ok: true, skills });
+      },
+    ],
+    [
       "GET /api/dsh/events",
       async ({ response, query }) => {
         await handleDshEvents(response, bridge, query.get("sessionId") ?? "");
@@ -179,6 +161,10 @@ export function createDshRoutes(bridge: DshBridge): RouteHandler {
   ]);
   return {
     async handle(request, response, pathname, query) {
+      if (pathname.startsWith("/api/dsh/mcp/") || pathname === "/api/dsh/mcp") {
+        await mcpRoutes.handle(request, response, pathname, query);
+        return;
+      }
       const handler = routes.get(`${request.method ?? "GET"} ${pathname}`);
       if (handler === undefined) {
         throw new HttpError(404, "not found");

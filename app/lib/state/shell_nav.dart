@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 const shellPageAgents = 0;
 const shellPageSettings = 1;
 
-// 设置页分区：Agent 实体管理 与 模型与 API 调用配置 分成两个设置项
+// 设置页分区：Agent 实体管理 / 模型与 API / MCP 服务器 / 技能 / 外观 / 关于
 const settingsSectionAgents = 0;
 const settingsSectionModelApi = 1;
-const settingsSectionAppearance = 2;
-const settingsSectionAbout = 3;
+const settingsSectionMcp = 2;
+const settingsSectionSkills = 3;
+const settingsSectionAppearance = 4;
+const settingsSectionAbout = 5;
 
 class ShellNavController extends Notifier<int> {
   @override

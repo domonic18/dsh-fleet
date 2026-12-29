@@ -2,26 +2,34 @@ import 'package:material_ui/material_ui.dart';
 
 import '../common/anchored_menu.dart';
 
-/// 锚定在胶囊下方的选择菜单：标题 + 选项 + 生效说明脚注
-Future<T?> showAnchoredPicker<T>(BuildContext context, {required Rect anchor, required String title, required List<Widget> children}) {
+/// 锚定在胶囊下方的选择菜单：标题 + 选项 + 脚注（默认是模型/权限的生效说明；传 null 不显示）
+Future<T?> showAnchoredPicker<T>(
+  BuildContext context, {
+  required Rect anchor,
+  required String title,
+  required List<Widget> children,
+  String? footnote = '切换后自下一条消息起生效',
+}) {
   return showAnchoredMenu<T>(
     context,
     anchor: anchor,
     minWidth: 280,
     dismissLabel: '关闭$title选择',
-    child: PickerMenu(title: title, children: children),
+    child: PickerMenu(title: title, footnote: footnote, children: children),
   );
 }
 
 class PickerMenu extends StatelessWidget {
-  const PickerMenu({required this.title, required this.children, super.key});
+  const PickerMenu({required this.title, required this.children, this.footnote, super.key});
 
   final String title;
   final List<Widget> children;
+  final String? footnote;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final footnote = this.footnote;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -30,13 +38,11 @@ class PickerMenu extends StatelessWidget {
           child: Align(alignment: Alignment.centerLeft, child: Text(title, style: theme.textTheme.titleSmall)),
         ),
         Flexible(child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: children)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-          child: Text(
-            '切换后自下一条消息起生效',
-            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        if (footnote != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: Text(footnote, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ),
-        ),
       ],
     );
   }
