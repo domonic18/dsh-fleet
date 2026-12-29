@@ -18,12 +18,13 @@ import 'diff_card.dart';
 import 'effort_picker.dart';
 import 'todo_card.dart';
 
-/// 详情面板可用 tab 与回落后的当前 tab（无对应数据的 tab 隐藏并回落到信息页）
-({List<DetailPanelTab> tabs, String active}) buildDetailTabs(DetailData data, String requested) {
+/// 详情面板可用 tab 与回落后的当前 tab（无对应数据的 tab 隐藏并回落到信息页）；files = 会话有工作目录才给文件树
+({List<DetailPanelTab> tabs, String active}) buildDetailTabs(DetailData data, String requested, {bool files = false}) {
   final available = [
     detailTabInfo,
     if (data.latestTodo != null) detailTabTodo,
     detailTabDiff,
+    if (files) detailTabFiles,
     if (data.hasUsage) detailTabUsage,
   ];
   return (
@@ -31,6 +32,7 @@ import 'todo_card.dart';
       const DetailPanelTab(id: detailTabInfo, label: '信息', icon: Icons.info_outline),
       if (data.latestTodo != null) const DetailPanelTab(id: detailTabTodo, label: '进度', icon: Icons.checklist_rounded),
       DetailPanelTab(id: detailTabDiff, label: '改动 ${data.diffs.length}', icon: Icons.difference_outlined),
+      if (files) const DetailPanelTab(id: detailTabFiles, label: '文件', icon: Icons.snippet_folder_outlined),
       if (data.hasUsage) const DetailPanelTab(id: detailTabUsage, label: '用量', icon: Icons.bar_chart_rounded),
     ],
     active: available.contains(requested) ? requested : detailTabInfo,
@@ -233,17 +235,7 @@ class _DiffRow extends StatelessWidget {
     final result = computeDiff(diff.oldText, diff.newText);
     return InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () => showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(diff.path, style: const TextStyle(fontFamily: 'monospace', fontSize: 14)),
-          content: SizedBox(
-            width: 640,
-            child: SingleChildScrollView(child: DiffCard(diff, initiallyExpanded: true)),
-          ),
-          actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('关闭'))],
-        ),
-      ),
+      onTap: () => showDiffDialog(context, diff),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         child: Row(

@@ -1,9 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ATTACHMENT_LIMITS, AttachmentError } from "../agents/attachments.js";
-import { homeDirectory, listDirectories } from "../agents/fs-list.js";
+import { homeDirectory } from "../agents/fs-list.js";
 import type { AgentsService } from "../agents/service.js";
 import type { AgentDirectoryListing, ConfigureConversationInput, CreateConversationInput, WorkspaceUpdateInput } from "../agents/types.js";
 import { WorkspaceMemoryError } from "../agents/workspace-memory.js";
+import { createAgentsFsRoutes } from "./agents-fs-routes.js";
 import { handleAgentsEvents } from "./agents-events.js";
 import { optionalBool, optionalString, optionalStringArray, readJsonBody, requireBool, requireString } from "./body.js";
 import { HttpError, sendBinary, sendJson, sendResult } from "./errors.js";
@@ -24,6 +25,7 @@ function toHttpError(error: unknown): unknown {
 
 export function createAgentsRoutes(service: AgentsService): RouteHandler {
   const { manager } = service;
+  const fsRoutes = createAgentsFsRoutes(service);
   const routes = new Map<string, Handler>([
     [
       "GET /api/agents/state",
@@ -85,17 +87,6 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         const agentId = query.get("agentId") ?? "";
         if (agentId.length === 0) throw new HttpError(400, "缺少参数：agentId");
         sendJson(response, 200, service.installStatus(agentId));
-      },
-    ],
-    [
-      "POST /api/agents/fs/list",
-      async ({ request, response }) => {
-        const body = await readJsonBody(request);
-        const listing = listDirectories(optionalString(body, "path") ?? homeDirectory());
-        if (!listing.ok) {
-          throw new HttpError(400, listing.error);
-        }
-        sendJson(response, 200, listing);
       },
     ],
     [
@@ -336,6 +327,10 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
   ]);
   return {
     async handle(request, response, pathname, query) {
+      if (pathname.startsWith("/api/agents/fs/") || pathname.startsWith("/api/agents/git/")) {
+        await fsRoutes.handle(request, response, pathname, query);
+        return;
+      }
       const handler = routes.get(`${request.method ?? "GET"} ${pathname}`);
       if (handler === undefined) {
         throw new HttpError(404, "not found");

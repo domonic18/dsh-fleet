@@ -11,6 +11,7 @@ class DetailData {
     required this.latestTodo,
     required this.turns,
     required this.tools,
+    required this.finishedTools,
     required this.approvals,
     required this.questions,
     required this.totalUsage,
@@ -21,6 +22,7 @@ class DetailData {
     final diffs = <DiffInfo>[];
     List<TodoItem>? latestTodo;
     var tools = 0;
+    var finishedTools = 0;
     var approvals = 0;
     var questions = 0;
     for (final entry in entries) {
@@ -29,6 +31,7 @@ class DetailData {
       switch (item.kind) {
         case 'tool':
           tools += 1;
+          if (item.finished) finishedTools += 1;
           final diff = item.diff;
           if (diff != null) diffs.add(diff);
           if (item.toolName == 'TodoWrite') {
@@ -47,6 +50,7 @@ class DetailData {
       latestTodo: latestTodo,
       turns: groups.length,
       tools: tools,
+      finishedTools: finishedTools,
       approvals: approvals,
       questions: questions,
       totalUsage: _sumUsages(groups.map((group) => group.usage).whereType<TurnUsage>()),
@@ -58,6 +62,8 @@ class DetailData {
   final List<TodoItem>? latestTodo;
   final int turns;
   final int tools;
+  // 已收尾的工具条目数：文件树据此判断何时刷新
+  final int finishedTools;
   final int approvals;
   final int questions;
   final TurnUsage? totalUsage;

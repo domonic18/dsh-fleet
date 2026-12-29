@@ -15,6 +15,7 @@ import 'conversation_actions.dart';
 import 'detail_panel_frame.dart';
 import 'detail_panel_tabs.dart';
 import 'effort_picker.dart';
+import 'file_tree_tab.dart';
 import 'mode_picker.dart';
 import 'model_picker.dart';
 
@@ -35,7 +36,7 @@ class DetailPanel extends ConsumerWidget {
       return const Material(child: Center(child: Text('加载中…')));
     }
     final agent = appState?.catalog.where((item) => item.id == conversation.agentId).firstOrNull;
-    final workspaceName = appState?.workspaces.where((item) => item.id == conversation.workspaceId).firstOrNull?.name;
+    final workspace = appState?.workspaces.where((item) => item.id == conversation.workspaceId).firstOrNull;
 
     // 菜单返回值三态：null = 取消，'' = 恢复默认，其余 = 值；服务端杀进程惰性重建，下条消息生效
     Future<void> pickModel(Rect anchor) async {
@@ -74,7 +75,8 @@ class DetailPanel extends ConsumerWidget {
     return DetailPanelBody(
       conversation: conversation,
       agent: agent,
-      workspaceName: workspaceName,
+      workspaceName: workspace?.name,
+      workspacePath: workspace?.path,
       entries: timeline.entries,
       conversationRunning: conversation.status == 'running',
       tab: panel.tab,
@@ -95,6 +97,7 @@ class DetailPanelBody extends StatelessWidget {
     required this.conversation,
     required this.agent,
     required this.workspaceName,
+    this.workspacePath,
     required this.entries,
     required this.conversationRunning,
     required this.tab,
@@ -111,6 +114,8 @@ class DetailPanelBody extends StatelessWidget {
   final ConversationRecord conversation;
   final CatalogItem? agent;
   final String? workspaceName;
+  // 工作目录：有才给文件树 tab
+  final String? workspacePath;
   final List<TimelineEntry> entries;
   final bool conversationRunning;
   final String tab;
@@ -125,7 +130,8 @@ class DetailPanelBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = DetailData.from(entries, conversationRunning: conversationRunning);
-    final (:tabs, :active) = buildDetailTabs(data, tab);
+    final workspacePath = this.workspacePath;
+    final (:tabs, :active) = buildDetailTabs(data, tab, files: workspacePath != null);
     return DetailPanelFrame(
       icon: AgentIcon(agentId: conversation.agentId, kind: conversation.kind, size: 20, running: conversationRunning),
       agentLabel: agent?.label ?? conversation.agentId,
@@ -137,6 +143,12 @@ class DetailPanelBody extends StatelessWidget {
       onTab: onTab,
       child: switch (active) {
         detailTabDiff => DiffTab(diffs: data.diffs),
+        detailTabFiles => FileTreeTab(
+          rootPath: workspacePath!,
+          diffs: data.diffs,
+          toolRevision: data.finishedTools,
+          running: conversationRunning,
+        ),
         detailTabUsage => UsageTab(groups: data.groups, total: data.totalUsage!, totalSteps: data.totalSteps),
         detailTabTodo => TodoTab(todos: data.latestTodo!),
         _ => InfoTab(
