@@ -11,6 +11,7 @@ import '../../state/timeline.dart';
 import '../common/guard.dart';
 import 'agent_icons.dart';
 import 'conversation_actions.dart';
+import 'detail_panel_frame.dart';
 import 'detail_panel_tabs.dart';
 import 'effort_picker.dart';
 import 'mode_picker.dart';
@@ -119,125 +120,34 @@ class DetailPanelBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final data = DetailData.from(entries, conversationRunning: conversationRunning);
-    final available = [
-      detailTabInfo,
-      if (data.latestTodo != null) detailTabTodo,
-      detailTabDiff,
-      if (data.hasUsage) detailTabUsage,
-    ];
-    final active = available.contains(tab) ? tab : detailTabInfo;
-    return Material(
-      color: scheme.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 8, 2),
-            child: Row(
-              children: [
-                Expanded(child: Text('对话详情', style: theme.textTheme.titleSmall)),
-                IconButton(
-                  tooltip: '关闭详情面板',
-                  onPressed: onClose,
-                  iconSize: 16,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-                  style: IconButton.styleFrom(
-                    backgroundColor: scheme.surfaceContainerHigh,
-                    foregroundColor: scheme.onSurface,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-                  ),
-                  icon: const Icon(Icons.view_sidebar),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 8, 8),
-            child: Row(
-              children: [
-                AgentIcon(agentId: conversation.agentId, kind: conversation.kind, size: 20, running: conversationRunning),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    agent?.label ?? conversation.agentId,
-                    style: theme.textTheme.titleSmall?.copyWith(fontSize: 14),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                IconButton(
-                  tooltip: '重命名对话',
-                  onPressed: onRename,
-                  iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.edit_outlined, color: scheme.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                _chip(theme, active, detailTabInfo, '信息', Icons.info_outline),
-                if (data.latestTodo != null) _chip(theme, active, detailTabTodo, '进度', Icons.checklist_rounded),
-                _chip(theme, active, detailTabDiff, '改动 ${data.diffs.length}', Icons.difference_outlined),
-                if (data.hasUsage) _chip(theme, active, detailTabUsage, '用量', Icons.bar_chart_rounded),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: switch (active) {
-              detailTabDiff => DiffTab(diffs: data.diffs),
-              detailTabUsage => UsageTab(groups: data.groups, total: data.totalUsage!, totalSteps: data.totalSteps),
-              detailTabTodo => TodoTab(todos: data.latestTodo!),
-              _ => InfoTab(
-                conversation: conversation,
-                agent: agent,
-                workspaceName: workspaceName,
-                data: data,
-                onPickModel: onPickModel,
-                onPickMode: onPickMode,
-                onPickEffort: onPickEffort,
-                onOpenAgentSettings: onOpenAgentSettings,
-                // 运行中服务端拒绝改配置（409），行保持显示但不可点
-                actionsEnabled: !conversationRunning,
-              ),
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _chip(ThemeData theme, String active, String id, String label, IconData icon) {
-    final selected = active == id;
-    final scheme = theme.colorScheme;
-    final foreground = selected ? scheme.onSurface : scheme.onSurfaceVariant;
-    return Material(
-      color: selected ? scheme.surfaceContainerHigh : scheme.surface.withValues(alpha: 0),
-      shape: StadiumBorder(side: selected ? BorderSide(color: scheme.primary.withValues(alpha: 0.22), width: 0.5) : BorderSide.none),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: () => onTab(id),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: foreground),
-              const SizedBox(width: 4),
-              Text(label, style: TextStyle(fontSize: 11.5, color: foreground)),
-            ],
-          ),
+    final (:tabs, :active) = buildDetailTabs(data, tab);
+    return DetailPanelFrame(
+      icon: AgentIcon(agentId: conversation.agentId, kind: conversation.kind, size: 20, running: conversationRunning),
+      agentLabel: agent?.label ?? conversation.agentId,
+      renameTooltip: '重命名对话',
+      onRename: onRename,
+      onClose: onClose,
+      tabs: tabs,
+      activeTab: active,
+      onTab: onTab,
+      child: switch (active) {
+        detailTabDiff => DiffTab(diffs: data.diffs),
+        detailTabUsage => UsageTab(groups: data.groups, total: data.totalUsage!, totalSteps: data.totalSteps),
+        detailTabTodo => TodoTab(todos: data.latestTodo!),
+        _ => InfoTab(
+          conversation: conversation,
+          agent: agent,
+          workspaceName: workspaceName,
+          data: data,
+          onPickModel: onPickModel,
+          onPickMode: onPickMode,
+          onPickEffort: onPickEffort,
+          onOpenAgentSettings: onOpenAgentSettings,
+          // 运行中服务端拒绝改配置（409），行保持显示但不可点
+          actionsEnabled: !conversationRunning,
         ),
-      ),
+      },
     );
   }
 }

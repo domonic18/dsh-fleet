@@ -19,18 +19,20 @@ interface Call {
 
 type Handler = (call: Call) => Promise<void>;
 
-// 宿主错误码 → HTTP 状态与中文文案；其余按 502 透传宿主消息
-const RPC_ERRORS: Record<string, { status: number; message: string }> = {
+// 宿主错误码 → HTTP 状态与中文文案；message 缺省时透传宿主消息，其余按 502 透传
+const RPC_ERRORS: Record<string, { status: number; message?: string }> = {
   "session/not-found": { status: 404, message: "会话不存在" },
   "session/title-invalid": { status: 400, message: "标题不能为空" },
   "workspace/session-active": { status: 409, message: "会话运行中，无法归档" },
+  "session/queue-item-not-found": { status: 404, message: "排队消息不存在" },
+  "gateway/bad-request": { status: 400 },
 };
 
 function toHttpError(error: DshRpcError): HttpError {
   const known = RPC_ERRORS[error.code];
   return known === undefined
     ? new HttpError(502, error.message, { cause: error })
-    : new HttpError(known.status, known.message, { cause: error });
+    : new HttpError(known.status, known.message ?? error.message, { cause: error });
 }
 
 export function createDshRoutes(bridge: DshBridge): RouteHandler {
@@ -133,6 +135,30 @@ export function createDshRoutes(bridge: DshBridge): RouteHandler {
         if (text.length === 0) throw new HttpError(400, "消息不能为空");
         if (text.length > MAX_PROMPT) throw new HttpError(400, `消息过长（上限 ${String(MAX_PROMPT)} 字符）`);
         await rpc((client) => client.prompt(requireString(body, "sessionId"), text));
+        sendJson(response, 200, { ok: true });
+      },
+    ],
+    [
+      "GET /api/dsh/permissions",
+      async ({ response }) => {
+        sendJson(response, 200, { ok: true, catalog: await rpc((client) => client.permissionCatalog()) });
+      },
+    ],
+    [
+      "POST /api/dsh/permission",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        const preset = requireString(body, "preset").trim();
+        if (preset.length === 0) throw new HttpError(400, "权限模式不能为空");
+        const currentValue = await rpc((client) => client.setPermission(requireString(body, "sessionId"), preset));
+        sendJson(response, 200, { ok: true, currentValue });
+      },
+    ],
+    [
+      "POST /api/dsh/queue/remove",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        await rpc((client) => client.removeQueued(requireString(body, "sessionId"), requireString(body, "itemId")));
         sendJson(response, 200, { ok: true });
       },
     ],

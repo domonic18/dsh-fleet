@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../common/composer.dart';
+import '../common/queue_chip.dart';
 import 'attachment_chips.dart';
 import 'capsules.dart';
 
@@ -43,7 +44,6 @@ class ComposerArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final agent = this.agent;
-    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
@@ -81,30 +81,7 @@ class ComposerArea extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(10, 2, 2, 2),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.schedule_send_outlined, size: 14, color: scheme.onSurfaceVariant),
-                        const SizedBox(width: 6),
-                        Text('排队 ${conversation.queuedCount} 条', style: Theme.of(context).textTheme.bodySmall),
-                        TextButton(
-                          onPressed: onWithdrawQueue,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(0, 28),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text('撤回'),
-                        ),
-                      ],
-                    ),
-                  ),
+                  child: QueueChip(count: conversation.queuedCount, onWithdraw: onWithdrawQueue),
                 ),
               ),
             PromptComposer(

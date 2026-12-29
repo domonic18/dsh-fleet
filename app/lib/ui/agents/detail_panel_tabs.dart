@@ -3,19 +3,40 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../../client/turn_usage.dart';
 import '../../state/detail_data.dart';
+import '../../state/detail_panel.dart';
 import '../../state/diff_lines.dart';
 import '../../state/timeline.dart';
 import '../../state/todo_list.dart';
 import '../../state/turn_groups.dart';
 import '../common/widgets.dart';
 import '../theme/status_colors.dart';
+import 'detail_panel_frame.dart';
 import 'detail_rows.dart';
 import 'detail_stats.dart';
 import 'diff_card.dart';
 import 'effort_picker.dart';
 import 'todo_card.dart';
 
-/// 信息页（仿 dsh-Go）：标题 + 共 N 轮 → 统计卡 → 可点的行（工作区 / 模型 / 思考深度 / 权限模式 / Agent 设置）→ 次要信息卡
+/// 详情面板可用 tab 与回落后的当前 tab（无对应数据的 tab 隐藏并回落到信息页）
+({List<DetailPanelTab> tabs, String active}) buildDetailTabs(DetailData data, String requested) {
+  final available = [
+    detailTabInfo,
+    if (data.latestTodo != null) detailTabTodo,
+    detailTabDiff,
+    if (data.hasUsage) detailTabUsage,
+  ];
+  return (
+    tabs: [
+      const DetailPanelTab(id: detailTabInfo, label: '信息', icon: Icons.info_outline),
+      if (data.latestTodo != null) const DetailPanelTab(id: detailTabTodo, label: '进度', icon: Icons.checklist_rounded),
+      DetailPanelTab(id: detailTabDiff, label: '改动 ${data.diffs.length}', icon: Icons.difference_outlined),
+      if (data.hasUsage) const DetailPanelTab(id: detailTabUsage, label: '用量', icon: Icons.bar_chart_rounded),
+    ],
+    active: available.contains(requested) ? requested : detailTabInfo,
+  );
+}
+
+/// 信息页：把对话与 Agent 配置折算成通用字段后交给 SessionInfoTab
 class InfoTab extends StatelessWidget {
   const InfoTab({
     required this.conversation,
@@ -44,17 +65,78 @@ class InfoTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final model = conversation.resolvedModel ?? conversation.model ?? agent?.defaultModel ?? '默认模型';
     final permissionMode = conversation.permissionMode ?? agent?.defaultPermissionMode ?? '默认';
     final effort = conversation.effort ?? agent?.defaultEffort;
-    final effortText = effort == null || effort.isEmpty ? '默认' : effortLabel(effort);
+    return SessionInfoTab(
+      title: conversation.title.isEmpty ? '新对话' : conversation.title,
+      data: data,
+      workspaceName: workspaceName ?? conversation.workspaceId,
+      model: model,
+      permissionMode: permissionMode,
+      effortText: effort == null || effort.isEmpty ? '默认' : effortLabel(effort),
+      statusText: statusLabel(conversation.status),
+      createdAt: conversation.createdAt,
+      updatedAt: conversation.updatedAt,
+      sessionId: conversation.id,
+      idLabel: '对话 ID',
+      actionsEnabled: actionsEnabled,
+      onPickModel: onPickModel,
+      onPickEffort: onPickEffort,
+      onPickMode: onPickMode,
+      onOpenAgentSettings: onOpenAgentSettings,
+    );
+  }
+}
+
+/// 信息页通用内容（仿 dsh-Go）：标题 + 共 N 轮 → 统计卡 → 可点行 → 次要信息卡；对话与原生会话共用
+class SessionInfoTab extends StatelessWidget {
+  const SessionInfoTab({
+    required this.title,
+    required this.data,
+    required this.workspaceName,
+    required this.model,
+    required this.permissionMode,
+    required this.effortText,
+    required this.statusText,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.sessionId,
+    required this.idLabel,
+    this.actionsEnabled = true,
+    this.onPickModel,
+    this.onPickEffort,
+    this.onPickMode,
+    this.onOpenAgentSettings,
+    super.key,
+  });
+
+  final String title;
+  final DetailData data;
+  final String workspaceName;
+  final String model;
+  final String permissionMode;
+  final String effortText;
+  final String statusText;
+  final String createdAt;
+  final String updatedAt;
+  final String sessionId;
+  final String idLabel;
+  final bool actionsEnabled;
+  final void Function(Rect anchor)? onPickModel;
+  final void Function(Rect anchor)? onPickEffort;
+  final void Function(Rect anchor)? onPickMode;
+  final void Function(Rect anchor)? onOpenAgentSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
       children: [
         Text(
-          conversation.title.isEmpty ? '新对话' : conversation.title,
+          title,
           style: theme.textTheme.titleMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
           overflow: TextOverflow.ellipsis,
         ),
@@ -67,7 +149,7 @@ class InfoTab extends StatelessWidget {
           margin: EdgeInsets.zero,
           child: Column(
             children: [
-              DetailActionRow(icon: Icons.folder_outlined, label: '工作区', value: workspaceName ?? conversation.workspaceId),
+              DetailActionRow(icon: Icons.folder_outlined, label: '工作区', value: workspaceName),
               if (onPickModel != null)
                 DetailActionRow(
                   icon: Icons.memory_outlined,
@@ -102,15 +184,12 @@ class InfoTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DetailRow('状态', statusLabel(conversation.status)),
-                DetailRow('创建时间', conversation.createdAt),
-                DetailRow('更新时间', conversation.updatedAt),
-                DetailRow('对话 ID', conversation.id, selectable: true),
+                DetailRow('状态', statusText),
+                DetailRow('创建时间', createdAt),
+                DetailRow('更新时间', updatedAt),
+                DetailRow(idLabel, sessionId, selectable: true),
                 const Divider(height: 16),
-                Text(
-                  '回合 ${data.turns} · 工具 ${data.tools} · 审批 ${data.approvals} · 提问 ${data.questions}',
-                  style: const TextStyle(fontSize: 13),
-                ),
+                DetailCounts(turns: data.turns, tools: data.tools, approvals: data.approvals, questions: data.questions),
               ],
             ),
           ),

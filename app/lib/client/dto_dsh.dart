@@ -30,6 +30,35 @@ class DshState {
   final String source;
 }
 
+class DshPermissionOption {
+  const DshPermissionOption({required this.value, required this.name, this.description});
+
+  factory DshPermissionOption.fromJson(Map<String, dynamic> json) => DshPermissionOption(
+    value: json['value'] as String,
+    name: json['name'] is String && (json['name'] as String).isNotEmpty ? json['name'] as String : json['value'] as String,
+    description: json['description'] as String?,
+  );
+
+  final String value;
+  final String name;
+  final String? description;
+}
+
+class DshPermissionCatalog {
+  const DshPermissionCatalog({required this.options, required this.defaultPreset});
+
+  factory DshPermissionCatalog.fromJson(Map<String, dynamic> json) => DshPermissionCatalog(
+    options: (json['options'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(DshPermissionOption.fromJson)
+        .toList(),
+    defaultPreset: json['defaultPreset'] as String? ?? '',
+  );
+
+  final List<DshPermissionOption> options;
+  final String defaultPreset;
+}
+
 class DshModelRef {
   const DshModelRef({required this.provider, required this.model, this.reasoningEffort});
 

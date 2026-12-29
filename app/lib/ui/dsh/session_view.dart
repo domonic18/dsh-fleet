@@ -1,14 +1,30 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../client/dto_dsh.dart';
 import '../../client/sse.dart' show SseStatus;
+import '../../client/turn_usage.dart';
+import '../../state/detail_data.dart';
+import '../../state/detail_panel.dart';
+import '../../state/dsh_projection.dart';
 import '../../state/dsh_state.dart';
 import '../../state/prefs.dart';
+import '../../state/timeline.dart';
+import '../../state/turn_groups.dart';
+import '../agents/cards.dart';
+import '../agents/capsules.dart';
+import '../agents/list_groups.dart';
+import '../agents/retry_row.dart';
+import '../agents/session_actions.dart';
+import '../agents/session_header.dart';
+import '../agents/todo_bar.dart';
+import '../agents/turn_summary_card.dart';
 import '../common/composer.dart';
 import '../common/guard.dart';
-import '../common/markdown_text.dart';
+import '../common/queue_chip.dart';
 import '../common/widgets.dart';
-import '../theme/status_colors.dart';
+import 'dsh_detail_dialog.dart';
+import 'dsh_pickers.dart';
 
 class DshSessionView extends ConsumerStatefulWidget {
   const DshSessionView({required this.sessionId, super.key});
@@ -22,7 +38,7 @@ class DshSessionView extends ConsumerStatefulWidget {
 class _DshSessionViewState extends ConsumerState<DshSessionView> {
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
-  int _lastCount = 0;
+  int _lastEntryCount = 0;
 
   @override
   void dispose() {
@@ -38,216 +54,211 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
     await guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).prompt(text));
   }
 
+  Future<void> _retry(TurnGroup group) async {
+    final text = group.user?.text.trim() ?? '';
+    if (text.isEmpty) return;
+    await guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).prompt(text));
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      final max = _scrollController.position.maxScrollExtent;
+      // 几何异常（无限高条目）时别跳：跳到 infinity 会让整条时间线空白且再也滚不回来
+      if (!max.isFinite) return;
+      _scrollController.jumpTo(max);
+    });
+  }
+
+  // 回合 → 行：与外部 Agent 对话页同构（用户气泡、可见条目、过程摘要折叠、统计脚注、失败重试）
+  List<Widget> _rows(List<TurnGroup> groups, bool running) {
+    void respond(String requestId, Map<String, dynamic> decision) {}
+    Widget card(TimelineEntry entry, {TurnUsage? usage, int toolCount = 0}) => TimelineCard(
+      entry,
+      conversationId: widget.sessionId,
+      onRespond: respond,
+      conversationRunning: running,
+      usage: usage,
+      toolCount: toolCount,
+    );
+    final rows = <Widget>[];
+    for (final group in groups) {
+      if (group.user case final user?) rows.add(card(user));
+      ItemEntry? lastAssistant;
+      for (final entry in group.visible.whereType<ItemEntry>()) {
+        if (entry.item.kind == 'assistant') lastAssistant = entry;
+      }
+      for (final entry in group.visible) {
+        final withUsage = group.finished && group.usage != null && identical(entry, lastAssistant);
+        rows.add(card(entry, usage: withUsage ? group.usage : null, toolCount: group.toolCount));
+      }
+      if (group.process.isNotEmpty) {
+        rows.add(TurnSummaryCard(group, conversationId: widget.sessionId, onRespond: respond, conversationRunning: running));
+      }
+    }
+    final retry = retryableGroup(groups, conversationRunning: running);
+    if (retry != null) rows.add(RetryRow(onRetry: () => _retry(retry)));
+    return rows;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(dshSessionProvider(widget.sessionId));
     if (state == null) return const Center(child: CircularProgressIndicator());
     if (state.fatal != null) return EmptyView(state.fatal!, icon: Icons.cloud_off);
-    final count = state.events.length + (state.text.isEmpty ? 0 : 1);
-    if (count != _lastCount) {
-      _lastCount = count;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_scrollController.hasClients) return;
-        final max = _scrollController.position.maxScrollExtent;
-        // 几何异常（无限高条目）时别跳：跳到 infinity 会让整列空白且再也滚不回来
-        if (!max.isFinite) return;
-        _scrollController.jumpTo(max);
-      });
+    final projection = state.projection!;
+    final entries = projection.entries;
+    if (entries.length != _lastEntryCount) {
+      _lastEntryCount = entries.length;
+      _scrollToBottom();
     }
+    final running = projection.running;
+    final theme = Theme.of(context);
+    final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
+    final modelCatalog = ref.watch(dshModelsProvider).value;
+    final permissionCatalog = ref.watch(dshPermissionsProvider).value;
+    final groups = groupTurns(entries, conversationRunning: running);
+    final rows = _rows(groups, running);
+    final todos = groups.lastOrNull?.todos;
+    final efforts = dshEffortsFor(modelCatalog, projection.modelRef);
+    final summary = SessionSummary(sessionId: widget.sessionId, title: projection.title, cwd: projection.workingDirectory);
     return Column(
       children: [
-        _Header(sessionId: widget.sessionId, running: state.running),
+        SessionHeaderBar(
+          title: projection.title?.isNotEmpty == true ? projection.title! : shortSessionId(widget.sessionId),
+          status: running ? 'running' : 'idle',
+          subtitle: 'DeepSeek 原生 · dsh',
+          panelOpen: panelOpen,
+          onModel: (anchor) => pickDshModelFlow(context, ref, widget.sessionId, anchor),
+          model: dshModelLabel(modelCatalog, projection.modelRef),
+          onEffort: efforts.isEmpty ? null : (anchor) => pickDshEffortFlow(context, ref, widget.sessionId, anchor),
+          effort: efforts.isEmpty ? null : dshEffortLabel(modelCatalog, projection.modelRef),
+          onRename: () => renameSessionFlow(context, ref, summary),
+          onDetail: () => showDshDetailDialog(
+            context,
+            sessionId: widget.sessionId,
+            projection: projection,
+            data: DetailData.from(entries, conversationRunning: running),
+            modelLabel: dshModelLabel(modelCatalog, projection.modelRef),
+            effortLabel: dshEffortLabel(modelCatalog, projection.modelRef),
+            permissionLabel: dshPermissionLabel(permissionCatalog, projection.permissionPreset),
+          ),
+          deleteLabel: '归档会话',
+          onDelete: () => archiveSessionFlow(context, ref, summary),
+          onTogglePanel: () => ref.read(detailPanelProvider.notifier).toggle(),
+        ),
         if (state.sseStatus == SseStatus.offline)
-          const _Banner(text: '连接已断开，正在重连…', icon: Icons.wifi_off),
-        if (state.notice != null) _Banner(text: state.notice!, icon: Icons.campaign_outlined),
-        if (state.turnError != null) _Banner(text: state.turnError!, icon: Icons.warning_amber, warning: true),
+          MaterialBanner(
+            content: Text('连接已断开，正在重连…', style: theme.textTheme.bodySmall),
+            leading: const Icon(Icons.wifi_off, size: 18),
+            actions: const [SizedBox.shrink()],
+          ),
+        if (state.notice != null)
+          MaterialBanner(
+            content: Text(state.notice!, style: theme.textTheme.bodySmall),
+            leading: const Icon(Icons.campaign_outlined, size: 18),
+            actions: const [SizedBox.shrink()],
+          ),
         Expanded(
-          child: state.text.isEmpty && state.events.isEmpty
+          child: rows.isEmpty
               ? const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline)
-              : ListView(
+              : ListView.builder(
                   controller: _scrollController,
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  children: [
-                    if (state.text.isNotEmpty) ReadingRow(_TextCard(state.text, running: state.running)),
-                    if (state.events.isNotEmpty) ReadingRow(_EventsSection(state.events)),
-                  ],
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) => ReadingRow(rows[index]),
                 ),
         ),
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: PromptComposer(
-              controller: _inputController,
-              running: state.running,
-              enterSends: ref.watch(prefsProvider.select((prefs) => prefs.enterSends)),
-              queueOnRunning: false,
-              onSend: _send,
-              onCancel: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).cancel()),
+        if (todos != null)
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: TodoBar(todos, running: running),
             ),
           ),
+        _ComposerArea(
+          controller: _inputController,
+          projection: projection,
+          permissionCatalog: permissionCatalog,
+          running: running,
+          enterSends: ref.watch(prefsProvider.select((prefs) => prefs.enterSends)),
+          onSend: _send,
+          onCancel: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).cancel()),
+          onPermission: (anchor) => pickDshPermissionFlow(context, ref, widget.sessionId, anchor),
+          onWithdrawQueue: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).clearQueue()),
         ),
       ],
     );
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.sessionId, required this.running});
+/// DSH 输入区：权限胶囊 + 排队 chip + 输入框，与时间线同宽（720）居中
+class _ComposerArea extends StatelessWidget {
+  const _ComposerArea({
+    required this.controller,
+    required this.projection,
+    required this.permissionCatalog,
+    required this.running,
+    required this.enterSends,
+    required this.onSend,
+    required this.onCancel,
+    required this.onPermission,
+    required this.onWithdrawQueue,
+  });
 
-  final String sessionId;
+  final TextEditingController controller;
+  final DshProjection projection;
+  final DshPermissionCatalog? permissionCatalog;
   final bool running;
+  final bool enterSends;
+  final VoidCallback onSend;
+  final VoidCallback onCancel;
+  final void Function(Rect anchor) onPermission;
+  final VoidCallback onWithdrawQueue;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final preset = projection.permissionPreset ?? permissionCatalog?.defaultPreset;
+    final showPermission = projection.permissionPreset != null || (permissionCatalog?.options.isNotEmpty ?? false);
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 960),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-          child: Row(
-            children: [
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
-                  decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(14)),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.psychology_outlined, size: 16, color: scheme.onSurfaceVariant),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          sessionId,
-                          style: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace', fontWeight: FontWeight.w600),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      StatusChip(running ? 'running' : 'idle'),
-                    ],
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showPermission)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SessionCapsule(
+                    icon: Icons.shield_outlined,
+                    label: dshPermissionLabel(permissionCatalog, projection.permissionPreset),
+                    onPressed: running || permissionCatalog == null ? null : onPermission,
+                    dangerous: dshDangerousPresets.contains(preset),
                   ),
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Banner extends StatelessWidget {
-  const _Banner({required this.text, required this.icon, this.warning = false});
-
-  final String text;
-  final IconData icon;
-  final bool warning;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tint = warning ? AppStatusColors.of(context).pending : null;
-    return Container(
-      width: double.infinity,
-      color: tint?.withValues(alpha: 0.12),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: tint),
-          const SizedBox(width: 8),
-          Expanded(child: Text(text, style: theme.textTheme.bodySmall)),
-        ],
-      ),
-    );
-  }
-}
-
-// 助手文本不套气泡，与外部 Agent 对话页同风格
-class _TextCard extends StatelessWidget {
-  const _TextCard(this.text, {required this.running});
-
-  final String text;
-  final bool running;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          MarkdownText(text, streaming: running),
-          if (running) Text('▌', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary)),
-        ],
-      ),
-    );
-  }
-}
-
-class _EventsSection extends StatelessWidget {
-  const _EventsSection(this.events);
-
-  final List<Map<String, dynamic>> events;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ExpansionTile(
-        title: Text('会话事件（${events.length}）', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
-        dense: true,
-        children: [for (final event in events) _EventCard(event)],
-      ),
-    );
-  }
-}
-
-class _EventCard extends StatefulWidget {
-  const _EventCard(this.event);
-
-  final Map<String, dynamic> event;
-
-  @override
-  State<_EventCard> createState() => _EventCardState();
-}
-
-class _EventCardState extends State<_EventCard> {
-  bool _expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final type = widget.event['type'] as String? ?? '?';
-    final seq = widget.event['seq'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          onTap: () => setState(() => _expanded = !_expanded),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-            child: Row(
-              children: [
-                Icon(_expanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right, size: 16, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: 4),
-                Text(type, style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
-                const Spacer(),
-                Text('seq $seq', style: muted),
-              ],
+            if (projection.queue.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: QueueChip(count: projection.queue.length, onWithdraw: onWithdrawQueue),
+                ),
+              ),
+            PromptComposer(
+              controller: controller,
+              running: running,
+              enterSends: enterSends,
+              onSend: onSend,
+              onCancel: onCancel,
+              hint: '给 DeepSeek 原生会话发消息…',
             ),
-          ),
+          ],
         ),
-        // JSON 编码按需做：request/header 类事件体可达数十 KB，全量常驻编码会卡 UI
-        if (_expanded)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: JsonCard(widget.event),
-          ),
-      ],
+      ),
     );
   }
 }

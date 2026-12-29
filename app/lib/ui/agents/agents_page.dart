@@ -11,6 +11,7 @@ import '../../state/dsh_state.dart';
 import '../../state/shell_nav.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
+import '../dsh/dsh_detail_panel.dart';
 import '../dsh/session_view.dart';
 import 'agents_sidebar.dart';
 import 'conversation_view.dart';
@@ -193,7 +194,9 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         // 窄屏（<1100）挤压聊天区，自动隐藏右侧面板；宽屏按 dsh-Go 取 30% 并夹在 320–420
-        final panelConversationId = panelOpen && constraints.maxWidth >= 1100 ? conversationId : null;
+        final showPanel = panelOpen && constraints.maxWidth >= 1100;
+        final panelConversationId = showPanel ? conversationId : null;
+        final panelSessionId = showPanel ? sessionId : null;
         final panelWidth = (constraints.maxWidth * 0.3).clamp(320.0, 420.0);
         return Row(
           children: [
@@ -246,6 +249,9 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
             if (panelConversationId != null) ...[
               const VerticalDivider(width: 1),
               SizedBox(width: panelWidth, child: DetailPanel(conversationId: panelConversationId)),
+            ] else if (panelSessionId != null) ...[
+              const VerticalDivider(width: 1),
+              SizedBox(width: panelWidth, child: DshDetailPanel(sessionId: panelSessionId)),
             ],
           ],
         );

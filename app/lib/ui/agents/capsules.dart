@@ -42,7 +42,7 @@ class AgentCapsules extends StatelessWidget {
       children: [
         if (showModel)
           Flexible(
-            child: _Capsule(
+            child: SessionCapsule(
               icon: Icons.memory_outlined,
               label: effectiveModel(conversation, agent),
               onPressed: running ? null : onModel,
@@ -51,7 +51,7 @@ class AgentCapsules extends StatelessWidget {
         if (showModel && showMode) const SizedBox(width: 8),
         if (showMode)
           Flexible(
-            child: _Capsule(
+            child: SessionCapsule(
               icon: Icons.shield_outlined,
               label: effectivePermissionMode(conversation, agent),
               onPressed: running ? null : onMode,
@@ -63,8 +63,9 @@ class AgentCapsules extends StatelessWidget {
   }
 }
 
-class _Capsule extends StatelessWidget {
-  const _Capsule({required this.icon, required this.label, required this.onPressed, this.dangerous = false});
+/// 输入区胶囊：点击在胶囊下方弹出锚定选择菜单（回调带胶囊锚点矩形）
+class SessionCapsule extends StatelessWidget {
+  const SessionCapsule({required this.icon, required this.label, required this.onPressed, this.dangerous = false, super.key});
 
   final IconData icon;
   final String label;

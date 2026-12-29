@@ -118,7 +118,7 @@ class _DetailDialogState extends State<_DetailDialog> {
           DetailRow('更新时间', conversation.updatedAt),
           DetailRow('对话 ID', conversation.id, selectable: true),
           const Divider(height: 24),
-          Text('回合 ${stats.turns} · 工具 ${stats.tools} · 审批 ${stats.approvals} · 提问 ${stats.questions}', style: const TextStyle(fontSize: 13)),
+          DetailCounts(turns: stats.turns, tools: stats.tools, approvals: stats.approvals, questions: stats.questions),
         ],
       ),
     );

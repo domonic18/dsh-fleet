@@ -88,6 +88,20 @@ export class DshClient {
     await this.call("session/cancel", { request: { sessionId } });
   }
 
+  async permissionCatalog(): Promise<unknown> {
+    return this.call("permissionPresets/catalog", {});
+  }
+
+  async setPermission(sessionId: string, preset: string): Promise<string> {
+    const value = (await this.call("permissionPresets/set", { request: { sessionId, preset } })) as { currentValue?: unknown };
+    return typeof value?.currentValue === "string" ? value.currentValue : preset;
+  }
+
+  // 队列撤回：宿主按 itemId 从 inbox splice 掉一条（同一 SSE 会推 agent/inbox/spliced）
+  async removeQueued(sessionId: string, itemId: string): Promise<void> {
+    await this.call("session/updateQueue", { request: { sessionId, itemId, action: { kind: "remove" } } });
+  }
+
   follow(sessionId: string): AsyncGenerator<FollowValue, void, undefined> {
     return this.#transport.stream("session/follow", {
       request: { address: { kind: "session", sessionId }, assistantStream: true },
