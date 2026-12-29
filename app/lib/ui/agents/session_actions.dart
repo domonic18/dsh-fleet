@@ -5,6 +5,7 @@ import '../../client/api.dart';
 import '../../client/dto.dart';
 import '../../state/dsh_state.dart';
 import '../common/guard.dart';
+import '../common/notices.dart';
 import 'dialogs.dart';
 import 'list_groups.dart';
 
@@ -27,21 +28,15 @@ Future<void> archiveSessionFlow(BuildContext context, WidgetRef ref, SessionSumm
   final messenger = ScaffoldMessenger.of(context);
   await guardApi(context, () async {
     await ref.read(dshSessionsProvider.notifier).archiveSession(session.sessionId);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('已归档「${sessionTitle(session)}」'),
-        duration: const Duration(seconds: 5),
-        action: SnackBarAction(
-          label: '撤销',
-          onPressed: () async {
-            try {
-              await container.read(dshSessionsProvider.notifier).unarchiveSession(session.sessionId);
-            } on ApiException catch (error) {
-              messenger.showSnackBar(SnackBar(content: Text(error.message)));
-            }
-          },
-        ),
-      ),
+    messenger.showUndoNotice(
+      '已归档「${sessionTitle(session)}」',
+      onUndo: () async {
+        try {
+          await container.read(dshSessionsProvider.notifier).unarchiveSession(session.sessionId);
+        } on ApiException catch (error) {
+          messenger.showNotice(error.message);
+        }
+      },
     );
   });
 }

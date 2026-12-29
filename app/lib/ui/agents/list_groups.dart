@@ -91,6 +91,23 @@ String formatUpdatedLabel(String iso, {DateTime? now}) {
   return '$label $clock';
 }
 
+// 助手回复脚注的时间标签：「今天 HH:mm」「昨天 HH:mm」「MM-DD HH:mm」，跨年带年份
+String formatMessageTime(DateTime time, {DateTime? now}) {
+  final local = time.toLocal();
+  final today = now ?? DateTime.now();
+  String two(int value) => value.toString().padLeft(2, '0');
+  final clock = '${two(local.hour)}:${two(local.minute)}';
+  final day = switch (daySection(local, today)) {
+    DaySection.today => '今天',
+    DaySection.yesterday => '昨天',
+    _ =>
+      local.year == today.year
+          ? '${two(local.month)}-${two(local.day)}'
+          : '${local.year}-${two(local.month)}-${two(local.day)}',
+  };
+  return '$day $clock';
+}
+
 // 列表里压缩目录显示：home 下的路径用 ~ 代替
 String abbreviateDir(String path, String home) {
   String stripSlash(String value) => value.length > 1 && value.endsWith('/') ? value.substring(0, value.length - 1) : value;

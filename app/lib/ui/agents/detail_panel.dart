@@ -6,10 +6,10 @@ import '../../state/app_state.dart';
 import '../../state/conversation.dart';
 import '../../state/detail_data.dart';
 import '../../state/detail_panel.dart';
-import '../../state/shell_nav.dart';
 import '../../state/timeline.dart';
 import '../common/guard.dart';
 import 'agent_icons.dart';
+import 'agent_settings_page.dart';
 import 'conversation_actions.dart';
 import 'detail_panel_frame.dart';
 import 'detail_panel_tabs.dart';
@@ -78,10 +78,7 @@ class DetailPanel extends ConsumerWidget {
       onPickModel: agent == null || conversation.kind == acpKind ? null : pickModel,
       onPickMode: agent == null || agent.permissionModes.isEmpty ? null : pickMode,
       onPickEffort: agent == null || conversation.kind == acpKind || agent.efforts.isEmpty ? null : pickEffort,
-      onOpenAgentSettings: (_) {
-        ref.read(shellPageProvider.notifier).select(shellPageSettings);
-        ref.read(settingsSectionProvider.notifier).select(settingsSectionAgents);
-      },
+      onOpenAgentSettings: (_) => Navigator.of(context).push(AgentSettingsPage.route(conversation.agentId)),
     );
   }
 }

@@ -8,6 +8,7 @@ import '../common/copy_button.dart';
 import '../common/markdown_text.dart';
 import '../common/widgets.dart';
 import 'attachment_chips.dart';
+import 'list_groups.dart';
 import 'request_cards.dart';
 import 'todo_card.dart';
 import 'tool_cards.dart';
@@ -20,6 +21,8 @@ class TimelineCard extends StatelessWidget {
     required this.conversationRunning,
     this.usage,
     this.toolCount = 0,
+    this.endedAt,
+    this.showActions = false,
     super.key,
   });
 
@@ -30,6 +33,10 @@ class TimelineCard extends StatelessWidget {
   // 所属回合的统计（仅回合末尾 assistant 条目传入，由调用方决定挂在哪条）
   final TurnUsage? usage;
   final int toolCount;
+  // 回合收尾时刻，同样只挂回合末尾 assistant（最后一条回复显示时间）
+  final DateTime? endedAt;
+  // 仅回合最后一条助手回复显示操作行（复制/时间/统计），对话流里中间消息不再挂
+  final bool showActions;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +47,14 @@ class TimelineCard extends StatelessWidget {
       UserEntry(:final text, :final attachments) => _UserBubble(text, attachments, conversationId: conversationId),
       TurnEndEntry() => const SizedBox.shrink(),
       ItemEntry(:final item) => switch (item.kind) {
-        'assistant' => _AssistantText(item, conversationRunning: conversationRunning, usage: usage, toolCount: toolCount),
+        'assistant' => _AssistantText(
+          item,
+          conversationRunning: conversationRunning,
+          usage: usage,
+          toolCount: toolCount,
+          endedAt: endedAt,
+          showActions: showActions,
+        ),
         'reasoning' => ReasoningCard(item),
         'tool' => todos == null ? ToolCard(item) : TodoCard(todos),
         'approval' => ApprovalCard(item, onRespond: onRespond),
@@ -138,24 +152,35 @@ class _UserBubbleState extends State<_UserBubble> {
   }
 }
 
-// 助手文本不套气泡，直接铺在页面底色上；脚注左侧复制、右侧回合统计与失败状态
+// 助手文本不套气泡，直接铺在页面底色上；操作行只在回合最后一条回复下出现（复制 / 时间 / 统计）
 class _AssistantText extends StatelessWidget {
-  const _AssistantText(this.item, {required this.conversationRunning, this.usage, this.toolCount = 0});
+  const _AssistantText(
+    this.item, {
+    required this.conversationRunning,
+    this.usage,
+    this.toolCount = 0,
+    this.endedAt,
+    this.showActions = false,
+  });
 
   final TimelineItem item;
   final bool conversationRunning;
   final TurnUsage? usage;
   final int toolCount;
+  final DateTime? endedAt;
+  final bool showActions;
 
   @override
   Widget build(BuildContext context) {
     // 快照 finalize 会把进行中条目标成 interrupted，运行与否以 conversation.status 为准
-    final running =
-        item.status == 'running' || (item.status == 'interrupted' && conversationRunning);
+    final running = item.status == 'running' || (item.status == 'interrupted' && conversationRunning);
     final failed = !running && (item.status == 'failed' || item.status == 'error' || item.status == 'interrupted');
     final text = item.text ?? '';
     final theme = Theme.of(context);
+    final muted = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final usage = this.usage;
+    final hasActions = showActions && !running && text.isNotEmpty;
+    final hasUsage = usage != null && !running;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -166,23 +191,23 @@ class _AssistantText extends StatelessWidget {
           else
             MarkdownText(text, streaming: running),
           if (running && text.isNotEmpty) Text('▌', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary)),
-          if (text.isNotEmpty || failed || (usage != null && !running))
+          if (hasActions || failed || hasUsage)
             Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: 4),
               child: Row(
                 children: [
-                  if (text.isNotEmpty) CopyButton(text, tooltip: '复制回复'),
+                  if (hasActions) ...[
+                    Transform.translate(offset: const Offset(-6, 0), child: CopyButton(text, tooltip: '复制回复')),
+                    if (endedAt != null) Padding(padding: const EdgeInsets.only(left: 2), child: Text(formatMessageTime(endedAt!), style: muted)),
+                  ],
                   const Spacer(),
-                  if (usage != null && !running) ...[
+                  if (hasUsage) ...[
                     Tooltip(
                       message: usage.describe(),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            usage.formatSummary(toolCount),
-                            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                          ),
+                          Text(usage.formatSummary(toolCount), style: muted),
                           Icon(Icons.chevron_right_rounded, size: 14, color: theme.colorScheme.onSurfaceVariant),
                         ],
                       ),

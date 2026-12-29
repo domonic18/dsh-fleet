@@ -67,8 +67,8 @@ class ConversationController extends Notifier<ConversationState?> {
       case 'snapshot':
         // 快照事件重放 + finalize 与 server 投影同语义；运行徽标由 UI 按 conversation.status 修正
         final conversation = ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>);
-        final timeline = replayEvents(
-          (frame['events'] as List).map((record) => (record as Map<String, dynamic>)['event']),
+        final timeline = replayRecords(
+          frame['events'] as List,
           turnLive: conversation.status == 'running',
         );
         state = ConversationState(conversation: conversation, timeline: timeline, sseStatus: SseStatus.online);
@@ -81,7 +81,7 @@ class ConversationController extends Notifier<ConversationState?> {
         _mutate((current) => current.copyWith(conversation: next));
       case 'event':
         _mutate((current) {
-          current.timeline?.apply(frame['event']);
+          current.timeline?.apply(frame['event'], at: parseEventTime(frame['at']));
           return current.copyWith();
         });
       case 'delta':

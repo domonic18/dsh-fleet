@@ -225,6 +225,51 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
+  testWidgets('搜索框紧凑：输入过滤对话与原生会话，清除按钮还原', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 264,
+            height: 600,
+            child: ConversationList(
+              conversations: const [_conversation, _running],
+              selectedId: null,
+              onSelect: (_) {},
+              onDeleted: (_) {},
+              nativeSessions: const [SessionSummary(sessionId: 'session-abc', title: '原生引擎会话')],
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(tester.getSize(find.byType(TextField)).height, 34);
+    expect(find.text('搜索对话'), findsOneWidget);
+    expect(find.byTooltip('清除搜索'), findsNothing);
+    expect(find.text('修一个 bug'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'bug');
+    await tester.pump();
+    expect(find.text('修一个 bug'), findsOneWidget);
+    expect(find.text('跑一个任务'), findsNothing);
+    expect(find.text('原生引擎会话'), findsNothing);
+    expect(find.byTooltip('清除搜索'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '引擎');
+    await tester.pump();
+    expect(find.text('修一个 bug'), findsNothing);
+    expect(find.text('原生引擎会话'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('清除搜索'));
+    await tester.pump();
+    expect(find.text('修一个 bug'), findsOneWidget);
+    expect(find.text('跑一个任务'), findsOneWidget);
+    expect(find.text('原生引擎会话'), findsOneWidget);
+    expect(find.byTooltip('清除搜索'), findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '');
+  });
+
   testWidgets('筛选「运行中」：只留运行中的对话，原生会话整段隐藏', (tester) async {
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(

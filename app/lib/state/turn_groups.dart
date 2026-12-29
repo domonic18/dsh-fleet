@@ -29,6 +29,7 @@ class TurnGroup {
   int get messageCount => visible.whereType<ItemEntry>().where((entry) => entry.item.kind == 'assistant').length;
   int get approvalCount => process.where((entry) => entry.item.kind == 'approval').length;
   TurnUsage? get usage => end?.usage;
+  DateTime? get endedAt => end?.endedAt;
 
   // error 条目或 failed/error 状态优先；其次非审批/提问条目的 interrupted/cancelled；再看 turn-end；否则 ok
   String get status {

@@ -52,7 +52,19 @@ class ConversationList extends ConsumerStatefulWidget {
 }
 
 class _ConversationListState extends ConsumerState<ConversationList> {
+  final _searchController = TextEditingController();
   String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearQuery() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
 
   Future<void> _togglePin(ConversationRecord conversation) async {
     await guardApi(
@@ -228,17 +240,33 @@ class _ConversationListState extends ConsumerState<ConversationList> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
           child: TextField(
+            controller: _searchController,
             style: theme.textTheme.bodySmall,
+            textAlignVertical: TextAlignVertical.center,
             decoration: InputDecoration(
-              labelText: '搜索对话',
-              floatingLabelBehavior: FloatingLabelBehavior.never,
+              hintText: '搜索对话',
+              hintStyle: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               isDense: true,
+              constraints: const BoxConstraints.tightFor(height: 34),
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
               filled: true,
               fillColor: scheme.surfaceContainerLow,
-              prefixIcon: Icon(Icons.search, size: 18, color: scheme.onSurfaceVariant),
-              border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(10)),
+              prefixIcon: Icon(Icons.search, size: 15, color: scheme.onSurfaceVariant),
+              prefixIconConstraints: const BoxConstraints(minWidth: 30, minHeight: 34),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : Tooltip(
+                      message: '清除搜索',
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _clearQuery,
+                        child: Icon(Icons.close, size: 14, color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+              suffixIconConstraints: const BoxConstraints(minWidth: 28, minHeight: 34),
+              border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(9)),
             ),
             onChanged: (value) => setState(() => _query = value),
           ),

@@ -5,13 +5,14 @@ import '../../client/dto.dart';
 import '../../state/agent_install.dart';
 import '../../state/app_state.dart';
 import '../../state/settings_state.dart';
+import '../agents/agent_actions.dart';
+import '../agents/agent_edit_dialog.dart';
 import '../agents/agent_icons.dart';
 import '../agents/install_actions.dart';
 import '../agents/mode_picker.dart' show dangerousModes;
 import '../common/guard.dart';
 import '../common/widgets.dart';
 import '../theme/status_colors.dart';
-import 'agent_edit_dialog.dart';
 
 /// 设置页「Agent 配置」分区：目录列表 + 增删改
 class AgentConfigSection extends ConsumerWidget {
@@ -21,33 +22,6 @@ class AgentConfigSection extends ConsumerWidget {
     final payload = await showAgentEditDialog(context);
     if (payload == null || !context.mounted) return;
     await guardApi(context, () => ref.read(agentDirectoryProvider.notifier).saveAgent(payload));
-  }
-
-  Future<void> _edit(BuildContext context, WidgetRef ref, AgentEntry agent) async {
-    final payload = await showAgentEditDialog(context, existing: agent);
-    if (payload == null || !context.mounted) return;
-    await guardApi(context, () => ref.read(agentDirectoryProvider.notifier).saveAgent(payload));
-  }
-
-  // 内置条目的「删除」= 恢复默认；纯自定义条目直接删除。运行中的对话不受影响，空闲进程即时回收
-  Future<void> _remove(BuildContext context, WidgetRef ref, AgentEntry agent, {required bool builtin}) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(builtin ? '恢复默认？' : '删除 Agent？'),
-        content: Text(builtin ? '「${agent.label}」将恢复为内置配置。' : '「${agent.label}」将被删除，已有对话保留但不能再发消息给它。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
-          FilledButton(
-            style: builtin ? null : FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(builtin ? '恢复默认' : '删除'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    await guardApi(context, () => ref.read(agentDirectoryProvider.notifier).removeAgent(agent.id));
   }
 
   @override
@@ -90,8 +64,8 @@ class AgentConfigSection extends ConsumerWidget {
                       install: installs[agent.id],
                       userManaged: data.userIds.contains(agent.id),
                       builtin: data.builtinIds.contains(agent.id),
-                      onEdit: () => _edit(context, ref, agent),
-                      onRemove: () => _remove(context, ref, agent, builtin: data.builtinIds.contains(agent.id)),
+                      onEdit: () => editAgentFlow(context, ref, agent),
+                      onRemove: () => removeAgentFlow(context, ref, agent, builtin: data.builtinIds.contains(agent.id)),
                       onInstall: () => _install(context, ref, agent),
                     ),
                 ],

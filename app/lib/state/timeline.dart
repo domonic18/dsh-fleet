@@ -22,6 +22,12 @@ const metaKeys = [
 
 String normalizeStatus(dynamic status) => status is String && status.isNotEmpty ? status : 'running';
 
+// 事件记录落库/广播带 ISO 时间串；解析失败返回 null（旧数据或测试缺省）
+DateTime? parseEventTime(dynamic raw) {
+  if (raw is! String || raw.isEmpty) return null;
+  return DateTime.tryParse(raw)?.toLocal();
+}
+
 class DiffInfo {
   const DiffInfo({required this.path, required this.oldText, required this.newText});
 
@@ -110,12 +116,13 @@ class ItemEntry extends TimelineEntry {
   final TimelineItem item;
 }
 
-// 客户端投影（非 META_KEYS 变更）：服务端 turn-end 事件本就落库/回放，这里记下回合边界与统计
+// 客户端投影（非 META_KEYS 变更）：服务端 turn-end 事件本就落库/回放，这里记下回合边界、统计与收尾时刻
 class TurnEndEntry extends TimelineEntry {
-  const TurnEndEntry(this.status, {this.usage});
+  const TurnEndEntry(this.status, {this.usage, this.endedAt});
 
   final String status;
   final TurnUsage? usage;
+  final DateTime? endedAt;
 }
 
 class TimelineProjection {
@@ -143,7 +150,7 @@ class Timeline {
     return item;
   }
 
-  void apply(dynamic raw) {
+  void apply(dynamic raw, {DateTime? at}) {
     if (raw is! Map<String, dynamic>) return;
     final type = raw['type'];
     if (type is! String) return;
@@ -163,6 +170,7 @@ class Timeline {
           TurnEndEntry(
             raw['status'] is String ? raw['status'] as String : 'ok',
             usage: TurnUsage.fromDynamic(raw['usage']),
+            endedAt: at,
           ),
         );
       case 'item-start':
@@ -233,6 +241,17 @@ Timeline replayEvents(Iterable<dynamic> events, {required bool turnLive}) {
   final timeline = Timeline();
   for (final event in events) {
     timeline.apply(event);
+  }
+  timeline.finalize(keepPendingRequests: turnLive);
+  return timeline;
+}
+
+/// 回放扫描得到的记录（`{at, event}`）：带上落库时刻，turn-end 据此得到收尾时间
+Timeline replayRecords(Iterable<dynamic> records, {required bool turnLive}) {
+  final timeline = Timeline();
+  for (final record in records) {
+    if (record is! Map) continue;
+    timeline.apply(record['event'], at: parseEventTime(record['at']));
   }
   timeline.finalize(keepPendingRequests: turnLive);
   return timeline;
