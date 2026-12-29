@@ -124,6 +124,7 @@ export function startDriver(input: DriverStartInput): Driver {
   const startOptions: ProtocolStartOptions = { cwd };
   if (conversation.model !== undefined) startOptions.model = conversation.model;
   if (conversation.permissionMode !== undefined) startOptions.permissionMode = conversation.permissionMode;
+  if (conversation.effort !== undefined) startOptions.effort = conversation.effort;
   if (conversation.agentSessionRef !== undefined) startOptions.sessionRef = conversation.agentSessionRef;
   protocol.start(startOptions);
   return driver;

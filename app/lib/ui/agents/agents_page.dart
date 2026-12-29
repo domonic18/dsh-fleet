@@ -138,6 +138,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
             agentId: request.agentId!,
             model: request.model,
             permissionMode: request.permissionMode,
+            effort: request.effort,
           );
       if (!mounted) return;
       _switchSelection(() {

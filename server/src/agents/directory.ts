@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { AGENT_KINDS, PERMISSION_MODES } from "./config.js";
+import { AGENT_KINDS, EFFORT_LEVELS, PERMISSION_MODES } from "./config.js";
 import { createFsTable } from "./store-fs.js";
 import type { FsStoreOptions } from "./store-fs.js";
 import type { AgentEntry, AgentKind } from "./types.js";
@@ -22,6 +22,7 @@ const ENTRY_KEYS = new Set([
   "models",
   "defaultModel",
   "defaultPermissionMode",
+  "defaultEffort",
 ]);
 
 export type AgentSaveParse = { entry: AgentEntry } | { problems: string[] };
@@ -89,11 +90,17 @@ export function parseAgentSave(raw: unknown, existing?: AgentEntry): AgentSavePa
   if (kind !== undefined && defaultPermissionMode.value !== undefined && !PERMISSION_MODES[kind].includes(defaultPermissionMode.value)) {
     problems.push("defaultPermissionMode 不适用该类型");
   }
+  const defaultEffort = optionalText(raw.defaultEffort, "defaultEffort", MAX_MODEL);
+  if (defaultEffort.problem !== undefined) problems.push(defaultEffort.problem);
+  if (kind !== undefined && defaultEffort.value !== undefined && !EFFORT_LEVELS[kind].includes(defaultEffort.value)) {
+    problems.push("defaultEffort 不适用该类型");
+  }
   if (problems.length > 0 || kind === undefined || typeof id !== "string") return { problems };
   const entry: AgentEntry = { id, kind, label, command, args: args.list ?? [], files: [], preset: false };
   if (models.list !== undefined) entry.models = models.list;
   if (defaultModel.value !== undefined) entry.defaultModel = defaultModel.value;
   if (defaultPermissionMode.value !== undefined) entry.defaultPermissionMode = defaultPermissionMode.value;
+  if (defaultEffort.value !== undefined) entry.defaultEffort = defaultEffort.value;
   return { entry };
 }
 

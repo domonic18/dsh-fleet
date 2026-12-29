@@ -6,13 +6,14 @@ import '../../state/agent_models.dart';
 import '../../state/dsh_state.dart';
 import '../../state/settings_state.dart';
 import '../agents/agent_icons.dart';
+import '../agents/effort_picker.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
 
 const _customModelTag = '__custom__';
 
-// directory/save 要求带全量条目字段，只改 defaultModel；空串 = 清除默认模型
-Map<String, dynamic> agentDefaultModelPayload(AgentEntry agent, String defaultModel) {
+// directory/save 要求带全量条目字段，只改 defaultModel/defaultEffort；空串 = 清除对应默认值
+Map<String, dynamic> agentDefaultModelPayload(AgentEntry agent, String defaultModel, {String? defaultEffort}) {
   final payload = <String, dynamic>{
     'id': agent.id,
     'label': agent.label,
@@ -25,6 +26,8 @@ Map<String, dynamic> agentDefaultModelPayload(AgentEntry agent, String defaultMo
   if (permissionMode != null && permissionMode.isNotEmpty) payload['defaultPermissionMode'] = permissionMode;
   final trimmed = defaultModel.trim();
   if (trimmed.isNotEmpty) payload['defaultModel'] = trimmed;
+  final effort = (defaultEffort ?? agent.defaultEffort)?.trim() ?? '';
+  if (effort.isNotEmpty) payload['defaultEffort'] = effort;
   return payload;
 }
 
@@ -33,10 +36,13 @@ class ModelConfigSection extends ConsumerWidget {
   const ModelConfigSection({super.key});
 
   Future<void> _pickDefaultModel(BuildContext context, WidgetRef ref, AgentEntry agent) async {
-    final next = await showDialog<String>(context: context, builder: (_) => _DefaultModelDialog(agent: agent));
+    final next = await showDialog<({String model, String effort})>(context: context, builder: (_) => _DefaultModelDialog(agent: agent));
     if (next == null || !context.mounted) return;
-    if (next == (agent.defaultModel ?? '')) return;
-    await guardApi(context, () => ref.read(agentDirectoryProvider.notifier).saveAgent(agentDefaultModelPayload(agent, next)));
+    if (next.model == (agent.defaultModel ?? '') && next.effort == (agent.defaultEffort ?? '')) return;
+    await guardApi(
+      context,
+      () => ref.read(agentDirectoryProvider.notifier).saveAgent(agentDefaultModelPayload(agent, next.model, defaultEffort: next.effort)),
+    );
   }
 
   @override
@@ -58,7 +64,7 @@ class ModelConfigSection extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
               child: Text(
-                '各 Agent 的默认模型；单个对话里仍可在头部模型胶囊中覆盖',
+                '各 Agent 的默认模型与思考深度；单个对话里仍可在头部胶囊中覆盖',
                 style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ),
@@ -111,14 +117,21 @@ class _AgentModelTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final model = agent.defaultModel;
+    final effort = agent.defaultEffort;
+    final hasModel = model != null && model.isNotEmpty;
+    final hasEffort = effort != null && effort.isNotEmpty;
+    final parts = [
+      hasModel ? '默认模型：$model' : '默认模型：未设置（用 CLI 自身默认）',
+      if (hasEffort) '思考深度：${effortLabel(effort)}',
+    ];
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: AgentIcon(agentId: agent.id, kind: agent.kind, size: 20),
         title: Text(agent.label),
         subtitle: Text(
-          model == null || model.isEmpty ? '默认模型：未设置（用 CLI 自身默认）' : '默认模型：$model',
-          style: theme.textTheme.labelSmall?.copyWith(color: model == null || model.isEmpty ? scheme.onSurfaceVariant : scheme.primary),
+          parts.join(' · '),
+          style: theme.textTheme.labelSmall?.copyWith(color: hasModel || hasEffort ? scheme.primary : scheme.onSurfaceVariant),
         ),
         trailing: Icon(Icons.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant),
         onTap: onTap,
@@ -164,6 +177,7 @@ class _DefaultModelDialog extends ConsumerStatefulWidget {
 class _DefaultModelDialogState extends ConsumerState<_DefaultModelDialog> {
   final _customController = TextEditingController();
   late String _model = _initialModel();
+  late String _effort = widget.agent.defaultEffort ?? '';
 
   String _initialModel() {
     final current = widget.agent.defaultModel ?? '';
@@ -181,7 +195,7 @@ class _DefaultModelDialogState extends ConsumerState<_DefaultModelDialog> {
 
   void _save() {
     final value = _model == _customModelTag ? _customController.text.trim() : _model;
-    Navigator.of(context).pop(value);
+    Navigator.of(context).pop((model: value, effort: _effort));
   }
 
   @override
@@ -202,6 +216,7 @@ class _DefaultModelDialogState extends ConsumerState<_DefaultModelDialog> {
     final displayModel = matchedModel ?? _model;
     final showCustomField = _model == _customModelTag && matchedModel == null;
     final saveDisabled = showCustomField && customText.isEmpty;
+    final efforts = effortLevelsByKind[widget.agent.kind] ?? const <String>[];
     return AlertDialog(
       title: Text('默认模型 · ${widget.agent.label}'),
       content: SizedBox(
@@ -228,6 +243,20 @@ class _DefaultModelDialogState extends ConsumerState<_DefaultModelDialog> {
                 controller: _customController,
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(labelText: '模型名', isDense: true),
+              ),
+            ],
+            if (efforts.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                key: ValueKey('default-effort-${widget.agent.id}'),
+                initialValue: _effort,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: '默认思考深度', isDense: true),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('无（用 CLI 自身默认）')),
+                  for (final effort in efforts) DropdownMenuItem(value: effort, child: Text(effortLabel(effort))),
+                ],
+                onChanged: (value) => setState(() => _effort = value ?? ''),
               ),
             ],
             if (probed.isLoading)

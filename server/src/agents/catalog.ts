@@ -1,4 +1,4 @@
-import { PERMISSION_MODES } from "./config.js";
+import { EFFORT_LEVELS, PERMISSION_MODES } from "./config.js";
 import { isInstallable } from "./install.js";
 import type { AgentEntry, CatalogItem } from "./types.js";
 
@@ -25,10 +25,12 @@ export function buildCatalog(entries: readonly AgentEntry[], probe: Probe): Cata
       available,
       installable: isInstallable(entry.id),
       permissionModes: [...PERMISSION_MODES[entry.kind]],
+      efforts: [...EFFORT_LEVELS[entry.kind]],
     };
     if (entry.models !== undefined) item.models = [...entry.models];
     if (entry.defaultModel !== undefined) item.defaultModel = entry.defaultModel;
     if (entry.defaultPermissionMode !== undefined) item.defaultPermissionMode = entry.defaultPermissionMode;
+    if (entry.defaultEffort !== undefined) item.defaultEffort = entry.defaultEffort;
     items.push(item);
   }
   return items;

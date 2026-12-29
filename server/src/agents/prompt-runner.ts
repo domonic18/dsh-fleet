@@ -34,12 +34,20 @@ export function effectiveConversation(conversation: ConversationRecord, entry: A
   if (effective.permissionMode === undefined && entry.defaultPermissionMode !== undefined) {
     effective.permissionMode = entry.defaultPermissionMode;
   }
+  if (effective.effort === undefined && entry.defaultEffort !== undefined) effective.effort = entry.defaultEffort;
   return effective;
 }
 
 // 进程指纹：条目或生效配置变了就重建；agentSessionRef 首回合后才会写入，不算
 export function runtimeKey(entry: AgentEntry, conversation: ConversationRecord): string {
-  return JSON.stringify([entry.kind, entry.command, entry.args, conversation.model ?? "", conversation.permissionMode ?? ""]);
+  return JSON.stringify([
+    entry.kind,
+    entry.command,
+    entry.args,
+    conversation.model ?? "",
+    conversation.permissionMode ?? "",
+    conversation.effort ?? "",
+  ]);
 }
 
 export interface PromptTargetDeps {

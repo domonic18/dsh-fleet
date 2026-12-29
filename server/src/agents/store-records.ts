@@ -21,6 +21,7 @@ const CONVERSATION_KEYS = new Set([
   "agentSessionRef",
   "model",
   "permissionMode",
+  "effort",
   "resolvedModel",
   "pinned",
   "deletedAt",
@@ -98,7 +99,7 @@ export function conversationProblems(record: unknown): string[] {
   if (!isIsoMs(record.createdAt)) problems.push("createdAt 须为 ISO 毫秒时间");
   if (!isIsoMs(record.updatedAt)) problems.push("updatedAt 须为 ISO 毫秒时间");
   if (typeof record.status !== "string" || !CONVERSATION_STATUSES.has(record.status)) problems.push("status 不合法");
-  for (const key of ["agentSessionRef", "model", "permissionMode", "resolvedModel"]) {
+  for (const key of ["agentSessionRef", "model", "permissionMode", "effort", "resolvedModel"]) {
     if (record[key] !== undefined && !isName(record[key])) problems.push(`${key} 须为非空字符串`);
   }
   if (record.pinned !== undefined && typeof record.pinned !== "boolean") problems.push("pinned 须为布尔");

@@ -40,11 +40,13 @@ describe("buildCatalog", () => {
       available: true,
       installable: true,
       permissionModes: ["default", "acceptEdits", "plan", "bypassPermissions"],
+      efforts: ["low", "medium", "high", "xhigh", "max"],
       models: ["default", "opus", "sonnet", "haiku"],
     });
     expect(items[1]?.available).toBe(false);
     expect(items[1]?.installable).toBe(true);
     expect(items[1]?.models).toBeUndefined();
+    expect(items[1]?.efforts).toEqual(["minimal", "low", "medium", "high", "xhigh"]);
   });
 
   it("marks presets and custom entries as not installable", () => {
@@ -72,6 +74,7 @@ describe("buildCatalog", () => {
     const gemini = items.find((item) => item.id === "acp-gemini");
     expect(gemini?.available).toBe(true);
     expect(gemini?.permissionModes).toEqual([]);
+    expect(gemini?.efforts).toEqual([]);
     expect(items.find((item) => item.id === "acp-opencode")).toBeUndefined();
   });
 
@@ -88,11 +91,13 @@ describe("buildCatalog", () => {
           preset: false,
           defaultModel: "sonnet",
           defaultPermissionMode: "plan",
+          defaultEffort: "high",
         },
       ]),
       probe(),
     );
-    expect(items[0]).toMatchObject({ defaultModel: "sonnet", defaultPermissionMode: "plan" });
+    expect(items[0]).toMatchObject({ defaultModel: "sonnet", defaultPermissionMode: "plan", defaultEffort: "high" });
     expect(items[1]?.defaultModel).toBeUndefined();
+    expect(items[1]?.defaultEffort).toBeUndefined();
   });
 });

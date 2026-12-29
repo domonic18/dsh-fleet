@@ -206,6 +206,7 @@ class DshSessionsNotifier extends AsyncNotifier<DshState> {
       'sessionId': sessionId,
       'provider': selection.provider,
       'model': selection.model,
+      if (selection.reasoningEffort != null && selection.reasoningEffort!.isNotEmpty) 'reasoningEffort': selection.reasoningEffort,
     });
   }
 

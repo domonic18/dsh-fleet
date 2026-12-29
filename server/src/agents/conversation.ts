@@ -1,4 +1,26 @@
-import type { TimelineEntry, TimelineItem, TimelineProjection } from "./types.js";
+import type { ConversationRecord, TranscriptRecord } from "./types.js";
+
+export interface TimelineItem {
+  itemId: string;
+  kind: string;
+  status: string;
+  finished?: boolean;
+  [key: string]: unknown;
+}
+
+export type TimelineEntry = { type: "user"; text: string } | { type: "item"; item: TimelineItem };
+
+export interface TimelineProjection {
+  entries: TimelineEntry[];
+  turn: string;
+}
+
+export interface ConversationSnapshot {
+  conversation: ConversationRecord;
+  events: TranscriptRecord[];
+  timeline: TimelineProjection;
+  lastSeq: number;
+}
 
 const META_KEYS = [
   "text",

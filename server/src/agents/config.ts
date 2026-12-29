@@ -9,6 +9,14 @@ export const PERMISSION_MODES: Record<AgentKind, string[]> = {
   acp: [],
 };
 
+// 思考深度：claude CLI `--effort` 实证五档；codex 走 thread config model_reasoning_effort（0.180.0 协议枚举）
+export const EFFORT_LEVELS: Record<AgentKind, string[]> = {
+  "claude-code": ["low", "medium", "high", "xhigh", "max"],
+  workbuddy: [],
+  codex: ["minimal", "low", "medium", "high", "xhigh"],
+  acp: [],
+};
+
 const BUILTIN_ENTRIES: AgentEntry[] = [
   {
     id: "claude-code",

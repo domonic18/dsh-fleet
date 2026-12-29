@@ -13,6 +13,7 @@ export interface AgentEntry {
   models?: string[];
   defaultModel?: string;
   defaultPermissionMode?: string;
+  defaultEffort?: string;
 }
 
 export interface CatalogItem {
@@ -22,9 +23,11 @@ export interface CatalogItem {
   available: boolean;
   installable: boolean;
   permissionModes: string[];
+  efforts: string[];
   models?: string[];
   defaultModel?: string;
   defaultPermissionMode?: string;
+  defaultEffort?: string;
 }
 
 export interface AgentResult {
@@ -79,6 +82,7 @@ export interface ConversationRecord {
   agentSessionRef?: string;
   model?: string;
   permissionMode?: string;
+  effort?: string;
   resolvedModel?: string;
   pinned?: boolean;
   deletedAt?: string;
@@ -244,6 +248,7 @@ export interface ProtocolStartOptions {
   cwd: string;
   model?: string;
   permissionMode?: string;
+  effort?: string;
   sessionRef?: string;
 }
 
@@ -303,6 +308,7 @@ export interface CreateConversationInput {
   agentId: string;
   model?: string;
   permissionMode?: string;
+  effort?: string;
 }
 
 export interface WorkspaceUpdateInput {
@@ -314,6 +320,7 @@ export interface WorkspaceUpdateInput {
 export interface ConfigureConversationInput {
   model?: string;
   permissionMode?: string;
+  effort?: string;
 }
 
 export interface WorkspaceResult {
@@ -339,26 +346,4 @@ export interface MutationResult {
   conflict?: boolean;
   queued?: boolean;
   cleared?: number;
-}
-
-export interface TimelineItem {
-  itemId: string;
-  kind: string;
-  status: string;
-  finished?: boolean;
-  [key: string]: unknown;
-}
-
-export type TimelineEntry = { type: "user"; text: string } | { type: "item"; item: TimelineItem };
-
-export interface TimelineProjection {
-  entries: TimelineEntry[];
-  turn: string;
-}
-
-export interface ConversationSnapshot {
-  conversation: ConversationRecord;
-  events: TranscriptRecord[];
-  timeline: TimelineProjection;
-  lastSeq: number;
 }

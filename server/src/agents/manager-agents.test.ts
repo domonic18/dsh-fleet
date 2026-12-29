@@ -22,15 +22,16 @@ afterEach(() => {
 describe("agents manager agent defaults and runtime rebuild", () => {
   it("passes agent defaults to the driver at prompt time without writing them back", async () => {
     const ctx = setup();
-    withEntry({ defaultModel: "opus", defaultPermissionMode: "plan" });
+    withEntry({ defaultModel: "opus", defaultPermissionMode: "plan", defaultEffort: "high" });
     const plain = await workspaceAndConversation(ctx);
-    const pinned = await workspaceAndConversation(ctx, { model: "haiku", permissionMode: "default" });
+    const pinned = await workspaceAndConversation(ctx, { model: "haiku", permissionMode: "default", effort: "low" });
     await ctx.manager.prompt(plain.conversation.id, { text: "hi" });
     await ctx.manager.prompt(pinned.conversation.id, { text: "hi" });
-    expect(ctx.calls[0]?.conversation).toMatchObject({ model: "opus", permissionMode: "plan" });
-    expect(ctx.calls[1]?.conversation).toMatchObject({ model: "haiku", permissionMode: "default" });
+    expect(ctx.calls[0]?.conversation).toMatchObject({ model: "opus", permissionMode: "plan", effort: "high" });
+    expect(ctx.calls[1]?.conversation).toMatchObject({ model: "haiku", permissionMode: "default", effort: "low" });
     expect(ctx.store.getConversation(plain.conversation.id)).not.toHaveProperty("model");
     expect(ctx.store.getConversation(plain.conversation.id)).not.toHaveProperty("permissionMode");
+    expect(ctx.store.getConversation(plain.conversation.id)).not.toHaveProperty("effort");
   });
 
   it("reuses the idle runtime until the entry fingerprint changes", async () => {
@@ -49,6 +50,11 @@ describe("agents manager agent defaults and runtime rebuild", () => {
     expect(ctx.calls[0]?.driver.disposed).toBe(true);
     expect(ctx.calls[1]?.entry.args).toEqual(["--debug"]);
     expect(ctx.calls[1]?.driver.protocol.prompts).toEqual(["three"]);
+    await endTurn(ctx, conversation.id, 1);
+    withEntry({ defaultEffort: "high" });
+    await ctx.manager.prompt(conversation.id, { text: "four" });
+    expect(ctx.calls).toHaveLength(3);
+    expect(ctx.calls[2]?.conversation.effort).toBe("high");
   });
 
   it("kills only idle runtimes of the agent and leaves other agents alone", async () => {

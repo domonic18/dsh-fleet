@@ -89,7 +89,7 @@ describe("workspaceProblems", () => {
 describe("conversationProblems", () => {
   it("accepts a valid conversation with optional fields", () => {
     expect(conversationProblems(conversation())).toEqual([]);
-    expect(conversationProblems(conversation({ agentSessionRef: "s1", model: "m", resolvedModel: "m2", permissionMode: "plan" }))).toEqual(
+    expect(conversationProblems(conversation({ agentSessionRef: "s1", model: "m", resolvedModel: "m2", permissionMode: "plan", effort: "high" }))).toEqual(
       [],
     );
     expect(conversationProblems(conversation({ pinned: true }))).toEqual([]);

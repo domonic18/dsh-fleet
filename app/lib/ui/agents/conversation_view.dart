@@ -19,6 +19,7 @@ import 'composer_area.dart';
 import 'conversation_actions.dart';
 import 'conversation_header.dart';
 import 'detail_dialog.dart';
+import 'effort_picker.dart';
 import 'mode_picker.dart';
 import 'model_picker.dart';
 import 'retry_row.dart';
@@ -100,6 +101,16 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     await guardApi(
       context,
       () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, permissionMode: selection),
+    );
+  }
+
+  Future<void> _pickEffort(ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
+    final selection = await showEffortPicker(context, anchor: anchor, agent: agent, current: conversation.effort);
+    if (selection == null || selection == (conversation.effort ?? '')) return;
+    if (!mounted) return;
+    await guardApi(
+      context,
+      () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, effort: selection),
     );
   }
 
@@ -191,6 +202,9 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           agent: agent,
           panelOpen: panelOpen,
           onModel: agent == null || conversation.kind == acpKind ? null : (anchor) => _pickModel(conversation, agent, anchor),
+          onEffort: agent == null || conversation.kind == acpKind || agent.efforts.isEmpty
+              ? null
+              : (anchor) => _pickEffort(conversation, agent, anchor),
           onRename: () => renameConversationFlow(context, ref, conversation),
           onDetail: () => showConversationDetailDialog(
             context,
