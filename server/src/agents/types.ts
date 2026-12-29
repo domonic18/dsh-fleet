@@ -95,6 +95,8 @@ export interface ConversationRecord {
   lastSeenAt?: string;
   // 运行中排队的后续消息：回合收尾自动续跑，取消清空，服务重启清空
   queued?: QueuedPrompt[];
+  // 列表预览：最近一条消息折叠空白截断后的文本（user-message 写入用户消息，turn-end 取回合最新正文）
+  preview?: string;
 }
 
 export interface ApprovalOption {

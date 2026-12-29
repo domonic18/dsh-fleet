@@ -96,6 +96,7 @@ describe("conversationProblems", () => {
     expect(conversationProblems(conversation({ deletedAt: AT }))).toEqual([]);
     expect(conversationProblems(conversation({ lastSeenAt: AT }))).toEqual([]);
     expect(conversationProblems(conversation({ queued: [{ text: "hi" }, { text: "yo", attachmentIds: ["a1"] }] }))).toEqual([]);
+    expect(conversationProblems(conversation({ preview: "最近一句" }))).toEqual([]);
   });
 
   it("reports invalid values", () => {
@@ -114,6 +115,7 @@ describe("conversationProblems", () => {
     expect(conversationProblems(conversation({ queued: [{ text: 1 }] }))).toContain("queued.text 须为字符串");
     expect(conversationProblems(conversation({ queued: [{ text: "hi", attachmentIds: [1] }] }))).toContain("queued.attachmentIds 须为字符串数组");
     expect(conversationProblems(conversation({ queued: [{ text: "hi", extra: true }] }))).toContain("queued 未知字段 extra");
+    expect(conversationProblems(conversation({ preview: 1 }))).toContain("preview 须为字符串");
     expect(conversationProblems({ ...conversation(), seen: true })).toContain("未知字段 seen");
   });
 });

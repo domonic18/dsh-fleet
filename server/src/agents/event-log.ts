@@ -1,4 +1,5 @@
 import { createTimeline } from "./conversation.js";
+import { latestPreview, normalizePreview } from "./preview.js";
 import type { AgentsStore, BroadcastListener, BroadcastPayload, DeltaPayload, MetaPatch, TranscriptEvent, TurnEndEvent, TurnStatus } from "./types.js";
 
 export interface EventLog {
@@ -60,10 +61,30 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
     return seq;
   }
 
+  // 发消息即更新列表预览为用户消息：列表在回合运行中就显示最新一句
+  async function applyPreview(conversationId: string, preview: string): Promise<void> {
+    if (preview.length === 0) return;
+    const conversation = store.getConversation(conversationId);
+    if (conversation === undefined || conversation.preview === preview) return;
+    const updated = { ...conversation, preview };
+    try {
+      await store.putConversation(updated);
+    } catch {
+      return;
+    }
+    broadcast(conversationId, { kind: "status", conversation: updated });
+  }
+
   async function applyTurnEnd(conversationId: string, event: TurnEndEvent): Promise<void> {
     const conversation = store.getConversation(conversationId);
     if (conversation === undefined) return;
-    const updated = { ...conversation, status: event.status === "error" ? ("error" as const) : ("idle" as const), updatedAt: iso() };
+    const preview = latestPreview(store.listEvents(conversationId));
+    const updated = {
+      ...conversation,
+      status: event.status === "error" ? ("error" as const) : ("idle" as const),
+      updatedAt: iso(),
+      ...(preview !== undefined ? { preview } : {}),
+    };
     try {
       await store.putConversation(updated);
     } catch {
@@ -105,6 +126,7 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
     return enqueue(conversationId, async () => {
       if (event.type === "turn-end") await closeOpenItems(conversationId);
       await append(conversationId, event);
+      if (event.type === "user-message") await applyPreview(conversationId, normalizePreview(event.text));
       if (event.type === "turn-end") await applyTurnEnd(conversationId, event);
     });
   }

@@ -128,7 +128,7 @@ void main() {
       expect(find.text('4.2'), findsOneWidget);
       expect(find.text('已用 150 tokens · 费用 \$0.05'), findsOneWidget);
       // 可点行
-      expect(find.text('工作区'), findsOneWidget);
+      expect(find.text('机器人'), findsOneWidget);
       expect(find.text('demo'), findsOneWidget);
       expect(find.text('模型'), findsOneWidget);
       expect(find.text('claude-opus-4-7'), findsOneWidget);
@@ -196,7 +196,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('工作区'), findsOneWidget);
+      expect(find.text('机器人'), findsOneWidget);
       expect(find.text('模型'), findsNothing);
       expect(find.text('思考深度'), findsNothing);
       expect(find.text('权限模式'), findsNothing);
@@ -318,7 +318,7 @@ void main() {
       await _pumpPanel(tester, entries: _entries(withExtra: false, withUsage: false), initialTab: detailTabUsage);
       expect(find.text('用量'), findsNothing);
       expect(find.text('进度'), findsNothing);
-      expect(find.text('工作区'), findsOneWidget);
+      expect(find.text('机器人'), findsOneWidget);
       // 无 usage：时长与速率显示「—」，不渲染已用 tokens 行
       expect(find.text('—'), findsNWidgets(2));
       expect(find.textContaining('已用'), findsNothing);

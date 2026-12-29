@@ -314,7 +314,10 @@ describe("agents routes", () => {
     expect(json((await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "流式" })).text).ok).toBe(true);
     await sse.waitFor((frame) => frame.kind === "event" && (frame.event as { type: string }).type === "turn-start");
     const kinds = sse.all().map((frame) => (frame.kind === "event" ? `event:${(frame.event as { type: string }).type}` : String(frame.kind)));
-    expect(kinds).toEqual(["snapshot", "status", "event:user-message", "event:turn-start"]);
+    // user-message 落库后先广播带 preview 的 status 帧，再进 turn-start
+    expect(kinds).toEqual(["snapshot", "status", "event:user-message", "status", "event:turn-start"]);
+    const statusFrames = sse.all().filter((frame) => frame.kind === "status");
+    expect((statusFrames[statusFrames.length - 1]?.conversation as ConversationRecord).preview).toBe("流式");
     const events = sse.all().filter((frame) => frame.kind === "event");
     expect(events.map((frame) => frame.seq)).toEqual([1, 2]);
     abort.abort();

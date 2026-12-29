@@ -154,7 +154,7 @@ class SessionInfoTab extends StatelessWidget {
           margin: EdgeInsets.zero,
           child: Column(
             children: [
-              DetailActionRow(icon: Icons.folder_outlined, label: '工作区', value: workspaceName),
+              DetailActionRow(icon: Icons.folder_outlined, label: '机器人', value: workspaceName),
               if (onPickModel != null)
                 DetailActionRow(
                   icon: Icons.memory_outlined,

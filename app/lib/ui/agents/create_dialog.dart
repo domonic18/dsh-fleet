@@ -197,7 +197,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
     if (widget.workspaces.isEmpty) {
       return AlertDialog(
         title: const Text('新建对话'),
-        content: const Text('请先添加工作区。'),
+        content: const Text('请先创建机器人。'),
         actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('关闭'))],
       );
     }
@@ -218,7 +218,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
           children: [
             DropdownButtonFormField<String>(
               initialValue: _workspaceId,
-              decoration: const InputDecoration(labelText: '工作区'),
+              decoration: const InputDecoration(labelText: '机器人'),
               items: [
                 for (final workspace in widget.workspaces)
                   DropdownMenuItem(value: workspace.id, child: Text(workspace.name, overflow: TextOverflow.ellipsis)),

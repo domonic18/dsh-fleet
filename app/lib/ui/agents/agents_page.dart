@@ -14,10 +14,12 @@ import '../common/widgets.dart';
 import '../dsh/dsh_detail_panel.dart';
 import '../dsh/session_view.dart';
 import 'agents_sidebar.dart';
+import 'conversation_panel.dart';
 import 'conversation_view.dart';
 import 'create_dialog.dart';
 import 'detail_panel.dart';
 import 'dialogs.dart';
+import 'empty_chat.dart';
 import 'list_groups.dart';
 
 // 快照里有对话在跑时轮询目录：没打开的对话回合结束没有 SSE 可听，靠轮询收敛
@@ -31,12 +33,13 @@ class AgentsPage extends ConsumerStatefulWidget {
 }
 
 class _AgentsPageState extends ConsumerState<AgentsPage> {
-  // _workspaceId 为 null = 全部对话
   String? _workspaceId;
   String? _conversationId;
   String? _sessionId;
   // 删除时正打开的对话：撤销删除后重新打开；期间切走别处就作废
   String? _reopenOnRestore;
+  // 中间对话区的对话列表面板开合（头部「对话列表」图标切换）
+  bool _conversationsOpen = false;
   Timer? _runningSync;
 
   @override
@@ -54,7 +57,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     }
   }
 
-  // 切换选中（工作区/对话/DSH 会话/新建）的公共收尾：丢掉空草稿、作废撤销重开，再应用变更
+  // 切换选中（机器人/对话/DSH 会话/新建）的公共收尾：丢掉空草稿、作废撤销重开，再应用变更
   void _switchSelection(VoidCallback update) {
     _discardEmptyDraft();
     setState(() {
@@ -99,12 +102,27 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     }
   }
 
-  Future<void> _addWorkspace() async {
+  String? _currentWorkspaceId() {
+    final state = ref.read(appStateProvider).value;
+    if (state == null) return null;
+    if (state.workspaces.any((item) => item.id == _workspaceId)) return _workspaceId;
+    return state.workspaces.firstOrNull?.id;
+  }
+
+  Future<void> _createBot() async {
     final home = ref.read(appStateProvider).value?.home ?? '/';
-    final path = await showAddWorkspaceDialog(context, home);
-    if (path == null || path.isEmpty) return;
+    final request = await showCreateBotDialog(context, home);
+    if (request == null || request.path.isEmpty) return;
     if (!mounted) return;
-    await guardApi(context, () => ref.read(appStateProvider.notifier).addWorkspace(path));
+    await guardApi(context, () async {
+      final workspace = await ref.read(appStateProvider.notifier).addWorkspace(request.path, name: request.name);
+      if (!mounted) return;
+      _switchSelection(() {
+        _workspaceId = workspace.id;
+        _conversationId = null;
+        _sessionId = null;
+      });
+    });
   }
 
   Future<void> _createConversation(String? workspaceId, {bool dshAgent = false}) async {
@@ -113,7 +131,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final request = await showCreateConversationDialog(
       context,
       workspaces: appState.workspaces,
-      initialWorkspaceId: workspaceId,
+      initialWorkspaceId: workspaceId ?? _currentWorkspaceId(),
       initialDshAgent: dshAgent,
     );
     if (request == null) return;
@@ -151,16 +169,12 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     });
   }
 
-  bool _samePath(String? a, String b) {
-    if (a == null) return false;
-    String strip(String value) => value.length > 1 && value.endsWith('/') ? value.substring(0, value.length - 1) : value;
-    return strip(a) == strip(b);
-  }
+  void _toggleConversations() => setState(() => _conversationsOpen = !_conversationsOpen);
 
   @override
   Widget build(BuildContext context) {
     ref.listen<NewChatRequest>(newChatRequestProvider, (previous, next) {
-      if (previous?.seq != next.seq) _createConversation(_workspaceId, dshAgent: next.dshAgent);
+      if (previous?.seq != next.seq) _createConversation(_currentWorkspaceId(), dshAgent: next.dshAgent);
     });
     return ref.watch(appStateProvider).when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -169,25 +183,36 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     );
   }
 
-  // 选中项对着当前数据校验：被删的工作区/对话/会话自动回退，不残留悬空选中
+  // 选中项对着当前数据校验：机器人回退首个，会话缺省回落最近对话/首个 DSH 会话
   Widget _buildPage(AgentsState appState) {
     _syncRunning(appState.conversations.any((item) => item.status == 'running'));
-    final workspaceId = appState.workspaces.any((item) => item.id == _workspaceId) ? _workspaceId : null;
+    final workspaceId = appState.workspaces.any((item) => item.id == _workspaceId)
+        ? _workspaceId
+        : appState.workspaces.firstOrNull?.id;
     final workspace = appState.workspaces.where((item) => item.id == workspaceId).firstOrNull;
-    // 空草稿只显示当前选中的那个（切走即删；关页/崩溃残留的服务端一天后清），计数同理
+    // 空草稿只显示当前选中的那个（切走即删；关页/崩溃残留的服务端一天后清）
     final visible = appState.conversations.where((item) => !isEmptyDraft(item) || item.id == _conversationId).toList();
-    final conversations = workspaceId == null
-        ? visible
-        : visible.where((item) => item.workspaceId == workspaceId).toList();
-    final conversationId = conversations.any((item) => item.id == _conversationId) ? _conversationId : null;
+    final botConversations = workspace == null
+        ? const <ConversationRecord>[]
+        : (visible.where((item) => item.workspaceId == workspace.id).toList()
+            ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)));
     final allSessions = ref.watch(dshSessionsProvider).value?.sessions ?? const <SessionSummary>[];
-    final sessions = workspace == null
-        ? allSessions
-        : allSessions.where((session) => _samePath(session.cwd, workspace.path)).toList();
-    final sessionId = sessions.any((item) => item.sessionId == _sessionId) ? _sessionId : null;
-    final conversationCounts = <String, int>{};
-    for (final conversation in visible) {
-      conversationCounts[conversation.workspaceId] = (conversationCounts[conversation.workspaceId] ?? 0) + 1;
+    final botSessions = workspace == null
+        ? const <SessionSummary>[]
+        : allSessions.where((session) => sameDirPath(session.cwd, workspace.path)).toList();
+    final String? conversationId;
+    final String? sessionId;
+    if (_conversationId != null && botConversations.any((item) => item.id == _conversationId)) {
+      conversationId = _conversationId;
+      sessionId = null;
+    } else if (_sessionId != null && botSessions.any((item) => item.sessionId == _sessionId)) {
+      conversationId = null;
+      sessionId = _sessionId;
+    } else {
+      // 选中机器人时默认显示最近对话；没有对话回落该机器人的第一个 DSH 会话
+      final latest = botConversations.firstOrNull;
+      conversationId = latest?.id;
+      sessionId = latest == null ? botSessions.firstOrNull?.sessionId : null;
     }
     final agentLabels = {for (final item in appState.catalog) item.id: item.label};
     final workspacePaths = {for (final item in appState.workspaces) item.id: item.path};
@@ -203,49 +228,72 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           children: [
             AgentsSidebar(
               workspaces: appState.workspaces,
-              conversationCounts: conversationCounts,
-              workspaceId: workspaceId,
-              conversations: conversations,
-              agentLabels: agentLabels,
-              conversationId: conversationId,
-              workspacePaths: workspacePaths,
-              home: appState.home,
-              dshSessions: sessions,
-              selectedSessionId: sessionId,
-              onSelectWorkspace: (id) => _switchSelection(() {
-                _workspaceId = id;
-                _conversationId = null;
-                _sessionId = null;
-              }),
-              onSelectConversation: (id) {
-                if (id == _conversationId) return;
+              conversations: appState.conversations,
+              dshSessions: allSessions,
+              selectedWorkspaceId: workspaceId,
+              onSelectWorkspace: (id) {
+                if (id == workspaceId) return;
                 _switchSelection(() {
-                  _conversationId = id;
+                  _workspaceId = id;
+                  _conversationId = null;
                   _sessionId = null;
                 });
               },
-              onSelectSession: (id) => _switchSelection(() {
-                _sessionId = id;
-                _conversationId = null;
-              }),
-              onConversationDeleted: _forgetDeleted,
-              onConversationRestored: _restoreDeleted,
-              onAddWorkspace: _addWorkspace,
-              onCreateConversation: _createConversation,
+              onAddBot: _createBot,
               pendingRequests: appState.pendingRequests,
             ),
             const VerticalDivider(width: 1),
+            if (_conversationsOpen && workspace != null) ...[
+              ConversationPanel(
+                workspace: workspace,
+                conversations: botConversations,
+                dshSessions: botSessions,
+                selectedConversationId: conversationId,
+                selectedSessionId: sessionId,
+                agentLabels: agentLabels,
+                workspacePaths: workspacePaths,
+                home: appState.home,
+                onSelectConversation: (id) {
+                  if (id == conversationId) return;
+                  _switchSelection(() {
+                    _conversationId = id;
+                    _sessionId = null;
+                  });
+                },
+                onSelectSession: (id) {
+                  if (id == sessionId) return;
+                  _switchSelection(() {
+                    _sessionId = id;
+                    _conversationId = null;
+                  });
+                },
+                onConversationDeleted: _forgetDeleted,
+                onConversationRestored: _restoreDeleted,
+                onCreateConversation: _createConversation,
+                onClose: () => setState(() => _conversationsOpen = false),
+              ),
+              const VerticalDivider(width: 1),
+            ],
             Expanded(
               child: conversationId != null
                   ? ConversationView(
                       key: ValueKey(conversationId),
                       conversationId: conversationId,
-                      onDeleted: () => _forgetDeleted(conversationId),
-                      onRestored: () => _restoreDeleted(conversationId),
+                      onDeleted: () => _forgetDeleted(conversationId!),
+                      onRestored: () => _restoreDeleted(conversationId!),
+                      conversationsOpen: _conversationsOpen,
+                      onToggleConversations: _toggleConversations,
                     )
                   : sessionId != null
-                  ? DshSessionView(key: ValueKey(sessionId), sessionId: sessionId)
-                  : const EmptyView('选择或新建一个对话', icon: Icons.forum_outlined),
+                  ? DshSessionView(
+                      key: ValueKey(sessionId),
+                      sessionId: sessionId,
+                      conversationsOpen: _conversationsOpen,
+                      onToggleConversations: _toggleConversations,
+                    )
+                  : workspace != null
+                  ? EmptyChat(workspace: workspace, onCreate: () => _createConversation(workspace.id))
+                  : const EmptyView('还没有机器人，点击右上角 + 创建', icon: Icons.smart_toy_outlined),
             ),
             if (panelConversationId != null) ...[
               const VerticalDivider(width: 1),

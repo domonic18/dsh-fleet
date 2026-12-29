@@ -4,29 +4,46 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _idle = ConversationRecord(
+final _bot = WorkspaceRecord(
+  id: 'w1',
+  path: '/Users/me/alpha',
+  name: 'alpha',
+  addedAt: '2026-12-01T00:00:00.000Z',
+);
+
+final _other = WorkspaceRecord(
+  id: 'w2',
+  path: '/Users/me/beta',
+  name: 'beta',
+  addedAt: '2026-12-02T00:00:00.000Z',
+);
+
+final _idle = ConversationRecord(
   id: 'c1',
   workspaceId: 'w1',
   agentId: 'claude-code',
   kind: 'claude-code',
   title: '修一个 bug',
+  preview: '已经修好了',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T02:00:00.000Z',
   status: 'idle',
+  lastSeenAt: '2026-12-28T03:00:00.000Z',
 );
 
-const _running = ConversationRecord(
+final _running = ConversationRecord(
   id: 'c2',
-  workspaceId: 'w1',
+  workspaceId: 'w2',
   agentId: 'codex',
   kind: 'codex',
   title: '跑一个任务',
+  preview: '正在执行',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T03:00:00.000Z',
   status: 'running',
 );
 
-Future<void> _pumpSidebar(WidgetTester tester) async {
+Future<void> _pumpSidebar(WidgetTester tester, {String? selectedWorkspaceId, void Function(String id)? onSelect}) async {
   await tester.pumpWidget(
     ProviderScope(
       child: MaterialApp(
@@ -35,60 +52,126 @@ Future<void> _pumpSidebar(WidgetTester tester) async {
             width: 264,
             height: 600,
             child: AgentsSidebar(
-              workspaces: const [],
-              conversationCounts: const {},
-              workspaceId: null,
-              conversations: const [_idle, _running],
-              agentLabels: const {},
-              conversationId: null,
-              workspacePaths: const {},
-              home: '/Users/me',
-              dshSessions: const [SessionSummary(sessionId: 's-1', cwd: '/Users/me/native')],
-              selectedSessionId: null,
-              onSelectWorkspace: (_) {},
-              onSelectConversation: (_) {},
-              onSelectSession: (_) {},
-              onConversationDeleted: (_) {},
-              onAddWorkspace: () {},
-              onCreateConversation: (_) {},
+              workspaces: [_bot, _other],
+              conversations: [_idle, _running],
+              dshSessions: const [],
+              selectedWorkspaceId: selectedWorkspaceId,
+              onSelectWorkspace: onSelect ?? (_) {},
+              onAddBot: () {},
             ),
           ),
         ),
       ),
     ),
   );
-  // 运行中图标是无限往复动画，不能 pumpAndSettle
   await tester.pump();
 }
 
-// 列表里有运行中图标无限动效，用固定时长推进代替 pumpAndSettle
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 6; i++) {
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-}
-
 void main() {
-  testWidgets('「最近」下方筛选 chip：切「运行中」后列表只剩运行中对话、DSH 会话隐藏', (tester) async {
+  testWidgets('飞书式机器人消息列表：头像、名称、「机器人」标签、预览与时间，点击选择机器人', (tester) async {
+    String? selected;
+    await _pumpSidebar(tester, onSelect: (id) => selected = id);
+    expect(find.text('消息'), findsOneWidget);
+    expect(find.byTooltip('创建机器人'), findsOneWidget);
+    expect(find.text('alpha'), findsOneWidget);
+    expect(find.text('beta'), findsOneWidget);
+    expect(find.text('机器人'), findsNWidgets(2));
+    expect(find.text('已经修好了'), findsOneWidget);
+    expect(find.text('正在执行'), findsOneWidget);
+    expect(find.byIcon(Icons.smart_toy_outlined), findsNWidgets(2));
+
+    await tester.tap(find.text('beta'));
+    expect(selected, 'w2');
+  });
+
+  testWidgets('未读聚合显示红色计数徽标，已读不显示', (tester) async {
+    const unread = ConversationRecord(
+      id: 'u1',
+      workspaceId: 'w1',
+      agentId: 'claude-code',
+      kind: 'claude-code',
+      title: '等回复',
+      preview: '新回复',
+      createdAt: '2026-12-28T01:00:00.000Z',
+      updatedAt: '2026-12-28T05:00:00.000Z',
+      status: 'idle',
+      lastSeenAt: '2026-12-28T02:00:00.000Z',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 264,
+              height: 600,
+              child: AgentsSidebar(
+                workspaces: [_bot, _other],
+                conversations: [_idle, unread, _running],
+                dshSessions: const [],
+                selectedWorkspaceId: 'w1',
+                onSelectWorkspace: (_) {},
+                onAddBot: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('新回复'), findsOneWidget);
+    expect(find.text('alpha'), findsOneWidget);
+  });
+
+  testWidgets('筛选 chip 按机器人过滤：运行中/待确认；搜索按名称/路径/预览；无机器人显示空态', (tester) async {
     await _pumpSidebar(tester);
-    expect(find.text('最近'), findsOneWidget);
-    expect(find.text('全部'), findsOneWidget);
-    expect(find.text('运行中'), findsOneWidget);
-    expect(find.text('待确认'), findsOneWidget);
-    expect(find.text('修一个 bug'), findsOneWidget);
-    expect(find.text('s-1'), findsOneWidget);
+    expect(find.text('alpha'), findsOneWidget);
+    expect(find.text('beta'), findsOneWidget);
 
     await tester.tap(find.text('运行中'));
-    await _settle(tester);
-    expect(find.text('最近'), findsOneWidget);
-    expect(find.text('跑一个任务'), findsOneWidget);
-    expect(find.text('修一个 bug'), findsNothing);
-    expect(find.text('s-1'), findsNothing);
+    await tester.pump();
+    expect(find.text('alpha'), findsNothing);
+    expect(find.text('beta'), findsOneWidget);
 
-    // 切回全部恢复
+    await tester.tap(find.text('待确认'));
+    await tester.pump();
+    expect(find.text('没有匹配的机器人'), findsOneWidget);
+
     await tester.tap(find.text('全部'));
-    await _settle(tester);
-    expect(find.text('修一个 bug'), findsOneWidget);
-    expect(find.text('s-1'), findsOneWidget);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '修好');
+    await tester.pump();
+    expect(find.text('alpha'), findsOneWidget);
+    expect(find.text('beta'), findsNothing);
+    expect(find.byTooltip('清除搜索'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('清除搜索'));
+    await tester.pump();
+    expect(find.text('beta'), findsOneWidget);
+  });
+
+  testWidgets('没有机器人时显示「还没有机器人」', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 264,
+              height: 600,
+              child: AgentsSidebar(
+                workspaces: const [],
+                conversations: const [],
+                dshSessions: const [],
+                selectedWorkspaceId: null,
+                onSelectWorkspace: (_) {},
+                onAddBot: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('还没有机器人'), findsOneWidget);
   });
 }

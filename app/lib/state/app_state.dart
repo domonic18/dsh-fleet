@@ -33,9 +33,17 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
     }
   }
 
-  Future<void> addWorkspace(String path) async {
-    await postJson('/api/agents/workspace/add', {'path': path});
+  // name 非空且与默认目录名不同时再改名（创建机器人对话框的机器人名称）
+  Future<WorkspaceRecord> addWorkspace(String path, {String? name}) async {
+    final map = await postJson('/api/agents/workspace/add', {'path': path});
+    var workspace = WorkspaceRecord.fromJson(map['workspace'] as Map<String, dynamic>);
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isNotEmpty && trimmed != workspace.name) {
+      final updated = await postJson('/api/agents/workspace/update', {'id': workspace.id, 'name': trimmed});
+      workspace = WorkspaceRecord.fromJson(updated['workspace'] as Map<String, dynamic>);
+    }
     await refresh();
+    return workspace;
   }
 
   Future<void> removeWorkspace(String id) async {

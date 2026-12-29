@@ -42,6 +42,24 @@ describe("agents manager markSeen", () => {
   });
 });
 
+describe("agents manager preview", () => {
+  it("updates the conversation preview on prompt and again at turn end", async () => {
+    const ctx = setup();
+    const { conversation } = await workspaceAndConversation(ctx);
+    await ctx.manager.prompt(conversation.id, { text: "第一句话\n换行" });
+    await settle();
+    expect(ctx.store.getConversation(conversation.id)?.preview).toBe("第一句话 换行");
+
+    const hooks = ctx.calls[0]?.hooks;
+    if (hooks === undefined) throw new Error("driver 未拉起");
+    hooks.emit({ type: "item-start", itemId: "a1", kind: "assistant" });
+    hooks.emit({ type: "item-final", itemId: "a1", patch: { text: "已经修好了" } });
+    hooks.emit({ type: "turn-end", status: "ok" });
+    await settle();
+    expect(ctx.store.getConversation(conversation.id)?.preview).toBe("已经修好了");
+  });
+});
+
 describe("agents manager pendingRequests", () => {
   it("counts pending approvals/questions only on running conversations", async () => {
     const ctx = setup();

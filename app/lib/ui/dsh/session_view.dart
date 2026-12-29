@@ -24,9 +24,11 @@ import 'dsh_labels.dart';
 import 'dsh_pickers.dart';
 
 class DshSessionView extends ConsumerStatefulWidget {
-  const DshSessionView({required this.sessionId, super.key});
+  const DshSessionView({required this.sessionId, this.conversationsOpen = false, this.onToggleConversations, super.key});
 
   final String sessionId;
+  final bool conversationsOpen;
+  final VoidCallback? onToggleConversations;
 
   @override
   ConsumerState<DshSessionView> createState() => _DshSessionViewState();
@@ -119,6 +121,8 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
           deleteLabel: '归档会话',
           onDelete: () => archiveSessionFlow(context, ref, summary),
           onTogglePanel: () => ref.read(detailPanelProvider.notifier).toggle(),
+          conversationsOpen: widget.conversationsOpen,
+          onToggleConversations: widget.onToggleConversations,
         ),
         if (state.sseStatus == SseStatus.offline)
           MaterialBanner(

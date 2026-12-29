@@ -36,7 +36,7 @@ Future<void> showDshDetailDialog(
               DetailRow('模型', modelLabel),
               DetailRow('思考深度', effortLabel),
               DetailRow('权限模式', permissionLabel),
-              DetailRow('工作区', projection.workingDirectory ?? '引擎默认目录'),
+              DetailRow('工作目录', projection.workingDirectory ?? '引擎默认目录'),
               DetailRow('状态', statusLabel(projection.running ? 'running' : 'idle')),
               DetailRow('创建时间', formatDshTime(projection.createdAtMs)),
               DetailRow('更新时间', formatDshTime(projection.updatedAtMs)),

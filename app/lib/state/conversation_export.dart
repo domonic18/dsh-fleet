@@ -51,7 +51,7 @@ String exportMarkdown({
   final title = conversation.title.isEmpty ? '新对话' : conversation.title;
   buffer.writeln('# $title\n');
   buffer.writeln('- Agent：${agentLabel ?? conversation.agentId}（${conversation.kind}）');
-  buffer.writeln('- 工作区：${workspaceName ?? conversation.workspaceId}');
+  buffer.writeln('- 机器人：${workspaceName ?? conversation.workspaceId}');
   buffer.writeln('- 模型：${conversation.model ?? defaultModel ?? '默认'}');
   if (conversation.resolvedModel != null) buffer.writeln('- 实际模型：${conversation.resolvedModel}');
   buffer.writeln('- 权限模式：${conversation.permissionMode ?? defaultPermissionMode ?? '默认'}');

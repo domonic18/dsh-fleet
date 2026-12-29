@@ -46,6 +46,7 @@ class ConversationRecord {
     this.resolvedModel,
     this.pinned,
     this.lastSeenAt,
+    this.preview,
     this.queuedCount = 0,
   });
 
@@ -65,6 +66,7 @@ class ConversationRecord {
     resolvedModel: json['resolvedModel'] as String?,
     pinned: json['pinned'] as bool?,
     lastSeenAt: json['lastSeenAt'] as String?,
+    preview: json['preview'] as String?,
     queuedCount: (json['queued'] as List?)?.length ?? 0,
   );
 
@@ -84,6 +86,8 @@ class ConversationRecord {
   final bool? pinned;
   // 最近一次打开时已达的 updatedAt；缺省 = 从未标记（旧记录不算未读）
   final String? lastSeenAt;
+  // 列表预览：最近一条消息（服务端在 user-message 与 turn-end 时写入）
+  final String? preview;
   // 运行中排队的后续消息数（服务端 queued 长度；回合收尾自动续跑）
   final int queuedCount;
 
