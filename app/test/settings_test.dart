@@ -281,12 +281,7 @@ void main() {
     expect(effectiveModel(bare, null), '默认模型');
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: Row(
-          children: [
-            PermissionComposerButton(label: effectivePermissionMode(plain, agent), onPressed: (_) {}),
-            ModelEffortPill(model: effectiveModel(plain, agent), effort: '默认', onPressed: (_) {}),
-          ],
-        ),
+        body: AgentCapsules(conversation: plain, agent: agent, running: false, onModel: (_) {}, onMode: (_) {}),
       ),
     ));
     expect(find.text('sonnet'), findsOneWidget);

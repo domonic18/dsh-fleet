@@ -232,6 +232,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           enterSends: ref.watch(prefsProvider.select((prefs) => prefs.enterSends)),
           onSend: _send,
           onCancel: () => guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).cancel()),
+          onModel: (catalogItem, anchor) => _pickModel(conversation, catalogItem, anchor),
           onMode: (catalogItem, anchor) => _pickMode(conversation, catalogItem, anchor),
           onEffort: (catalogItem, anchor) => _pickEffort(conversation, catalogItem, anchor),
           onRemovePending: _removePending,
