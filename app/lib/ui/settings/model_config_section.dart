@@ -19,7 +19,7 @@ import '../dsh/dsh_settings_page.dart';
 
 const _customModelTag = '__custom__';
 
-/// 设置页「模型与 API」分区：API 调用相关配置——DeepSeek 原生默认路由 + 各外部 Agent 默认模型/思考深度
+/// 设置页「模型与 API」分区：API 调用相关配置——DSH 默认路由 + 各外部 Agent 默认模型/思考深度
 class ModelConfigSection extends ConsumerWidget {
   const ModelConfigSection({super.key});
 
@@ -39,7 +39,7 @@ class ModelConfigSection extends ConsumerWidget {
     final catalog = ref.watch(dshModelsProvider);
     return SettingsPageBody(
       title: '模型与 API',
-      subtitle: 'API 调用相关设置：外部 Agent 的默认模型与思考深度，以及 DeepSeek 原生默认路由；单个对话里仍可在头部胶囊中覆盖',
+      subtitle: 'API 调用相关设置：外部 Agent 的默认模型与思考深度，以及 DSH 默认路由；单个对话里仍可在头部胶囊中覆盖',
       children: [
         const SettingsGroupTitle('外部 Agent 默认模型'),
         directory.when(
@@ -58,7 +58,7 @@ class ModelConfigSection extends ConsumerWidget {
           },
         ),
         const SizedBox(height: 24),
-        const SettingsGroupTitle('DeepSeek 原生'),
+        const SettingsGroupTitle(dshAgentLabel),
         catalog.when(
           loading: () => const Padding(
             padding: EdgeInsets.all(24),
@@ -111,7 +111,7 @@ class _DshModelTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsRow(
       leading: const AgentIcon.dsh(size: 20),
-      title: 'DeepSeek 原生',
+      title: dshAgentLabel,
       subtitle: dshDefaultModelSummary(catalog),
       onTap: onTap,
     );

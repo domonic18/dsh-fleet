@@ -83,8 +83,8 @@ void main() {
     expect(agentFallbackIcon('other', 'unknown'), Icons.smart_toy_outlined);
   });
 
-  testWidgets('对话行显示 Agent 图标与工作目录，原生会话区显示短 id 与 cwd 悬停提示', (tester) async {
-    String? selectedNative;
+  testWidgets('对话行与 DSH 会话同列展示：Agent 图标、工作目录、DSH 副标题，无原生会话分区', (tester) async {
+    String? selectedSession;
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
         home: Scaffold(
@@ -99,23 +99,24 @@ void main() {
               agentLabel: (_) => 'Claude Code',
               workspacePaths: const {'w1': '/Users/me/proj'},
               home: '/Users/me',
-              nativeSessions: const [SessionSummary(sessionId: 'session-abc123456789xyz', cwd: '/Users/me/native')],
-              selectedNativeId: null,
-              onSelectNative: (id) => selectedNative = id,
+              dshSessions: const [SessionSummary(sessionId: 'session-abc123456789xyz', cwd: '/Users/me/native')],
+              selectedSessionId: null,
+              onSelectSession: (id) => selectedSession = id,
             ),
           ),
         ),
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.byType(SvgPicture), findsNWidgets(2));
     expect(find.text('~/proj'), findsOneWidget);
-    expect(find.text('原生会话'), findsOneWidget);
+    expect(find.text('原生会话'), findsNothing);
     expect(find.text('abc123456789'), findsOneWidget);
-    expect(find.byTooltip('~/native'), findsOneWidget);
+    expect(find.text('DSH'), findsOneWidget);
+    expect(find.text('~/native'), findsOneWidget);
 
     await tester.tap(find.text('abc123456789'));
-    expect(selectedNative, 'session-abc123456789xyz');
+    expect(selectedSession, 'session-abc123456789xyz');
   });
 
   testWidgets('快照里运行中的对话行图标带呼吸动效，空闲行不动', (tester) async {
@@ -175,7 +176,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('原生会话：置顶的排前并带图标，有标题显示标题；菜单可重命名、归档先确认', (tester) async {
+  testWidgets('DSH 会话并入同一列表：置顶排前、无置顶排尾；有标题显示标题；菜单可重命名、归档先确认', (tester) async {
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
         home: Scaffold(
@@ -183,15 +184,15 @@ void main() {
             width: 264,
             height: 600,
             child: ConversationList(
-              conversations: const [],
+              conversations: const [_conversation],
               selectedId: null,
               onSelect: (_) {},
               onDeleted: (_) {},
-              nativeSessions: const [
+              dshSessions: const [
                 SessionSummary(sessionId: 'session-plain0000000'),
                 SessionSummary(sessionId: 'session-named000000', title: '引擎会话', pinned: true),
               ],
-              selectedNativeId: null,
+              selectedSessionId: null,
             ),
           ),
         ),
@@ -201,10 +202,12 @@ void main() {
     expect(find.text('引擎会话'), findsOneWidget);
     expect(find.text('plain0000000'), findsOneWidget);
     expect(find.byIcon(Icons.push_pin), findsOneWidget);
-    expect(tester.getTopLeft(find.text('引擎会话')).dy, lessThan(tester.getTopLeft(find.text('plain0000000')).dy));
+    // 置顶 DSH 会话最前，未置顶 DSH 会话排尾
+    expect(tester.getTopLeft(find.text('引擎会话')).dy, lessThan(tester.getTopLeft(find.text('修一个 bug')).dy));
+    expect(tester.getTopLeft(find.text('修一个 bug')).dy, lessThan(tester.getTopLeft(find.text('plain0000000')).dy));
 
     // 归档先弹确认；取消不触发任何请求
-    await tester.tap(find.byTooltip('原生会话操作').first);
+    await tester.tap(find.byTooltip('会话操作').first);
     await tester.pumpAndSettle();
     expect(find.text('取消置顶'), findsOneWidget);
     await tester.tap(find.text('归档会话'));
@@ -215,7 +218,7 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
 
     // 重命名弹窗标题与会话管理一致
-    await tester.tap(find.byTooltip('原生会话操作').first);
+    await tester.tap(find.byTooltip('会话操作').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('重命名'));
     await tester.pumpAndSettle();
@@ -225,7 +228,7 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('搜索框紧凑：输入过滤对话与原生会话，清除按钮还原', (tester) async {
+  testWidgets('搜索框紧凑：输入过滤对话与 DSH 会话，清除按钮还原', (tester) async {
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
         home: Scaffold(
@@ -237,7 +240,7 @@ void main() {
               selectedId: null,
               onSelect: (_) {},
               onDeleted: (_) {},
-              nativeSessions: const [SessionSummary(sessionId: 'session-abc', title: '原生引擎会话')],
+              dshSessions: const [SessionSummary(sessionId: 'session-abc', title: '引擎会话')],
             ),
           ),
         ),
@@ -253,24 +256,24 @@ void main() {
     await tester.pump();
     expect(find.text('修一个 bug'), findsOneWidget);
     expect(find.text('跑一个任务'), findsNothing);
-    expect(find.text('原生引擎会话'), findsNothing);
+    expect(find.text('引擎会话'), findsNothing);
     expect(find.byTooltip('清除搜索'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '引擎');
     await tester.pump();
     expect(find.text('修一个 bug'), findsNothing);
-    expect(find.text('原生引擎会话'), findsOneWidget);
+    expect(find.text('引擎会话'), findsOneWidget);
 
     await tester.tap(find.byTooltip('清除搜索'));
     await tester.pump();
     expect(find.text('修一个 bug'), findsOneWidget);
     expect(find.text('跑一个任务'), findsOneWidget);
-    expect(find.text('原生引擎会话'), findsOneWidget);
+    expect(find.text('引擎会话'), findsOneWidget);
     expect(find.byTooltip('清除搜索'), findsNothing);
     expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '');
   });
 
-  testWidgets('筛选「运行中」：只留运行中的对话，原生会话整段隐藏', (tester) async {
+  testWidgets('筛选「运行中」：只留运行中的对话，DSH 会话隐藏（宿主列表无运行状态）', (tester) async {
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
         home: Scaffold(
@@ -282,7 +285,7 @@ void main() {
               selectedId: null,
               onSelect: (_) {},
               onDeleted: (_) {},
-              nativeSessions: const [SessionSummary(sessionId: 's-1')],
+              dshSessions: const [SessionSummary(sessionId: 's-1')],
               filter: ConversationFilter.running,
             ),
           ),
@@ -292,8 +295,9 @@ void main() {
     await tester.pump();
     expect(find.text('跑一个任务'), findsOneWidget);
     expect(find.text('修一个 bug'), findsNothing);
-    expect(find.text('原生会话'), findsNothing);
-    expect(find.byTooltip('原生会话操作'), findsNothing);
+    expect(find.text('s-1'), findsNothing);
+    expect(find.text('DSH'), findsNothing);
+    expect(find.byTooltip('会话操作'), findsNothing);
   });
 
   testWidgets('筛选后无匹配显示「没有匹配的对话」', (tester) async {

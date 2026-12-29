@@ -32,7 +32,7 @@ Future<bool> confirmDeleteConversation(BuildContext context, ConversationRecord 
   action: '删除',
 );
 
-// 归档是原生会话的删除语义：列表不再显示，撤销窗过期后没有回收站入口，所以同样先确认
+// 归档是 DSH 会话的删除语义：列表不再显示，撤销窗过期后没有回收站入口，所以同样先确认
 Future<bool> confirmArchiveSession(BuildContext context, SessionSummary session) => _confirm(
   context,
   title: '归档会话',

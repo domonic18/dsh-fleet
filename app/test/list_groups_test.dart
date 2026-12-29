@@ -131,16 +131,6 @@ void main() {
       expect(sessionTitle(const SessionSummary(sessionId: 's-1', title: '引擎会话')), '引擎会话');
       expect(sessionTitle(const SessionSummary(sessionId: 's-1', title: '')), 's-1');
     });
-
-    test('原生会话置顶在前，其余保持宿主顺序', () {
-      final ordered = sessionsPinnedFirst(const [
-        SessionSummary(sessionId: 'a'),
-        SessionSummary(sessionId: 'b', pinned: true),
-        SessionSummary(sessionId: 'c'),
-        SessionSummary(sessionId: 'd', pinned: true),
-      ]);
-      expect(ordered.map((session) => session.sessionId), ['b', 'd', 'a', 'c']);
-    });
   });
 
   group('abbreviateDir', () {

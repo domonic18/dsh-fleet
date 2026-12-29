@@ -49,7 +49,7 @@ bool matchesConversationFilter(ConversationRecord conversation, ConversationFilt
 String conversationTitle(ConversationRecord conversation) =>
     conversation.title.isEmpty ? '新对话' : conversation.title;
 
-// 原生会话列表标题：有名字用名字，否则回落短 sessionId（去 session- 前缀取 12 字符）
+// DSH 会话列表标题：有名字用名字，否则回落短 sessionId（去 session- 前缀取 12 字符）
 String shortSessionId(String id) {
   final trimmed = id.startsWith('session-') ? id.substring(8) : id;
   return trimmed.length > 12 ? trimmed.substring(0, 12) : trimmed;
@@ -59,12 +59,6 @@ String sessionTitle(SessionSummary session) {
   final title = session.title;
   return title == null || title.isEmpty ? shortSessionId(session.sessionId) : title;
 }
-
-// 原生会话列表置顶在前：分两段拼接而非 sort，保持宿主返回的相对顺序稳定
-List<SessionSummary> sessionsPinnedFirst(List<SessionSummary> sessions) => [
-  ...sessions.where((session) => session.pinned == true),
-  ...sessions.where((session) => session.pinned != true),
-];
 
 // 新建后没发过消息的空草稿（镜像服务端 purgeExpired 的空对话判定）：列表只显示选中的那个，切走即删
 bool isEmptyDraft(ConversationRecord conversation) =>

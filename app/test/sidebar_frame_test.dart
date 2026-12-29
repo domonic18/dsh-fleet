@@ -11,7 +11,7 @@ void main() {
     ));
     final container = ProviderScope.containerOf(tester.element(find.byType(WorkbenchSidebar)));
     expect(container.read(shellPageProvider), shellPageAgents);
-    expect(container.read(newChatRequestProvider), (seq: 0, nativeDsh: false));
+    expect(container.read(newChatRequestProvider), (seq: 0, dshAgent: false));
     expect(find.text('对话'), findsOneWidget);
     expect(find.text('设置'), findsNothing);
     expect(find.text('Agent 配置'), findsNothing);
@@ -25,6 +25,6 @@ void main() {
 
     await tester.tap(find.text('新建对话'));
     expect(container.read(shellPageProvider), shellPageAgents);
-    expect(container.read(newChatRequestProvider), (seq: 1, nativeDsh: false));
+    expect(container.read(newChatRequestProvider), (seq: 1, dshAgent: false));
   });
 }

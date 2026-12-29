@@ -6,7 +6,7 @@ import 'conversation_list.dart';
 import 'list_groups.dart';
 import 'workspace_section.dart';
 
-/// 对话页侧栏：常驻工作区区 + 「最近」列表（外部对话 + 原生会话），头部带状态筛选
+/// 对话页侧栏：常驻工作区区 + 「最近」列表（各 Agent 对话，含 DSH 会话），头部带状态筛选
 class AgentsSidebar extends StatefulWidget {
   const AgentsSidebar({
     required this.workspaces,
@@ -17,7 +17,7 @@ class AgentsSidebar extends StatefulWidget {
     required this.conversationId,
     required this.workspacePaths,
     required this.home,
-    required this.nativeSessions,
+    required this.dshSessions,
     required this.selectedSessionId,
     required this.onSelectWorkspace,
     required this.onSelectConversation,
@@ -38,7 +38,7 @@ class AgentsSidebar extends StatefulWidget {
   final String? conversationId;
   final Map<String, String> workspacePaths;
   final String home;
-  final List<SessionSummary> nativeSessions;
+  final List<SessionSummary> dshSessions;
   final String? selectedSessionId;
   final void Function(String? id) onSelectWorkspace;
   final void Function(String id) onSelectConversation;
@@ -113,9 +113,9 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
               agentLabel: (agentId) => widget.agentLabels[agentId],
               workspacePaths: widget.workspacePaths,
               home: widget.home,
-              nativeSessions: widget.nativeSessions,
-              selectedNativeId: widget.selectedSessionId,
-              onSelectNative: widget.onSelectSession,
+              dshSessions: widget.dshSessions,
+              selectedSessionId: widget.selectedSessionId,
+              onSelectSession: widget.onSelectSession,
               filter: filter,
               pendingRequests: widget.pendingRequests,
             ),

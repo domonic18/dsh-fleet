@@ -27,14 +27,14 @@ class SettingsSectionController extends Notifier<int> {
 
 final settingsSectionProvider = NotifierProvider<SettingsSectionController, int>(SettingsSectionController.new);
 
-// 侧栏「新建对话」按钮跨页触发：对话页监听计数器自增后打开新建对话框；nativeDsh 让 DSH 设置页「用它聊天」预选原生会话
-typedef NewChatRequest = ({int seq, bool nativeDsh});
+// 侧栏「新建对话」按钮跨页触发：对话页监听计数器自增后打开新建对话框；dshAgent 让 DSH 设置页「用它聊天」预选 DSH
+typedef NewChatRequest = ({int seq, bool dshAgent});
 
 class NewChatRequestController extends Notifier<NewChatRequest> {
   @override
-  NewChatRequest build() => (seq: 0, nativeDsh: false);
+  NewChatRequest build() => (seq: 0, dshAgent: false);
 
-  void request({bool nativeDsh = false}) => state = (seq: state.seq + 1, nativeDsh: nativeDsh);
+  void request({bool dshAgent = false}) => state = (seq: state.seq + 1, dshAgent: dshAgent);
 }
 
 final newChatRequestProvider = NotifierProvider<NewChatRequestController, NewChatRequest>(NewChatRequestController.new);
