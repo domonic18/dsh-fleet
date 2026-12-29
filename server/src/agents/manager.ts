@@ -22,13 +22,13 @@ import type {
   TranscriptEvent,
   WorkspaceRecord,
 } from "./types.js";
-import { ATTACHMENT_LIMITS, resolveAttachments } from "./attachments.js";
 import type { AttachmentStore, PromptRequest } from "./attachments.js";
+import { createPromptQueue, withQueued } from "./queue.js";
+import { createPromptRunner, effectiveConversation, runtimeKey } from "./prompt-runner.js";
 import { collectPendingRequests } from "./pending-requests.js";
 import type { WorkspaceCrud } from "./workspaces.js";
 import { createWorkspaceCrud } from "./workspaces.js";
 
-const MAX_PROMPT = 20000;
 const CANCEL_GRACE_MS = 5000;
 
 interface Runtime {
@@ -53,6 +53,7 @@ export interface ManagerDeps {
 
 export interface AgentsManager extends WorkspaceCrud, ConversationCrud {
   prompt(conversationId: string, input: PromptRequest): Promise<MutationResult>;
+  clearQueue(conversationId: string): Promise<MutationResult>;
   cancel(conversationId: string): MutationResult;
   respond(conversationId: string, requestId: string, decision: Record<string, unknown>): MutationResult;
   snapshot(conversationId: string, since?: number): ConversationSnapshot | undefined;
@@ -70,21 +71,6 @@ function describeExit(info: DriverExitInfo): string {
   return `Agent 进程退出（code=${String(info.code)}）`;
 }
 
-// Agent 默认模型/权限只在发消息时生效：只传给驱动，不写回对话记录
-function effectiveConversation(conversation: ConversationRecord, entry: AgentEntry): ConversationRecord {
-  const effective = { ...conversation };
-  if (effective.model === undefined && entry.defaultModel !== undefined) effective.model = entry.defaultModel;
-  if (effective.permissionMode === undefined && entry.defaultPermissionMode !== undefined) {
-    effective.permissionMode = entry.defaultPermissionMode;
-  }
-  return effective;
-}
-
-// 进程指纹：条目或生效配置变了就重建；agentSessionRef 首回合后才会写入，不算
-function runtimeKey(entry: AgentEntry, conversation: ConversationRecord): string {
-  return JSON.stringify([entry.kind, entry.command, entry.args, conversation.model ?? "", conversation.permissionMode ?? ""]);
-}
-
 export function createAgentsManager(deps: ManagerDeps): AgentsManager {
   const { store, attachments, startDriver, resolveAgent } = deps;
   const cancelGraceMs = deps.cancelGraceMs ?? CANCEL_GRACE_MS;
@@ -97,7 +83,12 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     return new Date(now()).toISOString();
   }
 
-  const log: EventLog = createEventLog({ store, iso });
+  // onTurnEnd 里引用的 queue 在下方声明：闭包只在回合收尾时被调用，不在构造期
+  const log: EventLog = createEventLog({
+    store,
+    iso,
+    onTurnEnd: (conversationId, status) => queue.handleTurnEnd(conversationId, status),
+  });
 
   function killRuntime(conversationId: string): void {
     const runtime = runtimes.get(conversationId);
@@ -180,63 +171,21 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     return killed;
   }
 
-  // MAX_PROMPT 只算文本；附件 id 解析成暂存文件后再进驱动，codex 驱动不消费附件、带附件直接拒绝
-  async function prompt(conversationId: string, input: PromptRequest): Promise<MutationResult> {
-    const trimmed = input.text.trim();
-    const attachmentIds = input.attachmentIds ?? [];
-    if (trimmed.length === 0 && attachmentIds.length === 0) return { ok: false, error: "消息不能为空" };
-    if (trimmed.length > MAX_PROMPT) return { ok: false, error: "消息过长" };
-    if (attachmentIds.length > ATTACHMENT_LIMITS.perMessage) {
-      return { ok: false, error: `每条消息最多 ${ATTACHMENT_LIMITS.perMessage} 个附件` };
+  // 起回合前备好进程：指纹变了重建，复用时清掉残留的取消定时器
+  function prepareProtocol(conversation: ConversationRecord, workspace: WorkspaceRecord, entry: AgentEntry): Protocol | undefined {
+    const effective = effectiveConversation(conversation, entry);
+    let runtime = runtimes.get(conversation.id);
+    if (runtime !== undefined && (!runtime.alive || runtime.entryKey !== runtimeKey(entry, effective))) {
+      killRuntime(conversation.id);
+      runtime = undefined;
     }
-    const conversation = store.getConversation(conversationId);
-    if (conversation === undefined) return { ok: false, error: "对话不存在", notFound: true };
-    if (conversation.status === "running" || pendingPrompts.has(conversationId)) {
-      return { ok: false, error: "当前对话正在运行，请等待或取消", conflict: true };
+    if (runtime === undefined) runtime = startRuntime(conversation, workspace, entry);
+    if (runtime.cancelTimer !== undefined) {
+      clearTimeout(runtime.cancelTimer);
+      runtime.cancelTimer = undefined;
     }
-    const workspace = store.getWorkspace(conversation.workspaceId);
-    if (workspace === undefined) return { ok: false, error: "工作区不存在" };
-    const resolved = resolveAgent(conversation.agentId);
-    if (resolved === undefined) return { ok: false, error: "Agent 不存在" };
-    if (!resolved.item.available) return { ok: false, error: `Agent ${resolved.item.label} 在本机不可用` };
-    if (attachmentIds.length > 0 && resolved.entry.kind === "codex") return { ok: false, error: "Codex 暂不支持附件" };
-    pendingPrompts.add(conversationId);
-    try {
-      // 先解析附件再翻 running：附件缺失时直接报错，不留一个没有回合的 running 状态
-      const attached = await resolveAttachments(attachments, conversationId, attachmentIds);
-      if (!Array.isArray(attached)) return { ok: false, error: attached.error };
-      const updated = { ...conversation, status: "running" as const, updatedAt: iso() };
-      if (updated.title === "") updated.title = firstLine(trimmed, 60) || "新对话";
-      try {
-        await store.putConversation(updated);
-      } catch {
-        return { ok: false, error: "对话状态写入失败" };
-      }
-      log.broadcast(conversationId, { kind: "status", conversation: updated });
-      // 事件只落元数据；path/data 不进转录，回放时经 attachment 路由按 id 取
-      log.emitEvent(conversationId, {
-        type: "user-message",
-        text: trimmed,
-        ...(attached.length > 0 ? { attachments: attached.map(({ id, name, kind, mimeType, size }) => ({ id, name, kind, mimeType, size })) } : {}),
-      });
-      log.emitEvent(conversationId, { type: "turn-start" });
-      const effective = effectiveConversation(updated, resolved.entry);
-      let runtime = runtimes.get(conversationId);
-      if (runtime !== undefined && (!runtime.alive || runtime.entryKey !== runtimeKey(resolved.entry, effective))) {
-        killRuntime(conversationId);
-        runtime = undefined;
-      }
-      if (runtime === undefined) runtime = startRuntime(updated, workspace, resolved.entry);
-      if (runtime.cancelTimer !== undefined) {
-        clearTimeout(runtime.cancelTimer);
-        runtime.cancelTimer = undefined;
-      }
-      runtime.cancelling = false;
-      runtime.protocol?.prompt({ text: trimmed, attachments: attached });
-      return { ok: true };
-    } finally {
-      pendingPrompts.delete(conversationId);
-    }
+    runtime.cancelling = false;
+    return runtime.protocol;
   }
 
   function cancel(conversationId: string): MutationResult {
@@ -289,9 +238,17 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
   }
 
   // 服务退出/崩溃时被杀的回合没走到 turn-end（dispose 只杀进程不写事件）：补一条中断通知并收尾，
-  // turn-end 落库时顺带把未 final 的条目收敛成 cancelled/interrupted，再把状态翻回 idle
+  // turn-end 落库时顺带把未 final 的条目收敛成 cancelled/interrupted，再把状态翻回 idle。
+  // 排队消息不跨重启：先清掉持久化的 queued，再收尾（避免 turn-end 触发 drain 续跑旧队列）
   async function repairStale(): Promise<void> {
     for (const conversation of store.listConversations()) {
+      if (conversation.queued !== undefined) {
+        try {
+          await store.putConversation(withQueued(conversation, []));
+        } catch {
+          /* 清不掉也不阻塞收尾 */
+        }
+      }
       if (conversation.status !== "running") continue;
       await log.emitEvent(conversation.id, {
         type: "item-start",
@@ -320,6 +277,9 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
   });
   const workspaces = createWorkspaceCrud({ store, iso, deleteConversation: (id) => conversations.deleteConversation(id, { hard: true }) });
 
+  const runDirect = createPromptRunner({ store, attachments, log, iso, pendingPrompts, resolveAgent, prepareProtocol });
+  const queue = createPromptQueue({ store, log, attachments, resolveAgent, pendingPrompts, runDirect });
+
   // 附件路由用：软删的对话视作不存在；单文件读，不像 snapshot 要扫整条转录
   function hasConversation(conversationId: string): boolean {
     return store.getConversation(conversationId) !== undefined;
@@ -328,7 +288,8 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
   return {
     ...workspaces,
     ...conversations,
-    prompt,
+    prompt: (conversationId, input) => queue.prompt(conversationId, input),
+    clearQueue: (conversationId) => queue.clear(conversationId),
     cancel,
     respond,
     snapshot,

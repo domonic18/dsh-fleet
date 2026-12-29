@@ -209,6 +209,13 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       },
     ],
     [
+      "POST /api/agents/conversation/clearQueue",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        sendResult(response, await manager.clearQueue(requireString(body, "conversationId")));
+      },
+    ],
+    [
       "POST /api/agents/attachment/upload",
       async ({ request, response }) => {
         const body = await readJsonBody(request, ATTACHMENT_LIMITS.uploadBodyBytes);

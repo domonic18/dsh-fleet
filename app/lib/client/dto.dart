@@ -45,6 +45,7 @@ class ConversationRecord {
     this.resolvedModel,
     this.pinned,
     this.lastSeenAt,
+    this.queuedCount = 0,
   });
 
   factory ConversationRecord.fromJson(Map<String, dynamic> json) => ConversationRecord(
@@ -62,6 +63,7 @@ class ConversationRecord {
     resolvedModel: json['resolvedModel'] as String?,
     pinned: json['pinned'] as bool?,
     lastSeenAt: json['lastSeenAt'] as String?,
+    queuedCount: (json['queued'] as List?)?.length ?? 0,
   );
 
   final String id;
@@ -79,6 +81,8 @@ class ConversationRecord {
   final bool? pinned;
   // 最近一次打开时已达的 updatedAt；缺省 = 从未标记（旧记录不算未读）
   final String? lastSeenAt;
+  // 运行中排队的后续消息数（服务端 queued 长度；回合收尾自动续跑）
+  final int queuedCount;
 
   // 未读 = 回合在没打开对话时收尾（updatedAt 领先已读标记）；运行中不算。ISO 毫秒串同格式，字典序即时间序
   bool get unread {

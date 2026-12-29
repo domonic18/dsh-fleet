@@ -9,6 +9,7 @@ import '../../client/turn_usage.dart';
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
 import '../../state/detail_panel.dart';
+import '../../state/prefs.dart';
 import '../../state/timeline.dart';
 import '../../state/turn_groups.dart';
 import '../common/guard.dart';
@@ -236,12 +237,17 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           running: running,
           pending: _pending,
           uploading: _uploading,
+          enterSends: ref.watch(prefsProvider.select((prefs) => prefs.enterSends)),
           onSend: _send,
           onCancel: () => guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).cancel()),
           onModel: (catalogItem, anchor) => _pickModel(conversation, catalogItem, anchor),
           onMode: (catalogItem, anchor) => _pickMode(conversation, catalogItem, anchor),
           onRemovePending: _removePending,
           onAttach: agent?.kind == 'codex' ? null : () => guardApi(context, _attach),
+          onWithdrawQueue: () => guardApi(
+            context,
+            () => ref.read(conversationProvider(widget.conversationId).notifier).clearQueue(),
+          ),
         ),
       ],
     );

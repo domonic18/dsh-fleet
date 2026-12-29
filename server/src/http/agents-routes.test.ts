@@ -223,8 +223,11 @@ describe("agents routes", () => {
     expect(json((await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "你好" })).text).ok).toBe(true);
     expect(ctx.calls.length).toBe(1);
     expect(ctx.calls[0]?.driver.protocol.prompts).toEqual(["你好"]);
-    const conflict = await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "再来" });
-    expect(conflict.status).toBe(409);
+    const queued = await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "再来" });
+    expect(queued.status).toBe(200);
+    expect(json(queued.text)).toEqual({ ok: true, queued: true });
+    expect(json((await post(base, "/api/agents/conversation/clearQueue", { conversationId: conversation.id })).text)).toEqual({ ok: true, cleared: 1 });
+    expect((await post(base, "/api/agents/conversation/clearQueue", {})).status).toBe(400);
     const responded = json((await post(base, "/api/agents/conversation/respond", { conversationId: conversation.id, requestId: 7, decision: { optionId: "allow" } })).text);
     expect(responded.ok).toBe(true);
     expect(ctx.calls[0]?.driver.protocol.responses).toEqual([{ id: "7", decision: { optionId: "allow" } }]);

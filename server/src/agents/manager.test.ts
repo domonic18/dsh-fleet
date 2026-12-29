@@ -164,24 +164,18 @@ describe("agents manager prompt lifecycle", () => {
     ctx.manager.dispose();
   });
 
-  it("validates prompts and rejects concurrent turns", async () => {
+  it("validates prompts and queues messages while running", async () => {
     const ctx = setup();
     const { conversation } = await workspaceAndConversation(ctx);
     expect(await ctx.manager.prompt(conversation.id, { text: "   " })).toEqual({ ok: false, error: "消息不能为空" });
     expect(await ctx.manager.prompt(conversation.id, { text: "x".repeat(20001) })).toEqual({ ok: false, error: "消息过长" });
     expect(await ctx.manager.prompt("missing", { text: "hi" })).toEqual({ ok: false, error: "对话不存在", notFound: true });
     const first = ctx.manager.prompt(conversation.id, { text: "one" });
-    expect(await ctx.manager.prompt(conversation.id, { text: "two" })).toEqual({
-      ok: false,
-      error: "当前对话正在运行，请等待或取消",
-      conflict: true,
-    });
+    expect(await ctx.manager.prompt(conversation.id, { text: "two" })).toEqual({ ok: true, queued: true });
     expect(await first).toEqual({ ok: true });
-    expect(await ctx.manager.prompt(conversation.id, { text: "three" })).toEqual({
-      ok: false,
-      error: "当前对话正在运行，请等待或取消",
-      conflict: true,
-    });
+    expect(await ctx.manager.prompt(conversation.id, { text: "three" })).toEqual({ ok: true, queued: true });
+    expect(ctx.store.getConversation(conversation.id)?.queued?.map((item) => item.text)).toEqual(["two", "three"]);
+    expect(ctx.calls[0]?.driver.protocol.prompts).toEqual(["one"]);
   });
 
   it("附件：id 解析成暂存文件进驱动，事件只落元数据；缺失或超量直接拒绝且不翻 running", async () => {

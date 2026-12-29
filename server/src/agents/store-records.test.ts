@@ -95,6 +95,7 @@ describe("conversationProblems", () => {
     expect(conversationProblems(conversation({ pinned: true }))).toEqual([]);
     expect(conversationProblems(conversation({ deletedAt: AT }))).toEqual([]);
     expect(conversationProblems(conversation({ lastSeenAt: AT }))).toEqual([]);
+    expect(conversationProblems(conversation({ queued: [{ text: "hi" }, { text: "yo", attachmentIds: ["a1"] }] }))).toEqual([]);
   });
 
   it("reports invalid values", () => {
@@ -108,6 +109,11 @@ describe("conversationProblems", () => {
     expect(conversationProblems(conversation({ title: undefined }))).toContain("title 须为字符串");
     expect(conversationProblems(conversation({ agentSessionRef: "" }))).toContain("agentSessionRef 须为非空字符串");
     expect(conversationProblems(conversation({ pinned: 1 }))).toContain("pinned 须为布尔");
+    expect(conversationProblems(conversation({ queued: "x" }))).toContain("queued 须为数组");
+    expect(conversationProblems(conversation({ queued: [1] }))).toContain("queued 项须为对象");
+    expect(conversationProblems(conversation({ queued: [{ text: 1 }] }))).toContain("queued.text 须为字符串");
+    expect(conversationProblems(conversation({ queued: [{ text: "hi", attachmentIds: [1] }] }))).toContain("queued.attachmentIds 须为字符串数组");
+    expect(conversationProblems(conversation({ queued: [{ text: "hi", extra: true }] }))).toContain("queued 未知字段 extra");
     expect(conversationProblems({ ...conversation(), seen: true })).toContain("未知字段 seen");
   });
 });

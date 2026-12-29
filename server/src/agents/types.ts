@@ -62,6 +62,11 @@ export interface WorkspaceRecord {
 
 export type ConversationStatus = "idle" | "running" | "error";
 
+export interface QueuedPrompt {
+  text: string;
+  attachmentIds?: string[];
+}
+
 export interface ConversationRecord {
   id: string;
   workspaceId: string;
@@ -79,6 +84,8 @@ export interface ConversationRecord {
   deletedAt?: string;
   // 最近一次被打开（SSE 订阅）时已达的 updatedAt；缺省 = 从未标记（升级前的旧记录不算未读）
   lastSeenAt?: string;
+  // 运行中排队的后续消息：回合收尾自动续跑，取消清空，服务重启清空
+  queued?: QueuedPrompt[];
 }
 
 export interface ApprovalOption {
@@ -330,6 +337,8 @@ export interface MutationResult {
   error?: string;
   notFound?: boolean;
   conflict?: boolean;
+  queued?: boolean;
+  cleared?: number;
 }
 
 export interface TimelineItem {

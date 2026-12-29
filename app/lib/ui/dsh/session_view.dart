@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/sse.dart' show SseStatus;
 import '../../state/dsh_state.dart';
+import '../../state/prefs.dart';
 import '../common/composer.dart';
 import '../common/guard.dart';
 import '../common/markdown_text.dart';
@@ -78,6 +79,8 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
             child: PromptComposer(
               controller: _inputController,
               running: state.running,
+              enterSends: ref.watch(prefsProvider.select((prefs) => prefs.enterSends)),
+              queueOnRunning: false,
               onSend: _send,
               onCancel: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).cancel()),
             ),

@@ -6,6 +6,7 @@ import '../../state/dsh_state.dart';
 import '../../state/shell_nav.dart';
 import '../shell/sidebar_frame.dart';
 import 'agent_config_section.dart';
+import 'appearance_section.dart';
 import 'model_config_section.dart';
 
 /// 设置页（dsh-Go 式两栏）：左侧栏骨架里放分区菜单（缩进为「设置」导航的子项），右侧内容区；IndexedStack 保住各分区状态。
@@ -28,7 +29,7 @@ class SettingsPage extends ConsumerWidget {
         Expanded(
           child: IndexedStack(
             index: section,
-            children: const [AgentConfigSection(), ModelConfigSection(), _AboutSection()],
+            children: const [AgentConfigSection(), ModelConfigSection(), AppearanceSection(), _AboutSection()],
           ),
         ),
       ],
@@ -63,6 +64,13 @@ class _SettingsNav extends StatelessWidget {
             label: '模型配置',
             selected: index == settingsSectionModels,
             onTap: () => onSelect(settingsSectionModels),
+          ),
+          SidebarNavRow(
+            icon: Icons.palette_outlined,
+            selectedIcon: Icons.palette,
+            label: '外观',
+            selected: index == settingsSectionAppearance,
+            onTap: () => onSelect(settingsSectionAppearance),
           ),
           SidebarNavRow(
             icon: Icons.info_outlined,
