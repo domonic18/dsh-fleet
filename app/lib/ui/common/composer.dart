@@ -40,6 +40,12 @@ class PromptComposer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final actionButton = IconButton.styleFrom(
+      minimumSize: const Size(30, 30),
+      maximumSize: const Size(30, 30),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
       padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
@@ -94,13 +100,19 @@ class PromptComposer extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               if (running) ...[
-                IconButton.filledTonal(tooltip: '取消', icon: const Icon(Icons.stop_rounded, size: 18), onPressed: onCancel),
+                IconButton.filledTonal(
+                  tooltip: '取消',
+                  icon: const Icon(Icons.stop_rounded, size: 16),
+                  style: actionButton,
+                  onPressed: onCancel,
+                ),
                 if (queueOnRunning) const SizedBox(width: 4),
               ],
               if (!running || queueOnRunning)
                 IconButton.filled(
                   tooltip: running ? '发送（排队）' : enterSends ? '发送（Enter）' : '发送（Ctrl/⌘+Enter）',
-                  icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                  icon: const Icon(Icons.arrow_upward_rounded, size: 16),
+                  style: actionButton,
                   onPressed: _submit,
                 ),
             ],

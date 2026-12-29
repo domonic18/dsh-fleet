@@ -57,6 +57,14 @@ void main() {
     expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
   });
 
+  testWidgets('发送/停止按钮紧凑 30px 圆形（对齐 Codex 原型）', (tester) async {
+    await pumpComposer(tester, running: true, onSend: () {});
+    final stop = find.ancestor(of: find.byIcon(Icons.stop_rounded), matching: find.byType(IconButton));
+    final send = find.ancestor(of: find.byIcon(Icons.arrow_upward_rounded), matching: find.byType(IconButton));
+    expect(tester.getSize(stop), const Size(30, 30));
+    expect(tester.getSize(send), const Size(30, 30));
+  });
+
   testWidgets('queueOnRunning=false（DSH 原生会话）：运行中只能取消，Enter 不发送且无发送按钮', (tester) async {
     var sent = 0;
     final controller = TextEditingController();
