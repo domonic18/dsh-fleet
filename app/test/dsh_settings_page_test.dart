@@ -48,17 +48,26 @@ Widget _host(DshSessionsNotifier dsh, {int page = shellPageSettings}) => Provide
     dshPermissionsProvider.overrideWith((ref) async => _permissions),
   ],
   child: MaterialApp(
-    home: Scaffold(
-      body: Builder(
-        builder: (context) => TextButton(
-          // 预置 shell 页：验证「用它聊天」会切回对话页
-          onPressed: () {
-            ProviderScope.containerOf(context).read(shellPageProvider.notifier).select(page);
-            Navigator.of(context).push(DshSettingsPage.route());
-          },
-          child: const Text('open'),
-        ),
-      ),
+    home: Consumer(
+      builder: (context, ref, _) {
+        // 镜像 agents_page：新建请求一到就同步 showDialog（maybePop 的微任务在这之后才跑）
+        ref.listen<NewChatRequest>(newChatRequestProvider, (previous, next) {
+          if (previous?.seq == next.seq) return;
+          showDialog<void>(context: context, builder: (_) => const AlertDialog(title: Text('新建对话')));
+        });
+        return Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              // 预置 shell 页：验证「用它聊天」会切回对话页
+              onPressed: () {
+                ProviderScope.containerOf(context).read(shellPageProvider.notifier).select(page);
+                Navigator.of(context).push(DshSettingsPage.route());
+              },
+              child: const Text('open'),
+            ),
+          ),
+        );
+      },
     ),
   ),
 );
@@ -110,7 +119,7 @@ void main() {
     expect(find.text('自定义 CLI 路径'), findsNothing);
     expect(find.byTooltip('复制路径'), findsOneWidget);
 
-    // 「用它聊天」：退出推入页、切回对话页、带上 DSH 预选的新建请求
+    // 「用它聊天」：退出推入页、切回对话页、带上 DSH 预选的新建请求（监听方同步弹对话框，pop 不能被它挤掉）
     final container = ProviderScope.containerOf(tester.element(find.byType(DshSettingsPage)));
     expect(container.read(shellPageProvider), shellPageSettings);
     await tester.tap(find.text('用它聊天'));
@@ -118,6 +127,10 @@ void main() {
     expect(find.byType(DshSettingsPage), findsNothing);
     expect(container.read(shellPageProvider), shellPageAgents);
     expect(container.read(newChatRequestProvider), (seq: 1, nativeDsh: true));
+    expect(find.text('新建对话'), findsOneWidget);
+    Navigator.of(tester.element(find.text('新建对话'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget);
 
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();

@@ -39,9 +39,10 @@ class _DshSettingsBody extends ConsumerWidget {
 
   final AsyncValue<DshState> dsh;
 
-  // 回对话页并打开预选「DeepSeek 原生」的新建对话框；与侧栏「新建对话」同一条触发链
+  // 回对话页并打开预选「DeepSeek 原生」的新建对话框；与侧栏「新建对话」同一条触发链。
+  // 必须同步 pop：maybePop 的 pop 跑在微任务里，监听方同步 push 的新建对话框会先占栈顶，maybePop 见栈顶变了就放弃
   void _chatWithDsh(BuildContext context, WidgetRef ref) {
-    Navigator.of(context).maybePop();
+    Navigator.of(context).pop();
     ref.read(shellPageProvider.notifier).select(shellPageAgents);
     ref.read(newChatRequestProvider.notifier).request(nativeDsh: true);
   }
