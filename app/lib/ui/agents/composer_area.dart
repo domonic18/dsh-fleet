@@ -7,7 +7,7 @@ import 'attachment_chips.dart';
 import 'capsules.dart';
 import 'effort_picker.dart';
 
-/// 输入区：待发附件 + 排队 chip + 输入框（底行左侧权限模式、右侧模型思考深度胶囊）；与时间线同宽（720）居中
+/// 输入区：权限胶囊行 + 待发附件 + 排队 chip + 输入框（内含思考深度胶囊）；与时间线同宽（720）居中
 class ComposerArea extends StatelessWidget {
   const ComposerArea({
     required this.controller,
@@ -19,6 +19,7 @@ class ComposerArea extends StatelessWidget {
     required this.enterSends,
     required this.onSend,
     required this.onCancel,
+    required this.onModel,
     required this.onMode,
     required this.onRemovePending,
     required this.onAttach,
@@ -36,6 +37,7 @@ class ComposerArea extends StatelessWidget {
   final bool enterSends;
   final VoidCallback onSend;
   final VoidCallback onCancel;
+  final void Function(CatalogItem agent, Rect anchor) onModel;
   final void Function(CatalogItem agent, Rect anchor) onMode;
   final ValueChanged<AttachmentMeta> onRemovePending;
   final VoidCallback? onAttach;
@@ -46,8 +48,6 @@ class ComposerArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final agent = this.agent;
     final onEffort = this.onEffort;
-    final showPermission =
-        agent != null && conversation.kind != acpKind && agent.permissionModes.isNotEmpty;
     final showEffort = agent != null && onEffort != null && conversation.kind != acpKind && agent.efforts.isNotEmpty;
     return Center(
       child: ConstrainedBox(
@@ -56,6 +56,21 @@ class ComposerArea extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (agent != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AgentCapsules(
+                    conversation: conversation,
+                    agent: agent,
+                    running: running,
+                    onModel: (anchor) => onModel(agent, anchor),
+                    onMode: (anchor) => onMode(agent, anchor),
+                    showModel: false,
+                  ),
+                ),
+              ),
             if (pending.isNotEmpty || uploading)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -81,17 +96,10 @@ class ComposerArea extends StatelessWidget {
               onSend: onSend,
               onAttach: onAttach,
               onCancel: onCancel,
-              leading: showPermission
-                  ? PermissionComposerButton(
-                      label: effectivePermissionMode(conversation, agent),
-                      dangerous: effectivePermissionDangerous(conversation, agent),
-                      onPressed: running ? null : (anchor) => onMode(agent, anchor),
-                    )
-                  : null,
               trailing: showEffort
-                  ? ModelEffortPill(
-                      model: effectiveModel(conversation, agent),
-                      effort: effectiveEffortLabel(conversation, agent),
+                  ? SessionCapsule(
+                      icon: Icons.psychology_outlined,
+                      label: effectiveEffortLabel(conversation, agent),
                       onPressed: running ? null : (anchor) => onEffort(agent, anchor),
                     )
                   : null,

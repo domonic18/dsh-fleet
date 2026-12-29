@@ -57,6 +57,14 @@ void main() {
     expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
   });
 
+  testWidgets('发送/停止按钮紧凑 30px 圆形（对齐 Codex 原型）', (tester) async {
+    await pumpComposer(tester, running: true, onSend: () {});
+    final stop = find.ancestor(of: find.byIcon(Icons.stop_rounded), matching: find.byType(IconButton));
+    final send = find.ancestor(of: find.byIcon(Icons.arrow_upward_rounded), matching: find.byType(IconButton));
+    expect(tester.getSize(stop), const Size(30, 30));
+    expect(tester.getSize(send), const Size(30, 30));
+  });
+
   testWidgets('queueOnRunning=false（DSH 原生会话）：运行中只能取消，Enter 不发送且无发送按钮', (tester) async {
     var sent = 0;
     final controller = TextEditingController();
@@ -180,6 +188,7 @@ void main() {
               enterSends: true,
               onSend: () {},
               onCancel: () {},
+              onModel: (_, _) {},
               onMode: (_, _) {},
               onRemovePending: (_) {},
               onAttach: null,
@@ -193,7 +202,6 @@ void main() {
 
     await tester.pumpWidget(host(running: false));
     expect(find.text('高'), findsOneWidget);
-    expect(find.text('默认模型'), findsOneWidget);
     await tester.tap(find.text('高'));
     await tester.pump();
     expect(tapped, same(agent));
@@ -252,6 +260,7 @@ void main() {
             enterSends: true,
             onSend: () {},
             onCancel: () {},
+            onModel: (_, _) {},
             onMode: (_, _) {},
             onRemovePending: (_) {},
             onAttach: null,
@@ -264,64 +273,5 @@ void main() {
     await tester.tap(find.text('撤回'));
     await tester.pump();
     expect(withdrawn, 1);
-  });
-
-  testWidgets('底行左侧权限模式按钮：显示生效模式、危险模式警示色，点击回传锚点', (tester) async {
-    final controller = TextEditingController();
-    addTearDown(controller.dispose);
-    const conversation = ConversationRecord(
-      id: 'c',
-      workspaceId: 'w',
-      agentId: 'claude-code',
-      kind: 'claude-code',
-      title: '',
-      createdAt: '',
-      updatedAt: '',
-      status: 'idle',
-      resolvedModel: 'claude-opus-4-7',
-      permissionMode: 'bypassPermissions',
-      effort: 'high',
-    );
-    const agent = CatalogItem(
-      id: 'claude-code',
-      kind: 'claude-code',
-      label: 'Claude Code',
-      available: true,
-      permissionModes: ['default', 'bypassPermissions'],
-      efforts: ['low', 'medium', 'high'],
-    );
-    Rect? modeAnchor;
-    Rect? effortAnchor;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ComposerArea(
-            controller: controller,
-            conversation: conversation,
-            agent: agent,
-            running: false,
-            pending: const [],
-            uploading: false,
-            enterSends: true,
-            onSend: () {},
-            onCancel: () {},
-            onMode: (_, rect) => modeAnchor = rect,
-            onEffort: (_, rect) => effortAnchor = rect,
-            onRemovePending: (_) {},
-            onAttach: null,
-          ),
-        ),
-      ),
-    );
-    expect(find.text('bypassPermissions'), findsOneWidget);
-    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-    expect(find.text('claude-opus-4-7'), findsOneWidget);
-    expect(find.text('高'), findsOneWidget);
-    await tester.tap(find.text('bypassPermissions'));
-    await tester.pump();
-    expect(modeAnchor, isNotNull);
-    await tester.tap(find.text('claude-opus-4-7'));
-    await tester.pump();
-    expect(effortAnchor, isNotNull);
   });
 }

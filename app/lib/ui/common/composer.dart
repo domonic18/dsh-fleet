@@ -10,7 +10,6 @@ class PromptComposer extends StatelessWidget {
     this.enterSends = true,
     this.queueOnRunning = true,
     this.onAttach,
-    this.leading,
     this.trailing,
     this.hint = '输入消息，Shift+Enter 换行',
     super.key,
@@ -27,9 +26,7 @@ class PromptComposer extends StatelessWidget {
 
   // 为空即不显示附件按钮（codex 不支持附件）
   final VoidCallback? onAttach;
-  // 底行左侧附加控件（如权限模式按钮），贴附件按钮右
-  final Widget? leading;
-  // 底行右侧附加控件（如模型思考深度胶囊），贴发送按钮左
+  // 输入框底行右侧附加控件（如思考深度胶囊），贴发送按钮左
   final Widget? trailing;
   final String hint;
 
@@ -43,16 +40,20 @@ class PromptComposer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final compactButton = IconButton.styleFrom(
-      minimumSize: const Size(32, 32),
-      maximumSize: const Size(32, 32),
+    final actionButton = IconButton.styleFrom(
+      minimumSize: const Size(30, 30),
+      maximumSize: const Size(30, 30),
       padding: EdgeInsets.zero,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(16)),
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -72,11 +73,11 @@ class PromptComposer extends StatelessWidget {
               style: TextStyle(fontSize: 14, height: 1.5, color: scheme.onSurface),
               decoration: InputDecoration(
                 hintText: running ? (queueOnRunning ? '回合运行中，发送将排队' : '回合运行中…') : hint,
-                hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.75)),
+                hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.8)),
                 isDense: true,
                 filled: false,
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               ),
             ),
           ),
@@ -86,29 +87,23 @@ class PromptComposer extends StatelessWidget {
                 IconButton(
                   tooltip: '添加附件',
                   icon: const Icon(Icons.add_rounded, size: 20),
-                  color: scheme.onSurfaceVariant,
-                  style: compactButton,
+                  style: IconButton.styleFrom(
+                    shape: const CircleBorder(),
+                    side: BorderSide(color: scheme.outlineVariant),
+                    minimumSize: const Size(34, 34),
+                    padding: EdgeInsets.zero,
+                  ),
                   onPressed: onAttach,
                 ),
-              if (leading != null) ...[
-                SizedBox(width: onAttach != null ? 2 : 0),
-                Flexible(child: leading!),
-              ],
               Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [if (trailing != null) Flexible(child: trailing!)],
-                  ),
-                ),
+                child: Align(alignment: Alignment.centerRight, child: trailing ?? const SizedBox.shrink()),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               if (running) ...[
                 IconButton.filledTonal(
                   tooltip: '取消',
                   icon: const Icon(Icons.stop_rounded, size: 16),
-                  style: compactButton,
+                  style: actionButton,
                   onPressed: onCancel,
                 ),
                 if (queueOnRunning) const SizedBox(width: 4),
@@ -116,8 +111,8 @@ class PromptComposer extends StatelessWidget {
               if (!running || queueOnRunning)
                 IconButton.filled(
                   tooltip: running ? '发送（排队）' : enterSends ? '发送（Enter）' : '发送（Ctrl/⌘+Enter）',
-                  icon: const Icon(Icons.arrow_upward_rounded, size: 17),
-                  style: compactButton,
+                  icon: const Icon(Icons.arrow_upward_rounded, size: 16),
+                  style: actionButton,
                   onPressed: _submit,
                 ),
             ],
