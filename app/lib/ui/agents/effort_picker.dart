@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../common/segmented_pill.dart';
 import 'anchored_picker.dart';
 
 // 思考深度中文标签（自写措辞）；DSH 目录项自带 name 时优先用它
@@ -33,38 +34,36 @@ Future<String?> showEffortPicker(
     context,
     anchor: anchor,
     title: '思考深度',
-    children: [_EffortOptions(agent: agent, current: current)],
+    children: [
+      EffortPillOptions(
+        segments: [
+          const PillSegment('', '默认'),
+          for (final effort in agent.efforts) PillSegment(effort, effortLabel(effort)),
+        ],
+        selected: current,
+      ),
+    ],
   );
 }
 
-class _EffortOptions extends StatelessWidget {
-  const _EffortOptions({required this.agent, required this.current});
+/// 思考深度分段胶囊选项（弹层/菜单共用）：默认 + 各档位，点选即关闭菜单返回所选 id
+class EffortPillOptions extends StatelessWidget {
+  const EffortPillOptions({required this.segments, required this.selected, super.key});
 
-  final CatalogItem agent;
-  final String? current;
+  final List<PillSegment<String>> segments;
+  final String? selected;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        DefaultTile(
-          icon: Icons.psychology_outlined,
-          current: current,
-          fallback: agent.defaultEffort == null ? null : effortLabel(agent.defaultEffort!),
-          onTap: () => Navigator.of(context).pop(''),
-        ),
-        for (final effort in agent.efforts)
-          ListTile(
-            dense: true,
-            leading: const Icon(Icons.psychology_outlined, size: 18),
-            title: Text(effortLabel(effort), style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
-            subtitle: Text(effort, style: theme.textTheme.labelSmall),
-            trailing: current == effort ? Icon(Icons.check, size: 16, color: theme.colorScheme.primary) : null,
-            onTap: () => Navigator.of(context).pop(effort),
-          ),
-      ],
+    final active = segments.any((segment) => segment.value == selected) ? selected! : '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: SegmentedPill<String>(
+        height: 40,
+        segments: segments,
+        selected: active,
+        onChanged: (value) => Navigator.of(context).pop(value),
+      ),
     );
   }
 }

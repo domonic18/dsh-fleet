@@ -114,9 +114,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('opus').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('default-effort-claude-code')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('高').last);
+    await tester.tap(find.text('高'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
@@ -139,9 +137,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('无（用 CLI 自身默认）').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('default-effort-claude-code')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('无（用 CLI 自身默认）').last);
+    await tester.tap(find.text('默认'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();

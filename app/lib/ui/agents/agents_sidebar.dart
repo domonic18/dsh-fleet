@@ -74,34 +74,28 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
             onAddWorkspace: widget.onAddWorkspace,
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    filter == ConversationFilter.all ? '最近' : '最近 · ${conversationFilterLabels[filter]}',
-                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
-                  ),
-                ),
-                PopupMenuButton<ConversationFilter>(
-                  tooltip: '筛选对话',
-                  iconSize: 16,
-                  padding: const EdgeInsets.all(6),
-                  icon: Icon(
-                    Icons.filter_list,
-                    color: filter == ConversationFilter.all ? scheme.onSurfaceVariant : scheme.primary,
-                  ),
-                  onSelected: (value) => setState(() => _filter = value),
-                  itemBuilder: (context) => [
-                    for (final entry in conversationFilterLabels.entries)
-                      CheckedPopupMenuItem(
-                        value: entry.key,
-                        checked: entry.key == filter,
-                        child: Text(entry.value),
-                      ),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              '最近',
+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (i, entry) in conversationFilterLabels.entries.indexed) ...[
+                    if (i > 0) const SizedBox(width: 4),
+                    _FilterChip(
+                      label: entry.value,
+                      selected: entry.key == filter,
+                      onTap: () => setState(() => _filter = entry.key),
+                    ),
                   ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -122,6 +116,49 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? scheme.onSurface : scheme.surfaceContainerHigh,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            height: 26,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Center(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: selected ? scheme.surface : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

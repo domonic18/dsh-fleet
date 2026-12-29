@@ -9,7 +9,7 @@ describe("normalizeAgents", () => {
     expect(ids).toEqual(["claude-code", "codex", "acp-gemini", "acp-opencode"]);
     expect(entries.find((entry) => entry.id === "workbuddy")).toBeUndefined();
     expect(entries.find((entry) => entry.id === "acp-gemini")?.preset).toBe(true);
-    expect(entries.find((entry) => entry.id === "claude-code")?.models).toEqual(["default", "opus", "sonnet", "haiku"]);
+    expect(entries.find((entry) => entry.id === "claude-code")?.models).toEqual(["opus", "sonnet", "haiku"]);
     expect(entries.find((entry) => entry.id === "codex")?.models).toBeUndefined();
   });
 

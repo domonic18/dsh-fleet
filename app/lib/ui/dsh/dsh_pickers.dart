@@ -6,6 +6,7 @@ import '../../state/dsh_state.dart';
 import '../agents/anchored_picker.dart';
 import '../agents/effort_picker.dart';
 import '../common/guard.dart';
+import '../common/segmented_pill.dart';
 
 // 宿主权限预设里的高危档（绕过全部确认），胶囊/菜单警示色且选择前二次确认
 const dshDangerousPresets = {'danger-full-access'};
@@ -150,51 +151,21 @@ Future<String?> showDshEffortPicker(
   required Rect anchor,
   required List<DshEffort> efforts,
   required String? current,
-  String? defaultEffort,
 }) {
   return showAnchoredPicker<String>(
     context,
     anchor: anchor,
     title: '思考深度',
-    children: [_DshEffortOptions(efforts: efforts, current: current, defaultEffort: defaultEffort)],
+    children: [
+      EffortPillOptions(
+        segments: [
+          const PillSegment('', '默认'),
+          for (final effort in efforts) PillSegment(effort.id, effortLabel(effort.id, effort.name)),
+        ],
+        selected: current,
+      ),
+    ],
   );
-}
-
-class _DshEffortOptions extends StatelessWidget {
-  const _DshEffortOptions({required this.efforts, required this.current, this.defaultEffort});
-
-  final List<DshEffort> efforts;
-  final String? current;
-  final String? defaultEffort;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    String? defaultName;
-    for (final effort in efforts) {
-      if (effort.id == defaultEffort) defaultName = effort.name;
-    }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        DefaultTile(
-          icon: Icons.psychology_outlined,
-          current: current,
-          fallback: defaultEffort == null ? null : effortLabel(defaultEffort!, defaultName),
-          onTap: () => Navigator.of(context).pop(''),
-        ),
-        for (final effort in efforts)
-          ListTile(
-            dense: true,
-            leading: const Icon(Icons.psychology_outlined, size: 18),
-            title: Text(effortLabel(effort.id, effort.name), style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
-            subtitle: Text(effort.id, style: theme.textTheme.labelSmall),
-            trailing: current == effort.id ? Icon(Icons.check, size: 16, color: theme.colorScheme.primary) : null,
-            onTap: () => Navigator.of(context).pop(effort.id),
-          ),
-      ],
-    );
-  }
 }
 
 Future<String?> showDshPermissionPicker(
@@ -299,7 +270,6 @@ Future<void> pickDshEffortFlow(BuildContext context, WidgetRef ref, String sessi
     anchor: anchor,
     efforts: efforts,
     current: projection.modelRef?.reasoningEffort,
-    defaultEffort: option?.defaultEffort,
   );
   if (selection == null || !context.mounted) return;
   final effort = selection.isEmpty ? null : selection;

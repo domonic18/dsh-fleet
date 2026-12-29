@@ -1,6 +1,5 @@
 import 'package:fleet/client/dto.dart';
 import 'package:fleet/ui/agents/agents_sidebar.dart';
-import 'package:fleet/ui/agents/list_groups.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,35 +61,33 @@ Future<void> _pumpSidebar(WidgetTester tester) async {
   await tester.pump();
 }
 
-// 弹出菜单有开合动画但列表里有无限动效：用固定时长推进代替 pumpAndSettle
-Future<void> _settleMenu(WidgetTester tester) async {
+// 列表里有运行中图标无限动效，用固定时长推进代替 pumpAndSettle
+Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
 
 void main() {
-  testWidgets('「最近」头部筛选菜单：切「运行中」后标题带筛选名、列表只剩运行中对话、原生会话隐藏', (tester) async {
+  testWidgets('「最近」下方筛选 chip：切「运行中」后列表只剩运行中对话、原生会话隐藏', (tester) async {
     await _pumpSidebar(tester);
     expect(find.text('最近'), findsOneWidget);
+    expect(find.text('全部'), findsOneWidget);
+    expect(find.text('运行中'), findsOneWidget);
+    expect(find.text('待确认'), findsOneWidget);
     expect(find.text('修一个 bug'), findsOneWidget);
     expect(find.text('原生会话'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('筛选对话'));
-    await _settleMenu(tester);
-    await tester.tap(find.widgetWithText(CheckedPopupMenuItem<ConversationFilter>, '运行中'));
-    await _settleMenu(tester);
-    expect(find.text('最近 · 运行中'), findsOneWidget);
+    await tester.tap(find.text('运行中'));
+    await _settle(tester);
+    expect(find.text('最近'), findsOneWidget);
     expect(find.text('跑一个任务'), findsOneWidget);
     expect(find.text('修一个 bug'), findsNothing);
     expect(find.text('原生会话'), findsNothing);
 
     // 切回全部恢复
-    await tester.tap(find.byTooltip('筛选对话'));
-    await _settleMenu(tester);
-    await tester.tap(find.widgetWithText(CheckedPopupMenuItem<ConversationFilter>, '全部'));
-    await _settleMenu(tester);
-    expect(find.text('最近'), findsOneWidget);
+    await tester.tap(find.text('全部'));
+    await _settle(tester);
     expect(find.text('修一个 bug'), findsOneWidget);
     expect(find.text('原生会话'), findsOneWidget);
   });

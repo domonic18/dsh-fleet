@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/dsh_state.dart';
+import '../common/segmented_pill.dart';
 import 'effort_picker.dart';
 
 // 选中的模型与默认路由相同且未指定思考深度时返回 null（沿用引擎默认）
@@ -57,11 +58,6 @@ class _DshModelSectionState extends ConsumerState<DshModelSection> {
           }
         }
         final efforts = selectedModel?.efforts ?? const <DshEffort>[];
-        final defaultEffort = selectedModel?.defaultEffort ?? (selectedKey == defaultKey ? defaultRef?.reasoningEffort : null);
-        String? defaultEffortName;
-        for (final effort in efforts) {
-          if (effort.id == defaultEffort) defaultEffortName = effort.name;
-        }
         final modelField = DropdownButtonFormField<String>(
           initialValue: selectedKey,
           isExpanded: true,
@@ -91,17 +87,21 @@ class _DshModelSectionState extends ConsumerState<DshModelSection> {
           children: [
             modelField,
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
+            Text(
+              '思考深度（可选）',
+              style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 6),
+            SegmentedPill<String>(
               key: ValueKey('dsh-effort-$selectedKey'),
-              initialValue: _effortId,
-              decoration: const InputDecoration(labelText: '思考深度（可选）'),
-              items: [
-                DropdownMenuItem(value: '', child: Text(defaultEffort == null ? '默认' : '默认（${effortLabel(defaultEffort, defaultEffortName)}）')),
-                for (final effort in efforts)
-                  DropdownMenuItem(value: effort.id, child: Text(effortLabel(effort.id, effort.name))),
+              height: 38,
+              segments: [
+                const PillSegment('', '默认'),
+                for (final effort in efforts) PillSegment(effort.id, effortLabel(effort.id, effort.name)),
               ],
+              selected: _effortId,
               onChanged: (value) {
-                setState(() => _effortId = value ?? '');
+                setState(() => _effortId = value);
                 widget.onChanged(resolveDshModelRef(catalog, _modelKey, _effortId));
               },
             ),

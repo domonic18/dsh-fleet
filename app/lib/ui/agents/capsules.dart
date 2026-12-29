@@ -3,10 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../common/anchored_menu.dart';
 import 'mode_picker.dart' show dangerousModes;
+import 'model_labels.dart';
 
-// 胶囊显示 prompt 时真正生效的值：对话自身配置 → Agent 默认 → CLI 默认
-String effectiveModel(ConversationRecord conversation, CatalogItem agent) =>
-    conversation.model ?? agent.defaultModel ?? '默认模型';
+// 胶囊显示 prompt 时真正生效的值：CLI 实际报告的模型 → 对话自身配置 → Agent 默认 → CLI 默认
+String effectiveModel(ConversationRecord conversation, CatalogItem? agent) {
+  for (final candidate in [conversation.resolvedModel, conversation.model, agent?.defaultModel]) {
+    if (candidate == null || candidate.isEmpty || isDefaultModelAlias(candidate)) continue;
+    return modelDisplayName(candidate);
+  }
+  return '默认模型';
+}
 
 String effectivePermissionMode(ConversationRecord conversation, CatalogItem agent) =>
     conversation.permissionMode ?? agent.defaultPermissionMode ?? '默认权限';

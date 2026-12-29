@@ -7,6 +7,7 @@ import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/ui/agents/create_dialog.dart';
 import 'package:fleet/ui/agents/create_dialog_dsh.dart';
+import 'package:fleet/ui/common/segmented_pill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,13 +104,18 @@ const _models = ModelsCatalog(
   ],
 );
 
-Widget _host(void Function(CreateConversationRequest?) onResult, {required AppStateNotifier app, AgentInstallsNotifier? installs}) => ProviderScope(
+Widget _host(
+  void Function(CreateConversationRequest?) onResult, {
+  required AppStateNotifier app,
+  AgentInstallsNotifier? installs,
+  List<AgentModel> models = const [AgentModel(id: 'sonnet')],
+}) => ProviderScope(
   overrides: [
     appStateProvider.overrideWith(() => app),
     if (installs != null) agentInstallsProvider.overrideWith(() => installs),
     dshSessionsProvider.overrideWith(_FakeDsh.new),
     dshModelsProvider.overrideWith((ref) async => _models),
-    agentModelsProvider.overrideWith((ref, agentId) async => const [AgentModel(id: 'sonnet')]),
+    agentModelsProvider.overrideWith((ref, agentId) async => models),
   ],
   child: MaterialApp(
     home: Scaffold(
@@ -139,7 +145,7 @@ void main() {
     expect(find.text('模型（可选）'), findsOneWidget);
     expect(find.text('权限模式（可选）'), findsNothing);
     expect(find.text('思考深度（可选）'), findsOneWidget);
-    expect(find.text('默认（Low）'), findsOneWidget);
+    expect(find.text('Low'), findsOneWidget);
 
     await tester.tap(find.text('引擎默认（mm/default-m）'));
     await tester.pumpAndSettle();
@@ -154,6 +160,23 @@ void main() {
     expect(request!.workspaceId, 'w1');
     expect(request!.dshModel?.provider, 'mm');
     expect(request!.dshModel?.model, 'chat');
+  });
+
+  testWidgets('模型下拉不重复列出 default 别名', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        (_) {},
+        app: _FakeApp(AgentsState(workspaces: const [_workspace], conversations: const [], catalog: _catalog, home: '/')),
+        models: const [AgentModel(id: 'default'), AgentModel(id: 'sonnet')],
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('默认（sonnet）'));
+    await tester.pumpAndSettle();
+    expect(find.text('sonnet'), findsOneWidget);
+    expect(find.text('default'), findsNothing);
+    expect(find.text('自定义…'), findsOneWidget);
   });
 
   test('resolveDshModelRef：默认模型无 effort 返回 null，选档位或换模型才生成引用', () {
@@ -173,10 +196,8 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('思考深度（可选）'), findsOneWidget);
-    expect(find.text('默认（中）'), findsOneWidget);
-    await tester.tap(find.text('默认（中）'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('高').last);
+    expect(find.descendant(of: find.byType(SegmentedPill<String>), matching: find.text('默认')), findsOneWidget);
+    await tester.tap(find.text('高'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('创建'));
     await tester.pumpAndSettle();
@@ -195,10 +216,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('DeepSeek 原生（DSH）').last);
     await tester.pumpAndSettle();
-    expect(find.text('默认（Low）'), findsOneWidget);
-    await tester.tap(find.text('默认（Low）'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('High').last);
+    expect(find.text('Low'), findsOneWidget);
+    await tester.tap(find.text('High'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('创建'));
     await tester.pumpAndSettle();

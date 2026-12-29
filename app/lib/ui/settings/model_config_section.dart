@@ -8,7 +8,9 @@ import '../../state/settings_state.dart';
 import '../agents/agent_actions.dart';
 import '../agents/agent_icons.dart';
 import '../agents/effort_picker.dart';
+import '../agents/model_labels.dart';
 import '../common/guard.dart';
+import '../common/segmented_pill.dart';
 import '../common/widgets.dart';
 
 const _customModelTag = '__custom__';
@@ -163,7 +165,7 @@ class _DefaultModelDialogState extends ConsumerState<_DefaultModelDialog> {
 
   String _initialModel() {
     final current = widget.agent.defaultModel ?? '';
-    if (current.isEmpty) return '';
+    if (current.isEmpty || isDefaultModelAlias(current)) return '';
     if ((widget.agent.models ?? const <String>[]).contains(current)) return current;
     _customController.text = current;
     return _customModelTag;
@@ -188,9 +190,9 @@ class _DefaultModelDialogState extends ConsumerState<_DefaultModelDialog> {
     final staticModels = widget.agent.models ?? const <String>[];
     final dynamicModels = probed.value ?? const <AgentModel>[];
     final merged = <String>[
-      ...staticModels,
+      ...staticModels.where((model) => !isDefaultModelAlias(model)),
       for (final model in dynamicModels)
-        if (!staticModels.contains(model.id)) model.id,
+        if (!isDefaultModelAlias(model.id) && !staticModels.contains(model.id)) model.id,
     ];
     // 探测目录加载后手填模型若恰好在目录里，回显为目录项而非「自定义」
     final customText = _customController.text.trim();
@@ -229,16 +231,19 @@ class _DefaultModelDialogState extends ConsumerState<_DefaultModelDialog> {
             ],
             if (efforts.isNotEmpty) ...[
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
+              Text(
+                '默认思考深度',
+                style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 6),
+              SegmentedPill<String>(
                 key: ValueKey('default-effort-${widget.agent.id}'),
-                initialValue: _effort,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: '默认思考深度', isDense: true),
-                items: [
-                  const DropdownMenuItem(value: '', child: Text('无（用 CLI 自身默认）')),
-                  for (final effort in efforts) DropdownMenuItem(value: effort, child: Text(effortLabel(effort))),
+                segments: [
+                  const PillSegment('', '默认'),
+                  for (final effort in efforts) PillSegment(effort, effortLabel(effort)),
                 ],
-                onChanged: (value) => setState(() => _effort = value ?? ''),
+                selected: _effort,
+                onChanged: (value) => setState(() => _effort = value),
               ),
             ],
             if (probed.isLoading)

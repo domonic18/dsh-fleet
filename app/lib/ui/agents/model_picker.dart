@@ -5,6 +5,7 @@ import '../../client/dto.dart';
 import '../../state/agent_models.dart';
 import '../common/text_field_dialog.dart';
 import 'anchored_picker.dart';
+import 'model_labels.dart';
 
 // 返回 null = 取消，'' = 恢复默认，其余 = 模型 id 或自定义名
 Future<String?> showModelPicker(BuildContext context, {required Rect anchor, required CatalogItem agent, required String? current}) {
@@ -54,7 +55,7 @@ class _ModelOptions extends ConsumerWidget {
           data: (items) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final model in items)
+              for (final model in items.where((model) => !isDefaultModelAlias(model.id)))
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.memory_outlined, size: 18),
