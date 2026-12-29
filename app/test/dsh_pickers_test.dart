@@ -1,6 +1,7 @@
 import 'package:fleet/client/dto_dsh.dart';
 import 'package:fleet/ui/dsh/dsh_pickers.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _catalog = ModelsCatalog(
   defaultRef: DshModelRef(provider: 'deepseek', model: 'chat'),
@@ -75,5 +76,38 @@ void main() {
       expect(formatDshTime(0), '—');
       expect(formatDshTime(1700000000000), matches(RegExp(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$')));
     });
+  });
+
+  testWidgets('DSH 思考深度滑杆：档位取目录 name，副标题为模型名，点滑轨返回 id', (tester) async {
+    Object? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDshEffortPicker(
+                context,
+                anchor: const Rect.fromLTWH(20, 20, 120, 36),
+                efforts: const [DshEffort(id: 'low', name: '低'), DshEffort(id: 'high', name: '高')],
+                current: 'low',
+                subtitle: 'DeepSeek Chat',
+              ).then((value) => picked = value),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('低'), findsOneWidget);
+    expect(find.text('DeepSeek Chat'), findsOneWidget);
+    expect(find.text('轻量思考，响应更快'), findsOneWidget);
+
+    final track = tester.getRect(find.byKey(const ValueKey('effort-slider')));
+    // 档位 [默认, 低, 高]，点最右端（高）
+    await tester.tapAt(Offset(track.right - 13, track.center.dy));
+    await tester.pumpAndSettle();
+    expect(picked, 'high');
   });
 }

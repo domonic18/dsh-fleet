@@ -49,8 +49,8 @@ void main() {
     expect(toggled, isTrue);
   });
 
-  testWidgets('ConversationHeader 思考深度胶囊：有回调且 Agent 支持思考深度时显示并回传锚点', (tester) async {
-    Rect? effortAnchor;
+  testWidgets('ConversationHeader 模型胶囊：有回调时显示生效模型并回传锚点', (tester) async {
+    Rect? modelAnchor;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -62,19 +62,17 @@ void main() {
             onDetail: () {},
             onDelete: () {},
             onTogglePanel: () {},
-            onModel: (_) {},
-            onEffort: (anchor) => effortAnchor = anchor,
+            onModel: (anchor) => modelAnchor = anchor,
           ),
         ),
       ),
     );
-    expect(find.byIcon(Icons.psychology_outlined), findsOneWidget);
-    expect(find.text('默认'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.psychology_outlined));
-    expect(effortAnchor, isNotNull);
+    expect(find.text('claude-opus-4-7'), findsOneWidget);
+    await tester.tap(find.text('claude-opus-4-7'));
+    expect(modelAnchor, isNotNull);
   });
 
-  testWidgets('ConversationHeader 无 onEffort 回调时不显示思考深度胶囊', (tester) async {
+  testWidgets('ConversationHeader 无 onModel 回调时不显示模型胶囊', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -86,11 +84,10 @@ void main() {
             onDetail: () {},
             onDelete: () {},
             onTogglePanel: () {},
-            onModel: (_) {},
           ),
         ),
       ),
     );
-    expect(find.byIcon(Icons.psychology_outlined), findsNothing);
+    expect(find.text('claude-opus-4-7'), findsNothing);
   });
 }

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../common/segmented_pill.dart';
-import 'anchored_picker.dart';
+import 'effort_slider.dart';
 
 // 思考深度中文标签（自写措辞）；DSH 目录项自带 name 时优先用它
 const effortNotes = {
@@ -29,20 +29,19 @@ Future<String?> showEffortPicker(
   required Rect anchor,
   required CatalogItem agent,
   required String? current,
+  String? subtitle,
+  String? defaultNote,
 }) {
-  return showAnchoredPicker<String>(
+  final fallback = agent.defaultEffort;
+  return showEffortSlider(
     context,
     anchor: anchor,
-    title: '思考深度',
-    children: [
-      EffortPillOptions(
-        segments: [
-          const PillSegment('', '默认'),
-          for (final effort in agent.efforts) PillSegment(effort, effortLabel(effort)),
-        ],
-        selected: current,
-      ),
-    ],
+    levels: [for (final effort in agent.efforts) EffortLevel(effort, effortLabel(effort))],
+    current: current,
+    subtitle: subtitle ?? agent.label,
+    defaultNote:
+        defaultNote ??
+        (fallback == null || fallback.isEmpty ? '沿用 Agent 默认思考深度' : '沿用 Agent 默认（${effortLabel(fallback)}）'),
   );
 }
 

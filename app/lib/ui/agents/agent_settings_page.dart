@@ -86,7 +86,14 @@ class _SettingsBody extends ConsumerWidget {
     }
 
     Future<void> pickEffort(Rect anchor) async {
-      final selection = await showEffortPicker(context, anchor: anchor, agent: catalog, current: agent.defaultEffort);
+      final selection = await showEffortPicker(
+        context,
+        anchor: anchor,
+        agent: catalog,
+        current: agent.defaultEffort,
+        subtitle: catalog.label,
+        defaultNote: '不指定，沿用 CLI 默认',
+      );
       if (selection == null || selection == (agent.defaultEffort ?? '') || !context.mounted) return;
       await saveAgentDefaults(context, ref, agent, effort: selection);
     }

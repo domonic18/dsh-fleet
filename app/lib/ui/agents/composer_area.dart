@@ -5,8 +5,9 @@ import '../common/composer.dart';
 import '../common/queue_chip.dart';
 import 'attachment_chips.dart';
 import 'capsules.dart';
+import 'effort_picker.dart';
 
-/// 输入区：权限胶囊行 + 待发附件 + 排队 chip + 输入框；与时间线同宽（720）居中
+/// 输入区：权限胶囊行 + 待发附件 + 排队 chip + 输入框（内含思考深度胶囊）；与时间线同宽（720）居中
 class ComposerArea extends StatelessWidget {
   const ComposerArea({
     required this.controller,
@@ -22,6 +23,7 @@ class ComposerArea extends StatelessWidget {
     required this.onMode,
     required this.onRemovePending,
     required this.onAttach,
+    this.onEffort,
     this.onWithdrawQueue,
     super.key,
   });
@@ -39,11 +41,14 @@ class ComposerArea extends StatelessWidget {
   final void Function(CatalogItem agent, Rect anchor) onMode;
   final ValueChanged<AttachmentMeta> onRemovePending;
   final VoidCallback? onAttach;
+  final void Function(CatalogItem agent, Rect anchor)? onEffort;
   final VoidCallback? onWithdrawQueue;
 
   @override
   Widget build(BuildContext context) {
     final agent = this.agent;
+    final onEffort = this.onEffort;
+    final showEffort = agent != null && onEffort != null && conversation.kind != acpKind && agent.efforts.isNotEmpty;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
@@ -91,6 +96,13 @@ class ComposerArea extends StatelessWidget {
               onSend: onSend,
               onAttach: onAttach,
               onCancel: onCancel,
+              trailing: showEffort
+                  ? SessionCapsule(
+                      icon: Icons.psychology_outlined,
+                      label: effectiveEffortLabel(conversation, agent),
+                      onPressed: running ? null : (anchor) => onEffort(agent, anchor),
+                    )
+                  : null,
               hint: '给 ${agent?.label ?? conversation.agentId} 发消息…',
             ),
           ],

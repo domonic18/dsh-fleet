@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto_dsh.dart';
 import '../../state/dsh_state.dart';
 import '../agents/anchored_picker.dart';
+import '../agents/effort_slider.dart';
 import '../agents/effort_picker.dart';
 import '../common/guard.dart';
-import '../common/segmented_pill.dart';
 
 // 宿主权限预设里的高危档（绕过全部确认），胶囊/菜单警示色且选择前二次确认
 const dshDangerousPresets = {'danger-full-access'};
@@ -151,20 +151,15 @@ Future<String?> showDshEffortPicker(
   required Rect anchor,
   required List<DshEffort> efforts,
   required String? current,
+  String subtitle = '引擎默认模型',
 }) {
-  return showAnchoredPicker<String>(
+  return showEffortSlider(
     context,
     anchor: anchor,
-    title: '思考深度',
-    children: [
-      EffortPillOptions(
-        segments: [
-          const PillSegment('', '默认'),
-          for (final effort in efforts) PillSegment(effort.id, effortLabel(effort.id, effort.name)),
-        ],
-        selected: current,
-      ),
-    ],
+    levels: [for (final effort in efforts) EffortLevel(effort.id, effortLabel(effort.id, effort.name))],
+    current: current,
+    subtitle: subtitle,
+    defaultNote: '沿用引擎默认思考深度',
   );
 }
 
@@ -270,6 +265,7 @@ Future<void> pickDshEffortFlow(BuildContext context, WidgetRef ref, String sessi
     anchor: anchor,
     efforts: efforts,
     current: projection.modelRef?.reasoningEffort,
+    subtitle: dshModelLabel(catalog, target),
   );
   if (selection == null || !context.mounted) return;
   final effort = selection.isEmpty ? null : selection;

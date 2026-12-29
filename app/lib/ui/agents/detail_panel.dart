@@ -10,6 +10,7 @@ import '../../state/timeline.dart';
 import '../common/guard.dart';
 import 'agent_icons.dart';
 import 'agent_settings_page.dart';
+import 'capsules.dart';
 import 'conversation_actions.dart';
 import 'detail_panel_frame.dart';
 import 'detail_panel_tabs.dart';
@@ -56,7 +57,13 @@ class DetailPanel extends ConsumerWidget {
 
     Future<void> pickEffort(Rect anchor) async {
       if (agent == null) return;
-      final selection = await showEffortPicker(context, anchor: anchor, agent: agent, current: conversation.effort);
+      final selection = await showEffortPicker(
+        context,
+        anchor: anchor,
+        agent: agent,
+        current: conversation.effort,
+        subtitle: effectiveModel(conversation, agent),
+      );
       if (selection == null || selection == (conversation.effort ?? '') || !context.mounted) return;
       await guardApi(
         context,

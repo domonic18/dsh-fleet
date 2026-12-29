@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../common/anchored_menu.dart';
 import '../common/widgets.dart';
 
-/// 会话头部公共骨架：标题胶囊（标题 + 状态点 + 副标题）｜模型/思考深度胶囊 + 详情面板 + 操作菜单
+/// 会话头部公共骨架：标题胶囊（标题 + 状态点 + 副标题）｜模型胶囊 + 详情面板 + 操作菜单
 class SessionHeaderBar extends StatelessWidget {
   const SessionHeaderBar({
     required this.title,
@@ -17,8 +17,6 @@ class SessionHeaderBar extends StatelessWidget {
     required this.onTogglePanel,
     this.model,
     this.onModel,
-    this.effort,
-    this.onEffort,
     super.key,
   });
 
@@ -31,11 +29,9 @@ class SessionHeaderBar extends StatelessWidget {
   final String deleteLabel;
   final VoidCallback onDelete;
   final VoidCallback onTogglePanel;
-  // 为空或回调为空时隐藏对应胶囊；回调带胶囊锚点，菜单在其下方展开
+  // 为空或回调为空时隐藏模型胶囊；回调带胶囊锚点，菜单在其下方展开
   final String? model;
   final void Function(Rect anchor)? onModel;
-  final String? effort;
-  final void Function(Rect anchor)? onEffort;
 
   @override
   Widget build(BuildContext context) {
@@ -44,10 +40,7 @@ class SessionHeaderBar extends StatelessWidget {
     final muted = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     final model = this.model;
     final onModel = this.onModel;
-    final effort = this.effort;
-    final onEffort = this.onEffort;
     final showModel = model != null && onModel != null;
-    final showEffort = effort != null && onEffort != null;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 960),
@@ -88,10 +81,6 @@ class SessionHeaderBar extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               if (showModel) HeaderPill(label: model, onTap: onModel),
-              if (showEffort) ...[
-                if (showModel) const SizedBox(width: 6),
-                HeaderPill(icon: Icons.psychology_outlined, label: effort, onTap: onEffort),
-              ],
               IconButton(
                 tooltip: '对话详情面板',
                 onPressed: onTogglePanel,
@@ -123,11 +112,10 @@ class SessionHeaderBar extends StatelessWidget {
 }
 
 class HeaderPill extends StatelessWidget {
-  const HeaderPill({required this.label, required this.onTap, this.icon, super.key});
+  const HeaderPill({required this.label, required this.onTap, super.key});
 
   final String label;
   final void Function(Rect anchor) onTap;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -146,10 +134,6 @@ class HeaderPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[
-                Icon(icon, size: 14, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 5),
-              ],
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 140),
                 child: Text(label, style: TextStyle(fontSize: 12.5, color: scheme.onSurface), overflow: TextOverflow.ellipsis),

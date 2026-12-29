@@ -124,6 +124,106 @@ void main() {
     expect(sent, 1);
   });
 
+  testWidgets('trailing 控件渲染在输入框底行', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PromptComposer(
+            controller: controller,
+            running: false,
+            onSend: () {},
+            onCancel: () {},
+            trailing: const Text('深度'),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('深度'), findsOneWidget);
+  });
+
+  testWidgets('输入区思考深度胶囊：点按回传锚点，运行中禁用，无档位不显示', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    const conversation = ConversationRecord(
+      id: 'c',
+      workspaceId: 'w',
+      agentId: 'claude-code',
+      kind: 'claude-code',
+      title: '',
+      createdAt: '',
+      updatedAt: '',
+      status: 'idle',
+      effort: 'high',
+    );
+    const agent = CatalogItem(
+      id: 'claude-code',
+      kind: 'claude-code',
+      label: 'Claude Code',
+      available: true,
+      permissionModes: ['default'],
+      efforts: ['low', 'medium', 'high'],
+    );
+    Rect? anchor;
+    CatalogItem? tapped;
+    Widget host({required bool running, CatalogItem? item, ConversationRecord? record, void Function(CatalogItem, Rect)? onEffort}) =>
+        MaterialApp(
+          home: Scaffold(
+            body: ComposerArea(
+              controller: controller,
+              conversation: record ?? conversation,
+              agent: item ?? agent,
+              running: running,
+              pending: const [],
+              uploading: false,
+              enterSends: true,
+              onSend: () {},
+              onCancel: () {},
+              onModel: (_, _) {},
+              onMode: (_, _) {},
+              onRemovePending: (_) {},
+              onAttach: null,
+              onEffort: onEffort ?? (catalogItem, rect) {
+                tapped = catalogItem;
+                anchor = rect;
+              },
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(host(running: false));
+    expect(find.text('高'), findsOneWidget);
+    await tester.tap(find.text('高'));
+    await tester.pump();
+    expect(tapped, same(agent));
+    expect(anchor, isNotNull);
+
+    anchor = null;
+    await tester.pumpWidget(host(running: true));
+    await tester.tap(find.text('高'));
+    await tester.pump();
+    expect(anchor, isNull, reason: '运行中禁用');
+
+    const acpConversation = ConversationRecord(
+      id: 'c2',
+      workspaceId: 'w',
+      agentId: 'acp',
+      kind: 'acp',
+      title: '',
+      createdAt: '',
+      updatedAt: '',
+      status: 'idle',
+      effort: 'high',
+    );
+    await tester.pumpWidget(host(
+      running: false,
+      record: acpConversation,
+      item: const CatalogItem(id: 'acp', kind: 'acp', label: 'ACP', available: true, permissionModes: []),
+    ));
+    expect(find.text('高'), findsNothing);
+  });
+
   testWidgets('待发排队 chip：显示条数，点「撤回」回调', (tester) async {
     var withdrawn = 0;
     final controller = TextEditingController();

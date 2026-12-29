@@ -40,6 +40,14 @@ Widget _host({required String? current, required void Function(String?) onResult
   ),
 );
 
+Future<void> _tapLevel(WidgetTester tester, {required int index, required int count}) async {
+  final rect = tester.getRect(find.byKey(const ValueKey('effort-slider')));
+  final usable = rect.width - 26;
+  final dx = rect.left + 13 + (count <= 1 ? 0 : index / (count - 1) * usable);
+  await tester.tapAt(Offset(dx, rect.center.dy));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   test('effortLabel 中文标签；DSH 目录 name 优先；effectiveEffortLabel 回落默认', () {
     expect(effortLabel('low'), '低');
@@ -62,30 +70,38 @@ void main() {
     expect(effectiveEffortLabel(overridden, _agent), '高');
   });
 
-  testWidgets('思考深度菜单：分段胶囊展示默认与各档位，点选返回 id', (tester) async {
+  testWidgets('思考深度滑杆：当前档位名/模型副标题/档位说明，点滑轨返回对应 id', (tester) async {
     Object? picked;
     await tester.pumpWidget(_host(current: 'high', onResult: (value) => picked = value));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(find.text('思考深度'), findsOneWidget);
-    expect(find.text('默认'), findsOneWidget);
-    expect(find.text('低'), findsOneWidget);
-    expect(find.text('中'), findsOneWidget);
     expect(find.text('高'), findsOneWidget);
-    expect(find.text('极高'), findsOneWidget);
+    expect(find.text('Claude Code'), findsOneWidget);
+    expect(find.text('更充分的推理，耗时更长'), findsOneWidget);
     expect(find.text('切换后自下一条消息起生效'), findsOneWidget);
+    expect(find.byTooltip('恢复默认'), findsOneWidget);
 
-    await tester.tap(find.text('极高'));
-    await tester.pumpAndSettle();
+    await _tapLevel(tester, index: 4, count: 6);
     expect(picked, 'xhigh');
   });
 
-  testWidgets('选「默认」返回空串（恢复默认）', (tester) async {
+  testWidgets('未指定档位停在「默认」并提示沿用 Agent 默认，点滑轨最左仍返回空串', (tester) async {
+    Object? picked;
+    await tester.pumpWidget(_host(current: null, onResult: (value) => picked = value));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('默认'), findsOneWidget);
+    expect(find.text('沿用 Agent 默认（中）'), findsOneWidget);
+    await _tapLevel(tester, index: 0, count: 6);
+    expect(picked, '');
+  });
+
+  testWidgets('已选档位时点「恢复默认」返回空串', (tester) async {
     Object? picked;
     await tester.pumpWidget(_host(current: 'high', onResult: (value) => picked = value));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('默认'));
+    await tester.tap(find.byTooltip('恢复默认'));
     await tester.pumpAndSettle();
     expect(picked, '');
   });
