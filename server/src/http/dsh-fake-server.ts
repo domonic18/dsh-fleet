@@ -172,6 +172,43 @@ export async function startFakeDsh(): Promise<FakeDsh> {
           envelope({ default: { provider: "fake-provider", model: "fake-1" }, routableProviders: ["fake-provider"], groups: [], failures: [] });
           return;
         }
+        if (method === "permissionPresets/catalog") {
+          envelope({
+            options: [
+              { value: "default", name: "默认" },
+              { value: "danger-full-access", name: "完全访问", description: "不询问直接执行" },
+            ],
+            defaultOptions: [],
+            defaultPreset: "default",
+          });
+          return;
+        }
+        if (method === "permissionPresets/set") {
+          const { sessionId, preset } = (args.request ?? {}) as { sessionId?: string; preset?: string };
+          if (typeof sessionId !== "string" || !cwds.has(sessionId) || (preset !== "default" && preset !== "danger-full-access")) {
+            fail("gateway/bad-request", `permission preset "${String(preset)}" is not available`);
+            return;
+          }
+          envelope({ currentValue: preset });
+          return;
+        }
+        if (method === "session/updateQueue") {
+          const { sessionId, itemId, action } = (args.request ?? {}) as {
+            sessionId?: string;
+            itemId?: string;
+            action?: { kind?: string };
+          };
+          if (typeof sessionId !== "string" || typeof itemId !== "string" || action?.kind !== "remove") {
+            fail("gateway/bad-request", "invalid updateQueue request");
+            return;
+          }
+          if (itemId === "missing") {
+            fail("session/queue-item-not-found", `queue item "${itemId}" not found`);
+            return;
+          }
+          envelope({ accepted: true });
+          return;
+        }
         if (method === "session/create") {
           sessionCounter += 1;
           const cwd = (args.request as { cwd?: string } | undefined)?.cwd;

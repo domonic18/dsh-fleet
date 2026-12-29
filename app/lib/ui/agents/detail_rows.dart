@@ -42,6 +42,22 @@ class DetailRow extends StatelessWidget {
   }
 }
 
+/// 回合/工具/审批/提问统计行：详情弹窗与信息页共用
+class DetailCounts extends StatelessWidget {
+  const DetailCounts({required this.turns, required this.tools, required this.approvals, required this.questions, super.key});
+
+  final int turns;
+  final int tools;
+  final int approvals;
+  final int questions;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    '回合 $turns · 工具 $tools · 审批 $approvals · 提问 $questions',
+    style: const TextStyle(fontSize: 13),
+  );
+}
+
 /// dsh-Go 式行：前置图标 + 标签 + 右侧值；可点时带 chevron，点击回传本行在 Overlay 里的矩形供锚定菜单定位
 class DetailActionRow extends StatelessWidget {
   const DetailActionRow({required this.icon, required this.label, required this.value, this.onTap, super.key});

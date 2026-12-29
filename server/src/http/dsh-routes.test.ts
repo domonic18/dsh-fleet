@@ -123,6 +123,35 @@ describe("dsh routes", () => {
     expect(json((await post(base, "/api/dsh/cancel", { sessionId: "s-x" })).text).ok).toBe(true);
   });
 
+  it("权限目录/设置与队列撤回：参数包装正确，错误映射 400/404", async () => {
+    const { base, fake } = await startRig(adopted);
+    const permissions = json((await raw(base, "GET", "/api/dsh/permissions")).text);
+    expect(permissions.ok).toBe(true);
+    expect((permissions.catalog as { defaultPreset: string }).defaultPreset).toBe("default");
+    expect(fake.apiCalls.at(-1)).toEqual({ method: "permissionPresets/catalog", args: {} });
+
+    const set = await post(base, "/api/dsh/permission", { sessionId: "s-engine-1", preset: "danger-full-access" });
+    expect(set.status).toBe(200);
+    expect(json(set.text).currentValue).toBe("danger-full-access");
+    expect(fake.apiCalls.at(-1)).toEqual({
+      method: "permissionPresets/set",
+      args: { request: { sessionId: "s-engine-1", preset: "danger-full-access" } },
+    });
+    const bad = await post(base, "/api/dsh/permission", { sessionId: "s-engine-1", preset: "nope" });
+    expect(bad.status).toBe(400);
+    expect(json(bad.text).error).toContain("nope");
+    expect((await post(base, "/api/dsh/permission", { sessionId: "s-engine-1", preset: "  " })).status).toBe(400);
+
+    expect(json((await post(base, "/api/dsh/queue/remove", { sessionId: "s-engine-1", itemId: "q1" })).text).ok).toBe(true);
+    expect(fake.apiCalls.at(-1)).toEqual({
+      method: "session/updateQueue",
+      args: { request: { sessionId: "s-engine-1", itemId: "q1", action: { kind: "remove" } } },
+    });
+    const missing = await post(base, "/api/dsh/queue/remove", { sessionId: "s-engine-1", itemId: "missing" });
+    expect(missing.status).toBe(404);
+    expect(json(missing.text).error).toBe("排队消息不存在");
+  });
+
   it("引擎不可达：unary 503，state 永不降级", async () => {
     const bridge = createDshBridge({ endpoint: { port: 1, token: "nope" } });
     const server = createFleetServer({ dsh: bridge });

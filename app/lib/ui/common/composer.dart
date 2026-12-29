@@ -20,7 +20,7 @@ class PromptComposer extends StatelessWidget {
   final VoidCallback onCancel;
   // false 时 Enter 换行，Ctrl/⌘+Enter 发送
   final bool enterSends;
-  // 运行中能否继续发：外部 Agent 走服务端排队；DSH 原生会话无队列，运行中只能取消
+  // 运行中能否继续发：默认排队，回合收尾自动续跑；false 时运行中只显停止按钮
   final bool queueOnRunning;
 
   // 为空即不显示附件按钮（codex 不支持附件）
