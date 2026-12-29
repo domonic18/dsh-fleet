@@ -17,54 +17,29 @@ String effectiveModel(ConversationRecord conversation, CatalogItem? agent) {
 String effectivePermissionMode(ConversationRecord conversation, CatalogItem agent) =>
     conversation.permissionMode ?? agent.defaultPermissionMode ?? '默认权限';
 
-// 模型/权限胶囊：点击在胶囊下方弹出锚定选择菜单（回调带胶囊锚点矩形）
-// 模型已并入对话头部胶囊，输入区只留权限胶囊时传 showModel: false；ACP 驱动不消费 model 不显示模型胶囊
-class AgentCapsules extends StatelessWidget {
-  const AgentCapsules({
+// 权限模式胶囊：点击在胶囊处弹出锚定选择菜单（回调带胶囊锚点矩形）；ACP 无权限模式不显示
+class PermissionCapsule extends StatelessWidget {
+  const PermissionCapsule({
     required this.conversation,
     required this.agent,
     required this.running,
-    required this.onModel,
     required this.onMode,
-    this.showModel = true,
-    this.showPermission = true,
     super.key,
   });
 
   final ConversationRecord conversation;
   final CatalogItem agent;
   final bool running;
-  final void Function(Rect anchor) onModel;
   final void Function(Rect anchor) onMode;
-  final bool showModel;
-  final bool showPermission;
 
   @override
   Widget build(BuildContext context) {
-    final showModel = this.showModel && conversation.kind != acpKind;
-    final showMode = showPermission && agent.permissionModes.isNotEmpty;
-    if (!showModel && !showMode) return const SizedBox.shrink();
-    return Row(
-      children: [
-        if (showModel)
-          Flexible(
-            child: SessionCapsule(
-              icon: Icons.memory_outlined,
-              label: effectiveModel(conversation, agent),
-              onPressed: running ? null : onModel,
-            ),
-          ),
-        if (showModel && showMode) const SizedBox(width: 8),
-        if (showMode)
-          Flexible(
-            child: SessionCapsule(
-              icon: Icons.shield_outlined,
-              label: effectivePermissionMode(conversation, agent),
-              onPressed: running ? null : onMode,
-              dangerous: dangerousModes.contains(conversation.permissionMode ?? agent.defaultPermissionMode),
-            ),
-          ),
-      ],
+    if (agent.permissionModes.isEmpty) return const SizedBox.shrink();
+    return SessionCapsule(
+      icon: Icons.shield_outlined,
+      label: effectivePermissionMode(conversation, agent),
+      onPressed: running ? null : onMode,
+      dangerous: dangerousModes.contains(conversation.permissionMode ?? agent.defaultPermissionMode),
     );
   }
 }

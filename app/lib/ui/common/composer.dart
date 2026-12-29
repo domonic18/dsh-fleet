@@ -10,6 +10,7 @@ class PromptComposer extends StatelessWidget {
     this.enterSends = true,
     this.queueOnRunning = true,
     this.onAttach,
+    this.leading,
     this.trailing,
     this.hint = '输入消息，Shift+Enter 换行',
     super.key,
@@ -26,6 +27,8 @@ class PromptComposer extends StatelessWidget {
 
   // 为空即不显示附件按钮（codex 不支持附件）
   final VoidCallback? onAttach;
+  // 输入框底行左侧附加控件（如权限模式胶囊），贴附件按钮右
+  final Widget? leading;
   // 输入框底行右侧附加控件（如思考深度胶囊），贴发送按钮左
   final Widget? trailing;
   final String hint;
@@ -95,6 +98,10 @@ class PromptComposer extends StatelessWidget {
                   ),
                   onPressed: onAttach,
                 ),
+              if (leading != null) ...[
+                const SizedBox(width: 4),
+                leading!,
+              ],
               Expanded(
                 child: Align(alignment: Alignment.centerRight, child: trailing ?? const SizedBox.shrink()),
               ),
