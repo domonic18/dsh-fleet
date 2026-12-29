@@ -6,20 +6,6 @@ import '../common/widgets.dart';
 
 const double sidebarWidth = 264;
 
-/// 侧栏功能导航的一个页面入口；新页面（如设备）在此追加即可
-class ShellNavItem {
-  const ShellNavItem({required this.page, required this.label, required this.icon, required this.selectedIcon});
-
-  final int page;
-  final String label;
-  final IconData icon;
-  final IconData selectedIcon;
-}
-
-const shellNavItems = [
-  ShellNavItem(page: shellPageAgents, label: '对话', icon: Icons.chat_bubble_outline_rounded, selectedIcon: Icons.chat_bubble_rounded),
-];
-
 /// 侧栏公共外框：固定宽 + 底色 + 页头（可选）+ 页面自有内容 + 底部状态行/设置入口（设置唯一入口，仿 Codex）
 class SidebarScaffold extends ConsumerWidget {
   const SidebarScaffold({required this.child, this.header, super.key});
@@ -53,75 +39,39 @@ class SidebarScaffold extends ConsumerWidget {
   }
 }
 
-/// 对话页侧栏骨架：新建对话 + 功能导航 + 页面自有侧栏内容 + 底部状态行（仿 Codex）
-class WorkbenchSidebar extends ConsumerWidget {
-  const WorkbenchSidebar({required this.child, super.key});
+/// 对话页侧栏骨架：页头「消息」+ 创建机器人 + 页面自有内容 + 底部状态行（仿飞书消息列表）
+class WorkbenchSidebar extends StatelessWidget {
+  const WorkbenchSidebar({required this.onAddBot, required this.child, super.key});
 
+  final VoidCallback onAddBot;
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final page = ref.watch(shellPageProvider);
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return SidebarScaffold(
       header: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 8),
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
-            child: _NewChatButton(
-              onPressed: () {
-                ref.read(shellPageProvider.notifier).select(shellPageAgents);
-                ref.read(newChatRequestProvider.notifier).request();
-              },
+            padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '消息',
+                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                SidebarIconButton(icon: Icons.add_rounded, tooltip: '创建机器人', onPressed: onAddBot),
+              ],
             ),
           ),
-          for (final item in shellNavItems)
-            SidebarNavRow(
-              icon: item.icon,
-              selectedIcon: item.selectedIcon,
-              label: item.label,
-              selected: page == item.page,
-              onTap: () => ref.read(shellPageProvider.notifier).select(item.page),
-            ),
-          const SizedBox(height: 2),
           const SidebarHairline(),
         ],
       ),
       child: child,
-    );
-  }
-}
-
-class _NewChatButton extends StatelessWidget {
-  const _NewChatButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.primary,
-      shape: const StadiumBorder(),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onPressed,
-        child: SizedBox(
-          height: 38,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.add_rounded, size: 18, color: scheme.onPrimary),
-              const SizedBox(width: 6),
-              Text(
-                '新建对话',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: scheme.onPrimary),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

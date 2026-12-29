@@ -4,7 +4,6 @@ import 'package:fleet/state/conversation.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agent_icons.dart';
 import 'package:fleet/ui/agents/conversation_list.dart';
-import 'package:fleet/ui/agents/list_groups.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -273,52 +272,4 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '');
   });
 
-  testWidgets('筛选「运行中」：只留运行中的对话，DSH 会话隐藏（宿主列表无运行状态）', (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            width: 264,
-            height: 600,
-            child: ConversationList(
-              conversations: const [_conversation, _running],
-              selectedId: null,
-              onSelect: (_) {},
-              onDeleted: (_) {},
-              dshSessions: const [SessionSummary(sessionId: 's-1')],
-              filter: ConversationFilter.running,
-            ),
-          ),
-        ),
-      ),
-    ));
-    await tester.pump();
-    expect(find.text('跑一个任务'), findsOneWidget);
-    expect(find.text('修一个 bug'), findsNothing);
-    expect(find.text('s-1'), findsNothing);
-    expect(find.text('DSH'), findsNothing);
-    expect(find.byTooltip('会话操作'), findsNothing);
-  });
-
-  testWidgets('筛选后无匹配显示「没有匹配的对话」', (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            width: 264,
-            height: 600,
-            child: ConversationList(
-              conversations: const [_conversation],
-              selectedId: null,
-              onSelect: (_) {},
-              onDeleted: (_) {},
-              filter: ConversationFilter.pending,
-            ),
-          ),
-        ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    expect(find.text('没有匹配的对话'), findsOneWidget);
-  });
 }

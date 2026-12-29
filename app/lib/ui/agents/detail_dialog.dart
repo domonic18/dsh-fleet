@@ -111,7 +111,7 @@ class _DetailDialogState extends State<_DetailDialog> {
           Text(conversation.title.isEmpty ? '新对话' : conversation.title, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           DetailRow('Agent', agent?.label ?? conversation.agentId, hint: '${conversation.kind} · ${conversation.agentId}'),
-          DetailRow('工作区', widget.workspaceName ?? conversation.workspaceId, hint: conversation.workspaceId),
+          DetailRow('机器人', widget.workspaceName ?? conversation.workspaceId, hint: conversation.workspaceId),
           DetailRow('模型', model, hint: conversation.resolvedModel == null ? null : '实际 ${conversation.resolvedModel}'),
           DetailRow('权限模式', permissionMode),
           DetailRow('状态', conversation.status),

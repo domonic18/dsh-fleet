@@ -27,6 +27,7 @@ const CONVERSATION_KEYS = new Set([
   "deletedAt",
   "lastSeenAt",
   "queued",
+  "preview",
 ]);
 const TRANSCRIPT_KEYS = new Set(["conversationId", "seq", "at", "event"]);
 
@@ -106,6 +107,7 @@ export function conversationProblems(record: unknown): string[] {
   if (record.deletedAt !== undefined && !isIsoMs(record.deletedAt)) problems.push("deletedAt 须为 ISO 毫秒时间");
   if (record.lastSeenAt !== undefined && !isIsoMs(record.lastSeenAt)) problems.push("lastSeenAt 须为 ISO 毫秒时间");
   if (record.queued !== undefined) problems.push(...queuedProblems(record.queued));
+  if (record.preview !== undefined && typeof record.preview !== "string") problems.push("preview 须为字符串");
   for (const key of Object.keys(record)) {
     if (!CONVERSATION_KEYS.has(key)) problems.push(`未知字段 ${key}`);
   }

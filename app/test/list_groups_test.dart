@@ -183,22 +183,5 @@ void main() {
       expect(sections.map((s) => s.label).toList(), ['今天']);
     });
 
-    test('状态过滤在搜索之前：被滤掉的不参与搜索', () {
-      final all = [
-        conversation('a', DateTime(2026, 12, 23), title: 'Fix Login', status: 'running'),
-        conversation('b', DateTime(2026, 12, 22), title: 'Fix Other'),
-      ];
-      expect(
-        buildSections(all, query: 'fix', filter: ConversationFilter.running, now: now).expand((s) => s.conversations).map((c) => c.id),
-        ['a'],
-      );
-      expect(
-        buildSections(all, query: 'fix', filter: ConversationFilter.pending, pendingRequests: const {'b': 1}, now: now)
-            .expand((s) => s.conversations)
-            .map((c) => c.id),
-        ['b'],
-      );
-      expect(buildSections(all, filter: ConversationFilter.pending, now: now), isEmpty);
-    });
   });
 }

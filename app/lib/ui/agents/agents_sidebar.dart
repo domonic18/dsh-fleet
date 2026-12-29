@@ -1,52 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../common/widgets.dart';
 import '../shell/sidebar_frame.dart';
-import 'conversation_list.dart';
+import 'bot_overview.dart';
+import 'bot_tile.dart';
 import 'list_groups.dart';
-import 'workspace_section.dart';
 
-/// 对话页侧栏：常驻工作区区 + 「最近」列表（各 Agent 对话，含 DSH 会话），头部带状态筛选
+/// 对话页侧栏：飞书式机器人消息列表（头像 + 名称 + 「机器人」标签 + 预览 + 时间 + 未读）
 class AgentsSidebar extends StatefulWidget {
   const AgentsSidebar({
     required this.workspaces,
-    required this.conversationCounts,
-    required this.workspaceId,
     required this.conversations,
-    required this.agentLabels,
-    required this.conversationId,
-    required this.workspacePaths,
-    required this.home,
     required this.dshSessions,
-    required this.selectedSessionId,
+    required this.selectedWorkspaceId,
     required this.onSelectWorkspace,
-    required this.onSelectConversation,
-    required this.onSelectSession,
-    required this.onConversationDeleted,
-    this.onConversationRestored,
-    required this.onAddWorkspace,
-    required this.onCreateConversation,
+    required this.onAddBot,
     this.pendingRequests = const {},
     super.key,
   });
 
   final List<WorkspaceRecord> workspaces;
-  final Map<String, int> conversationCounts;
-  final String? workspaceId;
   final List<ConversationRecord> conversations;
-  final Map<String, String> agentLabels;
-  final String? conversationId;
-  final Map<String, String> workspacePaths;
-  final String home;
   final List<SessionSummary> dshSessions;
-  final String? selectedSessionId;
-  final void Function(String? id) onSelectWorkspace;
-  final void Function(String id) onSelectConversation;
-  final void Function(String sessionId) onSelectSession;
-  final void Function(String id) onConversationDeleted;
-  final void Function(String id)? onConversationRestored;
-  final VoidCallback onAddWorkspace;
-  final void Function(String? workspaceId) onCreateConversation;
+  final String? selectedWorkspaceId;
+  final void Function(String id) onSelectWorkspace;
+  final VoidCallback onAddBot;
   final Map<String, int> pendingRequests;
 
   @override
@@ -54,35 +33,70 @@ class AgentsSidebar extends StatefulWidget {
 }
 
 class _AgentsSidebarState extends State<AgentsSidebar> {
+  final _searchController = TextEditingController();
+  String _query = '';
   ConversationFilter _filter = ConversationFilter.all;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearQuery() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final filter = _filter;
+    final summaries = buildBotSummaries(
+      widget.workspaces,
+      widget.conversations,
+      dshSessions: widget.dshSessions,
+      pendingRequests: widget.pendingRequests,
+      filter: filter,
+      query: _query,
+    );
+    final noBots = widget.workspaces.isEmpty;
     return WorkbenchSidebar(
+      onAddBot: widget.onAddBot,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          WorkspaceSection(
-            workspaces: widget.workspaces,
-            conversationCounts: widget.conversationCounts,
-            selectedId: widget.workspaceId,
-            onSelect: widget.onSelectWorkspace,
-            onCreateConversation: widget.onCreateConversation,
-            onAddWorkspace: widget.onAddWorkspace,
-          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 12, 10, 6),
-            child: Text(
-              '最近',
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.8,
-                color: scheme.onSurfaceVariant,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: TextField(
+              controller: _searchController,
+              style: theme.textTheme.bodySmall,
+              textAlignVertical: TextAlignVertical.center,
+              decoration: InputDecoration(
+                hintText: '搜索机器人',
+                hintStyle: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                isDense: true,
+                constraints: const BoxConstraints.tightFor(height: 34),
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                filled: true,
+                fillColor: scheme.surfaceContainerLow,
+                prefixIcon: Icon(Icons.search, size: 15, color: scheme.onSurfaceVariant),
+                prefixIconConstraints: const BoxConstraints(minWidth: 30, minHeight: 34),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : Tooltip(
+                        message: '清除搜索',
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _clearQuery,
+                          child: Icon(Icons.close, size: 14, color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                suffixIconConstraints: const BoxConstraints(minWidth: 28, minHeight: 34),
+                border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(9)),
               ),
+              onChanged: (value) => setState(() => _query = value),
             ),
           ),
           Padding(
@@ -104,21 +118,22 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
             ),
           ),
           Expanded(
-            child: ConversationList(
-              conversations: widget.conversations,
-              selectedId: widget.conversationId,
-              onSelect: widget.onSelectConversation,
-              onDeleted: widget.onConversationDeleted,
-              onRestored: widget.onConversationRestored,
-              agentLabel: (agentId) => widget.agentLabels[agentId],
-              workspacePaths: widget.workspacePaths,
-              home: widget.home,
-              dshSessions: widget.dshSessions,
-              selectedSessionId: widget.selectedSessionId,
-              onSelectSession: widget.onSelectSession,
-              filter: filter,
-              pendingRequests: widget.pendingRequests,
-            ),
+            child: summaries.isEmpty
+                ? EmptyView(
+                    noBots ? '还没有机器人' : '没有匹配的机器人',
+                    icon: noBots ? Icons.smart_toy_outlined : Icons.search_off,
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+                    children: [
+                      for (final summary in summaries)
+                        BotTile(
+                          summary: summary,
+                          selected: summary.workspace.id == widget.selectedWorkspaceId,
+                          onTap: () => widget.onSelectWorkspace(summary.workspace.id),
+                        ),
+                    ],
+                  ),
           ),
         ],
       ),

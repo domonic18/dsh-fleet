@@ -45,8 +45,33 @@ void main() {
       ),
     );
     expect(find.byIcon(Icons.view_sidebar_outlined), findsOneWidget);
+    expect(find.byTooltip('对话列表'), findsNothing);
     await tester.tap(find.byTooltip('对话详情面板'));
     expect(toggled, isTrue);
+  });
+
+  testWidgets('ConversationHeader 对话列表按钮：回调存在时显示并随开合切换高亮', (tester) async {
+    var toggled = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ConversationHeader(
+            conversation: _conversation,
+            agent: _agent,
+            panelOpen: false,
+            onRename: () {},
+            onDetail: () {},
+            onDelete: () {},
+            onTogglePanel: () {},
+            conversationsOpen: true,
+            onToggleConversations: () => toggled++,
+          ),
+        ),
+      ),
+    );
+    expect(find.byIcon(Icons.forum), findsOneWidget);
+    await tester.tap(find.byTooltip('对话列表'));
+    expect(toggled, 1);
   });
 
   testWidgets('ConversationHeader 模型胶囊：有回调时显示生效模型并回传锚点', (tester) async {

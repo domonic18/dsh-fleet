@@ -24,11 +24,20 @@ import 'todo_bar.dart';
 import 'turn_rows.dart';
 
 class ConversationView extends ConsumerStatefulWidget {
-  const ConversationView({required this.conversationId, required this.onDeleted, required this.onRestored, super.key});
+  const ConversationView({
+    required this.conversationId,
+    required this.onDeleted,
+    required this.onRestored,
+    this.conversationsOpen = false,
+    this.onToggleConversations,
+    super.key,
+  });
 
   final String conversationId;
   final VoidCallback onDeleted;
   final VoidCallback onRestored;
+  final bool conversationsOpen;
+  final VoidCallback? onToggleConversations;
 
   @override
   ConsumerState<ConversationView> createState() => _ConversationViewState();
@@ -192,6 +201,8 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           ),
           onDelete: () => deleteConversationFlow(context, ref, conversation, onDeleted: widget.onDeleted, onRestored: widget.onRestored),
           onTogglePanel: () => ref.read(detailPanelProvider.notifier).toggle(),
+          conversationsOpen: widget.conversationsOpen,
+          onToggleConversations: widget.onToggleConversations,
         ),
         if (state.sseStatus == SseStatus.offline)
           MaterialBanner(

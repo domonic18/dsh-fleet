@@ -15,6 +15,8 @@ class SessionHeaderBar extends StatelessWidget {
     required this.deleteLabel,
     required this.onDelete,
     required this.onTogglePanel,
+    this.conversationsOpen = false,
+    this.onToggleConversations,
     this.model,
     this.onModel,
     super.key,
@@ -29,6 +31,9 @@ class SessionHeaderBar extends StatelessWidget {
   final String deleteLabel;
   final VoidCallback onDelete;
   final VoidCallback onTogglePanel;
+  // 对话列表侧面板的开合状态与开关（回调为空时隐藏入口）
+  final bool conversationsOpen;
+  final VoidCallback? onToggleConversations;
   // 为空或回调为空时隐藏模型胶囊；回调带胶囊锚点，菜单在其下方展开
   final String? model;
   final void Function(Rect anchor)? onModel;
@@ -81,6 +86,16 @@ class SessionHeaderBar extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               if (showModel) HeaderPill(label: model, onTap: onModel),
+              if (onToggleConversations != null)
+                IconButton(
+                  tooltip: '对话列表',
+                  onPressed: onToggleConversations,
+                  iconSize: 20,
+                  icon: Icon(
+                    conversationsOpen ? Icons.forum : Icons.forum_outlined,
+                    color: conversationsOpen ? scheme.primary : null,
+                  ),
+                ),
               IconButton(
                 tooltip: '对话详情面板',
                 onPressed: onTogglePanel,

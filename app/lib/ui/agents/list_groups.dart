@@ -29,7 +29,7 @@ class ConversationSection {
   final List<ConversationRecord> conversations;
 }
 
-// 侧栏「最近」的状态过滤；pending 看 /api/agents/state 的 pendingRequests（挂起的审批/提问）
+// 侧栏机器人消息列表的筛选；pending 看 /api/agents/state 的 pendingRequests（挂起的审批/提问）
 enum ConversationFilter { all, running, pending }
 
 const conversationFilterLabels = {
@@ -85,6 +85,19 @@ String formatUpdatedLabel(String iso, {DateTime? now}) {
   return '$label $clock';
 }
 
+// 机器人消息列表的时间标签：今天 HH:mm、昨天、更早 MM-DD；非法时间串回空串
+String formatListTime(String iso, {DateTime? now}) {
+  final time = DateTime.tryParse(iso)?.toLocal();
+  if (time == null) return '';
+  final today = now ?? DateTime.now();
+  String two(int value) => value.toString().padLeft(2, '0');
+  return switch (daySection(time, today)) {
+    DaySection.today => '${two(time.hour)}:${two(time.minute)}',
+    DaySection.yesterday => '昨天',
+    _ => '${two(time.month)}-${two(time.day)}',
+  };
+}
+
 // 助手回复脚注的时间标签：「今天 HH:mm」「昨天 HH:mm」「MM-DD HH:mm」，跨年带年份
 String formatMessageTime(DateTime time, {DateTime? now}) {
   final local = time.toLocal();
@@ -102,30 +115,31 @@ String formatMessageTime(DateTime time, {DateTime? now}) {
   return '$day $clock';
 }
 
+// 目录路径归一去尾斜杠（根 / 除外）
+String normalizeDirPath(String path) => path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+
+bool sameDirPath(String? a, String b) => a != null && normalizeDirPath(a) == normalizeDirPath(b);
+
 // 列表里压缩目录显示：home 下的路径用 ~ 代替
 String abbreviateDir(String path, String home) {
-  String stripSlash(String value) => value.length > 1 && value.endsWith('/') ? value.substring(0, value.length - 1) : value;
-  final normalizedPath = stripSlash(path);
-  final normalizedHome = stripSlash(home);
+  final normalizedPath = normalizeDirPath(path);
+  final normalizedHome = normalizeDirPath(home);
   if (normalizedHome.isEmpty) return normalizedPath;
   if (normalizedPath == normalizedHome) return '~';
   if (normalizedPath.startsWith('$normalizedHome/')) return '~${normalizedPath.substring(normalizedHome.length)}';
   return normalizedPath;
 }
 
-// 置顶块最前（不进日组），其余按 updatedAt 倒序后切日组；搜索命中标题（含「新对话」占位）；过滤在搜索之前
+// 置顶块最前（不进日组），其余按 updatedAt 倒序后切日组；搜索命中标题（含「新对话」占位）
 List<ConversationSection> buildSections(
   List<ConversationRecord> conversations, {
   String query = '',
-  ConversationFilter filter = ConversationFilter.all,
-  Map<String, int> pendingRequests = const {},
   DateTime? now,
 }) {
   final trimmed = query.trim().toLowerCase();
   final today = now ?? DateTime.now();
   final filtered =
       conversations
-          .where((item) => matchesConversationFilter(item, filter, pendingRequests))
           .where((item) => trimmed.isEmpty || conversationTitle(item).toLowerCase().contains(trimmed))
           .toList()
         ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));

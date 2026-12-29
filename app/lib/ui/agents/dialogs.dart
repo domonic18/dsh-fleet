@@ -6,8 +6,16 @@ import '../../state/app_state.dart';
 import '../common/text_field_dialog.dart';
 import 'list_groups.dart';
 
-Future<String?> showAddWorkspaceDialog(BuildContext context, String home) {
-  return showDialog<String>(context: context, builder: (context) => _AddWorkspaceDialog(home: home));
+class CreateBotRequest {
+  const CreateBotRequest({required this.path, this.name});
+
+  final String path;
+  // null/空 = 用目录名
+  final String? name;
+}
+
+Future<CreateBotRequest?> showCreateBotDialog(BuildContext context, String home) {
+  return showDialog<CreateBotRequest>(context: context, builder: (context) => _CreateBotDialog(home: home));
 }
 
 Future<bool> _confirm(BuildContext context, {required String title, required String message, required String action}) async {
@@ -40,12 +48,12 @@ Future<bool> confirmArchiveSession(BuildContext context, SessionSummary session)
   action: '归档',
 );
 
-Future<bool> confirmRemoveWorkspace(BuildContext context, WorkspaceRecord workspace) async {
+Future<bool> confirmRemoveBot(BuildContext context, WorkspaceRecord workspace) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('移除工作区'),
-      content: Text('确定移除「${workspace.name}」？该工作区下的对话将一并删除。'),
+      title: const Text('移除机器人'),
+      content: Text('确定移除「${workspace.name}」？该机器人工作区下的对话将一并删除。'),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
         FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('移除')),
@@ -55,21 +63,23 @@ Future<bool> confirmRemoveWorkspace(BuildContext context, WorkspaceRecord worksp
   return confirmed == true;
 }
 
-class _AddWorkspaceDialog extends ConsumerStatefulWidget {
-  const _AddWorkspaceDialog({required this.home});
+class _CreateBotDialog extends ConsumerStatefulWidget {
+  const _CreateBotDialog({required this.home});
 
   final String home;
 
   @override
-  ConsumerState<_AddWorkspaceDialog> createState() => _AddWorkspaceDialogState();
+  ConsumerState<_CreateBotDialog> createState() => _CreateBotDialogState();
 }
 
-class _AddWorkspaceDialogState extends ConsumerState<_AddWorkspaceDialog> {
+class _CreateBotDialogState extends ConsumerState<_CreateBotDialog> {
+  late final _nameController = TextEditingController();
   late final _pathController = TextEditingController(text: widget.home);
-  String _browsing = '';
+  late String _browsing = widget.home;
 
   @override
   void dispose() {
+    _nameController.dispose();
     _pathController.dispose();
     super.dispose();
   }
@@ -81,19 +91,31 @@ class _AddWorkspaceDialogState extends ConsumerState<_AddWorkspaceDialog> {
     });
   }
 
+  void _submit() {
+    final path = _pathController.text.trim();
+    if (path.isEmpty) return;
+    final name = _nameController.text.trim();
+    Navigator.of(context).pop(CreateBotRequest(path: path, name: name.isEmpty ? null : name));
+  }
+
   @override
   Widget build(BuildContext context) {
     final listing = ref.watch(fsListProvider(_browsing));
     return AlertDialog(
-      title: const Text('添加工作区'),
+      title: const Text('创建机器人'),
       content: SizedBox(
         width: 480,
         height: 420,
         child: Column(
           children: [
             TextField(
+              controller: _nameController,
+              decoration: const InputDecoration(labelText: '机器人名称（可选）', hintText: '默认使用目录名', isDense: true),
+            ),
+            const SizedBox(height: 8),
+            TextField(
               controller: _pathController,
-              decoration: const InputDecoration(labelText: '绝对路径', isDense: true),
+              decoration: const InputDecoration(labelText: '工作目录', isDense: true),
             ),
             const SizedBox(height: 8),
             Expanded(
@@ -140,10 +162,7 @@ class _AddWorkspaceDialogState extends ConsumerState<_AddWorkspaceDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_pathController.text.trim()),
-          child: const Text('添加'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('创建')),
       ],
     );
   }
@@ -153,38 +172,5 @@ Future<String?> showRenameDialog(BuildContext context, String initial, {String t
   return showDialog<String>(
     context: context,
     builder: (context) => TextFieldDialog(title: title, label: '标题', initial: initial, maxLength: maxLength),
-  );
-}
-
-// 返回 null = 取消，'' = 清除分组，其余 = 设为该分组（新建走顶部输入框）
-Future<String?> showGroupDialog(BuildContext context, {required Set<String> groups, String? current}) {
-  return showDialog<String>(
-    context: context,
-    builder: (context) => TextFieldDialog(
-      title: '设置分组',
-      label: '新分组名',
-      helperText: '最多 24 字符',
-      contentWidth: 320,
-      below: ListView(
-        shrinkWrap: true,
-        children: [
-          ListTile(
-            dense: true,
-            leading: const Icon(Icons.folder_off_outlined, size: 18),
-            title: const Text('无分组', style: TextStyle(fontSize: 13)),
-            trailing: current == null ? const Icon(Icons.check, size: 16) : null,
-            onTap: () => Navigator.of(context).pop(''),
-          ),
-          for (final group in groups)
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.folder_outlined, size: 18),
-              title: Text(group, style: const TextStyle(fontSize: 13)),
-              trailing: group == current ? const Icon(Icons.check, size: 16) : null,
-              onTap: () => Navigator.of(context).pop(group),
-            ),
-        ],
-      ),
-    ),
   );
 }

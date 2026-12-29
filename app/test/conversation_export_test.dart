@@ -115,7 +115,7 @@ void main() {
     );
     expect(markdown, startsWith('# 修一个 bug\n'));
     expect(markdown, contains('- Agent：Claude Code（claude-code）'));
-    expect(markdown, contains('- 工作区：demo'));
+    expect(markdown, contains('- 机器人：demo'));
     expect(markdown, contains('- 模型：opus'));
     expect(markdown, contains('- 实际模型：claude-opus-4-7'));
     expect(markdown, contains('- 权限模式：plan'));

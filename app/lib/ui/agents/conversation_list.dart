@@ -26,8 +26,6 @@ class ConversationList extends ConsumerStatefulWidget {
     this.dshSessions = const [],
     this.selectedSessionId,
     this.onSelectSession,
-    this.filter = ConversationFilter.all,
-    this.pendingRequests = const {},
     super.key,
   });
 
@@ -45,9 +43,6 @@ class ConversationList extends ConsumerStatefulWidget {
   final List<SessionSummary> dshSessions;
   final String? selectedSessionId;
   final void Function(String sessionId)? onSelectSession;
-  // 非「全部」时 DSH 会话隐藏（宿主列表没有对应的运行/待确认信息）
-  final ConversationFilter filter;
-  final Map<String, int> pendingRequests;
 
   @override
   ConsumerState<ConversationList> createState() => _ConversationListState();
@@ -226,16 +221,11 @@ class _ConversationListState extends ConsumerState<ConversationList> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // dsh-Go 风格平铺：不分日组，置顶在前其余按 updatedAt 倒序（沿用 buildSections 的过滤与排序）
-    final sections = buildSections(
-      widget.conversations,
-      query: _query,
-      filter: widget.filter,
-      pendingRequests: widget.pendingRequests,
-    );
+    // dsh-Go 风格平铺：不分日组，置顶在前其余按 updatedAt 倒序
+    final sections = buildSections(widget.conversations, query: _query);
     final conversations = [for (final section in sections) ...section.conversations];
     final query = _query.trim().toLowerCase();
-    final visibleSessions = widget.filter == ConversationFilter.all ? widget.dshSessions : const <SessionSummary>[];
+    final visibleSessions = widget.dshSessions;
     final sessions = query.isEmpty
         ? visibleSessions
         : visibleSessions
