@@ -3,9 +3,9 @@ import { delimiter, dirname, join } from "node:path";
 import { executableFile } from "./fs-list.js";
 import { cleanDiagnostic, failureCodeOf, isScriptFailure } from "./install-diagnostics.js";
 import { createLineBuffer } from "./line-buffer.js";
+import { INSTALL_TAIL_LINES } from "./limits.js";
 
 const NPM_FALLBACKS = ["/opt/homebrew/bin/npm", "/usr/local/bin/npm"];
-const TAIL_LIMIT = 20;
 const STDOUT_LIMIT = 16_000;
 const KILL_GRACE_MS = 1000;
 
@@ -58,7 +58,7 @@ export function runNpm(npmPath: string, args: string[], options: NpmRunOptions):
       scriptFailure ||= isScriptFailure(line);
       if (sink === "stdout" && stdout.length < STDOUT_LIMIT) stdout += `${line}\n`;
       tail.push(line);
-      if (tail.length > TAIL_LIMIT) tail.shift();
+      if (tail.length > INSTALL_TAIL_LINES) tail.shift();
       options.onLine?.(line);
     };
     const out = createLineBuffer(keep("stdout"));

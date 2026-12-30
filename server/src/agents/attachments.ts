@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, promises as fs } from "node:fs";
 import { basename, join } from "node:path";
+import { StatusError } from "../shared/errors.js";
+import { isSafeId } from "./ids.js";
 export const ATTACHMENT_LIMITS = {
   imageBytes: 5 * 1024 * 1024,
   fileBytes: 20 * 1024 * 1024,
@@ -8,7 +10,6 @@ export const ATTACHMENT_LIMITS = {
   uploadBodyBytes: 28 * 1024 * 1024,
 } as const;
 
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_NAME = 120;
 const HEADER_BYTES = 12;
 
@@ -38,15 +39,7 @@ export interface PromptRequest {
   attachmentIds?: string[];
 }
 
-// status 映射到 HTTP 状态码；attachments 不依赖 http 层，由路由转换
-export class AttachmentError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export class AttachmentError extends StatusError {}
 
 function ascii(bytes: Buffer, from: number, to: number): string {
   return bytes.subarray(from, to).toString("latin1");
@@ -106,12 +99,12 @@ export function createAttachmentStore(deps: { dataDir: string; warn?(message: st
   const warn = deps.warn ?? ((): void => undefined);
 
   function dirOf(conversationId: string): string | undefined {
-    return ID_PATTERN.test(conversationId) ? join(deps.dataDir, "attachments", conversationId) : undefined;
+    return isSafeId(conversationId) ? join(deps.dataDir, "attachments", conversationId) : undefined;
   }
 
   async function locate(conversationId: string, id: string): Promise<{ path: string; name: string } | undefined> {
     const dir = dirOf(conversationId);
-    if (dir === undefined || !ID_PATTERN.test(id)) return undefined;
+    if (dir === undefined || !isSafeId(id)) return undefined;
     let names: string[];
     try {
       names = await fs.readdir(dir);

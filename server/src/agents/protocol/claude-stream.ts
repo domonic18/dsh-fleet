@@ -1,4 +1,4 @@
-import type { ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, RespondResult, TurnUsage } from "../types.js";
+import type { ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, RespondResult, TurnStatus, TurnUsage } from "../types.js";
 import { summarize, truncate } from "../text.js";
 import { attachmentText } from "../attachments.js";
 import type { PromptInput } from "../attachments.js";
@@ -114,7 +114,7 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
     const cancelled = cancelRequested;
     cancelRequested = false;
     turnActive = false;
-    let status: "ok" | "error" | "cancelled" = "ok";
+    let status: TurnStatus = "ok";
     let error: string | undefined;
     if (cancelled) {
       status = "cancelled";

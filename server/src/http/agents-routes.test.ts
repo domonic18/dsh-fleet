@@ -46,8 +46,7 @@ describe("agents routes", () => {
       label: "我的 Claude",
       command: "claude",
       args: [],
-      files: [],
-      preset: false,
+        preset: false,
       defaultModel: "sonnet",
     });
     const added = json((await post(base, "/api/agents/directory/save", { id: "my-acp", kind: "acp", label: "Mine", command: "my-acp" })).text);
@@ -150,13 +149,12 @@ describe("agents routes", () => {
 
     const workspace = json((await post(base, "/api/agents/workspace/add", { path: "/tmp/work" })).text).workspace as WorkspaceRecord;
     const updated = json(
-      (await post(base, "/api/agents/workspace/update", { id: workspace.id, name: " 重命名 ", pinned: true, group: "fleet" })).text,
+      (await post(base, "/api/agents/workspace/update", { id: workspace.id, name: " 重命名 ", pinned: true })).text,
     );
     expect(updated.ok).toBe(true);
-    expect(updated.workspace).toMatchObject({ name: "重命名", pinned: true, group: "fleet" });
-    const cleared = json((await post(base, "/api/agents/workspace/update", { id: workspace.id, pinned: false, group: "" })).text);
+    expect(updated.workspace).toMatchObject({ name: "重命名", pinned: true });
+    const cleared = json((await post(base, "/api/agents/workspace/update", { id: workspace.id, pinned: false })).text);
     expect(cleared.workspace).not.toHaveProperty("pinned");
-    expect(cleared.workspace).not.toHaveProperty("group");
     const avatar = json(
       (await post(base, "/api/agents/workspace/update", { id: workspace.id, avatarIcon: "rocket", avatarColor: "#3B82F6" })).text,
     );

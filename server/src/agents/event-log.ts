@@ -1,6 +1,18 @@
-import { createTimeline } from "./conversation.js";
+import { createTimeline } from "./timeline.js";
 import { latestPreview, normalizePreview } from "./preview.js";
-import type { AgentsStore, BroadcastListener, BroadcastPayload, DeltaPayload, MetaPatch, NoticeCode, TranscriptEvent, TurnEndEvent, TurnStatus } from "./types.js";
+import type {
+  AgentsStore,
+  BroadcastListener,
+  BroadcastPayload,
+  DeltaPayload,
+  MetaPatch,
+  NoticeCode,
+  TranscriptEvent,
+  TranscriptListener,
+  TranscriptRecord,
+  TurnEndEvent,
+  TurnStatus,
+} from "./types.js";
 
 export interface EventLog {
   broadcast(conversationId: string, payload: BroadcastPayload): void;
@@ -11,6 +23,8 @@ export interface EventLog {
   emitEvent(conversationId: string, event: TranscriptEvent): Promise<void>;
   applyMeta(conversationId: string, patch: MetaPatch): Promise<void>;
   subscribe(conversationId: string, listener: BroadcastListener): () => void;
+  // 每条转录事件落库成功后回调（不分会话）；返回退订函数
+  onTranscript(listener: TranscriptListener): () => void;
   awaitChain(conversationId: string): Promise<unknown> | undefined;
   forget(conversationId: string): void;
   clearListeners(): void;
@@ -19,6 +33,7 @@ export interface EventLog {
 export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurnEnd?(conversationId: string, status: TurnStatus): void }): EventLog {
   const { store, iso } = deps;
   const listeners = new Map<string, Set<BroadcastListener>>();
+  const transcriptListeners = new Set<TranscriptListener>();
   const seqCounters = new Map<string, number>();
   const chains = new Map<string, Promise<unknown>>();
 
@@ -115,11 +130,21 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
   async function append(conversationId: string, event: TranscriptEvent): Promise<void> {
     const seq = nextSeq(conversationId);
     const at = iso();
+    const record: TranscriptRecord = { conversationId, seq, at, event };
     let persisted = true;
     try {
-      await store.appendEvent({ conversationId, seq, at, event });
+      await store.appendEvent(record);
     } catch {
       persisted = false;
+    }
+    if (persisted) {
+      for (const listener of transcriptListeners) {
+        try {
+          listener(conversationId, record);
+        } catch {
+          /* 监听方失败不影响落库与其它订阅 */
+        }
+      }
     }
     broadcast(conversationId, { kind: "event", seq, at, event });
     if (!persisted) notice(conversationId, "事件写入存储失败，刷新后可能缺失该条");
@@ -174,6 +199,13 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
     };
   }
 
+  function onTranscript(listener: TranscriptListener): () => void {
+    transcriptListeners.add(listener);
+    return () => {
+      transcriptListeners.delete(listener);
+    };
+  }
+
   function awaitChain(conversationId: string): Promise<unknown> | undefined {
     return chains.get(conversationId);
   }
@@ -187,7 +219,8 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
 
   function clearListeners(): void {
     listeners.clear();
+    transcriptListeners.clear();
   }
 
-  return { broadcast, notice, delta, enqueue, emitEvent, applyMeta, subscribe, awaitChain, forget, clearListeners };
+  return { broadcast, notice, delta, enqueue, emitEvent, applyMeta, subscribe, onTranscript, awaitChain, forget, clearListeners };
 }

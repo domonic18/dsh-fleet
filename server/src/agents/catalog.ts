@@ -3,7 +3,6 @@ import { isInstallable } from "./install.js";
 import type { AgentEntry, CatalogItem } from "./types.js";
 
 export interface Probe {
-  fileExists(path: string): boolean;
   commandExists(command: string): boolean;
 }
 
@@ -17,7 +16,6 @@ export function installSource(path: string, dataDir: string): string | undefined
 
 export function isAvailable(entry: AgentEntry, probe: Probe): boolean {
   if (entry.command.length === 0) return false;
-  if (!entry.files.every((file) => probe.fileExists(file))) return false;
   return probe.commandExists(entry.command);
 }
 

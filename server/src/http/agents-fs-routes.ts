@@ -2,7 +2,6 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { homeDirectory } from "../agents/fs-list.js";
 import type { AgentsService } from "../agents/service.js";
 import { normalizeWorkspacePath } from "../agents/store-records.js";
-import { WorkspaceFileError } from "../agents/workspace-files.js";
 import { optionalString, readJsonBody } from "./body.js";
 import { HttpError, sendBinary, sendJson } from "./errors.js";
 import type { RouteHandler } from "./route.js";
@@ -14,11 +13,6 @@ interface Call {
 }
 
 type Handler = (call: Call) => Promise<void>;
-
-function toHttpError(error: unknown): unknown {
-  if (error instanceof WorkspaceFileError) return new HttpError(error.status, error.message);
-  return error;
-}
 
 // 工作区图片走 <img> 加载，可能被直接当页面打开：禁止一切脚本与子资源加载
 const FILE_HEADERS = { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" };
@@ -61,11 +55,7 @@ export function createAgentsFsRoutes(service: AgentsService): RouteHandler {
       "POST /api/agents/fs/read",
       async ({ request, response }) => {
         const path = String((await readJsonBody(request))["path"] ?? "");
-        try {
-          sendJson(response, 200, { ok: true, file: service.files.read(path) });
-        } catch (error) {
-          throw toHttpError(error);
-        }
+        sendJson(response, 200, { ok: true, file: service.files.read(path) });
       },
     ],
     [
@@ -73,12 +63,8 @@ export function createAgentsFsRoutes(service: AgentsService): RouteHandler {
       async ({ response, query }) => {
         const path = query.get("path") ?? "";
         if (path.length === 0) throw new HttpError(400, "缺少参数：path");
-        try {
-          const image = service.files.image(path);
-          sendBinary(response, image.bytes, image.mimeType, FILE_HEADERS);
-        } catch (error) {
-          throw toHttpError(error);
-        }
+        const image = service.files.image(path);
+        sendBinary(response, image.bytes, image.mimeType, FILE_HEADERS);
       },
     ],
     [
@@ -88,45 +74,29 @@ export function createAgentsFsRoutes(service: AgentsService): RouteHandler {
         const kind = body["kind"];
         if (kind !== "file" && kind !== "dir") throw new HttpError(400, "kind 须为 file 或 dir");
         const path = String(body["path"] ?? "");
-        try {
-          sendJson(response, 200, { ok: true, path: service.files.create(path, kind) });
-        } catch (error) {
-          throw toHttpError(error);
-        }
+        sendJson(response, 200, { ok: true, path: service.files.create(path, kind) });
       },
     ],
     [
       "POST /api/agents/fs/rename",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        try {
-          sendJson(response, 200, { ok: true, path: service.files.rename(String(body["path"] ?? ""), String(body["name"] ?? "")) });
-        } catch (error) {
-          throw toHttpError(error);
-        }
+        sendJson(response, 200, { ok: true, path: service.files.rename(String(body["path"] ?? ""), String(body["name"] ?? "")) });
       },
     ],
     [
       "POST /api/agents/fs/delete",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        try {
-          const ticket = service.files.remove(String(body["path"] ?? ""));
-          sendJson(response, 200, { ok: true, token: ticket.token, path: ticket.path });
-        } catch (error) {
-          throw toHttpError(error);
-        }
+        const ticket = service.files.remove(String(body["path"] ?? ""));
+        sendJson(response, 200, { ok: true, token: ticket.token, path: ticket.path });
       },
     ],
     [
       "POST /api/agents/fs/restore",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        try {
-          sendJson(response, 200, { ok: true, path: service.files.restore(String(body["token"] ?? "")) });
-        } catch (error) {
-          throw toHttpError(error);
-        }
+        sendJson(response, 200, { ok: true, path: service.files.restore(String(body["token"] ?? "")) });
       },
     ],
   ]);

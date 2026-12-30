@@ -52,15 +52,12 @@ describe("listDirectories", () => {
 });
 
 describe("createFsProbe", () => {
-  it("checks files and commands on PATH or by absolute path", () => {
+  it("checks commands on PATH or by absolute path", () => {
     const root = tempRoot();
     writeFileSync(join(root, "plain.txt"), "x");
     const tool = join(root, "agents-probe-tool");
     writeFileSync(tool, "#!/bin/sh\n", { mode: 0o755 });
     const probe = createFsProbe({ PATH: root });
-    expect(probe.fileExists(join(root, "plain.txt"))).toBe(true);
-    expect(probe.fileExists(join(root, "missing.txt"))).toBe(false);
-    expect(probe.fileExists("")).toBe(false);
     expect(probe.commandExists("agents-probe-tool")).toBe(true);
     expect(probe.commandPath("agents-probe-tool")).toBe(tool);
     expect(probe.commandExists("missing-tool")).toBe(false);

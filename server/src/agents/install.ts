@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { executableFile } from "./fs-list.js";
 import { isDownloadFailure } from "./install-diagnostics.js";
+import { INSTALL_TAIL_LINES } from "./limits.js";
 import { findNpm, runNpm, type NpmRunResult } from "./npm-run.js";
+import type { AgentResult, Result } from "./types.js";
 
 // 对齐 dsh-Go：一键安装只有「钉版本 npm 包」一种形态，从不跑 curl|bash，所以无需确认弹窗；
 // 装进 fleet 自有目录并直指平台子包里的完整二进制，不依赖 PATH 上有 node
@@ -10,7 +12,6 @@ const MIRROR = "https://registry.npmmirror.com";
 const NPMJS = "https://registry.npmjs.org";
 const DEADLINE_MS = 10 * 60 * 1000;
 const CONFIG_TIMEOUT_MS = 15_000;
-const TAIL_LIMIT = 20;
 const SUPPORTED_PLATFORMS = new Set(["darwin-x64", "darwin-arm64", "linux-x64", "linux-arm64", "win32-x64", "win32-arm64"]);
 
 const CODEX_TRIPLES: Record<string, string> = {
@@ -67,10 +68,7 @@ export function isInstallable(agentId: string): boolean {
 
 export type InstallStage = "idle" | "starting" | "output" | "retrying" | "complete" | "failed";
 
-export interface InstallResult {
-  ok: boolean;
-  error?: string;
-}
+export type InstallResult = Result;
 
 export interface InstallStatus {
   agentId: string;
@@ -97,7 +95,7 @@ export interface InstallerDeps {
 }
 
 export interface Installer {
-  start(agentId: string): { ok: boolean; error?: string };
+  start(agentId: string): AgentResult;
   status(agentId: string): InstallStatus;
   dispose(): void;
 }
@@ -135,7 +133,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
   const push = (job: Job, stage: InstallStage, line: string): void => {
     job.stage = stage;
     job.lines.push(line);
-    if (job.lines.length > TAIL_LIMIT) job.lines.shift();
+    if (job.lines.length > INSTALL_TAIL_LINES) job.lines.shift();
   };
 
   async function run(agentId: string, spec: InstallSpec, job: Job): Promise<void> {
@@ -183,7 +181,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
     }
   }
 
-  function start(agentId: string): { ok: boolean; error?: string } {
+  function start(agentId: string): AgentResult {
     const spec = installSpecOf(agentId);
     if (spec === undefined || binaryCandidates(agentId).length === 0) return { ok: false, error: "该 Agent 不支持在此主机一键安装" };
     const existing = jobs.get(agentId);

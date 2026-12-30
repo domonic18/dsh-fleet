@@ -1,9 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { ATTACHMENT_LIMITS, AttachmentError } from "../agents/attachments.js";
+import { ATTACHMENT_LIMITS } from "../agents/attachments.js";
 import { homeDirectory, withRealPaths } from "../agents/fs-list.js";
 import type { AgentsService } from "../agents/service.js";
 import type { AgentDirectoryListing, ConfigureConversationInput, CreateConversationInput, WorkspaceUpdateInput } from "../agents/types.js";
-import { WorkspaceMemoryError } from "../agents/workspace-memory.js";
 import { createAgentsFsRoutes } from "./agents-fs-routes.js";
 import { handleAgentsEvents } from "./agents-events.js";
 import { optionalBool, optionalString, optionalStringArray, readJsonBody, requireBool, requireString } from "./body.js";
@@ -17,11 +16,6 @@ interface Call {
 }
 
 type Handler = (call: Call) => Promise<void>;
-
-function toHttpError(error: unknown): unknown {
-  if (error instanceof AttachmentError || error instanceof WorkspaceMemoryError) return new HttpError(error.status, error.message);
-  return error;
-}
 
 export function createAgentsRoutes(service: AgentsService): RouteHandler {
   const { manager } = service;
@@ -116,10 +110,6 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         if (pinned !== undefined) {
           input.pinned = pinned;
         }
-        const group = optionalString(body, "group");
-        if (group !== undefined) {
-          input.group = group;
-        }
         const avatarIcon = optionalString(body, "avatarIcon");
         if (avatarIcon !== undefined) {
           input.avatarIcon = avatarIcon;
@@ -136,11 +126,7 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       async ({ response, query }) => {
         const id = query.get("id") ?? "";
         if (id.length === 0) throw new HttpError(400, "缺少参数：id");
-        try {
-          sendJson(response, 200, { ok: true, memory: manager.readWorkspaceMemory(id) });
-        } catch (error) {
-          throw toHttpError(error);
-        }
+        sendJson(response, 200, { ok: true, memory: manager.readWorkspaceMemory(id) });
       },
     ],
     [
@@ -149,11 +135,7 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         const body = await readJsonBody(request);
         const content = body["content"];
         if (typeof content !== "string") throw new HttpError(400, "缺少参数：content");
-        try {
-          sendJson(response, 200, { ok: true, memory: manager.writeWorkspaceMemory(requireString(body, "id"), content) });
-        } catch (error) {
-          throw toHttpError(error);
-        }
+        sendJson(response, 200, { ok: true, memory: manager.writeWorkspaceMemory(requireString(body, "id"), content) });
       },
     ],
     [
@@ -255,12 +237,7 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         const body = await readJsonBody(request, ATTACHMENT_LIMITS.uploadBodyBytes);
         const conversationId = requireString(body, "conversationId");
         if (!manager.hasConversation(conversationId)) throw new HttpError(404, "对话不存在");
-        try {
-          const attachment = await service.attachments.save(conversationId, body);
-          sendJson(response, 200, { ok: true, attachment });
-        } catch (error) {
-          throw toHttpError(error);
-        }
+        sendJson(response, 200, { ok: true, attachment: await service.attachments.save(conversationId, body) });
       },
     ],
     [

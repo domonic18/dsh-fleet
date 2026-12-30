@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settle, setup, workspaceAndConversation } from "./manager-fixture.js";
+import { expectOk, settle, setup, workspaceAndConversation } from "./manager-fixture.js";
 import type { BroadcastPayload } from "./types.js";
 
 // 已有对话记录的改动必须排在事件链上：链外的读-改-写会带着旧快照盖掉回合收尾刚写的状态。
@@ -32,9 +32,8 @@ async function editDuringTurnEnd(edit: "pin" | "rename"): Promise<void> {
       : ctx.manager.renameConversation(conversation.id, "收尾途中改名");
   await settle();
   release?.();
-  const result = await editing;
-  expect(result.ok).toBe(true);
-  expect(result.conversation?.status).toBe("idle");
+  const result = expectOk(await editing);
+  expect(result.conversation.status).toBe("idle");
   expect(ctx.store.getConversation(conversation.id)).toMatchObject({
     status: "idle",
     ...(edit === "pin" ? { pinned: true } : { title: "收尾途中改名" }),

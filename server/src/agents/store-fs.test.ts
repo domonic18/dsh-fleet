@@ -46,6 +46,22 @@ describe("createFsTable", () => {
     expect(table.get("conv-2/0000000001")).toEqual({ id: "b1", n: 1 });
   });
 
+  it("reads one conversation's records by key prefix, sorted, without touching other directories", async () => {
+    const root = tmpRoot();
+    const table = createFsTable<Thing>({ dir: join(root, "transcript") });
+    await table.put("conv-1/0000000002", { id: "a2", n: 2 });
+    await table.put("conv-1/0000000001", { id: "a1", n: 1 });
+    await table.put("conv-2/0000000001", { id: "b1", n: 1 });
+    await table.put("top", { id: "t", n: 0 });
+    expect(table.keys("conv-1/")).toEqual(["conv-1/0000000001", "conv-1/0000000002"]);
+    expect(table.list("conv-1/")).toEqual([
+      { id: "a1", n: 1 },
+      { id: "a2", n: 2 },
+    ]);
+    expect(table.list("conv-3/")).toEqual([]);
+    expect(table.list("")).toEqual([{ id: "t", n: 0 }]);
+  });
+
   it("leaves no tmp files behind after concurrent puts", async () => {
     const root = tmpRoot();
     const table = createFsTable<Thing>({ dir: join(root, "widgets") });

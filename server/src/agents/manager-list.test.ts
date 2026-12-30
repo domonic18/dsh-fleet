@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventsOf, setup, settle, workspaceAndConversation } from "./manager-fixture.js";
+import { eventsOf, expectOk, setup, settle, workspaceAndConversation } from "./manager-fixture.js";
 
 describe("agents manager markSeen", () => {
   it("new conversations start seen; a finished turn makes them unseen until markSeen catches up to updatedAt", async () => {
@@ -36,9 +36,8 @@ describe("agents manager markSeen", () => {
     await settle();
     ctx.calls[0]?.hooks.emit({ type: "turn-end", status: "ok" });
     await settle();
-    const renamed = await ctx.manager.renameConversation(conversation.id, "改名");
-    expect(renamed.ok).toBe(true);
-    expect(renamed.conversation?.lastSeenAt).toBe(renamed.conversation?.updatedAt);
+    const renamed = expectOk(await ctx.manager.renameConversation(conversation.id, "改名"));
+    expect(renamed.conversation.lastSeenAt).toBe(renamed.conversation.updatedAt);
   });
 });
 
@@ -70,7 +69,7 @@ describe("agents manager pendingRequests", () => {
     if (hooks === undefined) throw new Error("driver 未拉起");
     hooks.emit({ type: "item-start", itemId: "a1", kind: "approval", requestId: "r1", title: "Bash", status: "pending" });
     hooks.emit({ type: "item-start", itemId: "q1", kind: "question", requestId: "r2", questions: [], status: "pending" });
-    hooks.emit({ type: "item-final", itemId: "a1", patch: { status: "approved" } });
+    hooks.emit({ type: "item-final", itemId: "a1", patch: { status: "resolved" } });
     hooks.emit({ type: "item-start", itemId: "t1", kind: "tool", toolName: "Read", status: "running" });
     await settle();
     expect(ctx.manager.pendingRequests()).toEqual({ [conversation.id]: 1 });

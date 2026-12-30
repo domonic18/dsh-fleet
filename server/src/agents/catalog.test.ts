@@ -3,29 +3,17 @@ import { buildCatalog, installSource, isAvailable } from "./catalog.js";
 import type { Probe } from "./catalog.js";
 import { normalizeAgents } from "./config.js";
 
-function probe({ commands = ["claude"], files = [] }: { commands?: string[]; files?: string[] } = {}): Probe {
+function probe({ commands = ["claude"] }: { commands?: string[] } = {}): Probe {
   const commandSet = new Set(commands);
-  const fileSet = new Set(files);
-  return {
-    commandExists: (command) => commandSet.has(command),
-    fileExists: (path) => fileSet.has(path),
-  };
+  return { commandExists: (command) => commandSet.has(command) };
 }
 
 describe("isAvailable", () => {
-  it("requires command and every declared file", () => {
-    expect(isAvailable({ id: "a", kind: "claude-code", label: "A", command: "claude", args: [], files: [], preset: false }, probe())).toBe(true);
-    expect(isAvailable({ id: "a", kind: "claude-code", label: "A", command: "codex", args: [], files: [], preset: false }, probe())).toBe(false);
-    expect(isAvailable({ id: "a", kind: "claude-code", label: "A", command: "", args: [], files: [], preset: false }, probe())).toBe(false);
-    expect(
-      isAvailable({ id: "a", kind: "workbuddy", label: "A", command: "node", args: [], files: ["/missing.mjs"], preset: false }, probe({ commands: ["node"] })),
-    ).toBe(false);
-    expect(
-      isAvailable(
-        { id: "a", kind: "workbuddy", label: "A", command: "node", args: [], files: ["/cli.mjs"], preset: false },
-        probe({ commands: ["node"], files: ["/cli.mjs"] }),
-      ),
-    ).toBe(true);
+  it("requires the command to resolve", () => {
+    expect(isAvailable({ id: "a", kind: "claude-code", label: "A", command: "claude", args: [], preset: false }, probe())).toBe(true);
+    expect(isAvailable({ id: "a", kind: "claude-code", label: "A", command: "codex", args: [], preset: false }, probe())).toBe(false);
+    expect(isAvailable({ id: "a", kind: "claude-code", label: "A", command: "", args: [], preset: false }, probe())).toBe(false);
+    expect(isAvailable({ id: "a", kind: "workbuddy", label: "A", command: "node", args: [], preset: false }, probe({ commands: ["node"] }))).toBe(true);
   });
 });
 
@@ -97,7 +85,6 @@ describe("buildCatalog", () => {
           label: "Claude Code",
           command: "claude",
           args: [],
-          files: [],
           preset: false,
           defaultModel: "sonnet",
           defaultPermissionMode: "plan",

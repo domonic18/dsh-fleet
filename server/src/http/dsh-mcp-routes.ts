@@ -5,7 +5,7 @@ import type { DshBridge } from "./dsh-bridge.js";
 import { rpc } from "./dsh-rpc.js";
 import { HttpError, sendJson } from "./errors.js";
 import type { RouteHandler } from "./route.js";
-import { openSse } from "./sse.js";
+import { openSse, pumpFollow, streamBroken } from "./sse.js";
 
 const MCP_NS = "mcp-manager";
 // 宿主 mcp-manager 的 server key：同时也是工具名前缀，限制同宿主
@@ -148,23 +148,14 @@ function requireRevision(body: Record<string, unknown>): number {
 async function handleMcpEvents(response: ServerResponse, bridge: DshBridge): Promise<void> {
   const followClient = await bridge.followClient();
   const sse = openSse(response);
-  const iterator = followClient.watchMcpServers()[Symbol.asyncIterator]();
+  const frames = followClient.watchMcpServers();
   sse.onClose(() => followClient.close());
-  void (async () => {
-    try {
-      for (;;) {
-        const { done, value } = await iterator.next();
-        if (done === true) break;
-        sse.send({ kind: "snapshot", servers: value });
-      }
-      sse.close();
-    } catch (error) {
-      sse.send({ kind: "notice", text: `引擎流中断：${error instanceof Error ? error.message : String(error)}` });
-      sse.close();
-    } finally {
-      followClient.close();
-    }
-  })();
+  pumpFollow(sse, {
+    frames,
+    toFrame: (servers) => ({ kind: "snapshot", servers }),
+    failure: streamBroken,
+    onEnd: () => followClient.close(),
+  });
 }
 
 export function createDshMcpRoutes(bridge: DshBridge): RouteHandler {

@@ -1,23 +1,11 @@
+import type { Result } from "../agents/types.js";
 import type { ServerResponse } from "node:http";
+import { StatusError } from "../shared/errors.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } as const;
 
-export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    options?: ErrorOptions,
-  ) {
-    super(message, options);
-  }
-}
-
-export interface ResultLike {
-  ok: boolean;
-  error?: string | undefined;
-  notFound?: boolean | undefined;
-  conflict?: boolean | undefined;
-}
+// 请求层失败（参数缺失、信封类型不对等）；业务层的失败是 StatusError 的各域子类，出口同样处理
+export class HttpError extends StatusError {}
 
 export function sendJson(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, JSON_HEADERS);
@@ -40,11 +28,11 @@ export function fail(response: ServerResponse, status: number, message: string):
   sendJson(response, status, { ok: false, error: message });
 }
 
-export function sendResult(response: ServerResponse, result: ResultLike): void {
+export function sendResult(response: ServerResponse, result: Result): void {
   if (result.ok) {
     sendJson(response, 200, result);
     return;
   }
   const status = result.notFound === true ? 404 : result.conflict === true ? 409 : 400;
-  fail(response, status, result.error ?? "操作失败");
+  fail(response, status, result.error);
 }

@@ -1,3 +1,4 @@
+import { PACKAGE_VERSION } from "../../shared/version.js";
 import type { ApprovalOption, Question, QuestionAnswers } from "../types.js";
 import { firstLine, summarize, truncate } from "../text.js";
 import { changedPathsTitle, toolTitle } from "../tool-title.js";
@@ -30,7 +31,7 @@ export function extractThreadId(result: unknown): string | undefined {
 // 协议握手与 model-probe 探测共用，防止两处 clientInfo 漂移
 export function codexInitializeParams(): Record<string, unknown> {
   return {
-    clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: "0.1.0" },
+    clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: PACKAGE_VERSION },
     capabilities: { experimentalApi: true },
   };
 }

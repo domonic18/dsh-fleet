@@ -1,4 +1,4 @@
-import type { ApprovalOption, ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, Question, RespondResult, TurnUsage } from "../types.js";
+import type { ApprovalOption, ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, Question, RespondResult, TurnStatus, TurnUsage } from "../types.js";
 import { summarize, truncate } from "../text.js";
 import type { PromptInput } from "../attachments.js";
 import {
@@ -65,7 +65,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     if (turnActive) closeTurn("error", truncate(message, 2000));
   }
 
-  function closeTurn(status: "ok" | "error" | "cancelled", error?: string, usage?: TurnUsage): void {
+  function closeTurn(status: TurnStatus, error?: string, usage?: TurnUsage): void {
     items.closeTurn();
     for (const pending of pendingUserRequests.values()) {
       emit({ type: "item-final", itemId: pending.itemId, patch: { status: "cancelled" } });

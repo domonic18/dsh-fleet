@@ -4,10 +4,11 @@ import type { AgentsService } from "./agents/service.js";
 import { createAgentsRoutes } from "./http/agents-routes.js";
 import type { DshBridge } from "./http/dsh-bridge.js";
 import { createDshRoutes } from "./http/dsh-routes.js";
-import { HttpError, fail, sendJson } from "./http/errors.js";
+import { fail, sendJson } from "./http/errors.js";
 import { createStaticHandler } from "./http/static.js";
+import { StatusError } from "./shared/errors.js";
+import { PACKAGE_VERSION } from "./shared/version.js";
 
-const PACKAGE_VERSION = "0.1.0";
 const HOST_PATTERN = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 
 export interface FleetServerOptions {
@@ -26,7 +27,7 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
         response.destroy();
         return;
       }
-      if (error instanceof HttpError) {
+      if (error instanceof StatusError) {
         fail(response, error.status, error.message);
         return;
       }

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { eventsOf, setup, settle, workspaceAndConversation } from "./manager-fixture.js";
+import { eventsOf, expectOk, setup, settle, workspaceAndConversation } from "./manager-fixture.js";
 import type { SetupCtx } from "./manager-fixture.js";
 import type { BroadcastPayload } from "./types.js";
 
@@ -162,15 +162,16 @@ describe("agents manager configuration and history", () => {
     await settle();
     const payloads: BroadcastPayload[] = [];
     ctx.manager.subscribe(conversation.id, (p) => payloads.push(p));
-    const updated = await ctx.manager.configureConversation(conversation.id, {
-      model: "",
-      permissionMode: "acceptEdits",
-      effort: "high",
-    });
-    expect(updated.ok).toBe(true);
+    const updated = expectOk(
+      await ctx.manager.configureConversation(conversation.id, {
+        model: "",
+        permissionMode: "acceptEdits",
+        effort: "high",
+      }),
+    );
     expect(updated.conversation).not.toHaveProperty("model");
-    expect(updated.conversation?.permissionMode).toBe("acceptEdits");
-    expect(updated.conversation?.effort).toBe("high");
+    expect(updated.conversation.permissionMode).toBe("acceptEdits");
+    expect(updated.conversation.effort).toBe("high");
     expect(ctx.calls[0]?.driver.disposed).toBe(true);
     expect(payloads).toContainEqual({ kind: "status", conversation: updated.conversation });
     expect(await ctx.manager.configureConversation(conversation.id, { permissionMode: "bogus" })).toEqual({
@@ -181,7 +182,7 @@ describe("agents manager configuration and history", () => {
       ok: false,
       error: "无效的思考深度",
     });
-    const cleared = await ctx.manager.configureConversation(conversation.id, { effort: "" });
+    const cleared = expectOk(await ctx.manager.configureConversation(conversation.id, { effort: "" }));
     expect(cleared.conversation).not.toHaveProperty("effort");
     expect(await ctx.manager.configureConversation(conversation.id, { model: "x".repeat(121) })).toEqual({
       ok: false,
@@ -195,12 +196,12 @@ describe("agents manager configuration and history", () => {
     const { conversation } = await workspaceAndConversation(ctx, { model: "m1" });
     await forceRunning(ctx, conversation.id);
     await ctx.store.putConversation({ ...ctx.store.getConversation(conversation.id)!, status: "idle", resolvedModel: "claude-old" });
-    const permissionOnly = await ctx.manager.configureConversation(conversation.id, { permissionMode: "acceptEdits" });
-    expect(permissionOnly.conversation?.resolvedModel).toBe("claude-old");
-    const switched = await ctx.manager.configureConversation(conversation.id, { model: "m2" });
+    const permissionOnly = expectOk(await ctx.manager.configureConversation(conversation.id, { permissionMode: "acceptEdits" }));
+    expect(permissionOnly.conversation.resolvedModel).toBe("claude-old");
+    const switched = expectOk(await ctx.manager.configureConversation(conversation.id, { model: "m2" }));
     expect(switched.conversation).not.toHaveProperty("resolvedModel");
     await ctx.store.putConversation({ ...ctx.store.getConversation(conversation.id)!, resolvedModel: "claude-old" });
-    const effort = await ctx.manager.configureConversation(conversation.id, { effort: "high" });
+    const effort = expectOk(await ctx.manager.configureConversation(conversation.id, { effort: "high" }));
     expect(effort.conversation).not.toHaveProperty("resolvedModel");
   });
 

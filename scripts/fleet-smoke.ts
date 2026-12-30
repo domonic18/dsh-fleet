@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAgentsService } from "../server/src/agents/service.js";
-import type { TimelineItem } from "../server/src/agents/conversation.js";
+import type { TimelineItem } from "../server/src/agents/timeline.js";
 import type { ConversationRecord, WorkspaceRecord } from "../server/src/agents/types.js";
 import { createFleetServer, listen } from "../server/src/server.js";
 import { fileOpsSmoke } from "./smoke/file-ops.js";
@@ -247,15 +247,13 @@ async function main(): Promise<void> {
     // ⑮ workspace update 排序 + conversation pin + models 静态目录
     const second = json((await post(base, "/api/agents/workspace/add", { path: tmpdir() })).text);
     const secondId = String((second.workspace as { id: string }).id);
-    const grouped = json((await post(base, "/api/agents/workspace/update", { id: secondId, group: "冒烟组" })).text);
-    assert((grouped.workspace as WorkspaceRecord).group === "冒烟组", "⑮a workspace/update 设置分组");
     state = json((await raw(base, "GET", "/api/agents/state")).text);
     let order = (state.workspaces as WorkspaceRecord[]).map((record) => record.id);
-    assert(order[0] === secondId && order[1] === workspaceId, "⑮b 分组工作区排在未分组之前");
-    assert(json((await post(base, "/api/agents/workspace/update", { id: workspaceId, pinned: true })).text).ok === true, "⑮c workspace/update 置顶");
+    assert(order[0] === workspaceId && order[1] === secondId, "⑮a 工作区按添加顺序排列");
+    assert(json((await post(base, "/api/agents/workspace/update", { id: secondId, pinned: true })).text).ok === true, "⑮b workspace/update 置顶");
     state = json((await raw(base, "GET", "/api/agents/state")).text);
     order = (state.workspaces as WorkspaceRecord[]).map((record) => record.id);
-    assert(order[0] === workspaceId, "⑮d 置顶工作区排在最前");
+    assert(order[0] === secondId && order[1] === workspaceId, "⑮c 置顶工作区排在最前");
     const beforePin = (state.conversations as ConversationRecord[]).find((record) => record.id === conversationId)?.updatedAt;
     const pinned = json((await post(base, "/api/agents/conversation/pin", { conversationId, pinned: true })).text);
     const pinnedRecord = pinned.conversation as ConversationRecord;

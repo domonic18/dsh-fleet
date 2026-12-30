@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PACKAGE_VERSION } from "../../shared/version.js";
 import { APPROVAL_OPTIONS, setup } from "./codex-fixture.js";
 import { codexThreadParams } from "./codex-app-server.js";
 
@@ -31,7 +32,7 @@ describe("codex app-server handshake", () => {
       jsonrpc: "2.0",
       id: 1,
       method: "initialize",
-      params: { clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: "0.1.0" }, capabilities: { experimentalApi: true } },
+      params: { clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: PACKAGE_VERSION }, capabilities: { experimentalApi: true } },
     });
     ctx.protocol.prompt({ text: "hi" });
     expect(ctx.written).toHaveLength(1);

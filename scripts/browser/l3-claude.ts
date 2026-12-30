@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import type { ConversationSnapshot } from "../../server/src/agents/conversation.js";
+import type { ConversationSnapshot } from "../../server/src/agents/timeline.js";
 import type { WorkspaceRecord } from "../../server/src/agents/types.js";
 import { Api, OUT, clickText, has, inTitleBar, load, nodes, open, reporter, shot, sleep, smallest, until, type Rig } from "./lib.js";
 import { DEMO_WS, approvalChoice, composer, diffOf, ensureWorkspace, finishTurn, itemText, items, lastTurnEnd, send, stop, turnEnds, userMessages, waitRunning } from "./flows.js";

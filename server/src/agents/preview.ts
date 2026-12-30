@@ -1,4 +1,4 @@
-import { createTimeline } from "./conversation.js";
+import { createTimeline } from "./timeline.js";
 import type { TranscriptRecord } from "./types.js";
 
 export const MAX_PREVIEW = 120;

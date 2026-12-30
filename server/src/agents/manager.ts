@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { ConversationCrud } from "./conversations.js";
 import { createConversationCrud } from "./conversations.js";
-import { projectEvents } from "./conversation.js";
-import type { ConversationSnapshot } from "./conversation.js";
+import { projectEvents } from "./timeline.js";
+import type { ConversationSnapshot } from "./timeline.js";
 import type { DriverStartInput } from "./driver.js";
 import type { EventLog } from "./event-log.js";
 import { createEventLog } from "./event-log.js";
@@ -20,6 +20,7 @@ import type {
   Protocol,
   ResolvedAgent,
   TranscriptEvent,
+  TranscriptListener,
   WorkspaceRecord,
 } from "./types.js";
 import type { AttachmentStore, PromptRequest } from "./attachments.js";
@@ -58,6 +59,7 @@ export interface AgentsManager extends WorkspaceCrud, ConversationCrud {
   respond(conversationId: string, requestId: string, decision: Record<string, unknown>): MutationResult;
   snapshot(conversationId: string, since?: number): ConversationSnapshot | undefined;
   subscribe(conversationId: string, listener: BroadcastListener): () => void;
+  onTranscript(listener: TranscriptListener): () => void;
   pendingRequests(): Record<string, number>;
   killAgentRuntimes(agentId: string): number;
   repairStale(): Promise<void>;
@@ -301,6 +303,7 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     respond,
     snapshot,
     subscribe: log.subscribe,
+    onTranscript: log.onTranscript,
     pendingRequests: () => collectPendingRequests(store),
     killAgentRuntimes,
     repairStale,

@@ -1,4 +1,5 @@
-import type { ApprovalOption, ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, RespondResult } from "../types.js";
+import { PACKAGE_VERSION } from "../../shared/version.js";
+import type { ApprovalOption, ItemPatch, Protocol, ProtocolHooks, ProtocolStartOptions, RespondResult, TurnStatus } from "../types.js";
 import { truncate } from "../text.js";
 import { attachmentText } from "../attachments.js";
 import type { PromptInput } from "../attachments.js";
@@ -40,7 +41,7 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
     }
   }
 
-  function closeTurn(status: "ok" | "error" | "cancelled", error?: string): void {
+  function closeTurn(status: TurnStatus, error?: string): void {
     items.finalizeActiveText();
     for (const [requestKey, pending] of pendingPermissions) {
       sendLine(successResponse(pending.jsonId, { outcome: { outcome: "cancelled" } }));
@@ -170,7 +171,7 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
       }
       const result = message.result as Record<string, unknown> | undefined;
       const stopReason = result?.stopReason;
-      let status: "ok" | "error" | "cancelled" = "ok";
+      let status: TurnStatus = "ok";
       let error: string | undefined;
       if (cancelRequested || stopReason === "cancelled") {
         status = "cancelled";
@@ -203,7 +204,7 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
       request(id, "initialize", {
         protocolVersion: 1,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-        clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: "0.1.0" },
+        clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: PACKAGE_VERSION },
       }),
     );
   }

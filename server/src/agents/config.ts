@@ -24,14 +24,13 @@ const BUILTIN_ENTRIES: AgentEntry[] = [
     label: "Claude Code",
     command: "claude",
     args: [],
-    files: [],
     preset: false,
     // 不列 "default" 别名：界面已有「默认」项（不传 --model，走 CLI 默认），并存会重复
     models: ["opus", "sonnet", "haiku"],
   },
-  { id: "codex", kind: "codex", label: "Codex", command: "codex", args: [], files: [], preset: false },
-  { id: "acp-gemini", kind: "acp", label: "Gemini CLI (ACP)", command: "gemini", args: ["--experimental-acp"], files: [], preset: true },
-  { id: "acp-opencode", kind: "acp", label: "OpenCode (ACP)", command: "opencode", args: ["acp"], files: [], preset: true },
+  { id: "codex", kind: "codex", label: "Codex", command: "codex", args: [], preset: false },
+  { id: "acp-gemini", kind: "acp", label: "Gemini CLI (ACP)", command: "gemini", args: ["--experimental-acp"], preset: true },
+  { id: "acp-opencode", kind: "acp", label: "OpenCode (ACP)", command: "opencode", args: ["acp"], preset: true },
 ];
 
 const DEFAULT_COMMAND: Partial<Record<AgentKind, string>> = { "claude-code": "claude", codex: "codex", workbuddy: "node" };
@@ -49,7 +48,7 @@ function isAgentKind(value: string): value is AgentKind {
 }
 
 function cloneEntry(entry: AgentEntry): AgentEntry {
-  const copy: AgentEntry = { ...entry, args: [...entry.args], files: [...entry.files] };
+  const copy: AgentEntry = { ...entry, args: [...entry.args] };
   if (entry.models !== undefined) copy.models = [...entry.models];
   return copy;
 }
@@ -72,7 +71,6 @@ export function normalizeAgents(configAgents: unknown, userAgents: readonly Agen
         const models = stringList(record.models);
         if (models !== undefined) existing.models = models;
         existing.preset = false;
-        existing.files = [];
         continue;
       }
       if (typeof record.kind !== "string" || !isAgentKind(record.kind)) continue;
@@ -85,7 +83,6 @@ export function normalizeAgents(configAgents: unknown, userAgents: readonly Agen
         label: nonEmpty(record.label) ? record.label : record.id,
         command,
         args: stringList(record.args) ?? [],
-        files: [],
         preset: false,
       };
       const models = stringList(record.models);
@@ -98,7 +95,6 @@ export function normalizeAgents(configAgents: unknown, userAgents: readonly Agen
   for (const user of userAgents) {
     const copy = cloneEntry(user);
     copy.preset = false;
-    copy.files = [];
     const existing = byId.get(copy.id);
     if (existing !== undefined) entries[entries.indexOf(existing)] = copy;
     else entries.push(copy);
