@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../common/panel_toggle.dart';
 import '../shell/sidebar_frame.dart';
 import 'bot_actions.dart';
 import 'bot_avatar.dart';
@@ -82,7 +83,7 @@ class ConversationPanel extends ConsumerWidget {
                       child: Center(child: Icon(Icons.more_horiz_rounded, size: 17, color: scheme.onSurfaceVariant)),
                     ),
                   ),
-                  SidebarIconButton(icon: Icons.close_rounded, tooltip: '收起对话列表', onPressed: onClose),
+                  PanelToggleButton(side: PanelSide.left, tooltip: '收起对话列表', onPressed: onClose),
                 ],
               ),
             ),

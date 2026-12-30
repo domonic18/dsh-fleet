@@ -28,7 +28,6 @@ class ConversationView extends ConsumerStatefulWidget {
     required this.conversationId,
     required this.onDeleted,
     required this.onRestored,
-    this.conversationsOpen = false,
     this.onToggleConversations,
     super.key,
   });
@@ -36,7 +35,6 @@ class ConversationView extends ConsumerStatefulWidget {
   final String conversationId;
   final VoidCallback onDeleted;
   final VoidCallback onRestored;
-  final bool conversationsOpen;
   final VoidCallback? onToggleConversations;
 
   @override
@@ -180,7 +178,6 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     final running = conversation.status == 'running';
     final theme = Theme.of(context);
     final appState = ref.watch(appStateProvider).value;
-    final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
     final agent = appState?.catalog.where((item) => item.id == conversation.agentId).firstOrNull;
     final groups = groupTurns(entries, conversationRunning: running);
     final rows = _rows(groups, running);
@@ -190,7 +187,6 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
         ConversationHeader(
           conversation: conversation,
           agent: agent,
-          panelOpen: panelOpen,
           onModel: agent == null || conversation.kind == acpKind ? null : (anchor) => _pickModel(conversation, agent, anchor),
           onRename: () => renameConversationFlow(context, ref, conversation),
           onDetail: () => showConversationDetailDialog(
@@ -201,7 +197,6 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           ),
           onDelete: () => deleteConversationFlow(context, ref, conversation, onDeleted: widget.onDeleted, onRestored: widget.onRestored),
           onTogglePanel: () => ref.read(detailPanelProvider.notifier).toggle(),
-          conversationsOpen: widget.conversationsOpen,
           onToggleConversations: widget.onToggleConversations,
         ),
         if (state.sseStatus == SseStatus.offline)

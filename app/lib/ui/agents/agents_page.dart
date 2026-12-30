@@ -8,11 +8,13 @@ import '../../state/app_state.dart';
 import '../../state/conversation.dart';
 import '../../state/detail_panel.dart';
 import '../../state/dsh_state.dart';
+import '../../state/prefs.dart';
 import '../../state/shell_nav.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
 import '../dsh/dsh_detail_panel.dart';
 import '../dsh/session_view.dart';
+import '../shell/sidebar_frame.dart';
 import 'agents_sidebar.dart';
 import 'conversation_panel.dart';
 import 'conversation_view.dart';
@@ -227,6 +229,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final agentLabels = {for (final item in appState.catalog) item.id: item.label};
     final workspacePaths = {for (final item in appState.workspaces) item.id: item.path};
     final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
+    final sidebarCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
     return LayoutBuilder(
       builder: (context, constraints) {
         // 窄屏（<1100）挤压聊天区，自动隐藏右侧面板；宽屏按 dsh-Go 取 30% 并夹在 320–420
@@ -236,23 +239,25 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         final panelWidth = (constraints.maxWidth * 0.3).clamp(320.0, 420.0);
         return Row(
           children: [
-            AgentsSidebar(
-              workspaces: appState.workspaces,
-              conversations: appState.conversations,
-              dshSessions: allSessions,
-              selectedWorkspaceId: workspaceId,
-              onSelectWorkspace: (id) {
-                if (id == workspaceId) return;
-                _switchSelection(() {
-                  _workspaceId = id;
-                  _conversationId = null;
-                  _sessionId = null;
-                });
-              },
-              onAddBot: _createBot,
-              pendingRequests: appState.pendingRequests,
-            ),
-            const VerticalDivider(width: 1),
+            if (!sidebarCollapsed) ...[
+              AgentsSidebar(
+                workspaces: appState.workspaces,
+                conversations: appState.conversations,
+                dshSessions: allSessions,
+                selectedWorkspaceId: workspaceId,
+                onSelectWorkspace: (id) {
+                  if (id == workspaceId) return;
+                  _switchSelection(() {
+                    _workspaceId = id;
+                    _conversationId = null;
+                    _sessionId = null;
+                  });
+                },
+                onAddBot: _createBot,
+                pendingRequests: appState.pendingRequests,
+              ),
+              const VerticalDivider(width: 1),
+            ],
             if (_conversationsOpen && workspace != null) ...[
               ConversationPanel(
                 workspace: workspace,
@@ -291,19 +296,15 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
                       conversationId: conversationId,
                       onDeleted: () => _forgetDeleted(conversationId!),
                       onRestored: () => _restoreDeleted(conversationId!),
-                      conversationsOpen: _conversationsOpen,
                       onToggleConversations: _toggleConversations,
                     )
                   : sessionId != null
-                  ? DshSessionView(
-                      key: ValueKey(sessionId),
-                      sessionId: sessionId,
-                      conversationsOpen: _conversationsOpen,
-                      onToggleConversations: _toggleConversations,
-                    )
-                  : workspace != null
-                  ? EmptyChat(workspace: workspace, onCreate: () => _createConversation(workspace.id))
-                  : const EmptyView('还没有机器人，点击右上角 + 创建', icon: Icons.smart_toy_outlined),
+                  ? DshSessionView(key: ValueKey(sessionId), sessionId: sessionId, onToggleConversations: _toggleConversations)
+                  : CollapsedSidebarHost(
+                      child: workspace != null
+                          ? EmptyChat(workspace: workspace, onCreate: () => _createConversation(workspace.id))
+                          : const EmptyView('还没有机器人，点击右上角 + 创建', icon: Icons.smart_toy_outlined),
+                    ),
             ),
             if (panelConversationId != null) ...[
               const VerticalDivider(width: 1),

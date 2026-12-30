@@ -1,3 +1,4 @@
+import 'package:fleet/client/prefs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,5 +28,28 @@ void main() {
 
     await tester.tap(find.byTooltip('设置'));
     expect(container.read(shellPageProvider), shellPageSettings);
+  });
+
+  testWidgets('侧栏底部：开合按钮在齿轮左侧，点按翻转持久化的收起偏好', (tester) async {
+    writePref('fleet.sidebarCollapsed', '0');
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: WorkbenchSidebar(onAddBot: () {}, child: const SizedBox(height: 100)),
+        ),
+      ),
+    ));
+    expect(find.byTooltip('收起侧栏'), findsOneWidget);
+    expect(
+      tester.getCenter(find.byTooltip('收起侧栏')).dx,
+      lessThan(tester.getCenter(find.byTooltip('设置')).dx),
+    );
+
+    await tester.tap(find.byTooltip('收起侧栏'));
+    await tester.pump();
+    expect(readPref('fleet.sidebarCollapsed'), '1');
+    expect(find.byTooltip('展开侧栏'), findsOneWidget);
+    expect(find.byTooltip('设置'), findsOneWidget);
+    writePref('fleet.sidebarCollapsed', '0');
   });
 }

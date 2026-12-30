@@ -1,4 +1,5 @@
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/prefs.dart';
 import 'package:fleet/client/sse.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/conversation.dart';
@@ -160,5 +161,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ConversationView), findsNothing);
     expect(tester.widget<DshSessionView>(find.byType(DshSessionView)).sessionId, 's-gamma-123456');
+  });
+
+  testWidgets('主侧栏可收起：底部按钮收起、会话头部按钮展开；空态在内容区左上角展开；偏好持久化', (tester) async {
+    writePref('fleet.sidebarCollapsed', '0');
+    await _pumpPage(tester);
+    // 展开态：底部 + 会话头部各一个收起按钮，点底部的
+    expect(find.byTooltip('收起侧栏'), findsNWidgets(2));
+
+    await tester.tap(find.byTooltip('收起侧栏').first);
+    await tester.pumpAndSettle();
+    expect(find.text('消息'), findsNothing);
+    expect(find.text('alpha'), findsNothing);
+    expect(find.byType(ConversationView), findsOneWidget);
+    expect(find.byTooltip('展开侧栏'), findsOneWidget);
+    expect(readPref('fleet.sidebarCollapsed'), '1');
+    // 展开按钮在会话头部行最左（标题胶囊之前）
+    expect(tester.getCenter(find.byTooltip('展开侧栏')).dx, lessThan(tester.getCenter(find.text('最近对话')).dx));
+
+    await tester.tap(find.byTooltip('展开侧栏'));
+    await tester.pumpAndSettle();
+    expect(find.text('消息'), findsOneWidget);
+    // 展开后：底部与会话头部各一个收起按钮
+    expect(find.byTooltip('收起侧栏'), findsNWidgets(2));
+
+    // 空态没有会话头部：收起后由内容区左上角的按钮展开
+    await tester.tap(find.text('gamma'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EmptyChat), findsOneWidget);
+    await tester.tap(find.byTooltip('收起侧栏'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('展开侧栏'), findsOneWidget);
+    await tester.tap(find.byTooltip('展开侧栏'));
+    await tester.pumpAndSettle();
+    expect(find.text('消息'), findsOneWidget);
+    expect(find.byType(EmptyChat), findsOneWidget);
+    expect(readPref('fleet.sidebarCollapsed'), '0');
   });
 }

@@ -25,10 +25,9 @@ import 'dsh_pickers.dart';
 import 'dsh_skill_picker.dart';
 
 class DshSessionView extends ConsumerStatefulWidget {
-  const DshSessionView({required this.sessionId, this.conversationsOpen = false, this.onToggleConversations, super.key});
+  const DshSessionView({required this.sessionId, this.onToggleConversations, super.key});
 
   final String sessionId;
-  final bool conversationsOpen;
   final VoidCallback? onToggleConversations;
 
   @override
@@ -92,7 +91,6 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
     }
     final running = projection.running;
     final theme = Theme.of(context);
-    final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
     final modelCatalog = ref.watch(dshModelsProvider).value;
     final permissionCatalog = ref.watch(dshPermissionsProvider).value;
     final groups = groupTurns(entries, conversationRunning: running);
@@ -106,7 +104,6 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
           title: projection.title?.isNotEmpty == true ? projection.title! : shortSessionId(widget.sessionId),
           status: running ? 'running' : 'idle',
           subtitle: '$dshAgentLabel · dsh',
-          panelOpen: panelOpen,
           onModel: (anchor) => pickDshModelFlow(context, ref, widget.sessionId, anchor),
           model: dshModelLabel(modelCatalog, projection.modelRef),
           onRename: () => renameSessionFlow(context, ref, summary),
@@ -122,7 +119,6 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
           deleteLabel: '归档会话',
           onDelete: () => archiveSessionFlow(context, ref, summary),
           onTogglePanel: () => ref.read(detailPanelProvider.notifier).toggle(),
-          conversationsOpen: widget.conversationsOpen,
           onToggleConversations: widget.onToggleConversations,
         ),
         if (state.sseStatus == SseStatus.offline)

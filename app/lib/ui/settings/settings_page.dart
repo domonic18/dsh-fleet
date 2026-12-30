@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
+import '../../state/prefs.dart';
 import '../../state/shell_nav.dart';
 import '../common/settings_kit.dart';
 import '../common/widgets.dart';
@@ -24,40 +25,45 @@ class SettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final section = ref.watch(settingsSectionProvider);
+    final sidebarCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
     return Row(
       children: [
-        SidebarScaffold(
-          header: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 8),
-              SidebarNavRow(
-                icon: Icons.arrow_back_rounded,
-                selectedIcon: Icons.arrow_back_rounded,
-                label: '返回应用',
-                selected: false,
-                onTap: () => ref.read(shellPageProvider.notifier).select(shellPageAgents),
-              ),
-              const SidebarHairline(),
-            ],
+        if (!sidebarCollapsed) ...[
+          SidebarScaffold(
+            header: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 8),
+                SidebarNavRow(
+                  icon: Icons.arrow_back_rounded,
+                  selectedIcon: Icons.arrow_back_rounded,
+                  label: '返回应用',
+                  selected: false,
+                  onTap: () => ref.read(shellPageProvider.notifier).select(shellPageAgents),
+                ),
+                const SidebarHairline(),
+              ],
+            ),
+            child: _SettingsNav(
+              index: section,
+              onSelect: (index) => ref.read(settingsSectionProvider.notifier).select(index),
+            ),
           ),
-          child: _SettingsNav(
-            index: section,
-            onSelect: (index) => ref.read(settingsSectionProvider.notifier).select(index),
-          ),
-        ),
-        const VerticalDivider(width: 1),
+          const VerticalDivider(width: 1),
+        ],
         Expanded(
-          child: IndexedStack(
-            index: section,
-            children: const [
-              AgentConfigSection(),
-              ModelConfigSection(),
-              McpSection(),
-              SkillSection(),
-              AppearanceSection(),
-              _AboutSection(),
-            ],
+          child: CollapsedSidebarHost(
+            child: IndexedStack(
+              index: section,
+              children: const [
+                AgentConfigSection(),
+                ModelConfigSection(),
+                McpSection(),
+                SkillSection(),
+                AppearanceSection(),
+                _AboutSection(),
+              ],
+            ),
           ),
         ),
       ],

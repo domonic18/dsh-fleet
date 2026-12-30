@@ -5,6 +5,7 @@ import '../client/prefs.dart';
 const _fontSizeKey = 'fleet.fontSize';
 const _enterSendsKey = 'fleet.enterSends';
 const _notifyKey = 'fleet.notifyEnabled';
+const _sidebarCollapsedKey = 'fleet.sidebarCollapsed';
 
 // 字号档位：倍率走全局 textScaler（MaterialApp.builder），Markdown 与代码块一并缩放
 enum FontSizeOption {
@@ -20,16 +21,19 @@ enum FontSizeOption {
 }
 
 class PrefsState {
-  const PrefsState({this.fontSize = FontSizeOption.medium, this.enterSends = true, this.notifyEnabled = false});
+  const PrefsState({this.fontSize = FontSizeOption.medium, this.enterSends = true, this.notifyEnabled = false, this.sidebarCollapsed = false});
 
   final FontSizeOption fontSize;
   final bool enterSends;
   final bool notifyEnabled;
+  // 主侧栏（机器人列表 / 设置分区菜单）收起态，跨页面、跨刷新记住
+  final bool sidebarCollapsed;
 
-  PrefsState copyWith({FontSizeOption? fontSize, bool? enterSends, bool? notifyEnabled}) => PrefsState(
+  PrefsState copyWith({FontSizeOption? fontSize, bool? enterSends, bool? notifyEnabled, bool? sidebarCollapsed}) => PrefsState(
     fontSize: fontSize ?? this.fontSize,
     enterSends: enterSends ?? this.enterSends,
     notifyEnabled: notifyEnabled ?? this.notifyEnabled,
+    sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
   );
 }
 
@@ -39,6 +43,7 @@ class PrefsController extends Notifier<PrefsState> {
     fontSize: _readFontSize(),
     enterSends: readPref(_enterSendsKey) != '0',
     notifyEnabled: readPref(_notifyKey) == '1',
+    sidebarCollapsed: readPref(_sidebarCollapsedKey) == '1',
   );
 
   static FontSizeOption _readFontSize() {
@@ -59,6 +64,12 @@ class PrefsController extends Notifier<PrefsState> {
   void setNotifyEnabled(bool value) {
     writePref(_notifyKey, value ? '1' : '0');
     state = state.copyWith(notifyEnabled: value);
+  }
+
+  void toggleSidebarCollapsed() {
+    final value = !state.sidebarCollapsed;
+    writePref(_sidebarCollapsedKey, value ? '1' : '0');
+    state = state.copyWith(sidebarCollapsed: value);
   }
 }
 
