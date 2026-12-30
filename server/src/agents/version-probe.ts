@@ -1,10 +1,9 @@
 import { createCommandVersionProbe } from "../probe/command-version.js";
 import type { CommandVersionOptions } from "../probe/command-version.js";
-import type { AgentEntry, AgentKind } from "./types.js";
+import { kindSpec } from "./kinds.js";
+import type { AgentEntry } from "./types.js";
 
-// 只有 claude / codex 的 --version 输出可识别；自定义与 ACP 条目不探测不显示
-const VERSION_PROBE_KINDS: ReadonlySet<AgentKind> = new Set(["claude-code", "codex"]);
-
+// 是否探测由 kinds.ts 的 versionProbe 决定（只有 claude / codex 的 --version 输出可识别）
 export interface VersionProbe {
   version(entry: AgentEntry): Promise<string>;
 }
@@ -15,6 +14,6 @@ export function createVersionProbe(options: VersionProbeOptions = {}): VersionPr
   const probe = createCommandVersionProbe(options);
   return {
     version: (entry) =>
-      VERSION_PROBE_KINDS.has(entry.kind) ? probe.version(entry.command) : Promise.reject(new Error("该 Agent 类型不探测版本")),
+      kindSpec(entry.kind).versionProbe ? probe.version(entry.command) : Promise.reject(new Error("该 Agent 类型不探测版本")),
   };
 }

@@ -28,6 +28,20 @@ describe("installSource", () => {
 });
 
 describe("buildCatalog", () => {
+  it("decides installability by kind: a custom claude-code entry is installable, an ACP entry is not", () => {
+    const items = buildCatalog(
+      [
+        { id: "my-claude", kind: "claude-code", label: "My Claude", command: "claude", args: [], preset: false },
+        { id: "acp-gemini", kind: "acp", label: "Gemini", command: "gemini", args: [], preset: false },
+      ],
+      probe(),
+    );
+    expect(items.map((item) => [item.id, item.installable])).toEqual([
+      ["my-claude", true],
+      ["acp-gemini", false],
+    ]);
+  });
+
   it("lists builtin entries with availability and hides unavailable presets", () => {
     const items = buildCatalog(normalizeAgents(undefined), probe());
     expect(items.map((item) => item.id)).toEqual(["claude-code", "codex"]);

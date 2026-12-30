@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import type { AgentEntry, AgentKind, ConversationRecord, DeltaField, Driver, DriverExitInfo, MetaPatch, Protocol, ProtocolHooks, ProtocolStartOptions, TranscriptEvent } from "./types.js";
 import { buildDriverArgs } from "./args.js";
+import { kindSpec } from "./kinds.js";
+import type { ProtocolFamily } from "./kinds.js";
 import { createLineBuffer } from "./line-buffer.js";
 import { createAcpProtocol } from "./protocol/acp.js";
 import { createClaudeStreamProtocol } from "./protocol/claude-stream.js";
@@ -26,10 +28,15 @@ export interface DriverStartInput {
   extraDirs?: string[];
 }
 
+// 协议家族 → 编解码器（Record 保证每个家族都有实现；kind 与家族的映射在 kinds.ts）
+const PROTOCOLS: Record<ProtocolFamily, (hooks: ProtocolHooks) => Protocol> = {
+  "claude-stream": createClaudeStreamProtocol,
+  "codex-app-server": createCodexProtocol,
+  acp: createAcpProtocol,
+};
+
 function createProtocol(kind: AgentKind, hooks: ProtocolHooks): Protocol {
-  if (kind === "claude-code" || kind === "workbuddy") return createClaudeStreamProtocol(hooks);
-  if (kind === "codex") return createCodexProtocol(hooks);
-  return createAcpProtocol(hooks);
+  return PROTOCOLS[kindSpec(kind).protocol](hooks);
 }
 
 export function startDriver(input: DriverStartInput): Driver {

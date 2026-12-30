@@ -10,6 +10,7 @@ import type { FakeNpm, FakeNpmMode } from "./install-fixture.js";
 import { createAgentsService } from "./service.js";
 import type { AgentsService } from "./service.js";
 import { executableFile } from "./fs-list.js";
+import type { AgentKind } from "./types.js";
 
 const MIRROR = "https://registry.npmmirror.com";
 const roots: string[] = [];
@@ -45,12 +46,13 @@ interface Harness {
   installed: { agentId: string; binaryPath: string }[];
 }
 
-function setup(mode: FakeNpmMode, options: { agentId?: string; killGraceMs?: number; deadlineMs?: number; npmVars?: Record<string, string>; path?: string } = {}): Harness {
+function setup(mode: FakeNpmMode, options: { agentId?: string; kind?: AgentKind; killGraceMs?: number; deadlineMs?: number; npmVars?: Record<string, string>; path?: string } = {}): Harness {
   const root = tempRoot();
   const dataDir = join(root, "data");
   const agentId = options.agentId ?? "claude-code";
+  const kind: AgentKind = options.kind ?? (agentId === "codex" ? "codex" : "claude-code");
   const installed: Harness["installed"] = [];
-  const npm = setupFakeNpm(root, mode, binaryCandidates(agentId), options.npmVars);
+  const npm = setupFakeNpm(root, mode, binaryCandidates(kind), options.npmVars);
   const installer = createInstaller({
     dataDir,
     env: fakeEnv(npm, options.path),
@@ -85,7 +87,7 @@ async function waitForPid(npm: FakeNpm): Promise<number> {
 }
 
 describe("specs", () => {
-  it("maps agent ids to pinned packages and platform binaries; unsupported platforms are not installable", () => {
+  it("maps kinds to pinned packages and platform binaries; unsupported platforms are not installable", () => {
     expect(binaryCandidates("claude-code", "darwin", "arm64")).toEqual([join("node_modules", "@anthropic-ai/claude-agent-sdk-darwin-arm64", "claude")]);
     expect(binaryCandidates("claude-code", "linux", "x64")).toEqual([
       join("node_modules", "@anthropic-ai/claude-agent-sdk-linux-x64", "claude"),
@@ -94,9 +96,9 @@ describe("specs", () => {
     expect(binaryCandidates("codex", "darwin", "arm64")).toEqual([join("node_modules", "@openai/codex-darwin-arm64", "vendor", "aarch64-apple-darwin", "bin", "codex")]);
     expect(binaryCandidates("codex", "win32", "x64")).toEqual([join("node_modules", "@openai/codex-win32-x64", "vendor", "x86_64-pc-windows-msvc", "bin", "codex.exe")]);
     expect(binaryCandidates("codex", "sunos", "x64")).toEqual([]);
-    expect(binaryCandidates("acp-gemini")).toEqual([]);
+    expect(binaryCandidates("acp")).toEqual([]);
     expect(isInstallable("claude-code")).toBe(true);
-    expect(isInstallable("acp-gemini")).toBe(false);
+    expect(isInstallable("workbuddy")).toBe(false);
   });
 });
 
@@ -134,7 +136,7 @@ describe("diagnostics", () => {
 describe("installer", () => {
   it("installs a pinned package into the fleet dir and hands the verified binary to onInstalled", async () => {
     const h = setup("ok");
-    expect(h.installer.start("claude-code")).toEqual({ ok: true });
+    expect(h.installer.start("claude-code", "claude-code")).toEqual({ ok: true });
     await settle(() => h.installer.status("claude-code").running);
     const status = h.installer.status("claude-code");
     expect(status.result).toEqual({ ok: true });
@@ -160,7 +162,7 @@ describe("installer", () => {
 
   it("installs codex through the same channel and points at the vendored platform binary", async () => {
     const h = setup("ok", { agentId: "codex" });
-    expect(h.installer.start("codex")).toEqual({ ok: true });
+    expect(h.installer.start("codex", "codex")).toEqual({ ok: true });
     await settle(() => h.installer.status("codex").running);
     expect(h.installer.status("codex").result).toEqual({ ok: true });
     expect(h.installed[0]?.binaryPath).toBe(join(h.dataDir, "install", "codex", binaryCandidates("codex")[0] ?? "x"));
@@ -169,7 +171,7 @@ describe("installer", () => {
 
   it("retries once with npmmirror when npmjs fails at the network layer and the registry is default", async () => {
     const h = setup("netfail");
-    h.installer.start("claude-code");
+    h.installer.start("claude-code", "claude-code");
     await settle(() => h.installer.status("claude-code").running);
     const status = h.installer.status("claude-code");
     expect(status.result).toEqual({ ok: true });
@@ -187,25 +189,25 @@ describe("installer", () => {
 
   it("does not retry on non-network failures, script failures, or when a custom registry is configured", async () => {
     const e404 = setup("fail");
-    e404.installer.start("claude-code");
+    e404.installer.start("claude-code", "claude-code");
     await settle(() => e404.installer.status("claude-code").running);
     expect(e404.installer.status("claude-code").result).toEqual({ ok: false, error: "npm 安装失败（E404）" });
     expect(e404.npm.invocations()).toHaveLength(1);
 
     const script = setup("scriptnet");
-    script.installer.start("claude-code");
+    script.installer.start("claude-code", "claude-code");
     await settle(() => script.installer.status("claude-code").running);
     expect(script.installer.status("claude-code").result).toEqual({ ok: false, error: "npm 安装失败（ECONNRESET）" });
     expect(script.npm.invocations()).toHaveLength(1);
 
     const scoped = setup("netfail", { npmVars: { FAKE_NPM_SCOPED: "https://npm.corp.example/" } });
-    scoped.installer.start("claude-code");
+    scoped.installer.start("claude-code", "claude-code");
     await settle(() => scoped.installer.status("claude-code").running);
     expect(scoped.installer.status("claude-code").result?.ok).toBe(false);
     expect(scoped.npm.invocations().map((call) => call.args[0])).toEqual(["install", "config"]);
 
     const custom = setup("netfail", { npmVars: { FAKE_NPM_REGISTRY: `${MIRROR}/` } });
-    custom.installer.start("claude-code");
+    custom.installer.start("claude-code", "claude-code");
     await settle(() => custom.installer.status("claude-code").running);
     expect(custom.installer.status("claude-code").result?.ok).toBe(false);
     expect(custom.npm.invocations().map((call) => call.args[0])).toEqual(["install", "config", "config"]);
@@ -213,7 +215,7 @@ describe("installer", () => {
 
   it("never surfaces credentials from npm output", async () => {
     const h = setup("leak");
-    h.installer.start("claude-code");
+    h.installer.start("claude-code", "claude-code");
     await settle(() => h.installer.status("claude-code").running);
     const text = h.installer.status("claude-code").lines.join("\n");
     expect(text).not.toContain("npm_abcdef");
@@ -225,23 +227,32 @@ describe("installer", () => {
 
   it("fails fast with a hint when npm is missing", async () => {
     const h = setup("ok", { path: "/nonexistent" });
-    h.installer.start("claude-code");
+    h.installer.start("claude-code", "claude-code");
     await settle(() => h.installer.status("claude-code").running);
     expect(h.installer.status("claude-code").result).toEqual({ ok: false, error: "未找到 npm：请先安装 Node.js（https://nodejs.org）再重试" });
     expect(h.npm.invocations()).toHaveLength(0);
   });
 
-  it("rejects agents without an install path", () => {
+  it("rejects kinds without an install path", () => {
     const h = setup("ok");
-    expect(h.installer.start("acp-gemini")).toEqual({ ok: false, error: "该 Agent 不支持在此主机一键安装" });
-    expect(h.installer.start("nope")).toEqual({ ok: false, error: "该 Agent 不支持在此主机一键安装" });
+    expect(h.installer.start("acp-gemini", "acp")).toEqual({ ok: false, error: "该 Agent 不支持在此主机一键安装" });
+    expect(h.installer.start("nope", "workbuddy")).toEqual({ ok: false, error: "该 Agent 不支持在此主机一键安装" });
     expect(h.installer.status("nope")).toEqual({ agentId: "nope", running: false, stage: "idle", lines: [] });
+  });
+
+  it("serves a custom entry through its kind spec while keeping the install dir per agent id", async () => {
+    const h = setup("ok", { agentId: "my-claude", kind: "claude-code" });
+    expect(h.installer.start("my-claude", "claude-code")).toEqual({ ok: true });
+    await settle(() => h.installer.status("my-claude").running);
+    expect(h.installer.status("my-claude").result).toEqual({ ok: true });
+    const binaryPath = join(h.dataDir, "install", "my-claude", binaryCandidates("claude-code")[0] ?? "x");
+    expect(h.installed).toEqual([{ agentId: "my-claude", binaryPath }]);
   });
 
   it("single-flights a running job and kills the whole process group on dispose", async () => {
     const h = setup("hang", { killGraceMs: 200 });
-    expect(h.installer.start("claude-code")).toEqual({ ok: true });
-    expect(h.installer.start("claude-code")).toEqual({ ok: true });
+    expect(h.installer.start("claude-code", "claude-code")).toEqual({ ok: true });
+    expect(h.installer.start("claude-code", "claude-code")).toEqual({ ok: true });
     expect(h.installer.status("claude-code").running).toBe(true);
     const pid = await waitForPid(h.npm);
     h.installer.dispose();
@@ -256,16 +267,16 @@ describe("installer", () => {
 
   it("enforces the shared deadline", async () => {
     const h = setup("hang", { killGraceMs: 100, deadlineMs: 150 });
-    h.installer.start("claude-code");
+    h.installer.start("claude-code", "claude-code");
     await settle(() => h.installer.status("claude-code").running);
     expect(h.installer.status("claude-code").result).toEqual({ ok: false, error: "安装超时" });
   });
 
   it("restarts after a failed attempt", async () => {
     const h = setup("fail");
-    h.installer.start("claude-code");
+    h.installer.start("claude-code", "claude-code");
     await settle(() => h.installer.status("claude-code").running);
-    expect(h.installer.start("claude-code")).toEqual({ ok: true });
+    expect(h.installer.start("claude-code", "claude-code")).toEqual({ ok: true });
     await settle(() => h.installer.status("claude-code").running);
     expect(h.npm.invocations()).toHaveLength(2);
   });

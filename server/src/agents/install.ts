@@ -4,7 +4,7 @@ import { executableFile } from "./fs-list.js";
 import { isDownloadFailure } from "./install-diagnostics.js";
 import { INSTALL_TAIL_LINES } from "./limits.js";
 import { findNpm, runNpm, type NpmRunResult } from "./npm-run.js";
-import type { AgentResult, Result } from "./types.js";
+import type { AgentKind, AgentResult, Result } from "./types.js";
 
 // 对齐 dsh-Go：一键安装只有「钉版本 npm 包」一种形态，从不跑 curl|bash，所以无需确认弹窗；
 // 装进 fleet 自有目录并直指平台子包里的完整二进制，不依赖 PATH 上有 node
@@ -29,7 +29,8 @@ export interface InstallSpec {
   binary(platform: string, arch: string): string[];
 }
 
-export const INSTALL_SPECS: Record<string, InstallSpec> = {
+// 规格按 kind 键（同 kind 的自定义条目复用同一安装通道），装进的目录仍按 agentId 隔离
+export const INSTALL_SPECS: Partial<Record<AgentKind, InstallSpec>> = {
   "claude-code": {
     package: "@anthropic-ai/claude-agent-sdk",
     version: "0.3.358",
@@ -51,19 +52,19 @@ export const INSTALL_SPECS: Record<string, InstallSpec> = {
   },
 };
 
-export function installSpecOf(agentId: string): InstallSpec | undefined {
-  return INSTALL_SPECS[agentId];
+export function installSpecOf(kind: AgentKind): InstallSpec | undefined {
+  return INSTALL_SPECS[kind];
 }
 
 // 安装目录内二进制的候选相对路径（glibc 在前、musl 在后）；平台不受支持返回空 = 不可装
-export function binaryCandidates(agentId: string, platform = process.platform, arch = process.arch): string[] {
-  const spec = installSpecOf(agentId);
+export function binaryCandidates(kind: AgentKind, platform = process.platform, arch = process.arch): string[] {
+  const spec = installSpecOf(kind);
   if (spec === undefined || !SUPPORTED_PLATFORMS.has(`${platform}-${arch}`)) return [];
   return spec.binary(platform, arch);
 }
 
-export function isInstallable(agentId: string): boolean {
-  return binaryCandidates(agentId).length > 0;
+export function isInstallable(kind: AgentKind): boolean {
+  return binaryCandidates(kind).length > 0;
 }
 
 export type InstallStage = "idle" | "starting" | "output" | "retrying" | "complete" | "failed";
@@ -95,7 +96,7 @@ export interface InstallerDeps {
 }
 
 export interface Installer {
-  start(agentId: string): AgentResult;
+  start(agentId: string, kind: AgentKind): AgentResult;
   status(agentId: string): InstallStatus;
   dispose(): void;
 }
@@ -136,7 +137,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
     if (job.lines.length > INSTALL_TAIL_LINES) job.lines.shift();
   };
 
-  async function run(agentId: string, spec: InstallSpec, job: Job): Promise<void> {
+  async function run(agentId: string, spec: InstallSpec, candidates: readonly string[], job: Job): Promise<void> {
     const { signal } = job.controller;
     const fail = (error: string): void => {
       push(job, "failed", error);
@@ -171,7 +172,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
       if (outcome.code !== 0) {
         return fail(outcome.failureCode === undefined ? `npm 退出码 ${String(outcome.code)}` : `npm 安装失败（${outcome.failureCode}）`);
       }
-      const binaryPath = binaryCandidates(agentId).map((relative) => join(dir, relative)).find(executableFile);
+      const binaryPath = candidates.map((relative) => join(dir, relative)).find(executableFile);
       if (binaryPath === undefined) return fail("npm 已正常退出，但未找到安装的可执行文件");
       await deps.onInstalled(agentId, binaryPath);
       push(job, "complete", "安装完成");
@@ -181,15 +182,16 @@ export function createInstaller(deps: InstallerDeps): Installer {
     }
   }
 
-  function start(agentId: string): AgentResult {
-    const spec = installSpecOf(agentId);
-    if (spec === undefined || binaryCandidates(agentId).length === 0) return { ok: false, error: "该 Agent 不支持在此主机一键安装" };
+  function start(agentId: string, kind: AgentKind): AgentResult {
+    const spec = installSpecOf(kind);
+    const candidates = binaryCandidates(kind);
+    if (spec === undefined || candidates.length === 0) return { ok: false, error: "该 Agent 不支持在此主机一键安装" };
     const existing = jobs.get(agentId);
     if (existing !== undefined && existing.result === undefined) return { ok: true };
     const job: Job = { controller: new AbortController(), stage: "idle", lines: [] };
     const deadline = setTimeout(() => job.controller.abort(new Error("安装超时")), deps.deadlineMs ?? DEADLINE_MS);
     deadline.unref();
-    void run(agentId, spec, job).finally(() => clearTimeout(deadline));
+    void run(agentId, spec, candidates, job).finally(() => clearTimeout(deadline));
     jobs.set(agentId, job);
     return { ok: true };
   }
