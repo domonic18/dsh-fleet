@@ -151,7 +151,7 @@ describe("codex items and deltas", () => {
     });
 
     ctx.line({ method: "item/started", params: { item: { id: "w1", type: "webSearch", query: "q" } } });
-    expect(ctx.types("item-start")[4]).toMatchObject({ itemId: "w1", title: "webSearch", input: "q" });
+    expect(ctx.types("item-start")[4]).toMatchObject({ itemId: "w1", title: "q", input: "q" });
   });
 
   it("completes known tool items even without item/started", () => {

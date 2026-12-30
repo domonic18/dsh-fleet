@@ -16,6 +16,7 @@ import '../common/composer.dart';
 import '../common/composer_caption.dart';
 import '../common/guard.dart';
 import '../common/queue_chip.dart';
+import '../common/timeline_list.dart';
 import '../common/widgets.dart';
 import 'dsh_pickers.dart';
 import 'dsh_skill_picker.dart';
@@ -32,13 +33,11 @@ class DshSessionView extends ConsumerStatefulWidget {
 
 class _DshSessionViewState extends ConsumerState<DshSessionView> {
   final _inputController = TextEditingController();
-  final _scrollController = ScrollController();
-  int _lastEntryCount = 0;
+  int _snap = 0;
 
   @override
   void dispose() {
     _inputController.dispose();
-    _scrollController.dispose();
     super.dispose();
   }
 
@@ -46,23 +45,15 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
     final text = _inputController.text.trim();
     if (text.isEmpty) return;
     _inputController.clear();
+    setState(() => _snap++);
     await guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).prompt(text));
   }
 
   Future<void> _retry(TurnGroup group) async {
     final text = group.user?.text.trim() ?? '';
     if (text.isEmpty) return;
+    setState(() => _snap++);
     await guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).prompt(text));
-  }
-
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) return;
-      final max = _scrollController.position.maxScrollExtent;
-      // 几何异常（无限高条目）时别跳：跳到 infinity 会让整条时间线空白且再也滚不回来
-      if (!max.isFinite) return;
-      _scrollController.jumpTo(max);
-    });
   }
 
   // 回合 → 行：与外部 Agent 对话页同构（用户气泡、可见条目、过程摘要折叠、统计脚注、操作行只挂最后一条回复、失败重试）
@@ -81,10 +72,6 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
     if (state.fatal != null) return EmptyView(state.fatal!, icon: Icons.cloud_off);
     final projection = state.projection!;
     final entries = projection.entries;
-    if (entries.length != _lastEntryCount) {
-      _lastEntryCount = entries.length;
-      _scrollToBottom();
-    }
     final running = projection.running;
     final theme = Theme.of(context);
     final modelCatalog = ref.watch(dshModelsProvider).value;
@@ -110,14 +97,7 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
             actions: const [SizedBox.shrink()],
           ),
         Expanded(
-          child: rows.isEmpty
-              ? const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline)
-              : ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: rows.length,
-                  itemBuilder: (context, index) => ReadingRow(rows[index]),
-                ),
+          child: TimelineList(rows: rows, empty: const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline), snap: _snap),
         ),
         if (todos != null)
           Center(

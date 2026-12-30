@@ -6,7 +6,9 @@ import '../../client/download.dart';
 import '../../state/conversation_export.dart';
 import '../../state/timeline.dart';
 import '../common/notices.dart';
+import '../common/widgets.dart' show statusLabel;
 import 'detail_rows.dart';
+import 'list_groups.dart';
 
 // 详情与导出都走 GET 快照而非内存时间线：导出的是完整落盘转录，不受流式中间态影响
 Future<void> showConversationDetailDialog(
@@ -120,9 +122,9 @@ class _DetailDialogState extends State<_DetailDialog> {
           DetailRow('机器人', widget.workspaceName ?? conversation.workspaceId, hint: conversation.workspaceId),
           DetailRow('模型', model, hint: conversation.resolvedModel == null ? null : '实际 ${conversation.resolvedModel}'),
           DetailRow('权限模式', permissionMode),
-          DetailRow('状态', conversation.status),
-          DetailRow('创建时间', conversation.createdAt),
-          DetailRow('更新时间', conversation.updatedAt),
+          DetailRow('状态', statusLabel(conversation.status)),
+          DetailRow('创建时间', formatIsoTime(conversation.createdAt)),
+          DetailRow('更新时间', formatIsoTime(conversation.updatedAt)),
           DetailRow('对话 ID', conversation.id, selectable: true),
           const Divider(height: 24),
           DetailCounts(turns: stats.turns, tools: stats.tools, approvals: stats.approvals, questions: stats.questions),

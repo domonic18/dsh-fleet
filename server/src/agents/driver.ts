@@ -22,6 +22,8 @@ export interface DriverStartInput {
   cwd: string;
   hooks: RuntimeHooks;
   onExit(info: DriverExitInfo): void;
+  // 工作区之外允许 CLI 访问的目录（附件暂存目录），按 kind 取舍见 buildDriverArgs
+  extraDirs?: string[];
 }
 
 function createProtocol(kind: AgentKind, hooks: ProtocolHooks): Protocol {
@@ -31,7 +33,7 @@ function createProtocol(kind: AgentKind, hooks: ProtocolHooks): Protocol {
 }
 
 export function startDriver(input: DriverStartInput): Driver {
-  const { entry, conversation, cwd, hooks, onExit } = input;
+  const { entry, conversation, cwd, hooks, onExit, extraDirs } = input;
   const kind = conversation.kind;
   let child: ChildProcess | undefined;
   let finished = false;
@@ -70,7 +72,7 @@ export function startDriver(input: DriverStartInput): Driver {
 
   try {
     // 凭据与环境变量由子进程原样继承(cc-switch 经 HOME/env 生效)，不注入、不改写
-    child = spawn(entry.command, buildDriverArgs(kind, entry, conversation), {
+    child = spawn(entry.command, buildDriverArgs(kind, entry, conversation, { extraDirs: extraDirs ?? [] }), {
       cwd,
       env: process.env,
       stdio: ["pipe", "pipe", "pipe"],

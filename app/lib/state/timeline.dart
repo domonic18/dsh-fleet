@@ -220,11 +220,11 @@ class Timeline {
   }
 
   // 未 final 的条目视为中断：approval/question 记 cancelled，其余记 interrupted
-  // keepPendingRequests：服务端回合仍在跑，pending 的审批/提问仍可应答，不能收敛成 cancelled
-  void finalize({bool keepPendingRequests = false}) {
+  // turnLive：服务端回合仍在跑，未收尾的条目（进行中的工具/回复、待应答的审批/提问）只是还没结束，
+  // 保持原状等实时帧的 item-final
+  void finalize({bool turnLive = false}) {
     for (final item in items.values) {
-      if (item.finished) continue;
-      if (keepPendingRequests && item.status == 'pending' && (item.kind == 'approval' || item.kind == 'question')) continue;
+      if (item.finished || turnLive) continue;
       item.finished = true;
       if (item.kind == 'approval' || item.kind == 'question') {
         if (item.status == 'pending') item.status = 'cancelled';
@@ -232,17 +232,17 @@ class Timeline {
         item.status = 'interrupted';
       }
     }
-    if (_turn == 'running' && !keepPendingRequests) _turn = 'idle';
+    if (_turn == 'running' && !turnLive) _turn = 'idle';
   }
 }
 
-/// 回放已落库事件重建时间线。turnLive = 服务端回合仍在跑，pending 的审批/提问保持可应答
+/// 回放已落库事件重建时间线。turnLive = 服务端回合仍在跑，未收尾的条目保持原状
 Timeline replayEvents(Iterable<dynamic> events, {required bool turnLive}) {
   final timeline = Timeline();
   for (final event in events) {
     timeline.apply(event);
   }
-  timeline.finalize(keepPendingRequests: turnLive);
+  timeline.finalize(turnLive: turnLive);
   return timeline;
 }
 
@@ -253,7 +253,7 @@ Timeline replayRecords(Iterable<dynamic> records, {required bool turnLive}) {
     if (record is! Map) continue;
     timeline.apply(record['event'], at: parseEventTime(record['at']));
   }
-  timeline.finalize(keepPendingRequests: turnLive);
+  timeline.finalize(turnLive: turnLive);
   return timeline;
 }
 

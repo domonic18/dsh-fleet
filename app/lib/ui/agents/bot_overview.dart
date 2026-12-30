@@ -65,7 +65,7 @@ BotSummary buildBotSummary(
       .where((item) => item.workspaceId == workspace.id && !isEmptyDraft(item))
       .toList()
     ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  final sessions = dshSessions.where((session) => sameDirPath(session.cwd, workspace.path)).toList();
+  final sessions = sessionsOfWorkspace(dshSessions, workspace);
   final latest = botConversations.firstOrNull;
   final running = botConversations.any((item) => matchesConversationFilter(item, ConversationFilter.running, pendingRequests));
   final pending = botConversations.any((item) => matchesConversationFilter(item, ConversationFilter.pending, pendingRequests));

@@ -100,6 +100,19 @@ String formatMessageTime(DateTime time, {DateTime? now}) {
   return '$day $clock';
 }
 
+// 详情里的绝对时间（创建 / 更新）：YYYY-MM-DD HH:mm:ss，按本地时区
+String formatDateTime(DateTime time) {
+  final local = time.toLocal();
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${local.year}-${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
+}
+
+// 记录里的 ISO 时间串 → formatDateTime；解析不了（旧数据、测试缺省）原样显示
+String formatIsoTime(String iso) {
+  final time = DateTime.tryParse(iso);
+  return time == null ? iso : formatDateTime(time);
+}
+
 // 列表里压缩目录显示：home 下的路径用 ~ 代替
 String abbreviateDir(String path, String home) {
   final normalizedPath = normalizeDirPath(path);
@@ -113,7 +126,7 @@ String abbreviateDir(String path, String home) {
 // 输入区底注「本机 · 位置」：DSH 会话按工作目录认领机器人名，认领不到缩写路径，没目录则是引擎默认目录
 String dshCaptionLocation(String? workingDirectory, List<WorkspaceRecord> workspaces, String home) {
   for (final workspace in workspaces) {
-    if (sameDirPath(workingDirectory, workspace.path)) return workspace.name;
+    if (ownsDirectory(workspace, workingDirectory)) return workspace.name;
   }
   if (workingDirectory == null || workingDirectory.isEmpty) return '引擎默认目录';
   return abbreviateDir(workingDirectory, home);

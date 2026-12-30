@@ -16,6 +16,7 @@ import 'detail_rows.dart';
 import 'detail_stats.dart';
 import 'diff_card.dart';
 import 'effort_picker.dart';
+import 'list_groups.dart';
 import 'todo_card.dart';
 
 /// 详情面板可用 tab 与回落后的当前 tab（无对应数据的 tab 隐藏并回落到信息页）；files = 会话有工作目录才给文件树
@@ -80,8 +81,8 @@ class InfoTab extends StatelessWidget {
       effortText: effort == null || effort.isEmpty ? '默认' : effortLabel(effort),
       version: agent?.version,
       statusText: statusLabel(conversation.status),
-      createdAt: conversation.createdAt,
-      updatedAt: conversation.updatedAt,
+      createdAt: formatIsoTime(conversation.createdAt),
+      updatedAt: formatIsoTime(conversation.updatedAt),
       sessionId: conversation.id,
       idLabel: '对话 ID',
       actionsEnabled: actionsEnabled,

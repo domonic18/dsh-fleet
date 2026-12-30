@@ -88,7 +88,7 @@ class DshTimeline {
         if (record is Map && record['event'] is Map) _applyRawEvent(asMap(record['event']));
       }
     }
-    _timeline.finalize(keepPendingRequests: _running);
+    _timeline.finalize(turnLive: _running);
   }
 
   DshQueuedItem _queueItem(Map<String, dynamic> message) {
@@ -213,7 +213,8 @@ class DshTimeline {
     final output = capText(textOf(message['content']), _maxToolOutput);
     final errorText = error == null ? null : describeError(error);
     final combined = [if (output.isNotEmpty) output, ?errorText].join('\n');
-    final diff = diffFromMeta(data['meta']);
+    final meta = asMap(data['meta']);
+    final diff = diffFromMeta(meta) ?? (isError ? null : createdFileDiff(meta, parseArgs(_timeline.items['tool:$callId']?.input)));
     final patch = <String, dynamic>{'status': isError ? 'failed' : 'done'};
     if (combined.isNotEmpty) patch['output'] = capText(combined, _maxToolOutput);
     if (diff != null) patch['diff'] = <String, dynamic>{'path': diff.path, 'oldText': diff.oldText, 'newText': diff.newText};

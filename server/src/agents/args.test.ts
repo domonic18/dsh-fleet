@@ -40,6 +40,18 @@ describe("buildDriverArgs", () => {
     expect(args.slice(-2)).toEqual(["--model", "m1"]);
   });
 
+  it("adds each extra directory with --add-dir for Claude Code only", () => {
+    const extraDirs = ["/data/attachments/c1"];
+    expect(buildDriverArgs("claude-code", { args: [] }, {}, { extraDirs })).toEqual([
+      ...buildDriverArgs("claude-code", { args: [] }, {}),
+      "--add-dir",
+      "/data/attachments/c1",
+    ]);
+    expect(buildDriverArgs("claude-code", { args: [] }, {}, { extraDirs: [] })).not.toContain("--add-dir");
+    expect(buildDriverArgs("claude-code", { args: [] }, {}, { extraDirs: [""] })).not.toContain("--add-dir");
+    expect(buildDriverArgs("workbuddy", { args: [] }, {}, { extraDirs })).not.toContain("--add-dir");
+  });
+
   it("adds --effort for Claude Code only", () => {
     const args = buildDriverArgs("claude-code", { args: [] }, { effort: "high" });
     expect(args.slice(-2)).toEqual(["--effort", "high"]);

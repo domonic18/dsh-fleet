@@ -149,6 +149,28 @@ void main() {
         (workspaceId: 'w2', conversationId: null, sessionId: 's-beta'),
       );
     });
+
+    // macOS 的 /tmp → /private/tmp：机器人按符号链接路径登记，引擎回报的会话目录却是真实路径
+    test('机器人路径经符号链接登记：DSH 会话按真实路径归属，建完即选中', () {
+      const linked = WorkspaceRecord(
+        id: 'w3',
+        path: '/tmp/scratch',
+        name: 'scratch',
+        addedAt: '2026-12-03T00:00:00.000Z',
+        realPath: '/private/tmp/scratch',
+      );
+      const state = AgentsState(workspaces: [linked], conversations: [], catalog: [], home: '/Users/me');
+      const session = SessionSummary(sessionId: 's-linked', cwd: '/private/tmp/scratch');
+      expect(
+        resolveSelection(state, const [session], (workspaceId: 'w3', conversationId: null, sessionId: 's-linked')),
+        (workspaceId: 'w3', conversationId: null, sessionId: 's-linked'),
+      );
+      expect(resolveSelection(state, const [session], _none).sessionId, 's-linked');
+      // 没有真实路径（目录已不可达）时只认原路径
+      const gone = WorkspaceRecord(id: 'w3', path: '/tmp/scratch', name: 'scratch', addedAt: '2026-12-03T00:00:00.000Z');
+      const goneState = AgentsState(workspaces: [gone], conversations: [], catalog: [], home: '/Users/me');
+      expect(resolveSelection(goneState, const [session], _none).sessionId, isNull);
+    });
   });
 
   group('SessionSelectionController', () {

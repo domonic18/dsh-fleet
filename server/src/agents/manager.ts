@@ -151,12 +151,19 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
       entry,
       conversation: effective,
       cwd: workspace.path,
+      extraDirs: attachmentDirs(conversationId),
       hooks,
       onExit: (info) => handleExit(conversationId, runtime, info),
     });
     runtime.protocol = started.protocol;
     runtime.dispose = started.dispose;
     return runtime;
+  }
+
+  // 必须在进程启动前把目录建出来：CLI 在首个回合时解析附加目录，那时还不存在的目录整段进程都不认
+  function attachmentDirs(conversationId: string): string[] {
+    const dir = attachments.ensureStagingDir(conversationId);
+    return dir === undefined ? [] : [dir];
   }
 
   // 只回收空闲对话的进程；运行中的回合不打断，结束后下次发消息按 entryKey 重建

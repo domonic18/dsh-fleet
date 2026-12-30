@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ATTACHMENT_LIMITS, AttachmentError } from "../agents/attachments.js";
-import { homeDirectory } from "../agents/fs-list.js";
+import { homeDirectory, withRealPaths } from "../agents/fs-list.js";
 import type { AgentsService } from "../agents/service.js";
 import type { AgentDirectoryListing, ConfigureConversationInput, CreateConversationInput, WorkspaceUpdateInput } from "../agents/types.js";
 import { WorkspaceMemoryError } from "../agents/workspace-memory.js";
@@ -31,7 +31,7 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       "GET /api/agents/state",
       async ({ response }) => {
         sendJson(response, 200, {
-          workspaces: manager.listWorkspaces(),
+          workspaces: withRealPaths(manager.listWorkspaces()),
           conversations: manager.listConversations(),
           pendingRequests: manager.pendingRequests(),
           catalog: await service.catalog(),

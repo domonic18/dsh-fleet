@@ -21,9 +21,7 @@ ResolvedSelection resolveSelection(AgentsState? appState, List<SessionSummary> s
       ? const <ConversationRecord>[]
       : (appState!.conversations.where((item) => item.workspaceId == workspace.id).toList()
           ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)));
-  final botSessions = workspace == null
-      ? const <SessionSummary>[]
-      : sessions.where((session) => sameDirPath(session.cwd, workspace.path)).toList();
+  final botSessions = workspace == null ? const <SessionSummary>[] : sessionsOfWorkspace(sessions, workspace);
   final conversationId = selection.conversationId;
   if (conversationId != null && botConversations.any((item) => item.id == conversationId)) {
     return (workspaceId: workspaceId, conversationId: conversationId, sessionId: null);
@@ -66,9 +64,9 @@ class SessionSelectionController extends Notifier<SessionSelection> {
       ref.read(appStateProvider).value?.conversations.where((item) => item.id == conversationId).firstOrNull?.workspaceId;
 
   String? _sessionWorkspace(String sessionId) {
-    final cwd = ref.read(dshSessionsProvider).value?.sessions.where((item) => item.sessionId == sessionId).firstOrNull?.cwd;
-    if (cwd == null) return null;
-    return ref.read(appStateProvider).value?.workspaces.where((item) => sameDirPath(cwd, item.path)).firstOrNull?.id;
+    final sessions = ref.read(dshSessionsProvider).value?.sessions;
+    final cwd = sessions?.where((item) => item.sessionId == sessionId).firstOrNull?.cwd;
+    return ref.read(appStateProvider).value?.workspaces.where((item) => ownsDirectory(item, cwd)).firstOrNull?.id;
   }
 
   void select({String? workspaceId, String? conversationId, String? sessionId}) =>

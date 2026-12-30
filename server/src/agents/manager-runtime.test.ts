@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { eventsOf, setup, settle, workspaceAndConversation } from "./manager-fixture.js";
 import type { SetupCtx } from "./manager-fixture.js";
@@ -80,6 +81,23 @@ describe("agents manager cancel and respond", () => {
         expect.objectContaining({ itemId: "p1", status: "cancelled", finished: true }),
       ]),
     );
+  });
+
+  it("运行中刷新：快照里未收尾的条目保持原状，不被标成中断", async () => {
+    const ctx = setup();
+    const { conversation } = await workspaceAndConversation(ctx);
+    await ctx.manager.prompt(conversation.id, { text: "go" });
+    const hooks = ctx.calls[0]?.hooks;
+    if (hooks === undefined) throw new Error("driver 未拉起");
+    hooks.emit({ type: "item-start", itemId: "t1", kind: "tool", toolName: "Bash", status: "running" });
+    hooks.emit({ type: "item-start", itemId: "p1", kind: "approval", requestId: "req-1", title: "Bash", status: "pending" });
+    await settle();
+    const items = ctx.manager.snapshot(conversation.id)?.timeline.entries.flatMap((e) => (e.type === "item" ? [e.item] : [])) ?? [];
+    const byId = new Map(items.map((item) => [item.itemId, item]));
+    expect(byId.get("t1")).toMatchObject({ status: "running" });
+    expect(byId.get("t1")?.finished).toBeUndefined();
+    expect(byId.get("p1")).toMatchObject({ status: "pending" });
+    expect(byId.get("p1")?.finished).toBeUndefined();
   });
 
   it("取消路径：无运行时取消与取消后进程退出都先把 pending 审批收敛成 cancelled", async () => {
@@ -170,6 +188,30 @@ describe("agents manager configuration and history", () => {
       error: "模型名过长",
     });
     expect(await ctx.manager.configureConversation("missing", {})).toEqual({ ok: false, error: "对话不存在", notFound: true });
+  });
+
+  it("模型或档位变更后清掉 CLI 上报的实际模型，只改权限模式时保留", async () => {
+    const ctx = setup();
+    const { conversation } = await workspaceAndConversation(ctx, { model: "m1" });
+    await forceRunning(ctx, conversation.id);
+    await ctx.store.putConversation({ ...ctx.store.getConversation(conversation.id)!, status: "idle", resolvedModel: "claude-old" });
+    const permissionOnly = await ctx.manager.configureConversation(conversation.id, { permissionMode: "acceptEdits" });
+    expect(permissionOnly.conversation?.resolvedModel).toBe("claude-old");
+    const switched = await ctx.manager.configureConversation(conversation.id, { model: "m2" });
+    expect(switched.conversation).not.toHaveProperty("resolvedModel");
+    await ctx.store.putConversation({ ...ctx.store.getConversation(conversation.id)!, resolvedModel: "claude-old" });
+    const effort = await ctx.manager.configureConversation(conversation.id, { effort: "high" });
+    expect(effort.conversation).not.toHaveProperty("resolvedModel");
+  });
+
+  it("拉起进程时建好本对话的附件暂存目录并交给驱动", async () => {
+    const ctx = setup();
+    const { conversation } = await workspaceAndConversation(ctx);
+    const before = ctx.attachments.ensureStagingDir(conversation.id);
+    expect(existsSync(String(before))).toBe(true);
+    await ctx.manager.prompt(conversation.id, { text: "go" });
+    expect(ctx.calls[0]?.extraDirs).toEqual([before]);
+    expect(ctx.attachments.ensureStagingDir("../escape")).toBeUndefined();
   });
 
   it("renames conversations with length validation", async () => {

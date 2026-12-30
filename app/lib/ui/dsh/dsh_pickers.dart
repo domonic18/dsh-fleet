@@ -5,6 +5,7 @@ import '../../client/dto_dsh.dart';
 import '../../state/dsh_state.dart';
 import '../agents/anchored_picker.dart';
 import '../agents/effort_slider.dart';
+import '../agents/list_groups.dart';
 import '../agents/effort_picker.dart';
 import '../common/guard.dart';
 
@@ -42,12 +43,7 @@ String dshPermissionLabel(DshPermissionCatalog? catalog, String? preset) {
   return effective;
 }
 
-String formatDshTime(int? ms) {
-  if (ms == null || ms <= 0) return '—';
-  final time = DateTime.fromMillisecondsSinceEpoch(ms).toLocal();
-  String two(int value) => value.toString().padLeft(2, '0');
-  return '${time.year}-${two(time.month)}-${two(time.day)} ${two(time.hour)}:${two(time.minute)}:${two(time.second)}';
-}
+String formatDshTime(int? ms) => ms == null || ms <= 0 ? '—' : formatDateTime(DateTime.fromMillisecondsSinceEpoch(ms));
 
 DshModelRef? _defaultRef(ModelsCatalog? catalog) {
   final ref = catalog?.defaultRef;

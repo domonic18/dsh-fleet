@@ -45,13 +45,14 @@ function normalizeStatus(status: unknown): string {
 
 export interface Timeline {
   apply(event: unknown): void;
-  finalize(keepPendingRequests?: boolean): void;
+  finalize(turnLive?: boolean): void;
   entries: TimelineEntry[];
   items: Map<string, TimelineItem>;
   readonly turn: string;
 }
 
-// 从已落库的规范事件重建时间线：user 气泡与条目按到达顺序排列；未 final 的条目视为中断
+// 从已落库的规范事件重建时间线：user 气泡与条目按到达顺序排列；未 final 的条目视为中断，
+// 除非回合仍在跑（turnLive）：那时它们只是还没收尾，保持原状等实时流的 item-final
 export function createTimeline(): Timeline {
   const entries: TimelineEntry[] = [];
   const items = new Map<string, TimelineItem>();
@@ -131,11 +132,9 @@ export function createTimeline(): Timeline {
     }
   }
 
-  // keepPendingRequests：回合仍在跑（驱动还等着 control_response），pending 的审批/提问不能收敛成 cancelled
-  function finalize(keepPendingRequests = false): void {
+  function finalize(turnLive = false): void {
     for (const item of items.values()) {
-      if (item.finished) continue;
-      if (keepPendingRequests && item.status === "pending" && (item.kind === "approval" || item.kind === "question")) continue;
+      if (item.finished || turnLive) continue;
       item.finished = true;
       if (item.kind === "approval" || item.kind === "question") {
         if (item.status === "pending") item.status = "cancelled";
@@ -143,7 +142,7 @@ export function createTimeline(): Timeline {
         item.status = "interrupted";
       }
     }
-    if (turn === "running" && !keepPendingRequests) turn = "idle";
+    if (turn === "running" && !turnLive) turn = "idle";
   }
 
   return {
@@ -157,11 +156,11 @@ export function createTimeline(): Timeline {
   };
 }
 
-export function projectEvents(events: readonly unknown[], keepPendingRequests = false): TimelineProjection {
+export function projectEvents(events: readonly unknown[], turnLive = false): TimelineProjection {
   const timeline = createTimeline();
   for (const event of events) {
     timeline.apply(event);
   }
-  timeline.finalize(keepPendingRequests);
+  timeline.finalize(turnLive);
   return { entries: timeline.entries, turn: timeline.turn };
 }
