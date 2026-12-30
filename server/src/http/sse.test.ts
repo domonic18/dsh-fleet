@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { describe, expect, it } from "vitest";
 import { HttpError } from "./errors.js";
-import { openFeedStream, openSse, pumpFollow, streamBroken } from "./sse.js";
+import { openFeedStream, openFollowStream, openSse, pumpFollow, streamBroken } from "./sse.js";
 
 function listen(handler: (request: IncomingMessage, response: ServerResponse) => void): Promise<{ server: Server; base: URL }> {
   const server = createServer(handler);
@@ -210,6 +210,89 @@ describe("pumpFollow", () => {
     const text = await (await fetch(base)).text();
     expect(text).toContain('data: {"kind":"notice","text":"引擎流中断：引擎断了"}\n\n');
     expect(ended).toBe(1);
+    await close(server);
+  });
+});
+
+describe("openFollowStream", () => {
+  it("响应头先到，连接到手后逐帧送，流结束释放连接", async () => {
+    let released = 0;
+    let connected = false;
+    const { server, base } = await listen((request, response) => {
+      void openFollowStream<{ n: number }>(response, {
+        open: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 120));
+          connected = true;
+          return {
+            frames: (async function* () {
+              yield { n: 1 };
+            })(),
+            release: () => {
+              released += 1;
+            },
+          };
+        },
+        toFrame: (value) => ({ kind: "frame", ...value }),
+        failure: streamBroken,
+      });
+    });
+    const response = await fetch(base);
+    expect(response.headers.get("content-type")).toBe("text/event-stream; charset=utf-8");
+    expect(connected).toBe(false);
+    const text = await response.text();
+    expect(text.startsWith(": connected\n\n")).toBe(true);
+    expect(text).toContain('data: {"kind":"frame","n":1}\n\n');
+    expect(connected).toBe(true);
+    expect(released).toBe(1);
+    await close(server);
+  });
+
+  it("连接失败：发一条 notice 提示帧后关流", async () => {
+    const { server, base } = await listen((request, response) => {
+      void openFollowStream<never>(response, {
+        open: () => Promise.reject(new Error("dsh 引擎不可用")),
+        toFrame: () => ({}),
+        failure: streamBroken,
+      });
+    });
+    const text = await (await fetch(base)).text();
+    expect(text).toContain('data: {"kind":"notice","text":"引擎流中断：dsh 引擎不可用"}');
+    await close(server);
+  });
+
+  it("等引擎期间浏览器断开：连接一到就释放，不泵帧", async () => {
+    let released = 0;
+    let started = 0;
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const { server, base } = await listen((request, response) => {
+      void openFollowStream<{ n: number }>(response, {
+        open: async () => {
+          await gate;
+          return {
+            frames: (async function* () {
+              started += 1;
+              yield { n: 1 };
+            })(),
+            release: () => {
+              released += 1;
+            },
+          };
+        },
+        toFrame: (value) => value,
+        failure: streamBroken,
+      });
+    });
+    const abort = new AbortController();
+    await fetch(base, { signal: abort.signal });
+    abort.abort();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    open();
+    await until(() => released === 1);
+    expect(released).toBe(1);
+    expect(started).toBe(0);
     await close(server);
   });
 });

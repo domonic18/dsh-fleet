@@ -113,6 +113,44 @@ export function pumpFollow<T>(sse: SseStream, feed: FollowFeed<T>): void {
   })();
 }
 
+// 先开 SSE 再去连引擎：引擎冷启动最长几十秒，浏览器要先拿到响应头与心跳。连接失败发一条 failure 帧后关流；
+// 等引擎期间浏览器若已断开，连接一到就释放，不把 follow 连接挂在那儿
+export interface FollowSource<T> {
+  open(): Promise<{ frames: AsyncIterable<T>; release(): void }>;
+  toFrame(value: T): unknown;
+  failure(error: unknown): unknown;
+}
+
+export async function openFollowStream<T>(response: ServerResponse, source: FollowSource<T>): Promise<void> {
+  const sse = openSse(response);
+  let closed = false;
+  // 浏览器断开与流结束都会走到释放，连接只放一次
+  const held: { release: (() => void) | undefined } = { release: undefined };
+  const release = (): void => {
+    const fn = held.release;
+    held.release = undefined;
+    fn?.();
+  };
+  sse.onClose(() => {
+    closed = true;
+    release();
+  });
+  let opened: { frames: AsyncIterable<T>; release(): void };
+  try {
+    opened = await source.open();
+  } catch (error) {
+    sse.send(source.failure(error));
+    sse.close();
+    return;
+  }
+  held.release = opened.release;
+  if (closed) {
+    release();
+    return;
+  }
+  pumpFollow(sse, { frames: opened.frames, toFrame: source.toFrame, failure: source.failure, onEnd: release });
+}
+
 // 引擎 follow 流失效的提示帧文案（DSH 会话流与 MCP 流共用）
 export function streamBroken(error: unknown): Record<string, unknown> {
   return { kind: "notice", text: `引擎流中断：${error instanceof Error ? error.message : String(error)}` };
