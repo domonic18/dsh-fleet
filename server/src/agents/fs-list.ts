@@ -79,15 +79,6 @@ export interface FsProbe extends Probe {
 }
 
 export function createFsProbe(env: NodeJS.ProcessEnv = process.env): FsProbe {
-  function fileExists(path: string): boolean {
-    if (path.length === 0) return false;
-    try {
-      return statSync(path).isFile();
-    } catch {
-      return false;
-    }
-  }
-
   function commandPath(command: string): string | undefined {
     if (command.length === 0) return undefined;
     if (command.includes("/")) return isAbsolute(command) && executableFile(command) ? command : undefined;
@@ -101,7 +92,7 @@ export function createFsProbe(env: NodeJS.ProcessEnv = process.env): FsProbe {
     return undefined;
   }
 
-  return { fileExists, commandExists: (command) => commandPath(command) !== undefined, commandPath };
+  return { commandExists: (command) => commandPath(command) !== undefined, commandPath };
 }
 
 export function homeDirectory(): string {

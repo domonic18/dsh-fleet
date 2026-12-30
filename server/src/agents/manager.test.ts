@@ -280,7 +280,7 @@ describe("agents manager pin and workspace update", () => {
     expect(await ctx.manager.pinConversation(conversation.id, true)).toEqual({ ok: false, error: "对话写入失败" });
   });
 
-  it("updates workspace name, pin and group with validation", async () => {
+  it("updates workspace name, pin and avatar with validation", async () => {
     const ctx = setup();
     const added = expectOk(await ctx.manager.addWorkspace("/tmp/work"));
     const id = added.workspace.id;
@@ -291,10 +291,6 @@ describe("agents manager pin and workspace update", () => {
     const pinned = expectOk(await ctx.manager.updateWorkspace(id, { pinned: true }));
     expect(pinned.workspace.pinned).toBe(true);
     expect(expectOk(await ctx.manager.updateWorkspace(id, { pinned: false })).workspace).not.toHaveProperty("pinned");
-    const grouped = expectOk(await ctx.manager.updateWorkspace(id, { group: " fleet " }));
-    expect(grouped.workspace.group).toBe("fleet");
-    expect(expectOk(await ctx.manager.updateWorkspace(id, { group: "" })).workspace).not.toHaveProperty("group");
-    expect(await ctx.manager.updateWorkspace(id, { group: "x".repeat(25) })).toEqual({ ok: false, error: "分组名须为 1-24 字符" });
     const avatar = expectOk(await ctx.manager.updateWorkspace(id, { avatarIcon: " rocket ", avatarColor: "#3B82F6" }));
     expect(avatar.workspace.avatarIcon).toBe("rocket");
     expect(avatar.workspace.avatarColor).toBe("#3b82f6");
@@ -315,7 +311,7 @@ describe("agents manager pin and workspace update", () => {
     expect(await ctx.manager.updateWorkspace(added.workspace.id, { pinned: true })).toEqual({ ok: false, error: "工作区写入失败" });
   });
 
-  it("orders workspaces pinned first, then groups by first occurrence, then others", async () => {
+  it("orders workspaces pinned first, then in added order; legacy group is ignored", async () => {
     const ctx = setup();
     const add = async (path: string): Promise<string> => {
       const added = expectOk(await ctx.manager.addWorkspace(path));
@@ -325,11 +321,10 @@ describe("agents manager pin and workspace update", () => {
     const b = await add("/tmp/b");
     const c = await add("/tmp/c");
     const d = await add("/tmp/d");
-    const e = await add("/tmp/e");
-    await ctx.manager.updateWorkspace(c, { group: "g2" });
-    await ctx.manager.updateWorkspace(a, { group: "g1" });
+    // 旧版记录带着已停用的 group 字段：照常读入，不再影响排序与写回
+    await ctx.store.putWorkspace({ ...ctx.store.getWorkspace(c)!, group: "旧分组" });
     await ctx.manager.updateWorkspace(d, { pinned: true });
-    await ctx.manager.updateWorkspace(b, { group: "g2" });
-    expect(ctx.manager.listWorkspaces().map((w) => w.id)).toEqual([d, a, b, c, e]);
+    expect(ctx.manager.listWorkspaces().map((w) => w.id)).toEqual([d, a, b, c]);
+    expect(expectOk(await ctx.manager.updateWorkspace(a, { name: "改名" })).workspace.group).toBeUndefined();
   });
 });

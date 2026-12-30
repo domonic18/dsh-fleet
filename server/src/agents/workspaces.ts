@@ -3,7 +3,6 @@ import type { AgentsStore, MutationResult, WorkspaceMemoryView, WorkspaceRecord,
 import { readMemory, WorkspaceMemoryError, writeMemory } from "./workspace-memory.js";
 
 const MAX_NAME = 200;
-const MAX_GROUP = 24;
 const AVATAR_ICON = /^[a-z][a-z0-9_]{0,23}$/;
 const AVATAR_COLOR = /^#[0-9a-f]{6}$/;
 
@@ -25,18 +24,10 @@ export interface WorkspaceCrud {
 export function createWorkspaceCrud(deps: WorkspaceCrudDeps): WorkspaceCrud {
   const { store, iso, deleteConversation } = deps;
 
-  // 排序：置顶 → 分组（组按首成员出现序）→ 其余，段内保持 addedAt 序
+  // 排序：置顶在前，其余按 addedAt（旧记录可能带着已停用的 group 字段，不再参与排序）
   function listWorkspaces(): WorkspaceRecord[] {
     const byAdded = [...store.listWorkspaces()].sort((a, b) => a.addedAt.localeCompare(b.addedAt));
-    const pinned = byAdded.filter((record) => record.pinned === true);
-    const rest = byAdded.filter((record) => record.pinned !== true);
-    const groups = new Set<string>();
-    for (const record of rest) {
-      if (record.group !== undefined) groups.add(record.group);
-    }
-    const grouped = [...groups].flatMap((group) => rest.filter((record) => record.group === group));
-    const others = rest.filter((record) => record.group === undefined);
-    return [...pinned, ...grouped, ...others];
+    return [...byAdded.filter((record) => record.pinned === true), ...byAdded.filter((record) => record.pinned !== true)];
   }
 
   async function addWorkspace(inputPath: string): Promise<WorkspaceResult> {
@@ -65,12 +56,6 @@ export function createWorkspaceCrud(deps: WorkspaceCrudDeps): WorkspaceCrud {
     if (input.pinned !== undefined) {
       if (input.pinned) updated.pinned = true;
       else delete updated.pinned;
-    }
-    if (input.group !== undefined) {
-      const group = input.group.trim();
-      if (group.length > MAX_GROUP) return { ok: false, error: "分组名须为 1-24 字符" };
-      if (group.length === 0) delete updated.group;
-      else updated.group = group;
     }
     if (input.avatarIcon !== undefined) {
       const icon = input.avatarIcon.trim();

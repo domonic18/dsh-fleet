@@ -8,7 +8,6 @@ export interface AgentEntry {
   label: string;
   command: string;
   args: string[];
-  files: string[];
   preset: boolean;
   models?: string[];
   defaultModel?: string;

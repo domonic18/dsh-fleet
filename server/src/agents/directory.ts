@@ -16,7 +16,6 @@ const ENTRY_KEYS = new Set([
   "label",
   "command",
   "args",
-  "files",
   "preset",
   "models",
   "defaultModel",
@@ -95,7 +94,7 @@ export function parseAgentSave(raw: unknown, existing?: AgentEntry): AgentSavePa
     problems.push("defaultEffort 不适用该类型");
   }
   if (problems.length > 0 || kind === undefined || typeof id !== "string") return { problems };
-  const entry: AgentEntry = { id, kind, label, command, args: args.list ?? [], files: [], preset: false };
+  const entry: AgentEntry = { id, kind, label, command, args: args.list ?? [], preset: false };
   if (models.list !== undefined) entry.models = models.list;
   if (defaultModel.value !== undefined) entry.defaultModel = defaultModel.value;
   if (defaultPermissionMode.value !== undefined) entry.defaultPermissionMode = defaultPermissionMode.value;
@@ -109,9 +108,10 @@ export function agentProblems(record: unknown, key: string): string[] {
   const problems = "problems" in parsed ? [...parsed.problems] : [];
   if (record.id !== key) problems.push("id 与文件名不一致");
   if (record.preset !== false) problems.push("preset 须为 false");
-  if (!Array.isArray(record.files) || record.files.length > 0) problems.push("files 须为空数组");
+  // 旧版用户表记录带着恒空的依赖文件列表：容忍读入（内容须仍为空数组），后续写回不再带它
+  if (record.files !== undefined && (!Array.isArray(record.files) || record.files.length > 0)) problems.push("files 须为空数组");
   for (const keyName of Object.keys(record)) {
-    if (!ENTRY_KEYS.has(keyName)) problems.push(`未知字段 ${keyName}`);
+    if (!ENTRY_KEYS.has(keyName) && keyName !== "files") problems.push(`未知字段 ${keyName}`);
   }
   return problems;
 }
@@ -129,7 +129,9 @@ export function createAgentDirectory(options: FsStoreOptions): AgentDirectory {
       warn(`忽略自定义 Agent ${id}：${problems.join("；")}`);
       return undefined;
     }
-    return record as AgentEntry;
+    const clean = { ...(record as Record<string, unknown>) };
+    delete clean["files"];
+    return clean as unknown as AgentEntry;
   }
 
   function list(): AgentEntry[] {

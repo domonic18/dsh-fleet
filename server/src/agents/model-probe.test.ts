@@ -4,7 +4,7 @@ import type { AgentEntry } from "./types.js";
 import { createModelProbe, parseModelList } from "./model-probe.js";
 import type { ProbeProcess, SpawnFn } from "../probe/probe-process.js";
 
-const ENTRY: AgentEntry = { id: "codex", kind: "codex", label: "Codex", command: "codex", args: [], files: [], preset: false };
+const ENTRY: AgentEntry = { id: "codex", kind: "codex", label: "Codex", command: "codex", args: [], preset: false };
 
 class FakeProcess implements ProbeProcess {
   written: string[] = [];

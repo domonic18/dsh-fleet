@@ -6,6 +6,7 @@ export interface WorkspaceRecord {
   name: string;
   addedAt: string;
   pinned?: boolean;
+  // 旧版分组字段：界面已无分组，只容忍读入（不再写入、不参与排序）
   group?: string;
   avatarIcon?: string;
   avatarColor?: string;
@@ -14,7 +15,6 @@ export interface WorkspaceRecord {
 export interface WorkspaceUpdateInput {
   name?: string;
   pinned?: boolean;
-  group?: string;
   avatarIcon?: string;
   avatarColor?: string;
 }

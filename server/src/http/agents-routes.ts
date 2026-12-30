@@ -110,10 +110,6 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         if (pinned !== undefined) {
           input.pinned = pinned;
         }
-        const group = optionalString(body, "group");
-        if (group !== undefined) {
-          input.group = group;
-        }
         const avatarIcon = optionalString(body, "avatarIcon");
         if (avatarIcon !== undefined) {
           input.avatarIcon = avatarIcon;
