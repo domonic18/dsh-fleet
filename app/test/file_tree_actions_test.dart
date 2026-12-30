@@ -1,5 +1,6 @@
 import 'package:fleet/state/file_preview.dart';
 import 'package:fleet/ui/agents/file_tree_row.dart';
+import 'package:fleet/ui/common/context_menu_region.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,21 @@ void main() {
       {'path': '/w/docs', 'kind': 'dir'},
     ]);
     expect(find.text('docs'), findsOneWidget);
+  });
+
+  testWidgets('行内输入框上右键：不落到空白处菜单（留给浏览器原生的粘贴菜单），输入框还在', (tester) async {
+    await mountFileTreeActions(tester, FakeFs());
+    await tester.tapAt(const Offset(180, 400), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await chooseMenuItem(tester, '新文件');
+    expect(inlineInput, findsOneWidget);
+    await tester.tapAt(tester.getCenter(inlineInput), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(find.text('新建文件夹'), findsNothing);
+    expect(inlineInput, findsOneWidget);
+    // 输入框上不压浏览器原生菜单；文件行上压掉（换成自己的菜单）
+    expect(contextMenuHandledAt(tester.getCenter(inlineInput), 0), isFalse);
+    expect(contextMenuHandledAt(tester.getCenter(find.widgetWithText(FileTreeRow, 'README.md')), 0), isTrue);
   });
 
   testWidgets('右键文件 → 新文件：建在它同级的父目录，输入框在父目录子树末尾', (tester) async {
