@@ -22,11 +22,11 @@ const _refreshDebounce = Duration(milliseconds: 180);
 /// 详情面板「文件」tab：工作区目录的懒加载树 + git 着色 + 本会话改动标记。
 /// 点文件在预览列打开；右键给新建 / 复制路径 / 重命名 / 删除；工具收尾 / 回合结束后防抖自动刷新
 class FileTreeTab extends ConsumerStatefulWidget {
-  const FileTreeTab({required this.rootPath, required this.diffs, required this.toolRevision, required this.running, super.key});
+  const FileTreeTab({required this.rootPath, required this.diffs, required this.finishedTools, required this.running, super.key});
 
   final String rootPath;
   final List<DiffInfo> diffs;
-  final int toolRevision;
+  final int finishedTools;
   final bool running;
 
   @override
@@ -57,7 +57,7 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
         _expanded.addAll(ancestorDirs(widget.rootPath, resolveTreePath(widget.rootPath, diff.path)));
       }
     }
-    if (widget.toolRevision != oldWidget.toolRevision || widget.running != oldWidget.running) {
+    if (widget.finishedTools != oldWidget.finishedTools || widget.running != oldWidget.running) {
       _refreshTimer?.cancel();
       _refreshTimer = Timer(_refreshDebounce, _refresh);
     }

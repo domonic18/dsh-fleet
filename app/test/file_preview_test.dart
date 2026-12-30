@@ -21,7 +21,7 @@ TextFileContent _text(String path, String text, {bool truncated = false}) {
 
 class _Session extends Notifier<SessionWorkspace?> {
   @override
-  SessionWorkspace? build() => (path: '/w', toolRevision: 0, running: false);
+  SessionWorkspace? build() => (path: '/w', finishedTools: 0, running: false);
 
   void update(SessionWorkspace? next) => state = next;
 }
@@ -236,26 +236,26 @@ void main() {
       await _open(tester, container, '/w/notes.md');
       expect(find.byType(MarkdownText), findsOneWidget);
 
-      container.read(_sessionProvider.notifier).update((path: '/other', toolRevision: 0, running: false));
+      container.read(_sessionProvider.notifier).update((path: '/other', finishedTools: 0, running: false));
       await tester.pump();
       expect(find.byKey(const Key('file-preview-title')), findsNothing);
       expect(find.byType(MarkdownText), findsNothing);
       expect(container.read(filePreviewProvider).path, '/w/notes.md');
 
-      container.read(_sessionProvider.notifier).update((path: '/w', toolRevision: 0, running: false));
+      container.read(_sessionProvider.notifier).update((path: '/w', finishedTools: 0, running: false));
       await tester.pump();
       await tester.pump();
       expect(find.byType(MarkdownText), findsOneWidget);
     });
 
-    testWidgets('工具收尾（toolRevision 变化）防抖后重读文件内容', (tester) async {
+    testWidgets('工具收尾（finishedTools 变化）防抖后重读文件内容', (tester) async {
       final reads = <String>[];
       final container = await _pump(tester, reads: reads, read: (path) async => _text(path, 'v${reads.length}'));
       await _open(tester, container, '/w/a.txt');
       expect(reads, ['/w/a.txt']);
       expect(find.text('v1', findRichText: true), findsOneWidget);
 
-      container.read(_sessionProvider.notifier).update((path: '/w', toolRevision: 1, running: false));
+      container.read(_sessionProvider.notifier).update((path: '/w', finishedTools: 1, running: false));
       await tester.pump(const Duration(milliseconds: 100));
       expect(reads, ['/w/a.txt']);
       await tester.pump(const Duration(milliseconds: 100));

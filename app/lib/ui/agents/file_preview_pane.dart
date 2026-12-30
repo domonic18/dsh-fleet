@@ -33,7 +33,7 @@ class _FilePreviewPaneState extends ConsumerState<FilePreviewPane> {
   Widget build(BuildContext context) {
     // 工具收尾 / 回合结束后防抖重读：Agent 可能刚改了这个文件
     ref.listen(sessionWorkspaceProvider, (previous, next) {
-      if (previous?.toolRevision == next?.toolRevision && previous?.running == next?.running) return;
+      if (previous?.finishedTools == next?.finishedTools && previous?.running == next?.running) return;
       _refreshTimer?.cancel();
       _refreshTimer = Timer(_refreshDebounce, () {
         final path = ref.read(activeFilePreviewProvider)?.path;

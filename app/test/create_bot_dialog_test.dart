@@ -1,5 +1,6 @@
 import 'package:fleet/client/dto.dart';
-import 'package:fleet/state/app_state.dart';
+import 'package:fleet/client/dto_file_tree.dart';
+import 'package:fleet/state/file_tree.dart';
 import 'package:fleet/ui/agents/dialogs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

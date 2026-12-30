@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../state/app_state.dart';
+import '../../client/dto_file_tree.dart';
+import '../../state/file_tree.dart';
 import '../common/fleet_dialog.dart';
 import 'list_groups.dart';
 

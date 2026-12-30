@@ -7,7 +7,7 @@ import 'package:web/web.dart' as web;
 import 'api.dart';
 import 'sse.dart';
 
-class SseClient {
+class SseClient implements SseConnection {
   SseClient({required this.path, required this.onFrame, this.onStatus, this.onError});
 
   final String path;
@@ -22,6 +22,7 @@ class SseClient {
   Timer? _retry;
   web.AbortController? _abort;
 
+  @override
   void start() {
     if (!_stopped) return;
     _stopped = false;
@@ -29,6 +30,7 @@ class SseClient {
     Future.microtask(_connect);
   }
 
+  @override
   void stop() {
     _stopped = true;
     _retry?.cancel();
@@ -67,7 +69,11 @@ class SseClient {
         for (final frame in decoder.push((chunk.value as JSUint8Array).toDart)) {
           // 重连后首帧即 snapshot，收到即归零退避
           if (frame['kind'] == 'snapshot') _attempts = 0;
-          onFrame(frame);
+          final failure = deliverFrame(onFrame, frame);
+          if (failure != null) {
+            _abortStream(failure);
+            return;
+          }
         }
       }
     } catch (error) {
@@ -78,6 +84,15 @@ class SseClient {
     if (_stopped) return;
     _setStatus(SseStatus.offline);
     _scheduleReconnect();
+  }
+
+  // 帧处理器抛错：重连只会重放同一帧，停流并上报
+  void _abortStream(ApiException error) {
+    _stopped = true;
+    _abort?.abort();
+    _abort = null;
+    _setStatus(SseStatus.offline);
+    onError?.call(error);
   }
 
   // 握手被 4xx/5xx 拒绝不重连：对话不存在等终态交给上层处理

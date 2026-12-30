@@ -135,7 +135,11 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     final conversation = state?.conversation;
     if (state == null || conversation == null) {
       return state?.fatal != null
-          ? EmptyView(state!.fatal!, icon: Icons.cloud_off)
+          ? EmptyView(
+              state!.fatal!,
+              icon: Icons.cloud_off,
+              onRetry: () => ref.invalidate(conversationProvider(widget.conversationId)),
+            )
           : const Center(child: CircularProgressIndicator());
     }
     final entries = state.timeline!.entries;

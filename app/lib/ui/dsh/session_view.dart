@@ -69,7 +69,9 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
   Widget build(BuildContext context) {
     final state = ref.watch(dshSessionProvider(widget.sessionId));
     if (state == null) return const Center(child: CircularProgressIndicator());
-    if (state.fatal != null) return EmptyView(state.fatal!, icon: Icons.cloud_off);
+    if (state.fatal != null) {
+      return EmptyView(state.fatal!, icon: Icons.cloud_off, onRetry: () => ref.invalidate(dshSessionProvider(widget.sessionId)));
+    }
     final projection = state.projection!;
     final entries = projection.entries;
     final running = projection.running;

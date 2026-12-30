@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,9 +24,6 @@ import 'dialogs.dart';
 import 'empty_chat.dart';
 import 'file_preview_pane.dart';
 
-// 快照里有对话在跑时轮询目录：没打开的对话回合结束没有 SSE 可听，靠轮询收敛
-const _runningSyncInterval = Duration(seconds: 3);
-
 /// 工作台：左侧机器人分组侧栏，中间会话视图（选中态在 sessionSelectionProvider），
 /// 打开文件时在它与右侧详情面板之间多一列文件预览；各列宽度由 shellColumnsLayout 统一算（标题栏同口径）
 class AgentsPage extends ConsumerStatefulWidget {
@@ -39,23 +34,6 @@ class AgentsPage extends ConsumerStatefulWidget {
 }
 
 class _AgentsPageState extends ConsumerState<AgentsPage> {
-  Timer? _runningSync;
-
-  @override
-  void dispose() {
-    _runningSync?.cancel();
-    super.dispose();
-  }
-
-  void _syncRunning(bool anyRunning) {
-    if (anyRunning && _runningSync == null) {
-      _runningSync = Timer.periodic(_runningSyncInterval, (_) => ref.read(appStateProvider.notifier).sync());
-    } else if (!anyRunning && _runningSync != null) {
-      _runningSync!.cancel();
-      _runningSync = null;
-    }
-  }
-
   Future<void> _createBot() async {
     final appState = ref.read(appStateProvider).value;
     final home = appState?.home ?? '/';
@@ -127,7 +105,6 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
   }
 
   Widget _buildPage(AgentsState appState) {
-    _syncRunning(appState.conversations.any((item) => item.status == 'running'));
     final selection = ref.watch(effectiveSelectionProvider);
     final allSessions = ref.watch(dshSessionsProvider).value?.sessions ?? const <SessionSummary>[];
     final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));

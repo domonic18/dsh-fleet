@@ -54,7 +54,7 @@ class DshDetailPanel extends ConsumerWidget {
         detailTabFiles => FileTreeTab(
           rootPath: workingDirectory!,
           diffs: data.diffs,
-          toolRevision: data.finishedTools,
+          finishedTools: data.finishedTools,
           running: running,
         ),
         detailTabUsage => UsageTab(groups: data.groups, total: data.totalUsage!, totalSteps: data.totalSteps),

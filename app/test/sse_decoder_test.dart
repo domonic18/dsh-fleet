@@ -43,6 +43,15 @@ void main() {
       ]);
     });
 
+    test('解不出对象的坏行丢弃，不影响前后帧', () {
+      final decoder = SseDecoder();
+      final bytes = Uint8List.fromList(utf8.encode('data: {"n":1}\n\ndata: {坏 json\n\ndata: [1,2]\n\ndata: {"n":2}\n\n'));
+      expect(decoder.push(bytes), [
+        {'n': 1},
+        {'n': 2},
+      ]);
+    });
+
     test('连续多帧跨三个 chunk 且尾部留半帧', () {
       final decoder = SseDecoder();
       final text = 'data: {"n":1}\n\ndata: {"n":2}\n\ndata: {"n":3}\n\ndata: {"n":';

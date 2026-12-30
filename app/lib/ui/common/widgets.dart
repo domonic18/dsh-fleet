@@ -201,10 +201,13 @@ class ReadingRow extends StatelessWidget {
 }
 
 class EmptyView extends StatelessWidget {
-  const EmptyView(this.text, {super.key, this.icon = Icons.inbox_outlined});
+  const EmptyView(this.text, {super.key, this.icon = Icons.inbox_outlined, this.onRetry});
 
   final String text;
   final IconData icon;
+
+  /// 给「流已终态停止」这类靠重新建流才能恢复的失败态：有值才显示重试按钮
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -216,6 +219,7 @@ class EmptyView extends StatelessWidget {
           Icon(icon, size: 48, color: theme.colorScheme.outline),
           const SizedBox(height: 8),
           Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline)),
+          if (onRetry != null) ...[const SizedBox(height: 12), OutlinedButton(onPressed: onRetry, child: const Text('重试'))],
         ],
       ),
     );
