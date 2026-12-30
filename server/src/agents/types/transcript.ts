@@ -51,10 +51,14 @@ export interface ItemPatch {
   exitCode?: number;
 }
 
+// 消息来源通道：M6 飞书等新入口接入时往这里加值（旧记录不带 origin）
+export type UserMessageOrigin = "web";
+
 export interface UserMessageEvent {
   type: "user-message";
   text: string;
   attachments?: AttachmentMeta[];
+  origin?: UserMessageOrigin;
 }
 
 export interface TurnStartEvent {
@@ -112,3 +116,6 @@ export interface TranscriptRecord {
   at: string;
   event: TranscriptEvent;
 }
+
+// 转录落库后的全局出口（M7 审计用量 / M6 通道同步用）
+export type TranscriptListener = (conversationId: string, record: TranscriptRecord) => void;

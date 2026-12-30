@@ -116,6 +116,7 @@ export function createPromptRunner(deps: PromptRunnerDeps): PromptRunner {
       log.emitEvent(conversationId, {
         type: "user-message",
         text: parsed.text,
+        origin: "web",
         ...(attached.length > 0 ? { attachments: attached.map(({ id, name, kind, mimeType, size }) => ({ id, name, kind, mimeType, size })) } : {}),
       });
       log.emitEvent(conversationId, { type: "turn-start" });

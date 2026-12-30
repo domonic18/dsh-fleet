@@ -201,6 +201,7 @@ describe("agents manager prompt lifecycle", () => {
     expect(eventsOf(ctx, conversation.id)[0]).toEqual({
       type: "user-message",
       text: "看看",
+      origin: "web",
       attachments: [
         { id: png.id, name: "shot.png", kind: "image", mimeType: "image/png", size: pngBytes.length },
         { id: note.id, name: "notes.txt", kind: "file", mimeType: "application/octet-stream", size: 2 },

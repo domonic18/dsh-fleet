@@ -17,6 +17,36 @@ function makeLog() {
 
 const nextTick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
+describe("event-log 转录出口", () => {
+  it("onTranscript 只在落库成功后回调，带会话 id 与记录；退订即停", async () => {
+    const transcript = memoryTable<TranscriptRecord>();
+    const log = createEventLog({
+      store: createAgentsStore({
+        workspaces: memoryTable<WorkspaceRecord>(),
+        conversations: memoryTable<ConversationRecord>(),
+        transcript,
+      }),
+      iso: () => "2026-12-31T00:00:00.000Z",
+    });
+    const seen: [string, number, string][] = [];
+    const off = log.onTranscript((conversationId, record) => seen.push([conversationId, record.seq, record.event.type]));
+    await log.emitEvent("c1", { type: "turn-start" });
+    expect(seen).toEqual([["c1", 1, "turn-start"]]);
+
+    const put = transcript.put;
+    transcript.put = async () => {
+      throw new Error("磁盘满了");
+    };
+    await log.emitEvent("c1", { type: "turn-end", status: "ok" });
+    expect(seen).toEqual([["c1", 1, "turn-start"]]);
+
+    transcript.put = put;
+    off();
+    await log.emitEvent("c1", { type: "turn-start" });
+    expect(seen).toHaveLength(1);
+  });
+});
+
 describe("event-log 事件链", () => {
   it("任务抛错：等结果的调用方拿到 reject；链不断，后续任务照常执行", async () => {
     const log = makeLog();
