@@ -7,6 +7,7 @@ import '../../client/dto.dart';
 import '../../state/app_state.dart';
 import '../../state/detail_panel.dart';
 import '../../state/dsh_state.dart';
+import '../../state/file_preview.dart';
 import '../../state/list_rules.dart';
 import '../../state/prefs.dart';
 import '../../state/session_selection.dart';
@@ -14,6 +15,7 @@ import '../../state/shell_nav.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
 import '../dsh/dsh_detail_panel.dart';
+import '../shell/columns.dart';
 import '../dsh/session_view.dart';
 import '../shell/sidebar_frame.dart';
 import 'agents_sidebar.dart';
@@ -22,11 +24,13 @@ import 'create_dialog.dart';
 import 'detail_panel.dart';
 import 'dialogs.dart';
 import 'empty_chat.dart';
+import 'file_preview_pane.dart';
 
 // 快照里有对话在跑时轮询目录：没打开的对话回合结束没有 SSE 可听，靠轮询收敛
 const _runningSyncInterval = Duration(seconds: 3);
 
-/// 工作台：左侧机器人分组侧栏，中间会话视图（选中态在 sessionSelectionProvider），右侧详情面板
+/// 工作台：左侧机器人分组侧栏，中间会话视图（选中态在 sessionSelectionProvider），
+/// 打开文件时在它与右侧详情面板之间多一列文件预览；各列宽度由 shellColumnsLayout 统一算（标题栏同口径）
 class AgentsPage extends ConsumerStatefulWidget {
   const AgentsPage({super.key});
 
@@ -130,15 +134,32 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final sidebarCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
     final conversationId = selection.conversationId;
     final sessionId = selection.sessionId;
+    final previewOpen = ref.watch(activeFilePreviewProvider) != null;
     // 选中的空草稿（列表天然不含）：在其机器人组内常显
     final selectedDraft = conversationId == null
         ? null
         : appState.conversations.where((item) => item.id == conversationId && isEmptyDraft(item)).firstOrNull;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final panel = detailPanelLayout(constraints.maxWidth, open: panelOpen, conversationId: conversationId, sessionId: sessionId);
+        final columns = shellColumnsLayout(
+          constraints.maxWidth,
+          sidebarCollapsed: sidebarCollapsed,
+          panelOpen: panelOpen,
+          previewOpen: previewOpen,
+          conversationId: conversationId,
+          sessionId: sessionId,
+        );
         final selectionNotifier = ref.read(sessionSelectionProvider.notifier);
         final workspace = appState.workspaces.where((item) => item.id == selection.workspaceId).firstOrNull;
+        final Widget session = conversationId != null
+            ? ConversationView(key: ValueKey(conversationId), conversationId: conversationId)
+            : sessionId != null
+            ? DshSessionView(key: ValueKey(sessionId), sessionId: sessionId)
+            : workspace != null
+            ? EmptyChat(workspace: workspace, onCreate: () => _createConversation(workspace.id))
+            : const EmptyView('还没有机器人，点击左侧 + 创建', icon: Icons.smart_toy_outlined);
+        // 窗口太窄放不下两列时预览盖住对话列：对话保持挂载，输入框草稿与滚动位置不丢
+        final conversationShown = columns.previewWidth == 0 || columns.conversationWidth > 0;
         return Row(
           children: [
             if (!sidebarCollapsed) ...[
@@ -164,21 +185,21 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
               ),
               const VerticalDivider(width: shellDividerWidth),
             ],
-            Expanded(
-              child: conversationId != null
-                  ? ConversationView(key: ValueKey(conversationId), conversationId: conversationId)
-                  : sessionId != null
-                  ? DshSessionView(key: ValueKey(sessionId), sessionId: sessionId)
-                  : workspace != null
-                  ? EmptyChat(workspace: workspace, onCreate: () => _createConversation(workspace.id))
-                  : const EmptyView('还没有机器人，点击左侧 + 创建', icon: Icons.smart_toy_outlined),
-            ),
-            if (panel.docked && conversationId != null) ...[
+            // 对话列吃掉余量（与算出的宽度一致）；预览列与面板按算好的宽，标题栏同口径
+            if (conversationShown) Expanded(child: session),
+            if (columns.previewWidth > 0) ...[
+              if (conversationShown) const VerticalDivider(width: shellDividerWidth),
+              SizedBox(
+                width: columns.previewWidth,
+                child: conversationShown ? const FilePreviewPane() : Stack(children: [Positioned.fill(child: session), const Positioned.fill(child: FilePreviewPane())]),
+              ),
+            ],
+            if (columns.panelDocked && conversationId != null) ...[
               const VerticalDivider(width: shellDividerWidth),
-              SizedBox(width: panel.width, child: DetailPanel(conversationId: conversationId)),
-            ] else if (panel.docked) ...[
+              SizedBox(width: columns.panelWidth, child: DetailPanel(conversationId: conversationId)),
+            ] else if (columns.panelDocked) ...[
               const VerticalDivider(width: shellDividerWidth),
-              SizedBox(width: panel.width, child: DshDetailPanel(sessionId: sessionId!)),
+              SizedBox(width: columns.panelWidth, child: DshDetailPanel(sessionId: sessionId!)),
             ],
           ],
         );

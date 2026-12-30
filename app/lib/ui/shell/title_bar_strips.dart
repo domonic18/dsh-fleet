@@ -7,6 +7,7 @@ import '../../state/conversation.dart';
 import '../../state/detail_data.dart';
 import '../../state/detail_panel.dart';
 import '../../state/dsh_state.dart';
+import '../../state/file_preview.dart';
 import '../../state/session_selection.dart';
 import '../../state/shell_nav.dart';
 import '../agents/capsules.dart';
@@ -92,7 +93,8 @@ class NewChatButton extends ConsumerWidget {
   }
 }
 
-// 面板开着且放得下时它停靠，关闭钮在标题栏右段（DetailPanelHeader），内容标题栏不再放开关
+// 面板开着且放得下时它停靠，关闭钮在标题栏右段（DetailPanelHeader），内容标题栏不再放开关；
+// 窗口放不下时开关保留但置灰，点得动却什么都不发生会让人以为坏了
 class _PanelToggle extends ConsumerWidget {
   const _PanelToggle({required this.fits});
 
@@ -102,7 +104,17 @@ class _PanelToggle extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(detailPanelProvider.select((panel) => panel.open));
     if (open && fits) return const SizedBox.shrink();
-    return PanelToggleButton(side: PanelSide.right, tooltip: '对话详情面板', onPressed: () => ref.read(detailPanelProvider.notifier).toggle());
+    final previewOpen = ref.watch(activeFilePreviewProvider) != null;
+    final narrow = previewOpen ? '文件预览打开时放不下对话详情面板' : '窗口太窄';
+    return PanelToggleButton(
+      side: PanelSide.right,
+      tooltip: switch ((fits, open)) {
+        (false, true) => previewOpen ? '$narrow，已隐藏' : '窗口太窄，对话详情面板已隐藏',
+        (false, false) => '$narrow，无法显示对话详情面板',
+        _ => '对话详情面板',
+      },
+      onPressed: fits ? () => ref.read(detailPanelProvider.notifier).toggle() : null,
+    );
   }
 }
 

@@ -36,16 +36,27 @@ String formatFileSize(int bytes) {
   return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
 }
 
-String formatFileMtime(int unixSeconds) => formatMessageTime(DateTime.fromMillisecondsSinceEpoch(unixSeconds * 1000));
+String formatFileMtime(int millis) => formatMessageTime(DateTime.fromMillisecondsSinceEpoch(millis));
 
-/// 单行紧凑（VS Code 式）：chevron 或扩展名图标 + 名称（git 色，删除划线，dotfile 淡化）+ 本会话改动点 + 字母徽标；大小与时间只在 tooltip
+/// 单行紧凑（VS Code 式）：chevron 或扩展名图标 + 名称（git 色，删除划线，dotfile 淡化）+ 本会话改动点 + 字母徽标；大小与时间只在 tooltip。
+/// selected = 正在预览列里打开的文件；右键弹出操作菜单
 class FileTreeRow extends StatelessWidget {
-  const FileTreeRow({required this.line, required this.expanded, this.onToggle, this.onOpen, super.key});
+  const FileTreeRow({
+    required this.line,
+    required this.expanded,
+    this.selected = false,
+    this.onToggle,
+    this.onOpen,
+    this.onSecondaryTap,
+    super.key,
+  });
 
   final FileTreeEntryLine line;
   final bool expanded;
+  final bool selected;
   final VoidCallback? onToggle;
   final VoidCallback? onOpen;
+  final ValueChanged<Offset>? onSecondaryTap;
 
   @override
   Widget build(BuildContext context) {
@@ -59,50 +70,56 @@ class FileTreeRow extends StatelessWidget {
     return Tooltip(
       message: meta == null ? entry.path : '${entry.path}\n$meta',
       waitDuration: const Duration(milliseconds: 500),
-      child: InkWell(
-        onTap: entry.isDir ? onToggle : onOpen,
-        child: SizedBox(
-          height: 26,
-          child: Padding(
-            padding: EdgeInsets.only(left: 4 + line.depth * 12.0),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 18,
-                  child: Center(
-                    child: entry.isDir
-                        ? Icon(expanded ? Icons.expand_more : Icons.chevron_right, size: 16, color: gitColor ?? colors.muted)
-                        : Icon(treeFileIcon(entry.name), size: 15, color: gitColor ?? scheme.onSurfaceVariant),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    entry.name,
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12.5,
-                      color: nameColor,
-                      decoration: code == 'D' ? TextDecoration.lineThrough : null,
-                      decorationColor: nameColor,
+      child: GestureDetector(
+        onSecondaryTapUp: onSecondaryTap == null ? null : (details) => onSecondaryTap!(details.globalPosition),
+        child: Material(
+          color: selected ? scheme.surfaceContainerHigh : scheme.surface.withValues(alpha: 0),
+          child: InkWell(
+            onTap: entry.isDir ? onToggle : onOpen,
+            child: SizedBox(
+              height: 26,
+              child: Padding(
+                padding: EdgeInsets.only(left: 4 + line.depth * 12.0),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 18,
+                      child: Center(
+                        child: entry.isDir
+                            ? Icon(expanded ? Icons.expand_more : Icons.chevron_right, size: 16, color: gitColor ?? colors.muted)
+                            : Icon(treeFileIcon(entry.name), size: 15, color: gitColor ?? scheme.onSurfaceVariant),
+                      ),
                     ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        entry.name,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12.5,
+                          color: nameColor,
+                          decoration: code == 'D' ? TextDecoration.lineThrough : null,
+                          decorationColor: nameColor,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (line.changed)
+                      Semantics(
+                        label: '本会话改动',
+                        container: true,
+                        child: Container(width: 6, height: 6, decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle)),
+                      ),
+                    if (code != null) ...[
+                      const SizedBox(width: 6),
+                      SizedBox(
+                        width: 12,
+                        child: Text(code, style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: gitColor)),
+                      ),
+                    ],
+                  ],
                 ),
-                if (line.changed)
-                  Semantics(
-                    label: '本会话改动',
-                    container: true,
-                    child: Container(width: 6, height: 6, decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle)),
-                  ),
-                if (code != null) ...[
-                  const SizedBox(width: 6),
-                  SizedBox(
-                    width: 12,
-                    child: Text(code, style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: gitColor)),
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
         ),

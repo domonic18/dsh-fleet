@@ -99,6 +99,44 @@ String? resolveLanguage(String? name) {
   return _known.contains(lang) ? lang : null;
 }
 
+const _languageByExt = {
+  'js': 'javascript',
+  'jsx': 'javascript',
+  'mjs': 'javascript',
+  'cjs': 'javascript',
+  'ts': 'typescript',
+  'tsx': 'typescript',
+  'py': 'python',
+  'rb': 'ruby',
+  'rs': 'rust',
+  'kt': 'kotlin',
+  'kts': 'kotlin',
+  'cc': 'cpp',
+  'cxx': 'cpp',
+  'hpp': 'cpp',
+  'htm': 'xml',
+  'vue': 'xml',
+  'svg': 'xml',
+  'jsonc': 'json',
+  'toml': 'ini',
+  'conf': 'ini',
+  'cfg': 'ini',
+  'env': 'ini',
+  'zsh': 'bash',
+  'fish': 'bash',
+  'patch': 'diff',
+};
+
+/// 文件名 → 高亮语言：按扩展名（Dockerfile 按文件名）；没有对应语言返回 null（按纯文本渲染）
+String? languageForFile(String name) {
+  final lower = name.toLowerCase();
+  if (lower == 'dockerfile' || lower.endsWith('.dockerfile')) return 'dockerfile';
+  final dot = lower.lastIndexOf('.');
+  if (dot < 0) return null;
+  final ext = lower.substring(dot + 1);
+  return resolveLanguage(_languageByExt[ext] ?? ext);
+}
+
 TextSpan highlightCode(String code, String language, {required Brightness brightness}) {
   final theme = brightness == Brightness.dark ? _darkTheme : _lightTheme;
   final renderer = TextSpanRenderer(const TextStyle(fontFamily: 'monospace'), theme);

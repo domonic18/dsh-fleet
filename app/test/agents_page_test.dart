@@ -196,12 +196,12 @@ void main() {
     container.read(sessionSelectionProvider.notifier).selectConversation('c-draft');
     await tester.pumpAndSettle();
     expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c-draft');
-    expect(find.text('新对话'), findsOneWidget);
+    expect(inSidebar('新对话'), findsOneWidget);
 
     await tester.tap(inSidebar('beta'));
     await tester.pumpAndSettle();
     expect(app.deleted, ['c-draft']);
-    expect(find.text('新对话'), findsNothing);
+    expect(inSidebar('新对话'), findsNothing);
   });
 
   testWidgets('删除正打开的对话经选中态 notifier 撤销重开；期间切走即作废', (tester) async {

@@ -48,7 +48,8 @@ class PanelToggleButton extends StatelessWidget {
 
   final PanelSide side;
   final String tooltip;
-  final VoidCallback onPressed;
+  // null = 置灰
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {

@@ -9,6 +9,7 @@ import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/shell/app_rail.dart' show railWidth;
 import 'package:fleet/ui/shell/title_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -113,7 +114,7 @@ class LiveTitleBarController extends ConversationController {
 final fakeTitleBarModels = agentModelsProvider.overrideWith((ref, _) async => const [AgentModel(id: 'opus'), AgentModel(id: 'sonnet')]);
 
 // 标题栏与页面区同宽（这里直接给外壳下页面区的宽），panelFits 按它算
-Future<void> pumpTitleBar(WidgetTester tester, {required double width, FakeTitleBarApp? app, bool live = false}) async {
+Future<void> pumpTitleBar(WidgetTester tester, {required double width, FakeTitleBarApp? app, bool live = false, List<Override> overrides = const []}) async {
   tester.view.physicalSize = Size(width, 600);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -127,6 +128,7 @@ Future<void> pumpTitleBar(WidgetTester tester, {required double width, FakeTitle
         dshSessionsProvider.overrideWith(FakeTitleBarDsh.new),
         live ? conversationProvider.overrideWith2(LiveTitleBarController.new) : conversationProvider.overrideWith2(FakeTitleBarController.new),
         fakeTitleBarModels,
+        ...overrides,
       ],
       child: const MaterialApp(
         home: Scaffold(

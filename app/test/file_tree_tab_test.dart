@@ -2,6 +2,7 @@ import 'package:fleet/client/api.dart';
 import 'package:fleet/client/dto.dart';
 import 'package:fleet/client/dto_file_tree.dart';
 import 'package:fleet/state/detail_panel.dart';
+import 'package:fleet/state/file_preview.dart';
 import 'package:fleet/state/file_tree.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/detail_panel.dart';
@@ -10,13 +11,14 @@ import 'package:fleet/ui/agents/file_tree_row.dart';
 import 'package:fleet/ui/agents/file_tree_tab.dart';
 import 'package:fleet/ui/theme/fleet_theme.dart';
 import 'package:fleet/ui/theme/status_colors.dart';
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 String _name(String path) => path.substring(path.lastIndexOf('/') + 1);
 FileTreeEntry _dir(String path) => FileTreeEntry(name: _name(path), path: path, kind: 'dir');
-FileTreeEntry _file(String path) => FileTreeEntry(name: _name(path), path: path, kind: 'file', size: 5, mtime: 1_700_000_000);
+FileTreeEntry _file(String path) => FileTreeEntry(name: _name(path), path: path, kind: 'file', size: 5, mtime: 1_700_000_000_000);
 
 typedef _Props = ({int toolRevision, bool running, List<DiffInfo> diffs});
 
@@ -114,7 +116,7 @@ void main() {
     expect(find.text('b.ts'), findsNothing);
   });
 
-  testWidgets('本会话改动点；点有改动的文件打开 DiffCard，无改动文件不弹', (tester) async {
+  testWidgets('本会话改动点；左键点文件开预览，右键有改动的文件可看 DiffCard，无改动文件没有该项', (tester) async {
     final fake = _Fake();
     final semantics = tester.ensureSemantics();
     await _mount(
@@ -128,7 +130,23 @@ void main() {
     );
     await _settle(tester);
     expect(find.bySemanticsLabel('本会话改动'), findsOneWidget);
+
+    // 左键：在预览列打开，不弹 diff
     await tester.tap(find.text('a.ts'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DiffCard), findsNothing);
+    final container = ProviderScope.containerOf(tester.element(find.byType(FileTreeTab)));
+    expect(container.read(filePreviewProvider).path, '/w/a.ts');
+
+    // 右键有改动的文件：菜单里有「查看本会话改动」，点开 DiffCard
+    await tester.tap(find.text('a.ts'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(find.text('新文件'), findsOneWidget);
+    expect(find.text('新建文件夹'), findsOneWidget);
+    expect(find.text('重命名'), findsOneWidget);
+    expect(find.text('删除'), findsOneWidget);
+    expect(find.text('查看本会话改动'), findsOneWidget);
+    await tester.tap(find.text('查看本会话改动'));
     await tester.pumpAndSettle();
     expect(find.byType(DiffCard), findsOneWidget);
     expect(find.text('-a'), findsOneWidget);
@@ -136,11 +154,16 @@ void main() {
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();
     expect(find.byType(DiffCard), findsNothing);
-    semantics.dispose();
 
-    await tester.tap(find.text('.env'));
+    // 右键无改动的文件：菜单里没有「查看本会话改动」
+    await tester.tap(find.text('.env'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
-    expect(find.byType(DiffCard), findsNothing);
+    expect(find.text('重命名'), findsOneWidget);
+    expect(find.text('查看本会话改动'), findsNothing);
+    await tester.tapAt(const Offset(350, 590));
+    await tester.pumpAndSettle();
+    expect(find.text('重命名'), findsNothing);
+    semantics.dispose();
   });
 
   testWidgets('新改动落地自动展开所在目录；工具收尾防抖刷新目录与 git 状态', (tester) async {
@@ -181,7 +204,7 @@ void main() {
     expect(find.text('非 git 仓库'), findsOneWidget);
     expect(find.text('M'), findsNothing);
     expect(tester.widget<Text>(find.text('a.ts')).style?.color, isNull);
-    expect(find.byWidgetPredicate((widget) => widget is Tooltip && widget.message == '/w/a.ts\n5 B · ${formatFileMtime(1_700_000_000)}'), findsOneWidget);
+    expect(find.byWidgetPredicate((widget) => widget is Tooltip && widget.message == '/w/a.ts\n5 B · ${formatFileMtime(1_700_000_000_000)}'), findsOneWidget);
   });
 
   testWidgets('根目录读取失败显示错误与重试，重试后恢复', (tester) async {

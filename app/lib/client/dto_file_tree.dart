@@ -1,4 +1,4 @@
-/// `POST /api/agents/fs/tree` 的目录项：目录 size 恒 0，mtime 为 Unix 秒
+/// `POST /api/agents/fs/tree` 的目录项：目录 size 恒 0，mtime 为 Unix 毫秒（服务端 `stat.mtimeMs`）
 class FileTreeEntry {
   const FileTreeEntry({required this.name, required this.path, required this.kind, this.size = 0, this.mtime = 0});
 
@@ -31,6 +31,73 @@ class FileTreeListing {
     entries: (raw['entries'] as List).cast<Map<String, dynamic>>().map(FileTreeEntry.fromJson).toList(),
     truncated: raw['truncated'] == true,
   );
+}
+
+/// `POST /api/agents/fs/read` 的 file：文本 / 图片（字节经 fs/file 取）/ 不可预览
+sealed class FileContent {
+  const FileContent({required this.path, required this.name, required this.size, required this.mtime});
+
+  final String path;
+  final String name;
+  final int size;
+  // Unix 毫秒（与服务端 fs/tree、fs/read 一致）
+  final int mtime;
+
+  /// 所在目录；直接位于根目录下的文件为 /
+  String get directory {
+    final index = path.lastIndexOf('/');
+    return index <= 0 ? '/' : path.substring(0, index);
+  }
+
+  factory FileContent.fromJson(dynamic raw) {
+    final map = raw is Map<String, dynamic> ? raw : const <String, dynamic>{};
+    final base = _FileBase(
+      path: map['path'] as String,
+      name: map['name'] as String,
+      size: (map['size'] as num?)?.toInt() ?? 0,
+      mtime: (map['mtime'] as num?)?.toInt() ?? 0,
+    );
+    return switch (map['kind']) {
+      'text' => TextFileContent(
+        path: base.path,
+        name: base.name,
+        size: base.size,
+        mtime: base.mtime,
+        text: map['content'] as String,
+        truncated: map['truncated'] == true,
+      ),
+      'image' => ImageFileContent(path: base.path, name: base.name, size: base.size, mtime: base.mtime),
+      _ => UnsupportedFileContent(path: base.path, name: base.name, size: base.size, mtime: base.mtime, reason: map['reason'] as String? ?? 'binary'),
+    };
+  }
+}
+
+class _FileBase {
+  const _FileBase({required this.path, required this.name, required this.size, required this.mtime});
+
+  final String path;
+  final String name;
+  final int size;
+  final int mtime;
+}
+
+class TextFileContent extends FileContent {
+  const TextFileContent({required super.path, required super.name, required super.size, required super.mtime, required this.text, required this.truncated});
+
+  final String text;
+  // 超出预览上限只给了开头
+  final bool truncated;
+}
+
+class ImageFileContent extends FileContent {
+  const ImageFileContent({required super.path, required super.name, required super.size, required super.mtime});
+}
+
+/// reason：binary（二进制）/ not-utf8（不是 UTF-8 文本）
+class UnsupportedFileContent extends FileContent {
+  const UnsupportedFileContent({required super.path, required super.name, required super.size, required super.mtime, required this.reason});
+
+  final String reason;
 }
 
 /// `POST /api/agents/git/status` 的 status：仓库可读 / 不可用（带原因）

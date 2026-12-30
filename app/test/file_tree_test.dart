@@ -9,7 +9,7 @@ FileTreeEntry dir(String path) {
 
 FileTreeEntry file(String path, {int size = 0}) {
   final name = path.substring(path.lastIndexOf('/') + 1);
-  return FileTreeEntry(name: name, path: path, kind: 'file', size: size, mtime: 1_700_000_000);
+  return FileTreeEntry(name: name, path: path, kind: 'file', size: size, mtime: 1_700_000_000_000);
 }
 
 FileTreeListing listing(String path, List<FileTreeEntry> entries, {bool truncated = false}) =>
@@ -182,6 +182,86 @@ void main() {
     test('resolveTreePath：绝对路径原样（去尾斜杠），相对路径接在工作目录后', () {
       expect(resolveTreePath('/w', 'lib/a.ts'), '/w/lib/a.ts');
       expect(resolveTreePath('/w/', '/abs/a.ts'), '/abs/a.ts');
+    });
+  });
+
+  group('删除与新增用到的路径 / 名称工具', () {
+    test('parentDir / baseName / relativePathTo', () {
+      expect(parentDir('/w/a/b.ts'), '/w/a');
+      expect(parentDir('/a'), '/');
+      expect(baseName('/w/a/b.ts'), 'b.ts');
+      expect(relativePathTo('/w', '/w/a/b.ts'), 'a/b.ts');
+      expect(relativePathTo('/w/', '/w/a/b.ts'), 'a/b.ts');
+      expect(relativePathTo('/w', '/other/a.ts'), '/other/a.ts');
+      expect(relativePathTo('/w', '/w'), '/w');
+    });
+
+    test('isMarkdownFile 只看扩展名', () {
+      expect(isMarkdownFile('README.md'), isTrue);
+      expect(isMarkdownFile('notes.MARKDOWN'), isTrue);
+      expect(isMarkdownFile('md'), isFalse);
+      expect(isMarkdownFile('a.ts'), isFalse);
+    });
+
+    test('entryNameProblem 与服务端校验同规则', () {
+      expect(entryNameProblem('new.md'), isNull);
+      expect(entryNameProblem('目录 v2'), isNull);
+      expect(entryNameProblem(''), '名称不能为空');
+      expect(entryNameProblem('   '), '名称不能为空');
+      expect(entryNameProblem('.'), '名称不合法');
+      expect(entryNameProblem('..'), '名称不合法');
+      expect(entryNameProblem(' a'), '名称首尾不能有空格');
+      expect(entryNameProblem('a\nb'), '名称不能包含 / 或控制字符');
+      expect(entryNameProblem('a/b'), '名称不能包含 / 或控制字符');
+      expect(entryNameProblem('a\\b'), '名称不能包含 / 或控制字符');
+      expect(entryNameProblem('a\u0001b'), '名称不能包含 / 或控制字符');
+      expect(entryNameProblem('好' * 85), isNull);
+      expect(entryNameProblem('好' * 86), '名称过长（最多 255 字节）');
+      expect(entryNameProblem('a' * 255), isNull);
+    });
+
+    test('resolveRelativePath：解码、去 #/?、处理 ./..、拒绝绝对与外链', () {
+      expect(resolveRelativePath('/w/docs', 'img/a.png'), '/w/docs/img/a.png');
+      expect(resolveRelativePath('/w/docs', '../assets/a%20b.png'), '/w/assets/a b.png');
+      expect(resolveRelativePath('/w/docs/', './a.png#frag'), '/w/docs/a.png');
+      expect(resolveRelativePath('/w', 'a.png?v=1'), '/w/a.png');
+      expect(resolveRelativePath('/w', '/etc/passwd'), isNull);
+      expect(resolveRelativePath('/w', 'https://example.com/a.png'), isNull);
+      expect(resolveRelativePath('/w', 'data:image/png;base64,AAAA'), isNull);
+      expect(resolveRelativePath('/w', ''), isNull);
+      expect(resolveRelativePath('/w', '%zz.png'), isNull);
+    });
+  });
+
+  group('行内输入插入位置', () {
+    final root = FileTreeDirState.ready(listing('/w', [dir('/w/src'), file('/w/a.ts'), dir('/w/empty')]));
+    final src = FileTreeDirState.ready(listing('/w/src', [dir('/w/src/deep'), file('/w/src/b.ts')]));
+    final deep = FileTreeDirState.ready(listing('/w/src/deep', [file('/w/src/deep/c.ts')]));
+    final empty = const FileTreeDirState.loading();
+    final lines = buildFileTreeLines(
+      root: '/w',
+      expanded: {'/w/src', '/w/src/deep', '/w/empty'},
+      stateOf: stateOf({'/w': root, '/w/src': src, '/w/src/deep': deep, '/w/empty': empty}),
+      gitByPath: const {},
+      changedPaths: const {},
+      changedDirs: const {},
+    );
+
+    test('新建文件：插在目标目录的子树之后（目录自己的状态行也算）；根目录排在全部行之后', () {
+      // 同级里目录（连同展开的子树）在前、文件在后：src(0) deep(1) c.ts(2) b.ts(3) empty(4) loading(5) a.ts(6)
+      expect(names(lines), ['src', 'deep', 'c.ts', 'b.ts', 'empty', 'loading', 'a.ts']);
+      expect(fileTreeNewInputIndex(lines, root: '/w', parentPath: '/w/src'), 4);
+      expect(fileTreeNewInputIndex(lines, root: '/w', parentPath: '/w/src/deep'), 3);
+      expect(fileTreeNewInputIndex(lines, root: '/w', parentPath: '/w/empty'), 6);
+      expect(fileTreeNewInputIndex(lines, root: '/w', parentPath: '/w'), 7);
+      // 目标目录不在树里（被折叠/消失）：落到末尾
+      expect(fileTreeNewInputIndex(lines, root: '/w', parentPath: '/w/gone'), 7);
+    });
+
+    test('重命名输入框占原行；行不在（折叠或消失）返回 -1', () {
+      expect(fileTreeRenameIndex(lines, '/w/src/b.ts'), 3);
+      expect(fileTreeRenameIndex(lines, '/w/src'), 0);
+      expect(fileTreeRenameIndex(lines, '/w/src/deep/x'), -1);
     });
   });
 
