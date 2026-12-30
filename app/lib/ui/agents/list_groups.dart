@@ -1,13 +1,9 @@
 import '../../client/dto.dart';
+import '../../state/list_rules.dart';
+
+export '../../state/list_rules.dart';
 
 enum DaySection { today, yesterday, thisWeek, earlier }
-
-const daySectionLabels = {
-  DaySection.today: '今天',
-  DaySection.yesterday: '昨天',
-  DaySection.thisWeek: '本周',
-  DaySection.earlier: '更早',
-};
 
 // 用 UTC 日号做差，避开 DST 下 duration 跨天误差
 int _dayNumber(DateTime date) =>
@@ -20,13 +16,6 @@ DaySection daySection(DateTime localDate, DateTime now) {
   if (diff == 1) return DaySection.yesterday;
   final monday = _dayNumber(now) - (now.weekday - 1);
   return _dayNumber(localDate) >= monday ? DaySection.thisWeek : DaySection.earlier;
-}
-
-class ConversationSection {
-  const ConversationSection({required this.label, required this.conversations});
-
-  final String label;
-  final List<ConversationRecord> conversations;
 }
 
 // 侧栏机器人消息列表的筛选；pending 看 /api/agents/state 的 pendingRequests（挂起的审批/提问）
@@ -59,10 +48,6 @@ String sessionTitle(SessionSummary session) {
   final title = session.title;
   return title == null || title.isEmpty ? shortSessionId(session.sessionId) : title;
 }
-
-// 新建后没发过消息的空草稿（镜像服务端 purgeExpired 的空对话判定）：列表只显示选中的那个，切走即删
-bool isEmptyDraft(ConversationRecord conversation) =>
-    conversation.title.isEmpty && conversation.status == 'idle' && conversation.pinned != true;
 
 // 侧栏副标题用的本地时刻；非法时间串回空串
 String formatClock(String iso) {
@@ -115,11 +100,6 @@ String formatMessageTime(DateTime time, {DateTime? now}) {
   return '$day $clock';
 }
 
-// 目录路径归一去尾斜杠（根 / 除外）
-String normalizeDirPath(String path) => path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
-
-bool sameDirPath(String? a, String b) => a != null && normalizeDirPath(a) == normalizeDirPath(b);
-
 // 列表里压缩目录显示：home 下的路径用 ~ 代替
 String abbreviateDir(String path, String home) {
   final normalizedPath = normalizeDirPath(path);
@@ -130,28 +110,11 @@ String abbreviateDir(String path, String home) {
   return normalizedPath;
 }
 
-// 置顶块最前（不进日组），其余按 updatedAt 倒序后切日组；搜索命中标题（含「新对话」占位）
-List<ConversationSection> buildSections(
-  List<ConversationRecord> conversations, {
-  String query = '',
-  DateTime? now,
-}) {
-  final trimmed = query.trim().toLowerCase();
-  final today = now ?? DateTime.now();
-  final filtered =
-      conversations
-          .where((item) => trimmed.isEmpty || conversationTitle(item).toLowerCase().contains(trimmed))
-          .toList()
-        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  final sections = <ConversationSection>[];
-  final pinned = filtered.where((item) => item.pinned == true).toList();
-  if (pinned.isNotEmpty) sections.add(ConversationSection(label: '置顶', conversations: pinned));
-  final rest = filtered.where((item) => item.pinned != true).toList();
-  for (final section in DaySection.values) {
-    final members = rest
-        .where((item) => daySection(DateTime.parse(item.updatedAt).toLocal(), today) == section)
-        .toList();
-    if (members.isNotEmpty) sections.add(ConversationSection(label: daySectionLabels[section]!, conversations: members));
+// 输入区底注「本机 · 位置」：DSH 会话按工作目录认领机器人名，认领不到缩写路径，没目录则是引擎默认目录
+String dshCaptionLocation(String? workingDirectory, List<WorkspaceRecord> workspaces, String home) {
+  for (final workspace in workspaces) {
+    if (sameDirPath(workingDirectory, workspace.path)) return workspace.name;
   }
-  return sections;
+  if (workingDirectory == null || workingDirectory.isEmpty) return '引擎默认目录';
+  return abbreviateDir(workingDirectory, home);
 }

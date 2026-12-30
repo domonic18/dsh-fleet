@@ -3,32 +3,28 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto_dsh.dart';
 import '../../client/sse.dart' show SseStatus;
-import '../../state/detail_data.dart';
-import '../../state/detail_panel.dart';
+import '../../state/app_state.dart';
 import '../../state/dsh_projection.dart';
 import '../../state/dsh_state.dart';
 import '../../state/prefs.dart';
 import '../../state/turn_groups.dart';
 import '../agents/capsules.dart';
 import '../agents/list_groups.dart';
-import '../agents/session_actions.dart';
-import '../agents/session_header.dart';
 import '../agents/todo_bar.dart';
 import '../agents/turn_rows.dart';
 import '../common/composer.dart';
+import '../common/composer_caption.dart';
 import '../common/guard.dart';
 import '../common/queue_chip.dart';
 import '../common/widgets.dart';
-import 'dsh_detail_dialog.dart';
-import 'dsh_labels.dart';
 import 'dsh_pickers.dart';
 import 'dsh_skill_picker.dart';
 
+// 标题 / 模型 / 重命名 / 详情 / 归档都在外壳标题栏；这里只有横幅、时间线、输入区与底注
 class DshSessionView extends ConsumerStatefulWidget {
-  const DshSessionView({required this.sessionId, this.onToggleConversations, super.key});
+  const DshSessionView({required this.sessionId, super.key});
 
   final String sessionId;
-  final VoidCallback? onToggleConversations;
 
   @override
   ConsumerState<DshSessionView> createState() => _DshSessionViewState();
@@ -97,30 +93,10 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
     final rows = _rows(groups, running);
     final todos = groups.lastOrNull?.todos;
     final efforts = dshEffortsFor(modelCatalog, projection.modelRef);
-    final summary = SessionSummary(sessionId: widget.sessionId, title: projection.title, cwd: projection.workingDirectory);
+    final appState = ref.watch(appStateProvider).value;
+    final location = dshCaptionLocation(projection.workingDirectory, appState?.workspaces ?? const [], appState?.home ?? '');
     return Column(
       children: [
-        SessionHeaderBar(
-          title: projection.title?.isNotEmpty == true ? projection.title! : shortSessionId(widget.sessionId),
-          status: running ? 'running' : 'idle',
-          subtitle: '$dshAgentLabel · dsh',
-          onModel: (anchor) => pickDshModelFlow(context, ref, widget.sessionId, anchor),
-          model: dshModelLabel(modelCatalog, projection.modelRef),
-          onRename: () => renameSessionFlow(context, ref, summary),
-          onDetail: () => showDshDetailDialog(
-            context,
-            sessionId: widget.sessionId,
-            projection: projection,
-            data: DetailData.from(entries, conversationRunning: running),
-            modelLabel: dshModelLabel(modelCatalog, projection.modelRef),
-            effortLabel: dshEffortLabel(modelCatalog, projection.modelRef),
-            permissionLabel: dshPermissionLabel(permissionCatalog, projection.permissionPreset),
-          ),
-          deleteLabel: '归档会话',
-          onDelete: () => archiveSessionFlow(context, ref, summary),
-          onTogglePanel: () => ref.read(detailPanelProvider.notifier).toggle(),
-          onToggleConversations: widget.onToggleConversations,
-        ),
         if (state.sseStatus == SseStatus.offline)
           MaterialBanner(
             content: Text('连接已断开，正在重连…', style: theme.textTheme.bodySmall),
@@ -164,6 +140,7 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
           onEffort: efforts.isEmpty ? null : (anchor) => pickDshEffortFlow(context, ref, widget.sessionId, anchor),
           onWithdrawQueue: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).clearQueue()),
         ),
+        ComposerCaption('本机 · $location'),
       ],
     );
   }

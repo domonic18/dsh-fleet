@@ -38,11 +38,19 @@ String _botPreview(ConversationRecord? latest, List<SessionSummary> sessions) {
   return '';
 }
 
-bool _matches(WorkspaceRecord workspace, String preview, ConversationRecord? latest, String query) {
+// 搜索命中任一：机器人名 / 路径 / 预览 / 任一对话标题 / 任一 DSH 会话标题或 cwd（分组后组内行也要能搜到）
+bool _matches(WorkspaceRecord workspace, String preview, List<ConversationRecord> conversations, List<SessionSummary> sessions, String query) {
   if (workspace.name.toLowerCase().contains(query)) return true;
   if (workspace.path.toLowerCase().contains(query)) return true;
   if (preview.toLowerCase().contains(query)) return true;
-  return latest?.title.toLowerCase().contains(query) ?? false;
+  for (final item in conversations) {
+    if (conversationTitle(item).toLowerCase().contains(query)) return true;
+  }
+  for (final session in sessions) {
+    if (sessionTitle(session).toLowerCase().contains(query)) return true;
+    if ((session.cwd ?? '').toLowerCase().contains(query)) return true;
+  }
+  return false;
 }
 
 // 每个工作区聚合成机器人消息行：过滤（运行中/待确认）先于搜索；置顶在前，其余按最近消息时间倒序（无消息按 addedAt）
@@ -69,7 +77,7 @@ List<BotSummary> buildBotSummaries(
     final preview = _botPreview(latest, sessions);
     if (filter == ConversationFilter.running && !running) continue;
     if (filter == ConversationFilter.pending && !pending) continue;
-    if (trimmed.isNotEmpty && !_matches(workspace, preview, latest, trimmed)) continue;
+    if (trimmed.isNotEmpty && !_matches(workspace, preview, botConversations, sessions, trimmed)) continue;
     summaries.add(
       BotSummary(
         workspace: workspace,

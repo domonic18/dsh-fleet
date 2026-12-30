@@ -7,35 +7,23 @@ import '../../client/file_picker.dart';
 import '../../client/sse.dart' show SseStatus;
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
-import '../../state/detail_panel.dart';
 import '../../state/prefs.dart';
 import '../../state/turn_groups.dart';
+import '../common/composer_caption.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
 import 'capsules.dart';
 import 'composer_area.dart';
-import 'conversation_actions.dart';
-import 'conversation_header.dart';
-import 'detail_dialog.dart';
 import 'effort_picker.dart';
 import 'mode_picker.dart';
-import 'model_picker.dart';
 import 'todo_bar.dart';
 import 'turn_rows.dart';
 
+// 标题 / 模型 / 重命名 / 详情 / 删除都在外壳标题栏；这里只有横幅、时间线、输入区与底注
 class ConversationView extends ConsumerStatefulWidget {
-  const ConversationView({
-    required this.conversationId,
-    required this.onDeleted,
-    required this.onRestored,
-    this.onToggleConversations,
-    super.key,
-  });
+  const ConversationView({required this.conversationId, super.key});
 
   final String conversationId;
-  final VoidCallback onDeleted;
-  final VoidCallback onRestored;
-  final VoidCallback? onToggleConversations;
 
   @override
   ConsumerState<ConversationView> createState() => _ConversationViewState();
@@ -88,16 +76,6 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
   }
 
   // 菜单返回 null = 取消，'' = 恢复默认；服务端杀进程惰性重建，下条消息生效
-  Future<void> _pickModel(ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
-    final selection = await showModelPicker(context, anchor: anchor, agent: agent, current: conversation.model);
-    if (selection == null || selection == (conversation.model ?? '')) return;
-    if (!mounted) return;
-    await guardApi(
-      context,
-      () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, model: selection),
-    );
-  }
-
   Future<void> _pickMode(ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
     final selection = await showModePicker(context, anchor: anchor, agent: agent, current: conversation.permissionMode);
     if (selection == null || selection == (conversation.permissionMode ?? '')) return;
@@ -182,23 +160,9 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     final groups = groupTurns(entries, conversationRunning: running);
     final rows = _rows(groups, running);
     final todos = groups.lastOrNull?.todos;
+    final workspaceName = appState?.workspaces.where((workspace) => workspace.id == conversation.workspaceId).firstOrNull?.name;
     return Column(
       children: [
-        ConversationHeader(
-          conversation: conversation,
-          agent: agent,
-          onModel: agent == null || conversation.kind == acpKind ? null : (anchor) => _pickModel(conversation, agent, anchor),
-          onRename: () => renameConversationFlow(context, ref, conversation),
-          onDetail: () => showConversationDetailDialog(
-            context,
-            conversation: conversation,
-            agent: agent,
-            workspaceName: appState?.workspaces.where((workspace) => workspace.id == conversation.workspaceId).firstOrNull?.name,
-          ),
-          onDelete: () => deleteConversationFlow(context, ref, conversation, onDeleted: widget.onDeleted, onRestored: widget.onRestored),
-          onTogglePanel: () => ref.read(detailPanelProvider.notifier).toggle(),
-          onToggleConversations: widget.onToggleConversations,
-        ),
         if (state.sseStatus == SseStatus.offline)
           MaterialBanner(
             content: Text('连接已断开，正在重连…', style: theme.textTheme.bodySmall),
@@ -247,6 +211,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
             () => ref.read(conversationProvider(widget.conversationId).notifier).clearQueue(),
           ),
         ),
+        ComposerCaption('本机 · ${workspaceName ?? '工作区'}'),
       ],
     );
   }

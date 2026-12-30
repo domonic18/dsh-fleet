@@ -143,45 +143,4 @@ void main() {
       expect(abbreviateDir('/srv/app', ''), '/srv/app');
     });
   });
-
-  group('buildSections', () {
-    test('置顶块最前，其余按日组且组内 updatedAt 倒序', () {
-      final sections = buildSections([
-        conversation('old', DateTime(2026, 12, 1)),
-        conversation('pin-old', DateTime(2026, 11, 1), pinned: true),
-        conversation('today-1', DateTime(2026, 12, 23, 9)),
-        conversation('yesterday', DateTime(2026, 12, 22, 9)),
-        conversation('today-2', DateTime(2026, 12, 23, 10)),
-      ], now: now);
-      expect(sections.map((s) => s.label).toList(), ['置顶', '今天', '昨天', '更早']);
-      expect(sections[0].conversations.map((c) => c.id), ['pin-old']);
-      expect(sections[1].conversations.map((c) => c.id), ['today-2', 'today-1']);
-      expect(sections[2].conversations.map((c) => c.id), ['yesterday']);
-      expect(sections[3].conversations.map((c) => c.id), ['old']);
-    });
-
-    test('搜索按标题过滤（大小写不敏感）且命中「新对话」占位', () {
-      final all = [
-        conversation('a', DateTime(2026, 12, 23), title: 'Fix Login'),
-        conversation('b', DateTime(2026, 12, 22)),
-        conversation('c', DateTime(2026, 12, 22), title: '其他'),
-      ];
-      expect(
-        buildSections(all, query: 'fix login', now: now).expand((s) => s.conversations).map((c) => c.id),
-        ['a'],
-      );
-      expect(
-        buildSections(all, query: '新对话', now: now).expand((s) => s.conversations).map((c) => c.id),
-        ['b'],
-      );
-      expect(buildSections(all, query: '  ', now: now).expand((s) => s.conversations).length, 3);
-      expect(buildSections(all, query: '不存在', now: now), isEmpty);
-    });
-
-    test('无置顶时不出现置顶块，无匹配日组不出现空组', () {
-      final sections = buildSections([conversation('a', DateTime(2026, 12, 23))], now: now);
-      expect(sections.map((s) => s.label).toList(), ['今天']);
-    });
-
-  });
 }

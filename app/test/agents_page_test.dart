@@ -5,9 +5,12 @@ import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/conversation.dart';
 import 'package:fleet/state/dsh_projection.dart';
 import 'package:fleet/state/dsh_state.dart';
+import 'package:fleet/state/session_selection.dart';
+import 'package:fleet/state/shell_nav.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agents_page.dart';
-import 'package:fleet/ui/agents/conversation_panel.dart';
+import 'package:fleet/ui/agents/agents_sidebar.dart';
+import 'package:fleet/ui/agents/bot_group.dart';
 import 'package:fleet/ui/agents/conversation_view.dart';
 import 'package:fleet/ui/agents/empty_chat.dart';
 import 'package:fleet/ui/dsh/session_view.dart';
@@ -49,6 +52,17 @@ const _c3 = ConversationRecord(
   updatedAt: '2026-12-28T02:00:00.000Z',
   status: 'idle',
 );
+// 空草稿：alpha 里最新，但默认选中要跳过它
+const _draft = ConversationRecord(
+  id: 'c-draft',
+  workspaceId: 'w1',
+  agentId: 'claude-code',
+  kind: 'claude-code',
+  title: '',
+  createdAt: '2026-12-28T00:00:00.000Z',
+  updatedAt: '2026-12-28T05:00:00.000Z',
+  status: 'idle',
+);
 
 const _agent = CatalogItem(
   id: 'claude-code',
@@ -64,13 +78,24 @@ const _agent = CatalogItem(
 const _dshSession = SessionSummary(sessionId: 's-gamma-123456', cwd: '/Users/me/gamma/', title: 'Gamma 会话');
 
 class _FakeApp extends AppStateNotifier {
+  _FakeApp();
+  var conversations = <ConversationRecord>[_c1, _c2, _c3, _draft];
+  final deleted = <String>[];
+
   @override
-  Future<AgentsState> build() async => const AgentsState(
-    workspaces: [_alpha, _beta, _gamma],
-    conversations: [_c1, _c2, _c3],
-    catalog: [_agent],
-    home: '/Users/me',
-  );
+  Future<AgentsState> build() async =>
+      AgentsState(workspaces: const [_alpha, _beta, _gamma], conversations: conversations, catalog: const [_agent], home: '/Users/me');
+
+  void setConversations(List<ConversationRecord> next) {
+    conversations = next;
+    state = AsyncData(AgentsState(workspaces: const [_alpha, _beta, _gamma], conversations: next, catalog: const [_agent], home: '/Users/me'));
+  }
+
+  @override
+  Future<void> deleteConversation(String conversationId) async {
+    deleted.add(conversationId);
+    setConversations([for (final item in conversations) if (item.id != conversationId) item]);
+  }
 }
 
 class _FakeDsh extends DshSessionsNotifier {
@@ -82,15 +107,14 @@ class _FakeDsh extends DshSessionsNotifier {
   Future<DshState> build() async => DshState(engine: 'ready', sessions: _sessions, source: 'engine');
 }
 
-const _records = {'c1': _c1, 'c2': _c2, 'c3': _c3};
+final _records = {'c1': _c1, 'c2': _c2, 'c3': _c3, 'c-draft': _draft};
 
 // 覆盖 build() 不起 SSE
 class _FakeConversation extends ConversationController {
   _FakeConversation(super.conversationId);
 
   @override
-  ConversationState? build() =>
-      ConversationState(conversation: _records[conversationId], timeline: Timeline(), sseStatus: SseStatus.online);
+  ConversationState? build() => ConversationState(conversation: _records[conversationId], timeline: Timeline(), sseStatus: SseStatus.online);
 }
 
 class _FakeDshSession extends DshSessionController {
@@ -103,15 +127,18 @@ class _FakeDshSession extends DshSessionController {
   );
 }
 
-Future<void> _pumpPage(WidgetTester tester, {List<SessionSummary> sessions = const []}) async {
+Future<_FakeApp> _pumpPage(WidgetTester tester, {List<SessionSummary> sessions = const [], _FakeApp? app}) async {
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  final notifier = app ?? _FakeApp();
   await tester.pumpWidget(
     ProviderScope(
+      // 同一测试里二次 pumpWidget 换偏好：不带 key 会复用旧容器
+      key: UniqueKey(),
       overrides: [
-        appStateProvider.overrideWith(_FakeApp.new),
+        appStateProvider.overrideWith(() => notifier),
         dshSessionsProvider.overrideWith(() => _FakeDsh(sessions)),
         conversationProvider.overrideWith2(_FakeConversation.new),
         dshSessionProvider.overrideWith2(_FakeDshSession.new),
@@ -122,34 +149,33 @@ Future<void> _pumpPage(WidgetTester tester, {List<SessionSummary> sessions = con
     ),
   );
   await tester.pumpAndSettle();
+  return notifier;
 }
 
+Finder inSidebar(String text) => find.descendant(of: find.byType(AgentsSidebar), matching: find.text(text));
+
 void main() {
-  testWidgets('选中机器人默认显示最近对话；头部对话列表图标展开面板并可切换', (tester) async {
+  testWidgets('默认选中最近对话（跳过空草稿）；点组头选机器人，点行选对话', (tester) async {
     await _pumpPage(tester);
-    expect(find.text('消息'), findsOneWidget);
-    expect(find.text('alpha'), findsOneWidget);
-    expect(find.text('beta'), findsOneWidget);
-    expect(find.text('gamma'), findsOneWidget);
     expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c2');
+    // 草稿不在列表里，只有选中时才常显
+    expect(inSidebar('旧对话'), findsOneWidget);
+    expect(find.text('新对话'), findsNothing);
+    expect(find.text('本机 · alpha'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('对话列表'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ConversationPanel), findsOneWidget);
-
-    await tester.tap(find.descendant(of: find.byType(ConversationPanel), matching: find.text('旧对话')));
-    await tester.pumpAndSettle();
-    expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c1');
-
-    await tester.tap(find.text('beta'));
+    // beta 组按最近消息倒序排在前面；点组头展开并选中该机器人
+    await tester.tap(inSidebar('beta'));
     await tester.pumpAndSettle();
     expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c3');
-
-    await tester.tap(find.text('gamma'));
+    // alpha 跟随选中收起了：点组头重新展开
+    expect(inSidebar('旧对话'), findsNothing);
+    await tester.tap(inSidebar('alpha'));
     await tester.pumpAndSettle();
-    expect(find.byType(ConversationView), findsNothing);
-    expect(find.byType(EmptyChat), findsOneWidget);
-    expect(find.text('机器人操作'), findsOneWidget);
+    expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c2');
+
+    await tester.tap(inSidebar('旧对话'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c1');
   });
 
   testWidgets('机器人没有外部对话时默认显示同目录的 DSH 会话', (tester) async {
@@ -157,45 +183,84 @@ void main() {
     expect(find.byType(DshSessionView), findsNothing);
     expect(find.byType(ConversationView), findsOneWidget);
 
-    await tester.tap(find.text('gamma'));
+    await tester.tap(inSidebar('gamma'));
     await tester.pumpAndSettle();
     expect(find.byType(ConversationView), findsNothing);
     expect(tester.widget<DshSessionView>(find.byType(DshSessionView)).sessionId, 's-gamma-123456');
+    expect(find.text('本机 · gamma'), findsOneWidget);
   });
 
-  testWidgets('主侧栏可收起：底部按钮收起、会话头部按钮展开；空态在内容区左上角展开；偏好持久化', (tester) async {
+  testWidgets('显式选中空草稿时常显在组内最前；切走后草稿被丢弃', (tester) async {
+    final app = await _pumpPage(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(AgentsPage)));
+    container.read(sessionSelectionProvider.notifier).selectConversation('c-draft');
+    await tester.pumpAndSettle();
+    expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c-draft');
+    expect(find.text('新对话'), findsOneWidget);
+
+    await tester.tap(inSidebar('beta'));
+    await tester.pumpAndSettle();
+    expect(app.deleted, ['c-draft']);
+    expect(find.text('新对话'), findsNothing);
+  });
+
+  testWidgets('删除正打开的对话经选中态 notifier 撤销重开；期间切走即作废', (tester) async {
+    final app = await _pumpPage(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(AgentsPage)));
+    final selection = container.read(sessionSelectionProvider.notifier);
+    selection.selectConversation('c1');
+    await tester.pumpAndSettle();
+    expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c1');
+
+    await app.deleteConversation('c1');
+    selection.forgetDeleted('c1');
+    await tester.pumpAndSettle();
+    // 回落到 alpha 其余对话里最近的
+    expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c2');
+
+    app.setConversations(const [_c1, _c2, _c3, _draft]);
+    selection.restoreDeleted('c1');
+    await tester.pumpAndSettle();
+    expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c1');
+
+    // 删除后切走：撤销不再重开
+    await app.deleteConversation('c1');
+    selection.forgetDeleted('c1');
+    selection.selectConversation('c2');
+    app.setConversations(const [_c1, _c2, _c3, _draft]);
+    selection.restoreDeleted('c1');
+    await tester.pumpAndSettle();
+    expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c2');
+  });
+
+  testWidgets('新建对话请求：按标题栏 [+] 触发，打开创建对话框，默认机器人 = 当前选中', (tester) async {
+    await _pumpPage(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(AgentsPage)));
+    container.read(sessionSelectionProvider.notifier).selectWorkspace('w3');
+    await tester.pumpAndSettle();
+    expect(find.byType(EmptyChat), findsOneWidget);
+
+    container.read(newChatRequestProvider.notifier).request();
+    await tester.pumpAndSettle();
+    // 侧栏组头 tooltip 也叫「新建对话」，对话框断言限定在 Dialog 里
+    Finder inDialog(String text) => find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
+    expect(inDialog('新建对话'), findsOneWidget);
+    await tester.tap(inDialog('取消'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('侧栏收起偏好持久化：收起后侧栏不渲染，机器人名仍在标题胶囊', (tester) async {
+    writePref('fleet.sidebarCollapsed', '1');
+    await _pumpPage(tester);
+    expect(find.byType(AgentsSidebar), findsNothing);
+    expect(find.byType(ConversationView), findsOneWidget);
+    expect(find.text('本机 · alpha'), findsOneWidget);
+
+    // 偏好在 provider build 时读一次：换值要换容器
     writePref('fleet.sidebarCollapsed', '0');
     await _pumpPage(tester);
-    // 展开态：底部 + 会话头部各一个收起按钮，点底部的
-    expect(find.byTooltip('收起侧栏'), findsNWidgets(2));
-
-    await tester.tap(find.byTooltip('收起侧栏').first);
-    await tester.pumpAndSettle();
-    expect(find.text('消息'), findsNothing);
-    expect(find.text('alpha'), findsNothing);
-    expect(find.byType(ConversationView), findsOneWidget);
-    expect(find.byTooltip('展开侧栏'), findsOneWidget);
-    expect(readPref('fleet.sidebarCollapsed'), '1');
-    // 展开按钮在会话头部行最左（标题胶囊之前）
-    expect(tester.getCenter(find.byTooltip('展开侧栏')).dx, lessThan(tester.getCenter(find.text('最近对话')).dx));
-
-    await tester.tap(find.byTooltip('展开侧栏'));
-    await tester.pumpAndSettle();
-    expect(find.text('消息'), findsOneWidget);
-    // 展开后：底部与会话头部各一个收起按钮
-    expect(find.byTooltip('收起侧栏'), findsNWidgets(2));
-
-    // 空态没有会话头部：收起后由内容区左上角的按钮展开
-    await tester.tap(find.text('gamma'));
-    await tester.pumpAndSettle();
-    expect(find.byType(EmptyChat), findsOneWidget);
-    await tester.tap(find.byTooltip('收起侧栏'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('展开侧栏'), findsOneWidget);
-    await tester.tap(find.byTooltip('展开侧栏'));
-    await tester.pumpAndSettle();
-    expect(find.text('消息'), findsOneWidget);
-    expect(find.byType(EmptyChat), findsOneWidget);
-    expect(readPref('fleet.sidebarCollapsed'), '0');
+    expect(find.byType(AgentsSidebar), findsOneWidget);
+    expect(find.byType(BotGroup), findsNWidgets(3));
   });
 }
