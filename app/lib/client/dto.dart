@@ -12,7 +12,6 @@ class WorkspaceRecord {
     required this.name,
     required this.addedAt,
     this.pinned,
-    this.group,
     this.avatarIcon,
     this.avatarColor,
     this.realPath,
@@ -24,7 +23,6 @@ class WorkspaceRecord {
     name: json['name'] as String,
     addedAt: json['addedAt'] as String,
     pinned: json['pinned'] as bool?,
-    group: json['group'] as String?,
     avatarIcon: json['avatarIcon'] as String?,
     avatarColor: json['avatarColor'] as String?,
     realPath: json['realPath'] as String?,
@@ -35,7 +33,6 @@ class WorkspaceRecord {
   final String name;
   final String addedAt;
   final bool? pinned;
-  final String? group;
   // 预设头像图标 id（缺省 smart_toy）与 #rrggbb 底色（缺省主题色）
   final String? avatarIcon;
   final String? avatarColor;

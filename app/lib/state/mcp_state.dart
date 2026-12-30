@@ -1,15 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../client/api.dart';
+import '../client/dsh_api.dart' as dsh_api;
 import '../client/dto_mcp.dart';
 import 'session_stream.dart';
 
 class McpConfigNotifier extends AsyncNotifier<McpState> {
   @override
-  Future<McpState> build() async => McpState.fromJson(await getJson('/api/dsh/mcp'));
+  Future<McpState> build() async => dsh_api.fetchMcpState();
 
   Future<void> refresh() async {
-    state = await AsyncValue.guard(() async => McpState.fromJson(await getJson('/api/dsh/mcp')));
+    state = await AsyncValue.guard(() async => dsh_api.fetchMcpState());
   }
 
   int _revision() {
@@ -19,36 +20,20 @@ class McpConfigNotifier extends AsyncNotifier<McpState> {
   }
 
   Future<void> save(String name, McpServerEntry entry) async {
-    final map = await postJson('/api/dsh/mcp/save', {
-      'name': name,
-      'entry': entry.toPayload(),
-      'expectedRevision': _revision(),
-    });
-    state = AsyncData(McpState.fromJson(map));
+    state = AsyncData(await dsh_api.saveMcpServer(name, entry, _revision()));
   }
 
   Future<void> setEnabled(String name, bool enabled) async {
-    final map = await postJson('/api/dsh/mcp/enabled', {
-      'name': name,
-      'enabled': enabled,
-      'expectedRevision': _revision(),
-    });
-    state = AsyncData(McpState.fromJson(map));
+    state = AsyncData(await dsh_api.setMcpServerEnabled(name, enabled, _revision()));
   }
 
   Future<void> remove(String name) async {
-    final map = await postJson('/api/dsh/mcp/delete', {'name': name, 'expectedRevision': _revision()});
-    state = AsyncData(McpState.fromJson(map));
+    state = AsyncData(await dsh_api.deleteMcpServer(name, _revision()));
   }
 
-  Future<McpProbeResult> probe(String name) async {
-    final map = await postJson('/api/dsh/mcp/probe', {'name': name});
-    return McpProbeResult.fromJson(map['probe'] as Map<String, dynamic>);
-  }
+  Future<McpProbeResult> probe(String name) => dsh_api.probeMcpServer(name);
 
-  Future<void> restart(String name) async {
-    await postJson('/api/dsh/mcp/restart', {'name': name});
-  }
+  Future<void> restart(String name) => dsh_api.restartMcpServer(name);
 }
 
 final mcpConfigProvider = AsyncNotifierProvider<McpConfigNotifier, McpState>(McpConfigNotifier.new);
@@ -58,7 +43,7 @@ class McpRunningNotifier extends Notifier<List<McpRunningServer>> {
   @override
   List<McpRunningServer> build() {
     try {
-      final client = ref.read(sseClientFactoryProvider)(path: '/api/dsh/mcp/events', onFrame: _onFrame);
+      final client = ref.read(sseClientFactoryProvider)(path: dsh_api.mcpStreamPath, onFrame: _onFrame);
       client.start();
       ref.onDispose(client.stop);
     } on UnsupportedError {

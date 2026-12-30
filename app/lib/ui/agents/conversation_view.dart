@@ -1,12 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/attachment_api.dart';
 import '../../client/dto.dart';
-import '../../client/file_picker.dart';
 import '../../client/sse.dart' show SseStatus;
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
+import '../../state/pending_attachments.dart';
 import '../../state/prefs.dart';
 import '../../state/turn_groups.dart';
 import '../common/composer_caption.dart';
@@ -32,8 +31,6 @@ class ConversationView extends ConsumerStatefulWidget {
 
 class _ConversationViewState extends ConsumerState<ConversationView> {
   final _inputController = TextEditingController();
-  final List<AttachmentMeta> _pending = [];
-  bool _uploading = false;
   int _snap = 0;
 
   @override
@@ -44,36 +41,24 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
 
   // 发送成功才清待发区：失败时附件仍在暂存，用户可直接重试
   Future<void> _send() async {
+    final attachments = ref.read(pendingAttachmentsProvider(widget.conversationId).notifier);
+    final pending = ref.read(pendingAttachmentsProvider(widget.conversationId)).items;
     final text = _inputController.text.trim();
-    if (text.isEmpty && _pending.isEmpty) return;
-    final ids = _pending.map((attachment) => attachment.id).toList();
+    if (text.isEmpty && pending.isEmpty) return;
+    final ids = pending.map((attachment) => attachment.id).toList();
     _inputController.clear();
     setState(() => _snap++);
     await guardApi(context, () async {
       await ref.read(conversationProvider(widget.conversationId).notifier).prompt(text, attachmentIds: ids);
-      if (mounted) setState(_pending.clear);
+      attachments.clear();
     });
   }
 
   // 选中即上传暂存；移除即删服务端文件。失败走 guardApi 的 SnackBar
-  Future<void> _attach() async {
-    setState(() => _uploading = true);
-    try {
-      final files = await pickFiles();
-      for (final file in files) {
-        if (!mounted) return;
-        _pending.add(await uploadAttachment(widget.conversationId, file));
-      }
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
-  }
+  Future<void> _attach() => guardApi(context, () => ref.read(pendingAttachmentsProvider(widget.conversationId).notifier).attach());
 
-  Future<void> _removePending(AttachmentMeta attachment) async {
-    _pending.remove(attachment);
-    setState(() {});
-    await guardApi(context, () => removeAttachment(widget.conversationId, attachment.id));
-  }
+  Future<void> _removePending(AttachmentMeta attachment) =>
+      guardApi(context, () => ref.read(pendingAttachmentsProvider(widget.conversationId).notifier).remove(attachment));
 
   // 菜单返回 null = 取消，'' = 恢复默认；服务端杀进程惰性重建，下条消息生效
   Future<void> _pickMode(ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
@@ -151,6 +136,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     final rows = _rows(groups, running);
     final todos = groups.lastOrNull?.todos;
     final workspaceName = appState?.workspaces.where((workspace) => workspace.id == conversation.workspaceId).firstOrNull?.name;
+    final attachments = ref.watch(pendingAttachmentsProvider(widget.conversationId));
     return Column(
       children: [
         if (state.sseStatus == SseStatus.offline)
@@ -180,15 +166,15 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           conversation: conversation,
           agent: agent,
           running: running,
-          pending: _pending,
-          uploading: _uploading,
+          pending: attachments.items,
+          uploading: attachments.uploading,
           enterSends: ref.watch(prefsProvider.select((prefs) => prefs.enterSends)),
           onSend: _send,
           onCancel: () => guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).cancel()),
           onMode: (catalogItem, anchor) => _pickMode(conversation, catalogItem, anchor),
           onEffort: (catalogItem, anchor) => _pickEffort(conversation, catalogItem, anchor),
           onRemovePending: _removePending,
-          onAttach: agent?.kind == 'codex' ? null : () => guardApi(context, _attach),
+          onAttach: agent?.kind == 'codex' ? null : _attach,
           onWithdrawQueue: () => guardApi(
             context,
             () => ref.read(conversationProvider(widget.conversationId).notifier).clearQueue(),

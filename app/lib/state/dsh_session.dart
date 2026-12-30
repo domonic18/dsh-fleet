@@ -1,17 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../client/api.dart';
+import '../client/dsh_api.dart' as dsh_api;
 import '../client/dto.dart';
 import '../client/sse.dart';
 import 'dsh_timeline.dart';
 import 'session_stream.dart';
-
-Map<String, dynamic> dshSelectModelBody(String sessionId, DshModelRef selection) => {
-  'sessionId': sessionId,
-  'provider': selection.provider,
-  'model': selection.model,
-  if (selection.reasoningEffort != null && selection.reasoningEffort!.isNotEmpty) 'reasoningEffort': selection.reasoningEffort,
-};
 
 class DshSessionState {
   DshSessionState({required this.projection, this.sseStatus = SseStatus.connecting, this.notice}) : fatal = null;
@@ -40,7 +34,7 @@ class DshSessionController extends SseSessionController<DshSessionState> {
   DshTimeline? _timeline;
 
   @override
-  String get streamPath => '/api/dsh/events?sessionId=${Uri.encodeQueryComponent(sessionId)}';
+  String get streamPath => dsh_api.dshStreamPath(sessionId);
 
   @override
   DshSessionState unavailable(String message) => DshSessionState.unavailable(message);
@@ -81,20 +75,20 @@ class DshSessionController extends SseSessionController<DshSessionState> {
     updateIfLive((current) => current.copyWith(projection: timeline.projection, sseStatus: SseStatus.online));
   }
 
-  Future<void> prompt(String text) => postJson('/api/dsh/prompt', {'sessionId': sessionId, 'text': text});
+  Future<void> prompt(String text) => dsh_api.promptDshSession(sessionId, text);
 
-  Future<void> cancel() => postJson('/api/dsh/cancel', {'sessionId': sessionId});
+  Future<void> cancel() => dsh_api.cancelDshSession(sessionId);
 
-  Future<void> selectModel(DshModelRef selection) => postJson('/api/dsh/selectModel', dshSelectModelBody(sessionId, selection));
+  Future<void> selectModel(DshModelRef selection) => dsh_api.selectDshModel(sessionId, selection);
 
-  Future<void> setPermission(String preset) => postJson('/api/dsh/permission', {'sessionId': sessionId, 'preset': preset});
+  Future<void> setPermission(String preset) => dsh_api.setDshPermission(sessionId, preset);
 
   // 宿主按 itemId 逐条 splice；并发消费掉的消息会 404，忽略后继续清剩余
   Future<void> clearQueue() async {
     final queue = state?.projection?.queue ?? const <DshQueuedItem>[];
     for (final item in queue) {
       try {
-        await postJson('/api/dsh/queue/remove', {'sessionId': sessionId, 'itemId': item.id});
+        await dsh_api.removeDshQueuedItem(sessionId, item.id);
       } on ApiException {
         continue;
       }

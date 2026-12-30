@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/file_api.dart';
+import '../../client/fs_api.dart';
 import '../../client/dto_file_tree.dart';
 import '../common/code_view.dart';
 import '../common/highlight_lang.dart';
