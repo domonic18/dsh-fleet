@@ -8,8 +8,9 @@ import '../common/panel_toggle.dart';
 const double sidebarWidth = 264;
 /// 工作台机器人列宽（与右侧会话列之间隔 shellDividerWidth）
 const double botColumnWidth = 200;
-/// 工作台两列侧栏总宽：标题栏左段与 shellColumnsLayout 都按它算
-const double agentsSidebarWidth = botColumnWidth + shellDividerWidth + sidebarWidth;
+/// 工作台侧栏总宽：机器人列 +（会话列未收起时）分隔线 + 会话列；标题栏左段与 shellColumnsLayout 都按它算
+double agentsSidebarWidth(bool conversationCollapsed) =>
+    botColumnWidth + (conversationCollapsed ? 0.0 : shellDividerWidth + sidebarWidth);
 
 // 外壳里所有竖向分隔线（图标栏｜侧栏、侧栏｜内容、内容｜详情面板）同宽，标题栏左段与页面区宽度都按它算
 const double shellDividerWidth = 1;

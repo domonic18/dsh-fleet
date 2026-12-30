@@ -184,26 +184,48 @@ void main() {
     expect(find.text('dsh-fleet'), findsOneWidget);
   });
 
-  testWidgets('头部与下方对齐：侧栏紧接左列 header，标题胶囊在侧栏右边线右侧、与开合钮同行', (tester) async {
+  testWidgets('头部与下方对齐：会话列默认收起；展开后两列并排、标题胶囊跟随侧栏右边线', (tester) async {
+    writePref('fleet.conversationColumnCollapsed', '1');
+    writePref('fleet.sidebarCollapsed', '0');
     await _pumpShell(tester);
-    final sidebar = tester.getRect(find.byType(AgentsSidebar));
+    var sidebar = tester.getRect(find.byType(AgentsSidebar));
     expect(sidebar.left, railWidth + 1);
-    expect(sidebar.right, railWidth + 1 + agentsSidebarWidth);
+    expect(sidebar.right, railWidth + 1 + botColumnWidth);
     expect(sidebar.top, titleBarHeight);
-    // 侧栏两列并排：左机器人列 200 ｜ 分隔线 ｜ 会话列 264
+    expect(find.byType(ConversationListColumn), findsNothing);
+    var tab = tester.getRect(find.byKey(const Key('session-title')));
+    expect(tab.left, sidebar.right + 1 + 8);
+    expect(tab.center.dy, tester.getCenter(inBar('收起侧栏')).dy);
+    expect(tester.getRect(find.text('dsh-fleet')).right, lessThan(sidebar.right));
+    expect(find.byTooltip('展开会话列表'), findsOneWidget);
+
+    // 点机器人列头的「展开会话列表」：会话列出现在机器人列右侧，偏好落盘
+    await tester.tap(find.byTooltip('展开会话列表'));
+    await tester.pumpAndSettle();
+    expect(readPref('fleet.conversationColumnCollapsed'), '0');
+    sidebar = tester.getRect(find.byType(AgentsSidebar));
+    expect(sidebar.right, railWidth + 1 + agentsSidebarWidth(false));
     final conversationColumn = tester.getRect(find.byType(ConversationListColumn));
     expect(conversationColumn.left, sidebar.left + botColumnWidth + 1);
     expect(conversationColumn.width, sidebarWidth);
     expect(conversationColumn.top, titleBarHeight);
-    final tab = tester.getRect(find.byKey(const Key('session-title')));
+    tab = tester.getRect(find.byKey(const Key('session-title')));
     expect(tab.left, sidebar.right + 1 + 8);
     expect(tab.center.dy, tester.getCenter(inBar('收起侧栏')).dy);
-    expect(tester.getRect(find.text('dsh-fleet')).right, lessThan(sidebar.right));
+    expect(find.byTooltip('收起会话列表'), findsOneWidget);
     // 头部里的分隔线与下方侧栏分隔线在同一条 x 上（面板默认停靠时还多一道面板分隔线，只查必须包含的）
     final dividers = [
       for (final element in tester.elementList(find.byType(VerticalDivider))) tester.getRect(find.byElementPredicate((candidate) => identical(candidate, element))).left,
     ];
     expect(dividers, containsAll([sidebar.right, sidebar.left - 1]));
+
+    // 点会话列头的「收起会话列表」：会话列消失，偏好落盘
+    await tester.tap(find.byTooltip('收起会话列表'));
+    await tester.pumpAndSettle();
+    expect(readPref('fleet.conversationColumnCollapsed'), '1');
+    expect(find.byType(ConversationListColumn), findsNothing);
+    expect(find.byTooltip('展开会话列表'), findsOneWidget);
+    writePref('fleet.conversationColumnCollapsed', '0');
   });
 
   testWidgets('面板默认展开停靠：头部在标题栏行、与下方面板同宽对齐；面板体紧接标题栏且不再有自己的标题行', (tester) async {

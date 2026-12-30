@@ -6,6 +6,7 @@ const _fontSizeKey = 'fleet.fontSize';
 const _enterSendsKey = 'fleet.enterSends';
 const _notifyKey = 'fleet.notifyEnabled';
 const _sidebarCollapsedKey = 'fleet.sidebarCollapsed';
+const _conversationColumnCollapsedKey = 'fleet.conversationColumnCollapsed';
 const _detailPanelOpenKey = 'fleet.detailPanelOpen';
 const _detailPanelTabKey = 'fleet.detailPanelTab';
 
@@ -28,6 +29,7 @@ class PrefsState {
     this.enterSends = true,
     this.notifyEnabled = false,
     this.sidebarCollapsed = false,
+    this.conversationColumnCollapsed = true,
     this.detailPanelOpen = true,
     this.detailPanelTab = '',
   });
@@ -37,6 +39,8 @@ class PrefsState {
   final bool notifyEnabled;
   // 主侧栏（机器人列表 / 设置分区菜单）收起态，跨页面、跨刷新记住
   final bool sidebarCollapsed;
+  // 工作台侧栏的会话列（第二列）收起态：默认收起，展开后跨刷新记住
+  final bool conversationColumnCollapsed;
   // 右侧对话详情面板默认展开；开合与所在 tab（空串 = 信息页）跨刷新记住
   final bool detailPanelOpen;
   final String detailPanelTab;
@@ -46,6 +50,7 @@ class PrefsState {
     bool? enterSends,
     bool? notifyEnabled,
     bool? sidebarCollapsed,
+    bool? conversationColumnCollapsed,
     bool? detailPanelOpen,
     String? detailPanelTab,
   }) => PrefsState(
@@ -53,6 +58,7 @@ class PrefsState {
     enterSends: enterSends ?? this.enterSends,
     notifyEnabled: notifyEnabled ?? this.notifyEnabled,
     sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
+    conversationColumnCollapsed: conversationColumnCollapsed ?? this.conversationColumnCollapsed,
     detailPanelOpen: detailPanelOpen ?? this.detailPanelOpen,
     detailPanelTab: detailPanelTab ?? this.detailPanelTab,
   );
@@ -65,6 +71,7 @@ class PrefsController extends Notifier<PrefsState> {
     enterSends: readPref(_enterSendsKey) != '0',
     notifyEnabled: readPref(_notifyKey) == '1',
     sidebarCollapsed: readPref(_sidebarCollapsedKey) == '1',
+    conversationColumnCollapsed: readPref(_conversationColumnCollapsedKey) != '0',
     detailPanelOpen: readPref(_detailPanelOpenKey) != '0',
     detailPanelTab: readPref(_detailPanelTabKey) ?? '',
   );
@@ -93,6 +100,12 @@ class PrefsController extends Notifier<PrefsState> {
     final value = !state.sidebarCollapsed;
     writePref(_sidebarCollapsedKey, value ? '1' : '0');
     state = state.copyWith(sidebarCollapsed: value);
+  }
+
+  void toggleConversationColumnCollapsed() {
+    final value = !state.conversationColumnCollapsed;
+    writePref(_conversationColumnCollapsedKey, value ? '1' : '0');
+    state = state.copyWith(conversationColumnCollapsed: value);
   }
 
   void setDetailPanelOpen(bool value) {

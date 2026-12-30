@@ -132,6 +132,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final allSessions = ref.watch(dshSessionsProvider).value?.sessions ?? const <SessionSummary>[];
     final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
     final sidebarCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
+    final conversationCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.conversationColumnCollapsed));
     final conversationId = selection.conversationId;
     final sessionId = selection.sessionId;
     final previewOpen = ref.watch(activeFilePreviewProvider) != null;
@@ -144,6 +145,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         final columns = shellColumnsLayout(
           constraints.maxWidth,
           sidebarCollapsed: sidebarCollapsed,
+          conversationColumnCollapsed: conversationCollapsed,
           panelOpen: panelOpen,
           previewOpen: previewOpen,
           conversationId: conversationId,
@@ -164,6 +166,8 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           children: [
             if (!sidebarCollapsed) ...[
               AgentsSidebar(
+                conversationCollapsed: conversationCollapsed,
+                onToggleConversationColumn: ref.read(prefsProvider.notifier).toggleConversationColumnCollapsed,
                 workspaces: appState.workspaces,
                 conversations: appState.conversations,
                 dshSessions: allSessions,

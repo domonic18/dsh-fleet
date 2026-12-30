@@ -10,6 +10,7 @@ const double previewMinWidth = 360;
 const double detailPanelLeastWidth = 320;
 
 /// 页面区（图标栏与分隔线之外）各列的排布。标题栏与 agents_page 都按它算——两边必须同判同宽，分隔线才对得上。
+/// sidebarCollapsed：整条侧栏收起；conversationColumnCollapsed：工作台侧栏的会话列（第二列）收起。
 /// panelFits：放得下面板；panelDocked：开着 + 放得下 + 有选中会话；conversationWidth 为 0 = 窗口太窄，预览列盖住对话列
 typedef ShellColumns = ({
   bool panelFits,
@@ -22,6 +23,7 @@ typedef ShellColumns = ({
 ShellColumns shellColumnsLayout(
   double pageWidth, {
   required bool sidebarCollapsed,
+  required bool conversationColumnCollapsed,
   required bool panelOpen,
   required bool previewOpen,
   String? conversationId,
@@ -29,7 +31,7 @@ ShellColumns shellColumnsLayout(
 }) {
   final panelWidth = (pageWidth * 0.3).clamp(detailPanelLeastWidth, 420.0).toDouble();
   final hasSession = conversationId != null || sessionId != null;
-  final sidebarWidthTaken = sidebarCollapsed ? 0.0 : shellDividerWidth + agentsSidebarWidth;
+  final sidebarWidthTaken = sidebarCollapsed ? 0.0 : shellDividerWidth + agentsSidebarWidth(conversationColumnCollapsed);
   if (!previewOpen) {
     final fits = pageWidth >= detailPanelMinWidth;
     final docked = panelOpen && fits && hasSession;
