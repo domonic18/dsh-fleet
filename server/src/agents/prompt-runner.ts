@@ -1,6 +1,7 @@
 import type { AttachmentStore, PromptRequest } from "./attachments.js";
 import { ATTACHMENT_LIMITS, resolveAttachments } from "./attachments.js";
 import type { EventLog } from "./event-log.js";
+import { kindSpec } from "./kinds.js";
 import { firstLine } from "./text.js";
 import type {
   AgentsStore,
@@ -71,7 +72,10 @@ export function resolvePromptTarget(
   const resolved = deps.resolveAgent(conversation.agentId);
   if (resolved === undefined) return { ok: false, error: "Agent 不存在" };
   if (!resolved.item.available) return { ok: false, error: `Agent ${resolved.item.label} 在本机不可用` };
-  if (attachmentIds.length > 0 && resolved.entry.kind === "codex") return { ok: false, error: "Codex 暂不支持附件" };
+  if (attachmentIds.length > 0) {
+    const spec = kindSpec(resolved.entry.kind);
+    if (!spec.attachments) return { ok: false, error: `${spec.label} 暂不支持附件` };
+  }
   return { ok: true, workspace, resolved };
 }
 

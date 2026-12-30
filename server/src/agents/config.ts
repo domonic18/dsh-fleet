@@ -1,21 +1,8 @@
+import { AGENT_KINDS, kindSpec } from "./kinds.js";
 import type { AgentEntry, AgentKind } from "./types.js";
 
-export const AGENT_KINDS: readonly AgentKind[] = ["claude-code", "codex", "workbuddy", "acp"];
-
-export const PERMISSION_MODES: Record<AgentKind, string[]> = {
-  "claude-code": ["default", "acceptEdits", "plan", "bypassPermissions"],
-  workbuddy: ["default", "acceptEdits", "plan", "bypassPermissions"],
-  codex: ["read-only", "auto", "full-access"],
-  acp: [],
-};
-
-// 思考深度：claude CLI `--effort` 实证五档；codex 走 thread config model_reasoning_effort（0.180.0 协议枚举）
-export const EFFORT_LEVELS: Record<AgentKind, string[]> = {
-  "claude-code": ["low", "medium", "high", "xhigh", "max"],
-  workbuddy: [],
-  codex: ["minimal", "low", "medium", "high", "xhigh"],
-  acp: [],
-};
+// 权限模式 / 思考深度档位 / 类型清单的源头在 kinds.ts，这里转出供既有调用方使用
+export { AGENT_KINDS, EFFORT_LEVELS, PERMISSION_MODES } from "./kinds.js";
 
 const BUILTIN_ENTRIES: AgentEntry[] = [
   {
@@ -32,8 +19,6 @@ const BUILTIN_ENTRIES: AgentEntry[] = [
   { id: "acp-gemini", kind: "acp", label: "Gemini CLI (ACP)", command: "gemini", args: ["--experimental-acp"], preset: true },
   { id: "acp-opencode", kind: "acp", label: "OpenCode (ACP)", command: "opencode", args: ["acp"], preset: true },
 ];
-
-const DEFAULT_COMMAND: Partial<Record<AgentKind, string>> = { "claude-code": "claude", codex: "codex", workbuddy: "node" };
 
 function nonEmpty(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
@@ -75,7 +60,7 @@ export function normalizeAgents(configAgents: unknown, userAgents: readonly Agen
       }
       if (typeof record.kind !== "string" || !isAgentKind(record.kind)) continue;
       const kind = record.kind;
-      const command = nonEmpty(record.command) ? record.command : DEFAULT_COMMAND[kind];
+      const command = nonEmpty(record.command) ? record.command : kindSpec(kind).defaultCommand;
       if (command === undefined) continue;
       const entry: AgentEntry = {
         id: record.id,

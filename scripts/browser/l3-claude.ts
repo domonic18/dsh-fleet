@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import type { ConversationSnapshot } from "../../server/src/agents/timeline.js";
 import type { WorkspaceRecord } from "../../server/src/agents/types.js";
-import { Api, OUT, clickText, has, inTitleBar, load, nodes, open, reporter, shot, sleep, smallest, until, type Rig } from "./lib.js";
+import { Api, OUT, clickText, has, inTitleBar, load, nodes, open, reporter, shot, sleep, smallest, until, words, type Rig, type SemNode } from "./lib.js";
 import { DEMO_WS, approvalChoice, composer, diffOf, ensureWorkspace, finishTurn, itemText, items, lastTurnEnd, send, stop, turnEnds, userMessages, waitRunning } from "./flows.js";
 
 // 真实 Claude Code 的浏览器 L3（手动跑，永不进 CI）：新建 → 发消息 → 审批 → 改文件 → 排队 → 取消重试 → 刷新 → 附件
@@ -71,15 +71,22 @@ async function run(rig: Rig, workspace: WorkspaceRecord): Promise<number> {
     const reply = items(snapshot, "assistant").map(itemText).join("");
     const end = lastTurnEnd(snapshot);
     report.check("发消息：回复落库、turn-end ok 且带用量", reply.length > 0 && end?.status === "ok" && end.usage !== undefined, `回复 ${String(reply.length)} 字`);
-    await sleep(900);
+    // 回合收尾到操作行上屏隔着 SSE 渲染与语义树刷新，轮询等它出现（固定 sleep 在冷启动首回合会取早）
+    // 脚注与复制钮在语义树里有时是独立文本节点、有时并进所在行的 aria-label，两处都认
+    const actionRow = (list: SemNode[]): boolean =>
+      list.some((node) => has(node, "复制回复")) && list.some((node) => node.h <= 120 && /\d+ 秒 · \d+ 步 · [\d.k]+ tokens/.test(words(node)));
+    await until(() => nodes(page), actionRow, 8000, "回复操作行出现").catch(() => undefined);
     const shown = await nodes(page);
     const resolved = current().conversation.resolvedModel ?? "";
+    const header = (list: SemNode[]): boolean =>
+      list.some((node) => inTitleBar(node) && has(node, INTRO)) && (resolved.length === 0 || list.some((node) => inTitleBar(node) && has(node, resolved)));
+    await until(() => nodes(page), header, 8000, "标题栏标题与模型胶囊更新").catch(() => undefined);
     report.check(
       "标题栏标题取首条消息、模型胶囊显示 CLI 实际上报的模型",
-      shown.some((node) => inTitleBar(node) && has(node, INTRO)) && (resolved.length === 0 || shown.some((node) => inTitleBar(node) && has(node, resolved))),
+      header(await nodes(page)),
       `resolvedModel=${resolved}`,
     );
-    report.check("回复操作行「复制回复」与统计脚注出现", shown.some((node) => node.text === "复制回复") && shown.some((node) => /\d+ 秒 · \d+ 步 · [\d.k]+ tokens/.test(node.text)));
+    report.check("回复操作行「复制回复」与统计脚注出现", actionRow(shown));
     report.check("详情面板：共 1 轮、用量合计", shown.some((node) => has(node, "共 1 轮") && has(node, "已用")));
     // 信息卡次要区域的文本挂在可选中文本域的 aria-label 上，不在 flt-semantics 节点里
     const labels = await page.evaluate(() => Array.from(document.querySelectorAll("textarea")).map((element) => element.getAttribute("aria-label") ?? ""));
@@ -111,9 +118,11 @@ async function run(rig: Rig, workspace: WorkspaceRecord): Promise<number> {
     const approval = items(snapshot, "approval").at(-1);
     report.check("批准后命令执行完成、审批条目 resolved(allow)", tool?.toolName === "Bash" && tool.status === "done" && approvalChoice(approval) === "allow");
     report.check("命令确实在磁盘上执行", fs.readFileSync(path.join(DEMO_WS, "l3-out.txt"), "utf8").trim() === "hello");
-    await sleep(900);
-    report.check("回合摘要「已完成 · 1 次工具调用 · 1 条消息 · 1 次审批」", (await nodes(page)).some((node) => has(node, "已完成 · 1 次工具调用 · 1 条消息 · 1 次审批")));
-    await clickText(page, "1 次工具调用");
+    // 工具调用次数随模型行为变（可能多跑一条验证命令），只断言「有工具调用、有一次审批」
+    await until(() => nodes(page), (list) => list.some((node) => /已完成 · [1-9]\d* 次工具调用 · \d+ 条消息 · 1 次审批/.test(words(node))), 8000, "回合摘要出现").catch(() => undefined);
+    const summary = (await nodes(page)).filter((node) => node.h <= 120 && /已完成 · /.test(words(node))).map(words).join(" | ");
+    report.check("回合摘要「已完成 · N 次工具调用 · 1 条消息 · 1 次审批」", /已完成 · [1-9]\d* 次工具调用 · \d+ 条消息 · 1 次审批/.test(summary), summary.slice(0, 120));
+    await clickText(page, "次工具调用");
     const expanded = await nodes(page);
     report.check("展开摘要有 Bash 工具卡，标题是命令本身而不是「Bash：Bash」", expanded.some((node) => node.role === "button" && has(node, "Bash：echo hello > l3-out.txt")) && !expanded.some((node) => has(node, "Bash：Bash")));
   });
@@ -243,9 +252,13 @@ async function run(rig: Rig, workspace: WorkspaceRecord): Promise<number> {
     await send(rig, api, conversationId, ATTACH_ASK);
     snapshot = await finishTurn(rig, api, conversationId, before, true);
     report.check("文件选择器上传两个附件并随消息发送", (userMessages(current()).at(-1)?.attachments?.length ?? 0) === 2 && lastTurnEnd(current())?.status === "ok");
-    // 文本附件是路径引用，CLI 要自己读暂存目录（工作区外）里的文件：默认权限下不该为此弹审批
+    // 文本附件是路径引用，CLI 要自己读暂存目录（工作区外）里的文件：默认权限下 Read 不该为此弹审批
+    //（模型自己另起 Bash 探查仍会弹审批，那是默认权限的正常行为，不算这一项）
     const turnStart = current().events.findLastIndex((record) => record.event.type === "user-message");
-    report.check("读文本附件不弹审批", !current().events.slice(turnStart).some((record) => record.event.type === "item-start" && record.event.kind === "approval"));
+    const approvals = current().events
+      .slice(turnStart)
+      .flatMap((record) => (record.event.type === "item-start" && record.event.kind === "approval" ? [record.event.title ?? "?"] : []));
+    report.check("读文本附件不弹审批", !approvals.includes("Read"), approvals.join(",") || "本回合无审批");
   });
 
   return report.done(rig);

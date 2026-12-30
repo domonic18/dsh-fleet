@@ -3,8 +3,7 @@ import { blockKey, summarizeToolResult } from "./claude-content.js";
 import { extractDiff } from "../diff.js";
 import { summarize, truncate } from "../text.js";
 import { toolTitle } from "../tool-title.js";
-
-const MAX_TEXT = 20000;
+import { MAX_TEXT } from "./shared.js";
 
 type BlockKind = "assistant" | "reasoning" | "tool";
 

@@ -2,8 +2,7 @@ import { PACKAGE_VERSION } from "../../shared/version.js";
 import type { ApprovalOption, Question, QuestionAnswers } from "../types.js";
 import { firstLine, summarize, truncate } from "../text.js";
 import { changedPathsTitle, toolTitle } from "../tool-title.js";
-
-const MAX_OUTPUT = 8000;
+import { MAX_OUTPUT } from "./shared.js";
 
 export const APPROVAL_METHODS = new Set([
   "item/commandExecution/requestApproval",

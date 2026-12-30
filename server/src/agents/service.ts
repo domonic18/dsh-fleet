@@ -1,6 +1,7 @@
 import { createAttachmentStore } from "./attachments.js";
 import { buildCatalog, installSource } from "./catalog.js";
 import { builtinAgentIds, normalizeAgents } from "./config.js";
+import { kindSpec } from "./kinds.js";
 import { createAgentDirectory, parseAgentSave } from "./directory.js";
 import { startDriver } from "./driver.js";
 import { createFsProbe, listDirectories } from "./fs-list.js";
@@ -123,18 +124,20 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
   });
 
   function startInstall(agentId: string): AgentResult {
-    if (entries().find((entry) => entry.id === agentId) === undefined) return { ok: false, error: "Agent 不存在", notFound: true };
-    if (!isInstallable(agentId)) return { ok: false, error: "该 Agent 不支持在此主机一键安装" };
-    return installer.start(agentId);
+    const entry = entries().find((candidate) => candidate.id === agentId);
+    if (entry === undefined) return { ok: false, error: "Agent 不存在", notFound: true };
+    if (!isInstallable(entry.kind)) return { ok: false, error: "该 Agent 不支持在此主机一键安装" };
+    return installer.start(agentId, entry.kind);
   }
 
-  // codex 动态探测，失败回退静态目录；ACP 驱动不消费 model，恒为空
+  // 模型来源按 kind 表：none 恒为空（ACP 驱动不消费 model）、static 用条目自带目录、probe 动态探测失败回退静态目录
   async function models(agentId: string): Promise<AgentModel[] | undefined> {
     const resolved = resolveAgent(agentId);
     if (resolved === undefined) return undefined;
+    const source = kindSpec(resolved.entry.kind).models;
+    if (source === "none") return [];
     const fallback = (resolved.entry.models ?? []).map((id) => ({ id }));
-    if (resolved.entry.kind === "acp") return [];
-    if (resolved.entry.kind !== "codex") return fallback;
+    if (source !== "probe") return fallback;
     try {
       return await modelProbe.listModels(resolved.entry);
     } catch {

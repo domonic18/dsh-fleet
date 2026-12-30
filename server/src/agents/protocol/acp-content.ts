@@ -1,9 +1,7 @@
 import type { ApprovalOption } from "../types.js";
 import { firstDiffBlock } from "../diff.js";
 import { summarize, truncate } from "../text.js";
-
-export const MAX_TEXT = 20000;
-export const MAX_OUTPUT = 8000;
+import { MAX_OUTPUT } from "./shared.js";
 
 export function mapAcpStatus(status: unknown): "running" | "done" | "failed" | undefined {
   if (status === "pending" || status === "in_progress") return "running";

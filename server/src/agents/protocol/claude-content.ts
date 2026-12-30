@@ -1,7 +1,6 @@
 import type { ApprovalOption } from "../types.js";
 import { summarize, truncate } from "../text.js";
-
-const MAX_OUTPUT = 8000;
+import { MAX_OUTPUT } from "./shared.js";
 
 export const APPROVAL_OPTIONS: ApprovalOption[] = [
   { id: "allow", label: "允许", kind: "allow_once" },

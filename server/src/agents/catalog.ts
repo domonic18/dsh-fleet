@@ -1,5 +1,5 @@
-import { EFFORT_LEVELS, PERMISSION_MODES } from "./config.js";
 import { isInstallable } from "./install.js";
+import { kindSpec } from "./kinds.js";
 import type { AgentEntry, CatalogItem } from "./types.js";
 
 export interface Probe {
@@ -29,9 +29,9 @@ export function buildCatalog(entries: readonly AgentEntry[], probe: Probe): Cata
       kind: entry.kind,
       label: entry.label,
       available,
-      installable: isInstallable(entry.id),
-      permissionModes: [...PERMISSION_MODES[entry.kind]],
-      efforts: [...EFFORT_LEVELS[entry.kind]],
+      installable: isInstallable(entry.kind),
+      permissionModes: [...kindSpec(entry.kind).permissionModes],
+      efforts: [...kindSpec(entry.kind).efforts],
     };
     if (entry.models !== undefined) item.models = [...entry.models];
     if (entry.defaultModel !== undefined) item.defaultModel = entry.defaultModel;

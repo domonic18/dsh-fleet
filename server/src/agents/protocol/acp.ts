@@ -5,8 +5,9 @@ import { attachmentText } from "../attachments.js";
 import type { PromptInput } from "../attachments.js";
 import { normalizePermissionOptions } from "./acp-content.js";
 import { createAcpItems } from "./acp-items.js";
-import { classifyMessage, errorResponse, notification, parseJsonLine, request, rpcErrorMessage, successResponse } from "./jsonrpc.js";
+import { notification, request, rpcErrorMessage, successResponse } from "./jsonrpc.js";
 import type { JsonMessage } from "./jsonrpc.js";
+import { cancelPending, createJsonRpcLineHandler, createLineWriter, createPromptQueue, emitTurnEnd } from "./shared.js";
 
 interface PendingPermission {
   jsonId: unknown;
@@ -23,40 +24,30 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
   const { write, emit, meta } = hooks;
   let nextId = 1;
   let options: ProtocolOptions = { cwd: "" };
-  let ready = false;
   let sessionId: string | undefined;
   let turnActive = false;
   let cancelRequested = false;
   const pendingRequests = new Map<number, { kind: string; params?: unknown }>();
-  const pendingPrompts: PromptInput[] = [];
   const pendingPermissions = new Map<string, PendingPermission>();
 
   const items = createAcpItems({ emit, delta: hooks.delta });
-
-  function sendLine(message: unknown): void {
-    try {
-      write(typeof message === "string" ? message : JSON.stringify(message));
-    } catch {
-      /* stdin 已关闭 */
-    }
-  }
+  const sendLine = createLineWriter(write);
+  // 会话就绪（session/new 或 resume 成功）前的 prompt 先排队，就绪后按序补发
+  const prompts = createPromptQueue(sendPrompt);
 
   function closeTurn(status: TurnStatus, error?: string): void {
     items.finalizeActiveText();
-    for (const [requestKey, pending] of pendingPermissions) {
+    cancelPending(pendingPermissions, emit, (pending) => {
       sendLine(successResponse(pending.jsonId, { outcome: { outcome: "cancelled" } }));
-      emit({ type: "item-final", itemId: pending.itemId, patch: { status: "cancelled" } });
-      pendingPermissions.delete(requestKey);
-    }
+    });
     items.interruptOpenTools();
     turnActive = false;
     cancelRequested = false;
-    if (error === undefined) emit({ type: "turn-end", status });
-    else emit({ type: "turn-end", status, error });
+    emitTurnEnd(emit, status, error);
   }
 
   function failHandshake(message: string): void {
-    pendingPrompts.length = 0;
+    prompts.close();
     const itemId = `acp-error-${String(nextId++)}`;
     items.startItem(itemId, "error", { text: truncate(message, 2000), status: "failed" });
     if (turnActive) closeTurn("error", truncate(message, 2000));
@@ -73,13 +64,6 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
     const id = nextId++;
     pendingRequests.set(id, { kind: "prompt" });
     sendLine(request(id, "session/prompt", { sessionId, prompt }));
-  }
-
-  function flushPrompts(): void {
-    while (ready && sessionId !== undefined && pendingPrompts.length > 0) {
-      const input = pendingPrompts.shift();
-      if (input !== undefined) sendPrompt(input);
-    }
   }
 
   function handlePermissionRequest(classified: { id: unknown; params: unknown }): void {
@@ -112,14 +96,14 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
       return;
     }
     sessionId = readyId;
-    ready = true;
     meta({ sessionRef: sessionId });
     if (typeof options.permissionMode === "string" && options.permissionMode.length > 0) {
       const id = nextId++;
       pendingRequests.set(id, { kind: "other" });
       sendLine(request(id, "session/set_mode", { sessionId, modeId: options.permissionMode }));
     }
-    flushPrompts();
+    prompts.open();
+    prompts.flush();
   }
 
   function handleResponse(message: JsonMessage): void {
@@ -190,12 +174,11 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
   function start(opts: ProtocolStartOptions): void {
     options = opts ?? {};
     nextId = 1;
-    ready = false;
     sessionId = undefined;
     turnActive = false;
     cancelRequested = false;
     pendingRequests.clear();
-    pendingPrompts.length = 0;
+    prompts.close();
     pendingPermissions.clear();
     items.reset();
     const id = nextId++;
@@ -212,8 +195,7 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
   function prompt(input: PromptInput): void {
     cancelRequested = false;
     turnActive = true;
-    if (ready && sessionId !== undefined) sendPrompt(input);
-    else pendingPrompts.push(input);
+    prompts.submit(input);
   }
 
   function respond(requestId: string, decision: Record<string, unknown>): RespondResult {
@@ -240,17 +222,15 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
     }
   }
 
-  function handleLine(line: string): void {
-    const message = parseJsonLine(line);
-    if (message === undefined) return;
-    const classified = classifyMessage(message);
-    if (classified.kind === "response") handleResponse(message);
-    else if (classified.kind === "notification") handleNotification(classified);
-    else if (classified.kind === "request") {
-      if (classified.method === "session/request_permission") handlePermissionRequest(classified);
-      else sendLine(errorResponse(classified.id, -32601, "method not supported"));
-    }
-  }
+  const handleLine = createJsonRpcLineHandler(sendLine, {
+    response: handleResponse,
+    notification: handleNotification,
+    request(classified) {
+      if (classified.method !== "session/request_permission") return false;
+      handlePermissionRequest(classified);
+      return true;
+    },
+  });
 
   return { start, prompt, respond, cancel, handleLine };
 }

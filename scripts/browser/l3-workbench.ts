@@ -157,14 +157,24 @@ async function run(rig: Rig, workspace: WorkspaceRecord, second: WorkspaceRecord
     const state = await api.state();
     const target = state.conversations.find((record) => record.workspaceId === workspace.id && record.status === "idle" && record.title.length > 0);
     if (target === undefined) throw new Error("没有可用于运行中筛选的对话");
+    // 模型几秒就答完，靠回合耗时撑不住「运行中」筛选：发一条要审批的命令，回合挂在待确认上稳定处于 running
+    const accepted = await api.post<{ ok?: boolean; error?: string }>("/api/agents/conversation/prompt", {
+      conversationId: target.id,
+      text: "运行 shell 命令 `echo filter > l3-filter.txt`，然后告诉我完成了。",
+    });
+    if (accepted.ok !== true) throw new Error(`筛选用的回合没发出去：${String(accepted.error)}`);
     // 页面只在有动作或已知有回合在跑时才重拉目录：API 侧起的回合要刷新一次才进状态栏计数
-    await api.post("/api/agents/conversation/prompt", { conversationId: target.id, text: "写一篇约 400 字的短文介绍递归，直接输出正文。" });
     await load(page);
     await until(() => nodes(page), (list) => list.some((node) => node.y > 860 && node.text === "运行中 1"), 20_000, "状态栏运行中 1");
     await clickText(page, "运行中", (node) => node.text === "运行中" && node.y < 140);
-    report.check("筛选「运行中」只留有回合在跑的机器人", only(await nodes(page), workspace.name));
+    // 点按到语义树反映筛选结果隔着几帧，轮询等它收敛再断言
+    await until(() => nodes(page), (list) => only(list, workspace.name), 8000, "运行中筛选生效").catch(() => undefined);
+    const filtered = await nodes(page);
+    report.check("筛选「运行中」只留有回合在跑的机器人", only(filtered, workspace.name), botRows(filtered).map(firstLine).join(","));
     await clickText(page, "全部", (node) => node.text === "全部" && node.y < 140);
-    await until(() => api.snapshot(target.id), (snapshot) => snapshot.conversation.status !== "running", 180_000, "筛选用的回合结束");
+    await until(() => nodes(page), (list) => botRows(list).length >= 2, 8000, "全部筛选生效");
+    await api.post("/api/agents/conversation/cancel", { conversationId: target.id });
+    await until(() => api.snapshot(target.id), (snapshot) => snapshot.conversation.status !== "running", 30_000, "筛选用的回合结束");
   });
 
   await step(page, "输入框焦点保持", async () => {

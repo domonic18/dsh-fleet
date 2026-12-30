@@ -5,6 +5,7 @@ import type { PromptInput } from "../attachments.js";
 import { createClaudeBlocks } from "./claude-blocks.js";
 import { APPROVAL_OPTIONS } from "./claude-content.js";
 import { parseJsonLine } from "./jsonrpc.js";
+import { cancelPending, createItemTracker, createLineWriter, emitTurnEnd } from "./shared.js";
 
 interface PendingApproval {
   itemId: string;
@@ -38,7 +39,7 @@ function pickTurnUsage(message: Record<string, unknown>): TurnUsage | undefined 
 export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
   const { write, emit, delta, meta } = hooks;
   let lastSessionRef: string | undefined;
-  const startedItems = new Set<string>();
+  const startedItems = createItemTracker(emit);
   const pendingApprovals = new Map<string, PendingApproval>();
   let cancelRequested = false;
   let interruptCounter = 0;
@@ -48,19 +49,10 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
     emit,
     delta,
     startItem(itemId, kind, extra = {}) {
-      if (startedItems.has(itemId)) return;
-      startedItems.add(itemId);
-      emit({ type: "item-start", itemId, kind, ...extra });
+      startedItems.startItem(itemId, kind, extra);
     },
   });
-
-  function sendLine(message: unknown): void {
-    try {
-      write(typeof message === "string" ? message : JSON.stringify(message));
-    } catch {
-      /* stdin 已关闭 */
-    }
-  }
+  const sendLine = createLineWriter(write);
 
   function captureSession(ref: unknown): void {
     if (typeof ref === "string" && ref.length > 0 && ref !== lastSessionRef) {
@@ -80,7 +72,6 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
     const title = typeof typed.display_name === "string" && typed.display_name.length > 0 ? typed.display_name : toolName;
     const input = summarize(typed.input);
     pendingApprovals.set(requestId, { itemId, input: typed.input });
-    startedItems.add(itemId);
     const metaFields: ItemPatch = {
       requestId,
       title,
@@ -89,7 +80,7 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
     };
     if (typeof typed.description === "string" && typed.description.length > 0) metaFields.detail = truncate(typed.description, 1000);
     if (input.length > 0) metaFields.input = input;
-    emit({ type: "item-start", itemId, kind: "approval", ...metaFields });
+    startedItems.startItem(itemId, "approval", metaFields);
   }
 
   function pickError(message: Record<string, unknown>): string {
@@ -107,10 +98,7 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
   function handleResult(message: Record<string, unknown>): void {
     captureSession(message.session_id);
     blocks.finalizeOpenItems();
-    for (const pending of pendingApprovals.values()) {
-      emit({ type: "item-final", itemId: pending.itemId, patch: { status: "cancelled" } });
-    }
-    pendingApprovals.clear();
+    cancelPending(pendingApprovals, emit);
     const cancelled = cancelRequested;
     cancelRequested = false;
     turnActive = false;
@@ -122,14 +110,12 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
       status = "error";
       error = pickError(message);
     }
-    const usage = pickTurnUsage(message);
-    if (error === undefined) emit({ type: "turn-end", status, ...(usage === undefined ? {} : { usage }) });
-    else emit({ type: "turn-end", status, error, ...(usage === undefined ? {} : { usage }) });
+    emitTurnEnd(emit, status, error, pickTurnUsage(message));
   }
 
   function start(opts: ProtocolStartOptions): void {
     lastSessionRef = undefined;
-    startedItems.clear();
+    startedItems.reset();
     pendingApprovals.clear();
     cancelRequested = false;
     interruptCounter = 0;
