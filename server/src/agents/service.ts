@@ -18,6 +18,8 @@ import { createAgentsStoreFs, defaultAgentsDataDir } from "./store-fs.js";
 import { createVersionProbe } from "./version-probe.js";
 import type { AttachmentStore } from "./attachments.js";
 import type { AgentEntry, AgentModel, AgentResult, CatalogItem, ResolvedAgent } from "./types.js";
+import { createWorkspaceFiles } from "./workspace-files.js";
+import type { WorkspaceFiles } from "./workspace-files.js";
 
 const PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
@@ -44,6 +46,8 @@ export interface AgentsService {
   fileTree(path: string): FileTreeListing;
   listDirectories(path: string): DirectoryListing;
   gitStatus(path: string): Promise<GitStatusResult>;
+  // 机器人目录内的文件读取与增删改（路径限定在已登记机器人目录内）
+  files: WorkspaceFiles;
   dispose(): void;
   dataDir: string;
 }
@@ -93,11 +97,13 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
     return entry !== undefined && item !== undefined ? { entry, item } : undefined;
   };
   const store = createAgentsStoreFs(fsOptions);
+  const files = createWorkspaceFiles({ dataDir, roots: () => store.listWorkspaces().map((record) => record.path) });
   const attachments = createAttachmentStore(fsOptions);
   const managerDeps: ManagerDeps = { store, attachments, startDriver, resolveAgent };
   if (options.cancelGraceMs !== undefined) managerDeps.cancelGraceMs = options.cancelGraceMs;
   const manager = createAgentsManager(managerDeps);
   const purge = (): void => {
+    files.purgeTrash();
     manager.purgeExpired().catch(() => undefined);
   };
   manager.repairStale().catch(() => undefined).then(purge);
@@ -186,6 +192,7 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
     fileTree: listEntries,
     listDirectories,
     gitStatus,
+    files,
     dispose,
     dataDir,
   };
