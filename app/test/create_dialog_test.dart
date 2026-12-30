@@ -169,8 +169,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(request, isNotNull);
-    expect(request!.isDsh, isTrue);
-    expect(request!.agentId, isNull);
+    expect(request!.target, isA<DshTarget>());
     expect(request!.workspaceId, 'w1');
     expect(request!.dshModel?.provider, 'mm');
     expect(request!.dshModel?.model, 'chat');
@@ -187,7 +186,7 @@ void main() {
     expect(find.text('权限模式（可选）'), findsNothing);
     await tester.tap(find.text('创建'));
     await tester.pumpAndSettle();
-    expect(request?.isDsh, isTrue);
+    expect(request?.target, isA<DshTarget>());
     expect(request?.dshModel, isNull);
 
     // 状态接口失败 = 引擎不可用：DSH 项禁用，回落首个可用 Agent 而非停在禁用项上
@@ -199,8 +198,7 @@ void main() {
     expect(find.text('DSH（引擎不可用）'), findsNothing);
     await tester.tap(find.text('创建'));
     await tester.pumpAndSettle();
-    expect(request?.isDsh, isFalse);
-    expect(request?.agentId, 'claude-code');
+    expect(request?.target, const AgentTarget('claude-code'));
   });
 
   testWidgets('模型下拉不重复列出 default 别名', (tester) async {
@@ -243,7 +241,7 @@ void main() {
     await tester.tap(find.text('创建'));
     await tester.pumpAndSettle();
     expect(request, isNotNull);
-    expect(request!.agentId, 'claude-code');
+    expect(request!.target, const AgentTarget('claude-code'));
     expect(request!.effort, 'high');
     expect(request!.model, isNull);
   });

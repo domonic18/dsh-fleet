@@ -68,27 +68,28 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     if (request == null) return;
     if (!mounted) return;
     await guardApi(context, () async {
-      if (request.isDsh) {
-        final workspace = appState.workspaces.where((item) => item.id == request.workspaceId).firstOrNull;
-        final notifier = ref.read(dshSessionsProvider.notifier);
-        final session = await notifier.createSession(cwd: workspace?.path);
-        final model = request.dshModel;
-        if (model != null) await notifier.selectModel(session.sessionId, model);
-        if (!mounted) return;
-        ref.read(sessionSelectionProvider.notifier).selectSession(session.sessionId, workspaceId: request.workspaceId);
-        return;
+      switch (request.target) {
+        case DshTarget():
+          final workspace = appState.workspaces.where((item) => item.id == request.workspaceId).firstOrNull;
+          final notifier = ref.read(dshSessionsProvider.notifier);
+          final session = await notifier.createSession(cwd: workspace?.path);
+          final model = request.dshModel;
+          if (model != null) await notifier.selectModel(session.sessionId, model);
+          if (!mounted) return;
+          ref.read(sessionSelectionProvider.notifier).selectSession(session.sessionId, workspaceId: request.workspaceId);
+        case AgentTarget(:final agentId):
+          final conversation = await ref
+              .read(appStateProvider.notifier)
+              .createConversation(
+                workspaceId: request.workspaceId,
+                agentId: agentId,
+                model: request.model,
+                permissionMode: request.permissionMode,
+                effort: request.effort,
+              );
+          if (!mounted) return;
+          ref.read(sessionSelectionProvider.notifier).selectConversation(conversation.id, workspaceId: conversation.workspaceId);
       }
-      final conversation = await ref
-          .read(appStateProvider.notifier)
-          .createConversation(
-            workspaceId: request.workspaceId,
-            agentId: request.agentId!,
-            model: request.model,
-            permissionMode: request.permissionMode,
-            effort: request.effort,
-          );
-      if (!mounted) return;
-      ref.read(sessionSelectionProvider.notifier).selectConversation(conversation.id, workspaceId: conversation.workspaceId);
     });
   }
 
@@ -110,13 +111,13 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
     final sidebarCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
     final conversationCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.conversationColumnCollapsed));
-    final conversationId = selection.conversationId;
-    final sessionId = selection.sessionId;
     final previewOpen = ref.watch(activeFilePreviewProvider) != null;
     // 选中的空草稿（列表天然不含）：在其机器人组内常显
-    final selectedDraft = conversationId == null
-        ? null
-        : appState.conversations.where((item) => item.id == conversationId && isEmptyDraft(item)).firstOrNull;
+    final selectedDraft = switch (selection) {
+      ConversationSelection(:final conversationId) =>
+        appState.conversations.where((item) => item.id == conversationId && isEmptyDraft(item)).firstOrNull,
+      _ => null,
+    };
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = shellColumnsLayout(
@@ -125,18 +126,17 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           conversationColumnCollapsed: conversationCollapsed,
           panelOpen: panelOpen,
           previewOpen: previewOpen,
-          conversationId: conversationId,
-          sessionId: sessionId,
+          hasSession: selection.isSession,
         );
         final selectionNotifier = ref.read(sessionSelectionProvider.notifier);
         final workspace = appState.workspaces.where((item) => item.id == selection.workspaceId).firstOrNull;
-        final Widget session = conversationId != null
-            ? ConversationView(key: ValueKey(conversationId), conversationId: conversationId)
-            : sessionId != null
-            ? DshSessionView(key: ValueKey(sessionId), sessionId: sessionId)
-            : workspace != null
-            ? EmptyChat(workspace: workspace, onCreate: () => _createConversation(workspace.id))
-            : const EmptyView('还没有机器人，点击左侧 + 创建', icon: Icons.smart_toy_outlined);
+        final Widget session = switch (selection) {
+          ConversationSelection(:final conversationId) => ConversationView(key: ValueKey(conversationId), conversationId: conversationId),
+          DshSessionSelection(:final sessionId) => DshSessionView(key: ValueKey(sessionId), sessionId: sessionId),
+          BotSelection() when workspace != null => EmptyChat(workspace: workspace, onCreate: () => _createConversation(workspace.id)),
+          // 选中的机器人已不在快照里（刚被移除）：与还没有机器人同态
+          BotSelection() || NoSelection() => const EmptyView('还没有机器人，点击左侧 + 创建', icon: Icons.smart_toy_outlined),
+        };
         // 窗口太窄放不下两列时预览盖住对话列：对话保持挂载，输入框草稿与滚动位置不丢
         final conversationShown = columns.previewWidth == 0 || columns.conversationWidth > 0;
         return Row(
@@ -150,8 +150,14 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
                 dshSessions: allSessions,
                 pendingRequests: appState.pendingRequests,
                 selectedWorkspaceId: selection.workspaceId,
-                selectedConversationId: conversationId,
-                selectedSessionId: sessionId,
+                selectedConversationId: switch (selection) {
+                  ConversationSelection(:final conversationId) => conversationId,
+                  _ => null,
+                },
+                selectedSessionId: switch (selection) {
+                  DshSessionSelection(:final sessionId) => sessionId,
+                  _ => null,
+                },
                 selectedDraft: selectedDraft,
                 agentLabels: {for (final item in appState.catalog) item.id: item.label},
                 onSelectWorkspace: selectionNotifier.selectWorkspace,
@@ -173,12 +179,17 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
                 child: conversationShown ? const FilePreviewPane() : Stack(children: [Positioned.fill(child: session), const Positioned.fill(child: FilePreviewPane())]),
               ),
             ],
-            if (columns.panelDocked && conversationId != null) ...[
+            if (columns.panelDocked) ...[
               const VerticalDivider(width: shellDividerWidth),
-              SizedBox(width: columns.panelWidth, child: DetailPanel(conversationId: conversationId)),
-            ] else if (columns.panelDocked) ...[
-              const VerticalDivider(width: shellDividerWidth),
-              SizedBox(width: columns.panelWidth, child: DshDetailPanel(sessionId: sessionId!)),
+              SizedBox(
+                width: columns.panelWidth,
+                child: switch (selection) {
+                  ConversationSelection(:final conversationId) => DetailPanel(conversationId: conversationId),
+                  DshSessionSelection(:final sessionId) => DshDetailPanel(sessionId: sessionId),
+                  // 面板只在选中会话时停靠，走不到这里
+                  NoSelection() || BotSelection() => const SizedBox.shrink(),
+                },
+              ),
             ],
           ],
         );

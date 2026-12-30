@@ -8,57 +8,117 @@ import 'conversation.dart';
 import 'dsh_state.dart';
 import 'list_rules.dart';
 
-typedef SessionSelection = ({String? workspaceId, String? conversationId, String? sessionId});
+/// 当前选中的东西：还没有机器人 / 只选中机器人 / 一个外部对话 / 一个 DSH 会话。
+/// 种类写在类型里，界面按穷举 switch 分派——以后多一种会话，漏一处就编译不过。
+sealed class SessionRef {
+  const SessionRef();
 
-typedef ResolvedSelection = ({String? workspaceId, String? conversationId, String? sessionId});
+  /// 所属机器人；还没有机器人时为 null
+  String? get workspaceId;
+
+  /// 选中的是会话（外部对话或 DSH 会话），不只是机器人
+  bool get isSession => this is ConversationSelection || this is DshSessionSelection;
+}
+
+final class NoSelection extends SessionRef {
+  const NoSelection();
+
+  @override
+  String? get workspaceId => null;
+
+  @override
+  bool operator ==(Object other) => other is NoSelection;
+
+  @override
+  int get hashCode => 0;
+}
+
+final class BotSelection extends SessionRef {
+  const BotSelection(this.workspaceId);
+
+  @override
+  final String workspaceId;
+
+  @override
+  bool operator ==(Object other) => other is BotSelection && other.workspaceId == workspaceId;
+
+  @override
+  int get hashCode => workspaceId.hashCode;
+}
+
+final class ConversationSelection extends SessionRef {
+  const ConversationSelection(this.workspaceId, this.conversationId);
+
+  @override
+  final String workspaceId;
+  final String conversationId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ConversationSelection && other.workspaceId == workspaceId && other.conversationId == conversationId;
+
+  @override
+  int get hashCode => Object.hash(workspaceId, conversationId);
+}
+
+final class DshSessionSelection extends SessionRef {
+  const DshSessionSelection(this.workspaceId, this.sessionId);
+
+  @override
+  final String workspaceId;
+  final String sessionId;
+
+  @override
+  bool operator ==(Object other) => other is DshSessionSelection && other.workspaceId == workspaceId && other.sessionId == sessionId;
+
+  @override
+  int get hashCode => Object.hash(workspaceId, sessionId);
+}
 
 // 选中项对着当前数据校验：机器人回退首个，会话缺省回落最近对话/首个 DSH 会话（显式选中的空草稿保留）
-ResolvedSelection resolveSelection(AgentsState? appState, List<SessionSummary> sessions, SessionSelection selection) {
+SessionRef resolveSelection(AgentsState? appState, List<SessionSummary> sessions, SessionRef selection) {
   final workspaces = appState?.workspaces ?? const <WorkspaceRecord>[];
-  final workspaceId = workspaces.any((item) => item.id == selection.workspaceId) ? selection.workspaceId : workspaces.firstOrNull?.id;
-  final workspace = workspaces.where((item) => item.id == workspaceId).firstOrNull;
-  final botConversations = workspace == null
-      ? const <ConversationRecord>[]
-      : (appState!.conversations.where((item) => item.workspaceId == workspace.id).toList()
-          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)));
-  final botSessions = workspace == null ? const <SessionSummary>[] : sessionsOfWorkspace(sessions, workspace);
-  final conversationId = selection.conversationId;
-  if (conversationId != null && botConversations.any((item) => item.id == conversationId)) {
-    return (workspaceId: workspaceId, conversationId: conversationId, sessionId: null);
-  }
-  final sessionId = selection.sessionId;
-  if (sessionId != null && botSessions.any((item) => item.sessionId == sessionId)) {
-    return (workspaceId: workspaceId, conversationId: null, sessionId: sessionId);
+  final workspace = workspaces.where((item) => item.id == selection.workspaceId).firstOrNull ?? workspaces.firstOrNull;
+  if (workspace == null) return const NoSelection();
+  final botConversations = appState!.conversations.where((item) => item.workspaceId == workspace.id).toList()
+    ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  final botSessions = sessionsOfWorkspace(sessions, workspace);
+  switch (selection) {
+    case ConversationSelection(:final conversationId) when botConversations.any((item) => item.id == conversationId):
+      return ConversationSelection(workspace.id, conversationId);
+    case DshSessionSelection(:final sessionId) when botSessions.any((item) => item.sessionId == sessionId):
+      return DshSessionSelection(workspace.id, sessionId);
+    case _:
   }
   // 选中机器人时默认显示最近对话；没有对话回落该机器人的第一个 DSH 会话
   final latest = botConversations.where((item) => !isEmptyDraft(item)).firstOrNull;
-  return (workspaceId: workspaceId, conversationId: latest?.id, sessionId: latest == null ? botSessions.firstOrNull?.sessionId : null);
+  if (latest != null) return ConversationSelection(workspace.id, latest.id);
+  final session = botSessions.firstOrNull;
+  return session == null ? BotSelection(workspace.id) : DshSessionSelection(workspace.id, session.sessionId);
 }
 
-class SessionSelectionController extends Notifier<SessionSelection> {
+class SessionSelectionController extends Notifier<SessionRef> {
   // 删除时正打开的对话：撤销删除后重新打开；期间切走别处就作废
   String? _reopenOnRestore;
 
   @override
-  SessionSelection build() {
+  SessionRef build() {
     _reopenOnRestore = null;
-    return (workspaceId: null, conversationId: null, sessionId: null);
+    return const NoSelection();
   }
 
-  void selectWorkspace(String id) => _switch((workspaceId: id, conversationId: null, sessionId: null));
+  void selectWorkspace(String id) => _switch(BotSelection(id));
 
-  // 机器人缺省取会话自己所属的：组可以只展开不选中，此时 state 里的机器人不是它
-  void selectConversation(String id, {String? workspaceId}) => _switch((
-    workspaceId: workspaceId ?? _conversationWorkspace(id) ?? state.workspaceId,
-    conversationId: id,
-    sessionId: null,
-  ));
+  // 机器人缺省取会话自己所属的：只展开列表不选中时，state 里的机器人不是它
+  void selectConversation(String id, {String? workspaceId}) {
+    final owner = workspaceId ?? _conversationWorkspace(id) ?? state.workspaceId;
+    _switch(owner == null ? const NoSelection() : ConversationSelection(owner, id));
+  }
 
-  void selectSession(String id, {String? workspaceId}) => _switch((
-    workspaceId: workspaceId ?? _sessionWorkspace(id) ?? state.workspaceId,
-    conversationId: null,
-    sessionId: id,
-  ));
+  void selectSession(String id, {String? workspaceId}) {
+    final owner = workspaceId ?? _sessionWorkspace(id) ?? state.workspaceId;
+    _switch(owner == null ? const NoSelection() : DshSessionSelection(owner, id));
+  }
 
   String? _conversationWorkspace(String conversationId) =>
       ref.read(appStateProvider).value?.conversations.where((item) => item.id == conversationId).firstOrNull?.workspaceId;
@@ -69,25 +129,27 @@ class SessionSelectionController extends Notifier<SessionSelection> {
     return ref.read(appStateProvider).value?.workspaces.where((item) => ownsDirectory(item, cwd)).firstOrNull?.id;
   }
 
-  void select({String? workspaceId, String? conversationId, String? sessionId}) =>
-      _switch((workspaceId: workspaceId, conversationId: conversationId, sessionId: sessionId));
-
   void forgetDeleted(String id) {
-    if (id != state.conversationId) return;
+    final current = state;
+    if (current is! ConversationSelection || current.conversationId != id) return;
     _reopenOnRestore = id;
-    state = (workspaceId: state.workspaceId, conversationId: null, sessionId: null);
+    state = BotSelection(current.workspaceId);
   }
 
   void restoreDeleted(String id) {
     if (_reopenOnRestore != id) return;
     _reopenOnRestore = null;
-    state = (workspaceId: state.workspaceId, conversationId: id, sessionId: null);
+    state = switch (state) {
+      BotSelection(:final workspaceId) => ConversationSelection(workspaceId, id),
+      _ => state,
+    };
   }
 
   // 切换选中（机器人/对话/DSH 会话/新建）的公共收尾：丢掉空草稿、作废撤销重开，再应用变更
-  void _switch(SessionSelection next) {
+  void _switch(SessionRef next) {
     if (next == state) return;
-    _discardEmptyDraft(state.conversationId);
+    final current = state;
+    _discardEmptyDraft(current is ConversationSelection ? current.conversationId : null);
     _reopenOnRestore = null;
     state = next;
   }
@@ -112,9 +174,9 @@ class SessionSelectionController extends Notifier<SessionSelection> {
   }
 }
 
-final sessionSelectionProvider = NotifierProvider<SessionSelectionController, SessionSelection>(SessionSelectionController.new);
+final sessionSelectionProvider = NotifierProvider<SessionSelectionController, SessionRef>(SessionSelectionController.new);
 
-final effectiveSelectionProvider = Provider<ResolvedSelection>((ref) => resolveSelection(
+final effectiveSelectionProvider = Provider<SessionRef>((ref) => resolveSelection(
       ref.watch(appStateProvider).value,
       ref.watch(dshSessionsProvider).value?.sessions ?? const <SessionSummary>[],
       ref.watch(sessionSelectionProvider),

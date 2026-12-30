@@ -47,8 +47,7 @@ class TitleBar extends ConsumerWidget {
           conversationColumnCollapsed: conversationCollapsed,
           panelOpen: panelOpen,
           previewOpen: previewOpen,
-          conversationId: selection.conversationId,
-          sessionId: selection.sessionId,
+          hasSession: selection.isSession,
         );
         final segments = <({double width, Widget child})>[
           if (columns.conversationWidth > 0)

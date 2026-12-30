@@ -125,7 +125,7 @@ void main() {
     await pumpTitleBar(tester, width: 1400, app: app);
     app.setConversations(const []);
     final container = ProviderScope.containerOf(tester.element(find.byType(TitleBar)));
-    container.read(sessionSelectionProvider.notifier).select(workspaceId: 'gone', conversationId: null, sessionId: null);
+    container.read(sessionSelectionProvider.notifier).selectWorkspace('gone');
     await tester.pumpAndSettle();
     // 有机器人（w1 仍是首个）→ 机器人名
     expect(tester.widget<Text>(titleText()).data, 'alpha');
