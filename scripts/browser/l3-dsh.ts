@@ -207,7 +207,16 @@ async function run(rig: Rig, workspace: WorkspaceRecord): Promise<number> {
   await step(page, "权限", async () => {
     const capsule = async (label: string): Promise<boolean> => (await nodes(page)).some((node) => node.text === label && node.y > 700);
     const pick = async (label: string): Promise<void> => {
-      await clickText(page, permission(await snapshot()), (node) => node.y > 700);
+      // 点胶囊后菜单不一定一次弹出（焦点还停在输入框时首下点击偶尔被吞），没开就再点
+      for (let attempt = 0; ; attempt++) {
+        await clickText(page, permission(await snapshot()), (node) => node.y > 700);
+        const opened = await until(() => nodes(page), (list) => list.some((node) => node.role === "button" && node.text === label), 3000, "权限菜单弹出").then(
+          () => true,
+          () => false,
+        );
+        if (opened) break;
+        if (attempt >= 2) throw new Error("权限菜单没有弹出");
+      }
       await clickText(page, label, (node) => node.role === "button" && node.text === label);
     };
     await pick("read-only");
