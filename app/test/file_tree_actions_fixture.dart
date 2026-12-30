@@ -115,7 +115,7 @@ Future<ProviderContainer> mountFileTreeActions(WidgetTester tester, FakeFs fs) a
             child: SizedBox(
               width: 360,
               height: 600,
-              child: const FileTreeTab(rootPath: '/w', diffs: [], toolRevision: 0, running: false),
+              child: const FileTreeTab(rootPath: '/w', diffs: [], finishedTools: 0, running: false),
             ),
           ),
         ),

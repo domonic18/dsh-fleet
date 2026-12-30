@@ -132,6 +132,10 @@ class TimelineProjection {
   final String turn;
 }
 
+/// 已收尾的工具条目数：文件树与文件预览据此判断 Agent 是否刚改完文件（item-start 时还没落盘）
+int finishedToolsIn(Iterable<TimelineEntry> entries) =>
+    entries.where((entry) => entry is ItemEntry && entry.item.finished && entry.item.kind == 'tool').length;
+
 class Timeline {
   final List<TimelineEntry> entries = [];
   final Map<String, TimelineItem> items = {};

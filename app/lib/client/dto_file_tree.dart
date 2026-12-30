@@ -121,6 +121,22 @@ sealed class GitStatusDto {
   }
 }
 
+class DirEntry {
+  const DirEntry({required this.name, required this.path});
+
+  final String name;
+  final String path;
+}
+
+/// 目录选择弹窗的一级目录列表（`POST fs/list`）
+class DirListing {
+  const DirListing({required this.path, required this.dirs, this.parent});
+
+  final String path;
+  final String? parent;
+  final List<DirEntry> dirs;
+}
+
 class GitStatusEntry {
   const GitStatusEntry({required this.path, required this.code, this.from});
 

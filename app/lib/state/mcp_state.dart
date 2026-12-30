@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../client/api.dart';
 import '../client/dto_mcp.dart';
-import '../client/sse.dart';
+import 'session_stream.dart';
 
 class McpConfigNotifier extends AsyncNotifier<McpState> {
   @override
@@ -57,12 +57,12 @@ final mcpConfigProvider = AsyncNotifierProvider<McpConfigNotifier, McpState>(Mcp
 class McpRunningNotifier extends Notifier<List<McpRunningServer>> {
   @override
   List<McpRunningServer> build() {
-    final client = SseClient(path: '/api/dsh/mcp/events', onFrame: _onFrame);
     try {
+      final client = ref.read(sseClientFactoryProvider)(path: '/api/dsh/mcp/events', onFrame: _onFrame);
       client.start();
       ref.onDispose(client.stop);
     } on UnsupportedError {
-      // VM 测试平台无 SSE：无实时状态，页面按列表为空渲染
+      // VM 测试平台没有 SSE：实时状态降级为空列表，分区仍按配置渲染
     }
     return const [];
   }

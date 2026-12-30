@@ -20,7 +20,7 @@ String _name(String path) => path.substring(path.lastIndexOf('/') + 1);
 FileTreeEntry _dir(String path) => FileTreeEntry(name: _name(path), path: path, kind: 'dir');
 FileTreeEntry _file(String path) => FileTreeEntry(name: _name(path), path: path, kind: 'file', size: 5, mtime: 1_700_000_000_000);
 
-typedef _Props = ({int toolRevision, bool running, List<DiffInfo> diffs});
+typedef _Props = ({int finishedTools, bool running, List<DiffInfo> diffs});
 
 class _Fake {
   _Fake();
@@ -50,7 +50,7 @@ class _Fake {
 }
 
 Future<ValueNotifier<_Props>> _mount(WidgetTester tester, _Fake fake, {_Props? initial}) async {
-  final props = ValueNotifier<_Props>(initial ?? (toolRevision: 0, running: false, diffs: const []));
+  final props = ValueNotifier<_Props>(initial ?? (finishedTools: 0, running: false, diffs: const []));
   await tester.pumpWidget(
     ProviderScope(
       // 同一测试里二次挂载换 overrides 须换 key，否则容器复用旧 overrides
@@ -67,7 +67,7 @@ Future<ValueNotifier<_Props>> _mount(WidgetTester tester, _Fake fake, {_Props? i
               child: ValueListenableBuilder(
                 valueListenable: props,
                 builder: (context, value, _) =>
-                    FileTreeTab(rootPath: '/w', diffs: value.diffs, toolRevision: value.toolRevision, running: value.running),
+                    FileTreeTab(rootPath: '/w', diffs: value.diffs, finishedTools: value.finishedTools, running: value.running),
               ),
             ),
           ),
@@ -123,7 +123,7 @@ void main() {
       tester,
       fake,
       initial: (
-        toolRevision: 0,
+        finishedTools: 0,
         running: false,
         diffs: const [DiffInfo(path: 'a.ts', oldText: 'a', newText: 'b')],
       ),
@@ -173,7 +173,7 @@ void main() {
     expect(find.text('b.ts'), findsNothing);
 
     props.value = (
-      toolRevision: 0,
+      finishedTools: 0,
       running: false,
       diffs: const [DiffInfo(path: '/w/src/b.ts', oldText: '', newText: 'x')],
     );
@@ -182,7 +182,7 @@ void main() {
     final treeBefore = fake.treeBuilds;
     final gitBefore = fake.gitBuilds;
 
-    props.value = (toolRevision: 1, running: false, diffs: props.value.diffs);
+    props.value = (finishedTools: 1, running: false, diffs: props.value.diffs);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(fake.treeBuilds, treeBefore);

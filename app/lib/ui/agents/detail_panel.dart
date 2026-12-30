@@ -142,7 +142,7 @@ class DetailPanelBody extends StatelessWidget {
         detailTabFiles => FileTreeTab(
           rootPath: workspacePath!,
           diffs: data.diffs,
-          toolRevision: data.finishedTools,
+          finishedTools: data.finishedTools,
           running: conversationRunning,
         ),
         detailTabUsage => UsageTab(groups: data.groups, total: data.totalUsage!, totalSteps: data.totalSteps),

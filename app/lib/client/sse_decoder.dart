@@ -28,10 +28,16 @@ class SseDecoder {
       final block = _buffer.substring(0, index);
       _buffer = _buffer.substring(index + 2);
       for (final line in block.split('\n')) {
-        if (line.startsWith('data: ')) {
-          frames.add(jsonDecode(line.substring(6)) as Map<String, dynamic>);
+        if (!line.startsWith('data: ')) continue;
+        // 解不出对象的坏行直接丢：为它断流重连没有意义，帧边界按空行切、不受影响
+        final Object? decoded;
+        try {
+          decoded = jsonDecode(line.substring(6));
+        } on FormatException {
           break;
         }
+        if (decoded is Map<String, dynamic>) frames.add(decoded);
+        break;
       }
     }
     return frames;
