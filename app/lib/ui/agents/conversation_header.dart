@@ -9,12 +9,10 @@ class ConversationHeader extends StatelessWidget {
   const ConversationHeader({
     required this.conversation,
     required this.agent,
-    required this.panelOpen,
     required this.onRename,
     required this.onDetail,
     required this.onDelete,
     required this.onTogglePanel,
-    this.conversationsOpen = false,
     this.onToggleConversations,
     this.onModel,
     super.key,
@@ -22,12 +20,10 @@ class ConversationHeader extends StatelessWidget {
 
   final ConversationRecord conversation;
   final CatalogItem? agent;
-  final bool panelOpen;
   final VoidCallback onRename;
   final VoidCallback onDetail;
   final VoidCallback onDelete;
   final VoidCallback onTogglePanel;
-  final bool conversationsOpen;
   final VoidCallback? onToggleConversations;
   // 为空（ACP / 无 Agent）时隐藏模型胶囊；回调带胶囊锚点，菜单在其下方展开
   final void Function(Rect anchor)? onModel;
@@ -45,13 +41,11 @@ class ConversationHeader extends StatelessWidget {
       title: conversation.title.isEmpty ? '新对话' : conversation.title,
       status: conversation.status,
       subtitle: subtitle,
-      panelOpen: panelOpen,
       onRename: onRename,
       onDetail: onDetail,
       deleteLabel: '删除对话',
       onDelete: onDelete,
       onTogglePanel: onTogglePanel,
-      conversationsOpen: conversationsOpen,
       onToggleConversations: onToggleConversations,
       model: model,
       onModel: onModel,

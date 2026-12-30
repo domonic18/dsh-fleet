@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../state/prefs.dart';
 import '../../state/shell_nav.dart';
+import '../common/panel_toggle.dart';
 import '../common/widgets.dart';
 
 const double sidebarWidth = 264;
@@ -157,6 +159,7 @@ class _Footer extends StatelessWidget {
               ],
             ),
           ),
+          const SidebarToggleButton(),
           SidebarIconButton(
             icon: Icons.settings_outlined,
             tooltip: '设置',
@@ -165,6 +168,39 @@ class _Footer extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 主侧栏开合（持久化偏好）：收起后同一按钮出现在内容区左上角（会话头部 / CollapsedSidebarHost）
+class SidebarToggleButton extends ConsumerWidget {
+  const SidebarToggleButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final collapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
+    return PanelToggleButton(
+      side: PanelSide.left,
+      tooltip: collapsed ? '展开侧栏' : '收起侧栏',
+      onPressed: () => ref.read(prefsProvider.notifier).toggleSidebarCollapsed(),
+    );
+  }
+}
+
+/// 没有会话头部的页面（空态 / 设置分区）：侧栏收起时在内容区左上角放展开按钮
+class CollapsedSidebarHost extends ConsumerWidget {
+  const CollapsedSidebarHost({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final collapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
+    if (!collapsed) return child;
+    // expand：子内容撑满可用区域，否则 Stack 按子内容尺寸收窄会把左上角的按钮裁掉
+    return Stack(
+      fit: StackFit.expand,
+      children: [child, const Positioned(top: 10, left: 8, child: SidebarToggleButton())],
     );
   }
 }

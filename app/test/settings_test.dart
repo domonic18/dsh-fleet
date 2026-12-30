@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/prefs.dart';
 import 'package:fleet/state/agent_install.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/dsh_state.dart';
@@ -187,6 +188,29 @@ void main() {
     expect(find.text('返回应用'), findsOneWidget);
     await tester.tap(find.text('返回应用'));
     expect(container.read(shellPageProvider), shellPageAgents);
+  });
+
+  testWidgets('设置页侧栏可收起：分区菜单隐藏、内容区左上角展开后分区选中态保留', (tester) async {
+    writePref('fleet.sidebarCollapsed', '0');
+    await tester.pumpWidget(_host(const SettingsPage(), _directory()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('模型与 API'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('收起侧栏'));
+    await tester.pumpAndSettle();
+    expect(find.text('返回应用'), findsNothing);
+    expect(find.text('外观'), findsNothing);
+    expect(find.text('外部 Agent 默认模型'), findsOneWidget);
+    expect(find.byTooltip('展开侧栏'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('展开侧栏'));
+    await tester.pumpAndSettle();
+    expect(find.text('返回应用'), findsOneWidget);
+    // 分区菜单行 + 内容区标题各一处
+    expect(find.text('模型与 API'), findsNWidgets(2));
+    expect(find.text('Agent 目录'), findsNothing);
+    writePref('fleet.sidebarCollapsed', '0');
   });
 
   testWidgets('内置覆盖条目可恢复默认，自定义条目可删除', (tester) async {

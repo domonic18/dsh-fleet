@@ -1,21 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../common/anchored_menu.dart';
+import '../common/panel_toggle.dart';
 import '../common/widgets.dart';
+import '../shell/sidebar_frame.dart';
 
-/// 会话头部公共骨架：标题胶囊（标题 + 状态点 + 副标题）｜模型胶囊 + 详情面板 + 操作菜单
+/// 会话头部公共骨架：侧栏开合｜对话列表｜标题胶囊（标题 + 状态点 + 副标题）｜模型胶囊 + 详情面板 + 操作菜单
 class SessionHeaderBar extends StatelessWidget {
   const SessionHeaderBar({
     required this.title,
     required this.status,
     required this.subtitle,
-    required this.panelOpen,
     required this.onRename,
     required this.onDetail,
     required this.deleteLabel,
     required this.onDelete,
     required this.onTogglePanel,
-    this.conversationsOpen = false,
     this.onToggleConversations,
     this.model,
     this.onModel,
@@ -25,14 +25,12 @@ class SessionHeaderBar extends StatelessWidget {
   final String title;
   final String status;
   final String subtitle;
-  final bool panelOpen;
   final VoidCallback onRename;
   final VoidCallback onDetail;
   final String deleteLabel;
   final VoidCallback onDelete;
   final VoidCallback onTogglePanel;
-  // 对话列表侧面板的开合状态与开关（回调为空时隐藏入口）
-  final bool conversationsOpen;
+  // 对话列表侧面板的开关（回调为空时隐藏入口）
   final VoidCallback? onToggleConversations;
   // 为空或回调为空时隐藏模型胶囊；回调带胶囊锚点，菜单在其下方展开
   final String? model;
@@ -46,13 +44,18 @@ class SessionHeaderBar extends StatelessWidget {
     final model = this.model;
     final onModel = this.onModel;
     final showModel = model != null && onModel != null;
+    final onToggleConversations = this.onToggleConversations;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 960),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
           child: Row(
             children: [
+              const SidebarToggleButton(),
+              if (onToggleConversations != null)
+                PanelToggleButton(side: PanelSide.left, tooltip: '对话列表', onPressed: onToggleConversations),
+              const SizedBox(width: 8),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerLeft,
@@ -86,25 +89,7 @@ class SessionHeaderBar extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               if (showModel) HeaderPill(label: model, onTap: onModel),
-              if (onToggleConversations != null)
-                IconButton(
-                  tooltip: '对话列表',
-                  onPressed: onToggleConversations,
-                  iconSize: 20,
-                  icon: Icon(
-                    conversationsOpen ? Icons.forum : Icons.forum_outlined,
-                    color: conversationsOpen ? scheme.primary : null,
-                  ),
-                ),
-              IconButton(
-                tooltip: '对话详情面板',
-                onPressed: onTogglePanel,
-                iconSize: 20,
-                icon: Icon(
-                  panelOpen ? Icons.view_sidebar : Icons.view_sidebar_outlined,
-                  color: panelOpen ? scheme.primary : null,
-                ),
-              ),
+              PanelToggleButton(side: PanelSide.right, tooltip: '对话详情面板', onPressed: onTogglePanel),
               PopupMenuButton<String>(
                 tooltip: '对话操作',
                 onSelected: (action) {

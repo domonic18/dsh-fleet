@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../common/panel_toggle.dart';
+
 class DetailPanelTab {
   const DetailPanelTab({required this.id, required this.label, required this.icon});
 
@@ -47,19 +49,7 @@ class DetailPanelFrame extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(child: Text('对话详情', style: theme.textTheme.titleSmall)),
-                IconButton(
-                  tooltip: '关闭详情面板',
-                  onPressed: onClose,
-                  iconSize: 16,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-                  style: IconButton.styleFrom(
-                    backgroundColor: scheme.surfaceContainerHigh,
-                    foregroundColor: scheme.onSurface,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-                  ),
-                  icon: const Icon(Icons.view_sidebar),
-                ),
+                PanelToggleButton(side: PanelSide.right, tooltip: '关闭详情面板', onPressed: onClose),
               ],
             ),
           ),
