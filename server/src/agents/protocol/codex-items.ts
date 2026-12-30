@@ -1,8 +1,8 @@
 import type { DeltaField, ItemPatch, TranscriptEvent } from "../types.js";
 import { truncate } from "../text.js";
 import { reasoningText, toolPatch, toolStartMeta } from "./codex-helpers.js";
+import { createItemTracker, MAX_TEXT } from "./shared.js";
 
-const MAX_TEXT = 20000;
 const KNOWN_TOOLS = ["commandExecution", "mcpToolCall", "webSearch", "fileChange"];
 
 interface OpenEntry {
@@ -14,22 +14,13 @@ interface OpenEntry {
 export function createCodexItems(hooks: { emit(event: TranscriptEvent): void; delta(itemId: string, field: DeltaField, delta: string): void }) {
   const { emit, delta } = hooks;
   const openItems = new Map<string, OpenEntry>();
-  const startedItems = new Set<string>();
-
-  function startItem(itemId: string, kind: string, extra: Record<string, unknown> = {}): void {
-    if (startedItems.has(itemId)) return;
-    startedItems.add(itemId);
-    emit({ type: "item-start", itemId, kind, ...(extra as ItemPatch) });
-  }
+  const startedItems = createItemTracker(emit);
+  const startItem = startedItems.startItem;
 
   function finishItem(itemId: string, patch: Record<string, unknown>): void {
-    startedItems.add(itemId);
+    startedItems.markStarted(itemId);
     openItems.delete(itemId);
     emit({ type: "item-final", itemId, patch: patch as ItemPatch });
-  }
-
-  function markStarted(itemId: string): void {
-    startedItems.add(itemId);
   }
 
   function toolStart(item: Record<string, unknown>, itemId: string): void {
@@ -112,8 +103,8 @@ export function createCodexItems(hooks: { emit(event: TranscriptEvent): void; de
 
   function reset(): void {
     openItems.clear();
-    startedItems.clear();
+    startedItems.reset();
   }
 
-  return { handleItemStarted, handleItemCompleted, handleDelta, closeTurn, reset, markStarted };
+  return { handleItemStarted, handleItemCompleted, handleDelta, closeTurn, reset, markStarted: startedItems.markStarted };
 }

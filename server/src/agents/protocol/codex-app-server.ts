@@ -11,8 +11,9 @@ import {
   normalizeQuestions,
 } from "./codex-helpers.js";
 import { createCodexItems } from "./codex-items.js";
-import { classifyMessage, errorResponse, notification, parseJsonLine, request, rpcErrorMessage, successResponse } from "./jsonrpc.js";
+import { notification, request, rpcErrorMessage, successResponse } from "./jsonrpc.js";
 import type { JsonMessage } from "./jsonrpc.js";
+import { cancelPending, createJsonRpcLineHandler, createLineWriter, createPromptQueue, emitTurnEnd } from "./shared.js";
 
 export { codexThreadParams } from "./codex-helpers.js";
 
@@ -33,7 +34,6 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   const { write, emit, delta, meta } = hooks;
   let nextId = 1;
   let options: ProtocolOptions = { cwd: "" };
-  let ready = false;
   let threadId: string | undefined;
   let threadEffortSent = false;
   let threadRetried = false;
@@ -41,17 +41,11 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   let cancelRequested = false;
   let interruptSent = false;
   const pendingRequests = new Map<number, { kind: string; params?: unknown }>();
-  const pendingPrompts: PromptInput[] = [];
   const pendingUserRequests = new Map<string, PendingUserRequest>();
   const items = createCodexItems({ emit, delta });
-
-  function sendLine(message: unknown): void {
-    try {
-      write(typeof message === "string" ? message : JSON.stringify(message));
-    } catch {
-      /* stdin 已关闭 */
-    }
-  }
+  const sendLine = createLineWriter(write);
+  // 线程就绪（thread/start 或 resume 成功）前的 prompt 先排队，就绪后按序补发
+  const prompts = createPromptQueue((input) => sendTurnStart(input.text));
 
   function startErrorItem(itemId: string, text: string): void {
     items.markStarted(itemId);
@@ -59,7 +53,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   }
 
   function failHandshake(message: string): void {
-    pendingPrompts.length = 0;
+    prompts.close();
     const itemId = `codex-error-${String(nextId++)}`;
     startErrorItem(itemId, truncate(message, 2000));
     if (turnActive) closeTurn("error", truncate(message, 2000));
@@ -67,15 +61,11 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
 
   function closeTurn(status: TurnStatus, error?: string, usage?: TurnUsage): void {
     items.closeTurn();
-    for (const pending of pendingUserRequests.values()) {
-      emit({ type: "item-final", itemId: pending.itemId, patch: { status: "cancelled" } });
-    }
-    pendingUserRequests.clear();
+    cancelPending(pendingUserRequests, emit);
     turnActive = false;
     cancelRequested = false;
     interruptSent = false;
-    if (error === undefined) emit({ type: "turn-end", status, ...(usage === undefined ? {} : { usage }) });
-    else emit({ type: "turn-end", status, error, ...(usage === undefined ? {} : { usage }) });
+    emitTurnEnd(emit, status, error, usage);
   }
 
   // app-server 的 turn.usage 只取非负数值的已知键，缺失不带
@@ -99,13 +89,6 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     const id = nextId++;
     pendingRequests.set(id, { kind: "turn" });
     sendLine(request(id, "turn/start", { threadId, input: [{ type: "text", text }] }));
-  }
-
-  function flushPrompts(): void {
-    while (ready && threadId !== undefined && pendingPrompts.length > 0) {
-      const input = pendingPrompts.shift();
-      if (input !== undefined) sendTurnStart(input.text);
-    }
   }
 
   function sendInterrupt(): void {
@@ -166,13 +149,13 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
         return;
       }
       threadId = threadIdValue;
-      ready = true;
       meta({ sessionRef: threadIdValue });
       const result = message.result as Record<string, unknown> | undefined;
       const thread = result?.thread as Record<string, unknown> | undefined;
       const model = result?.model ?? thread?.model;
       if (typeof model === "string" && model.length > 0) meta({ model });
-      flushPrompts();
+      prompts.open();
+      prompts.flush();
       return;
     }
     if (kind === "turn") {
@@ -184,7 +167,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     }
   }
 
-  function handleServerRequest(classified: { id: unknown; method: string; params: unknown }): void {
+  function handleServerRequest(classified: { id: unknown; method: string; params: unknown }): boolean {
     const requestKey = String(classified.id);
     if (APPROVAL_METHODS.has(classified.method)) {
       const itemId = `codex-approval-${requestKey}`;
@@ -201,7 +184,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
       const patch: ItemPatch = { requestId: requestKey, title, options: APPROVAL_OPTIONS, status: "pending" };
       if (detail.length > 0) patch.detail = truncate(detail, 1000);
       emit({ type: "item-start", itemId, kind: "approval", ...patch });
-      return;
+      return true;
     }
     if (classified.method === "item/tool/requestUserInput") {
       const itemId = `codex-question-${requestKey}`;
@@ -210,9 +193,9 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
       pendingUserRequests.set(requestKey, { kind: "question", jsonId: classified.id, itemId, questions });
       items.markStarted(itemId);
       emit({ type: "item-start", itemId, kind: "question", requestId: requestKey, questions, status: "pending" });
-      return;
+      return true;
     }
-    sendLine(errorResponse(classified.id, -32601, "method not supported"));
+    return false;
   }
 
   function isDeltaMethod(method: string): boolean {
@@ -258,7 +241,6 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   function start(opts: ProtocolStartOptions): void {
     options = opts ?? {};
     nextId = 1;
-    ready = false;
     threadId = undefined;
     threadEffortSent = false;
     threadRetried = false;
@@ -266,7 +248,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     cancelRequested = false;
     interruptSent = false;
     pendingRequests.clear();
-    pendingPrompts.length = 0;
+    prompts.close();
     pendingUserRequests.clear();
     items.reset();
     const id = nextId++;
@@ -277,8 +259,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   function prompt(input: PromptInput): void {
     cancelRequested = false;
     turnActive = true;
-    if (ready && threadId !== undefined) sendTurnStart(input.text);
-    else pendingPrompts.push(input);
+    prompts.submit(input);
   }
 
   function respond(requestId: string, decision: Record<string, unknown>): RespondResult {
@@ -306,14 +287,11 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
     if (turnActive && threadId !== undefined) sendInterrupt();
   }
 
-  function handleLine(line: string): void {
-    const message = parseJsonLine(line);
-    if (message === undefined) return;
-    const classified = classifyMessage(message);
-    if (classified.kind === "response") handleResponse(message);
-    else if (classified.kind === "request") handleServerRequest(classified);
-    else if (classified.kind === "notification") handleNotification(classified);
-  }
+  const handleLine = createJsonRpcLineHandler(sendLine, {
+    response: handleResponse,
+    notification: handleNotification,
+    request: handleServerRequest,
+  });
 
   return { start, prompt, respond, cancel, handleLine };
 }
