@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AttachmentError } from "./agents/attachments.js";
 import type { AgentsService } from "./agents/service.js";
 import { createFleetServer, listen } from "./server.js";
+import { PACKAGE_VERSION } from "./shared/version.js";
 
 const servers: ReturnType<typeof createFleetServer>[] = [];
 
@@ -46,7 +47,7 @@ describe("fleet server", () => {
     const response = await fetch(new URL("/api/healthz", base));
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toEqual({ ok: true, version: "0.1.0" });
+    expect(await response.json()).toEqual({ ok: true, version: PACKAGE_VERSION });
   });
 
   it("业务层抛的 StatusError 在出口按它的状态码落成响应，其它异常落成 500", async () => {

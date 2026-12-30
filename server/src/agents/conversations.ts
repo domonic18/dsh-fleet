@@ -1,4 +1,5 @@
 import type { EventLog } from "./event-log.js";
+import { MAX_MODEL } from "./limits.js";
 import { withQueued } from "./queue.js";
 import type {
   AgentsStore,
@@ -10,7 +11,6 @@ import type {
   ResolvedAgent,
 } from "./types.js";
 
-const MAX_MODEL = 120;
 const MAX_TITLE = 200;
 const PURGE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 const STALE_EMPTY_MS = 24 * 60 * 60 * 1000;

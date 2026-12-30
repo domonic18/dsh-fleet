@@ -7,8 +7,8 @@ import { createDshRoutes } from "./http/dsh-routes.js";
 import { fail, sendJson } from "./http/errors.js";
 import { createStaticHandler } from "./http/static.js";
 import { StatusError } from "./shared/errors.js";
+import { PACKAGE_VERSION } from "./shared/version.js";
 
-const PACKAGE_VERSION = "0.1.0";
 const HOST_PATTERN = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 
 export interface FleetServerOptions {

@@ -1,9 +1,9 @@
-import type { ConversationRecord, TranscriptRecord } from "./types.js";
+import type { ConversationRecord, ItemStatus, TranscriptRecord } from "./types.js";
 
 export interface TimelineItem {
   itemId: string;
   kind: string;
-  status: string;
+  status: ItemStatus;
   finished?: boolean;
   [key: string]: unknown;
 }
@@ -39,8 +39,9 @@ const META_KEYS = [
   "exitCode",
 ];
 
-function normalizeStatus(status: unknown): string {
-  return typeof status === "string" && status.length > 0 ? status : "running";
+// 落库的事件来自各协议驱动，结构只做形状校验：未知状态串原样保留（客户端按字符串渲染）
+function normalizeStatus(status: unknown): ItemStatus {
+  return typeof status === "string" && status.length > 0 ? (status as ItemStatus) : "running";
 }
 
 export interface Timeline {

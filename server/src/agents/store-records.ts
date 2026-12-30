@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { isAbsolute, normalize } from "node:path";
 import { AGENT_KINDS } from "./config.js";
+import { isSafeId } from "./ids.js";
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-const SAFE_CONVERSATION_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const CONVERSATION_STATUSES = new Set(["idle", "running", "error"]);
 export const EVENT_TYPES = ["user-message", "turn-start", "turn-end", "item-start", "item-update", "item-final"];
 const EVENT_TYPE_SET = new Set(EVENT_TYPES);
@@ -61,7 +61,7 @@ export function workspaceId(path: string): string {
 
 // key 同时是 store-fs 的相对路径，先校验字符集防路径穿越
 export function transcriptKey(conversationId: string, seq: number): string {
-  if (!SAFE_CONVERSATION_ID.test(conversationId)) throw new Error("conversationId 不合法");
+  if (!isSafeId(conversationId)) throw new Error("conversationId 不合法");
   return `${conversationId}/${String(seq).padStart(10, "0")}`;
 }
 

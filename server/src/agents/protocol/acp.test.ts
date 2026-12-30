@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PACKAGE_VERSION } from "../../shared/version.js";
 import { setup } from "./acp-fixture.js";
 
 describe("acp handshake", () => {
@@ -11,7 +12,7 @@ describe("acp handshake", () => {
       params: {
         protocolVersion: 1,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-        clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: "0.1.0" },
+        clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: PACKAGE_VERSION },
       },
     });
     ctx.protocol.prompt({ text: "hi" });

@@ -1,15 +1,14 @@
 import { join } from "node:path";
 import { AGENT_KINDS, EFFORT_LEVELS, PERMISSION_MODES } from "./config.js";
+import { ID_MAX_LENGTH, isSafeId } from "./ids.js";
+import { MAX_MODEL } from "./limits.js";
 import { createFsTable } from "./store-fs.js";
 import type { FsStoreOptions } from "./store-fs.js";
 import type { AgentEntry, AgentKind } from "./types.js";
 
-// id 同时是 <dataDir>/agents/<id>.json 的文件名，字符集先卡死防路径穿越
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_LABEL = 100;
 const MAX_COMMAND = 500;
 const MAX_ARG = 1000;
-const MAX_MODEL = 120;
 const MAX_LIST = 50;
 const ENTRY_KEYS = new Set([
   "id",
@@ -65,7 +64,7 @@ export function parseAgentSave(raw: unknown, existing?: AgentEntry): AgentSavePa
   if (!isRecord(raw)) return { problems: ["Agent 须为对象"] };
   const problems: string[] = [];
   const id = raw.id;
-  if (typeof id !== "string" || !ID_PATTERN.test(id)) problems.push("id 须为 1-64 位字母、数字、- 或 _");
+  if (!isSafeId(id)) problems.push(`id 须为 1-${ID_MAX_LENGTH} 位字母、数字、- 或 _`);
   let kind: AgentKind | undefined;
   if (existing !== undefined) {
     if (raw.kind !== undefined && raw.kind !== existing.kind) problems.push("已有 Agent 不能更改类型");

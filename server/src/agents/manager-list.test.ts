@@ -69,7 +69,7 @@ describe("agents manager pendingRequests", () => {
     if (hooks === undefined) throw new Error("driver 未拉起");
     hooks.emit({ type: "item-start", itemId: "a1", kind: "approval", requestId: "r1", title: "Bash", status: "pending" });
     hooks.emit({ type: "item-start", itemId: "q1", kind: "question", requestId: "r2", questions: [], status: "pending" });
-    hooks.emit({ type: "item-final", itemId: "a1", patch: { status: "approved" } });
+    hooks.emit({ type: "item-final", itemId: "a1", patch: { status: "resolved" } });
     hooks.emit({ type: "item-start", itemId: "t1", kind: "tool", toolName: "Read", status: "running" });
     await settle();
     expect(ctx.manager.pendingRequests()).toEqual({ [conversation.id]: 1 });

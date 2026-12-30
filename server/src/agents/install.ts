@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { executableFile } from "./fs-list.js";
 import { isDownloadFailure } from "./install-diagnostics.js";
+import { INSTALL_TAIL_LINES } from "./limits.js";
 import { findNpm, runNpm, type NpmRunResult } from "./npm-run.js";
 import type { AgentResult, Result } from "./types.js";
 
@@ -11,7 +12,6 @@ const MIRROR = "https://registry.npmmirror.com";
 const NPMJS = "https://registry.npmjs.org";
 const DEADLINE_MS = 10 * 60 * 1000;
 const CONFIG_TIMEOUT_MS = 15_000;
-const TAIL_LIMIT = 20;
 const SUPPORTED_PLATFORMS = new Set(["darwin-x64", "darwin-arm64", "linux-x64", "linux-arm64", "win32-x64", "win32-arm64"]);
 
 const CODEX_TRIPLES: Record<string, string> = {
@@ -133,7 +133,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
   const push = (job: Job, stage: InstallStage, line: string): void => {
     job.stage = stage;
     job.lines.push(line);
-    if (job.lines.length > TAIL_LIMIT) job.lines.shift();
+    if (job.lines.length > INSTALL_TAIL_LINES) job.lines.shift();
   };
 
   async function run(agentId: string, spec: InstallSpec, job: Job): Promise<void> {

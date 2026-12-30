@@ -25,6 +25,9 @@ export interface Decision {
 
 export type QuestionAnswers = Record<string, { answers: string[] }>;
 
+// 条目生命周期状态：running / pending 进行中，done / resolved / answered 正常收尾，failed / cancelled / interrupted 异常收尾
+export type ItemStatus = "running" | "pending" | "done" | "failed" | "cancelled" | "interrupted" | "resolved" | "answered";
+
 export interface DiffInfo {
   path: string;
   oldText: string;
@@ -41,7 +44,7 @@ export interface ItemPatch {
   requestId?: string;
   options?: ApprovalOption[];
   questions?: Question[];
-  status?: string;
+  status?: ItemStatus;
   output?: string;
   decision?: Decision;
   answers?: QuestionAnswers;
