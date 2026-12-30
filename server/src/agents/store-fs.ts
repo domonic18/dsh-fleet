@@ -64,10 +64,39 @@ export function createFsTable<T>(options: FsTableOptions): Table<T> {
     }
   }
 
-  function keys(): string[] {
+  // prefix 最后一段 / 之前是子目录、之后是文件名前缀：转录键 <conversationId>/<seq> 只读该对话的子目录
+  function keysUnder(prefix: string): string[] {
+    const cut = prefix.lastIndexOf("/");
+    const dirPart = cut < 0 ? "" : prefix.slice(0, cut);
+    const namePrefix = prefix.slice(cut + 1);
+    const base = dirPart.length === 0 ? "" : `${dirPart}/`;
+    let names: string[];
+    try {
+      names = readdirSync(dirPart.length === 0 ? dir : join(dir, dirPart));
+    } catch {
+      return [];
+    }
+    const found: string[] = [];
+    for (const name of names) {
+      if (name.endsWith(".json") && name.startsWith(namePrefix)) found.push(`${base}${name.slice(0, -5)}`);
+    }
+    return found.sort();
+  }
+
+  function keys(prefix?: string): string[] {
+    if (prefix !== undefined) return keysUnder(prefix);
     const found: string[] = [];
     walk(dir, "", found);
     return found.sort();
+  }
+
+  function list(prefix: string): T[] {
+    const values: T[] = [];
+    for (const key of keysUnder(prefix)) {
+      const value = get(key);
+      if (value !== undefined) values.push(value);
+    }
+    return values;
   }
 
   async function put(key: string, value: T): Promise<void> {
@@ -95,7 +124,7 @@ export function createFsTable<T>(options: FsTableOptions): Table<T> {
     for (const key of keys) await del(key);
   }
 
-  return { get, keys, put, delete: del, deleteMany };
+  return { get, keys, list, put, delete: del, deleteMany };
 }
 
 export function createAgentsStoreFs(options: FsStoreOptions): AgentsStore {

@@ -1,35 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { ConversationRecord, Table, TranscriptRecord, WorkspaceRecord } from "./types.js";
+import { memoryTable } from "./memory-table-fixture.js";
+import type { ConversationRecord, TranscriptRecord, WorkspaceRecord } from "./types.js";
 import { transcriptKey, workspaceId } from "./store-records.js";
 import { createAgentsStore } from "./store.js";
 
 const AT = "2026-12-26T00:00:00.000Z";
-
-interface MemoryTable<T> extends Table<T> {
-  map: Map<string, T>;
-  deleted: string[];
-}
-
-function memoryTable<T>(): MemoryTable<T> {
-  const map = new Map<string, T>();
-  const deleted: string[] = [];
-  return {
-    map,
-    deleted,
-    keys: () => [...map.keys()],
-    get: (key) => map.get(key),
-    put: async (key, value) => {
-      map.set(key, value);
-    },
-    delete: async (key) => {
-      map.delete(key);
-    },
-    deleteMany: async (keys) => {
-      deleted.push(...keys);
-      for (const key of keys) map.delete(key);
-    },
-  };
-}
 
 function makeStore() {
   const tables = {

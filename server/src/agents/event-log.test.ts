@@ -1,24 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createEventLog } from "./event-log.js";
 import { createAgentsStore } from "./store.js";
-import type { ConversationRecord, Table, TranscriptRecord, WorkspaceRecord } from "./types.js";
-
-function memoryTable<T>(): Table<T> {
-  const map = new Map<string, T>();
-  return {
-    get: (key) => map.get(key),
-    keys: () => [...map.keys()],
-    put: async (key, value) => {
-      map.set(key, value);
-    },
-    delete: async (key) => {
-      map.delete(key);
-    },
-    deleteMany: async (keys) => {
-      for (const key of keys) map.delete(key);
-    },
-  };
-}
+import { memoryTable } from "./memory-table-fixture.js";
+import type { ConversationRecord, TranscriptRecord, WorkspaceRecord } from "./types.js";
 
 function makeLog() {
   return createEventLog({

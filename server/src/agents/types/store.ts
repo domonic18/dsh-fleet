@@ -4,7 +4,10 @@ import type { WorkspaceRecord } from "./workspace.js";
 
 export interface Table<T> {
   get(key: string): T | undefined;
-  keys(): string[];
+  // prefix 按最后一个 / 切成目录前缀 + 键名前缀（转录键是 <conversationId>/<seq>）：只读前缀所在的目录，
+  // 不扫整表；prefix 为空 = 顶层（无嵌套的表即全量）
+  keys(prefix?: string): string[];
+  list(prefix: string): T[];
   put(key: string, value: T): Promise<void>;
   delete(key: string): Promise<void>;
   deleteMany(keys: string[]): Promise<void>;

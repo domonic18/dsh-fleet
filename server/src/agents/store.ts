@@ -6,22 +6,13 @@ function assertProblems<T>(record: T, problems: string[], label: string): T {
   return record;
 }
 
-function all<T>(table: Table<T>): T[] {
-  const values: T[] = [];
-  for (const key of table.keys()) {
-    const value = table.get(key);
-    if (value !== undefined) values.push(value);
-  }
-  return values;
-}
-
 export function createAgentsStore(tables: {
   workspaces: Table<WorkspaceRecord>;
   conversations: Table<ConversationRecord>;
   transcript: Table<TranscriptRecord>;
 }): AgentsStore {
   function listWorkspaces(): WorkspaceRecord[] {
-    return all(tables.workspaces);
+    return tables.workspaces.list("");
   }
 
   function getWorkspace(id: string): WorkspaceRecord | undefined {
@@ -29,7 +20,7 @@ export function createAgentsStore(tables: {
   }
 
   function findWorkspaceByPath(path: string): WorkspaceRecord | undefined {
-    return all(tables.workspaces).find((record) => record.path === path);
+    return tables.workspaces.list("").find((record) => record.path === path);
   }
 
   async function putWorkspace(record: WorkspaceRecord): Promise<void> {
@@ -43,11 +34,11 @@ export function createAgentsStore(tables: {
 
   // 软删的对话（deletedAt）对业务层视作不存在：所有读路径都在这里过滤，不会被 prompt/applyTurnEnd 之类复活
   function listConversations(): ConversationRecord[] {
-    return all(tables.conversations).filter((record) => record.deletedAt === undefined);
+    return tables.conversations.list("").filter((record) => record.deletedAt === undefined);
   }
 
   function listDeletedConversations(): ConversationRecord[] {
-    return all(tables.conversations).filter((record) => record.deletedAt !== undefined);
+    return tables.conversations.list("").filter((record) => record.deletedAt !== undefined);
   }
 
   function getConversation(id: string): ConversationRecord | undefined {
@@ -64,10 +55,9 @@ export function createAgentsStore(tables: {
     await tables.conversations.delete(id);
   }
 
+  // 转录键是 <conversationId>/<seq>：按前缀只读该对话的目录，不扫整张表
   function listEvents(conversationId: string): TranscriptRecord[] {
-    return all(tables.transcript)
-      .filter((record) => record.conversationId === conversationId)
-      .sort((a, b) => a.seq - b.seq);
+    return tables.transcript.list(`${conversationId}/`).sort((a, b) => a.seq - b.seq);
   }
 
   async function appendEvent(record: TranscriptRecord): Promise<void> {
@@ -76,18 +66,15 @@ export function createAgentsStore(tables: {
   }
 
   async function removeEvents(conversationId: string): Promise<void> {
-    const keys: string[] = [];
-    for (const key of tables.transcript.keys()) {
-      const record = tables.transcript.get(key);
-      if (record?.conversationId === conversationId) keys.push(key);
-    }
+    const keys = tables.transcript.keys(`${conversationId}/`);
     if (keys.length > 0) await tables.transcript.deleteMany(keys);
   }
 
   function nextSeq(conversationId: string): number {
     let max = 0;
-    for (const record of all(tables.transcript)) {
-      if (record.conversationId === conversationId && record.seq > max) max = record.seq;
+    for (const key of tables.transcript.keys(`${conversationId}/`)) {
+      const seq = Number(key.slice(key.lastIndexOf("/") + 1));
+      if (Number.isSafeInteger(seq) && seq > max) max = seq;
     }
     return max + 1;
   }

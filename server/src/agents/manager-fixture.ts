@@ -6,6 +6,7 @@ import { createAttachmentStore } from "./attachments.js";
 import type { AttachmentStore, PromptInput } from "./attachments.js";
 import type { DriverStartInput } from "./driver.js";
 import { createAgentsManager } from "./manager.js";
+import { memoryTable } from "./memory-table-fixture.js";
 import type { AgentsManager } from "./manager.js";
 import { createAgentsStore } from "./store.js";
 import type {
@@ -19,23 +20,6 @@ import type {
   TranscriptRecord,
   WorkspaceRecord,
 } from "./types.js";
-
-function memoryTable<T>(): Table<T> {
-  const map = new Map<string, T>();
-  return {
-    get: (key) => map.get(key),
-    keys: () => [...map.keys()],
-    put: async (key, value) => {
-      map.set(key, value);
-    },
-    delete: async (key) => {
-      map.delete(key);
-    },
-    deleteMany: async (keys) => {
-      for (const key of keys) map.delete(key);
-    },
-  };
-}
 
 export const AGENTS: Record<string, ResolvedAgent> = {
   "claude-code": {
