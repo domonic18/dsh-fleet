@@ -101,7 +101,7 @@ class _FakeDsh extends DshSessionsNotifier {
   Future<DshState> build() async => DshState(engine: 'ready', sessions: sessions, source: 'engine');
 }
 
-const _none = (workspaceId: null, conversationId: null, sessionId: null);
+const _none = NoSelection();
 
 void main() {
   group('resolveSelection', () {
@@ -111,42 +111,42 @@ void main() {
     });
 
     test('无显式选中：首个机器人 + 最近对话，跳过更新的空草稿', () {
-      expect(resolveSelection(_state, const [], _none), (workspaceId: 'w1', conversationId: 'c-latest', sessionId: null));
+      expect(resolveSelection(_state, const [], _none), const ConversationSelection('w1', 'c-latest'));
     });
 
     test('显式选中的空草稿保留；失效或他 bot 的会话回退', () {
       expect(
-        resolveSelection(_state, const [], (workspaceId: 'w1', conversationId: 'c-draft', sessionId: null)),
-        (workspaceId: 'w1', conversationId: 'c-draft', sessionId: null),
+        resolveSelection(_state, const [], const ConversationSelection('w1', 'c-draft')),
+        const ConversationSelection('w1', 'c-draft'),
       );
       expect(
-        resolveSelection(_state, const [], (workspaceId: 'w1', conversationId: 'gone', sessionId: null)),
-        (workspaceId: 'w1', conversationId: 'c-latest', sessionId: null),
+        resolveSelection(_state, const [], const ConversationSelection('w1', 'gone')),
+        const ConversationSelection('w1', 'c-latest'),
       );
       expect(
-        resolveSelection(_state, const [], (workspaceId: 'w1', conversationId: 'c-beta', sessionId: null)),
-        (workspaceId: 'w1', conversationId: 'c-latest', sessionId: null),
+        resolveSelection(_state, const [], const ConversationSelection('w1', 'c-beta')),
+        const ConversationSelection('w1', 'c-latest'),
       );
     });
 
     test('机器人失效回退首个；DSH 会话按归一化 cwd 归属，没有对话时回落首个会话', () {
       expect(
-        resolveSelection(_state, const [_nowhereSession], (workspaceId: 'gone', conversationId: null, sessionId: null)),
-        (workspaceId: 'w1', conversationId: 'c-latest', sessionId: null),
+        resolveSelection(_state, const [_nowhereSession], const BotSelection('gone')),
+        const ConversationSelection('w1', 'c-latest'),
       );
       expect(
-        resolveSelection(_state, const [_nowhereSession, _betaSession], (workspaceId: 'w2', conversationId: null, sessionId: null)),
-        (workspaceId: 'w2', conversationId: 'c-beta', sessionId: null),
+        resolveSelection(_state, const [_nowhereSession, _betaSession], const BotSelection('w2')),
+        const ConversationSelection('w2', 'c-beta'),
       );
       const noTalk = AgentsState(workspaces: [_beta], conversations: [], catalog: [], home: '/Users/me');
-      expect(resolveSelection(noTalk, const [_nowhereSession, _betaSession], _none), (workspaceId: 'w2', conversationId: null, sessionId: 's-beta'));
+      expect(resolveSelection(noTalk, const [_nowhereSession, _betaSession], _none), const DshSessionSelection('w2', 's-beta'));
       expect(
-        resolveSelection(noTalk, const [_betaSession], (workspaceId: 'w2', conversationId: null, sessionId: 's-beta')),
-        (workspaceId: 'w2', conversationId: null, sessionId: 's-beta'),
+        resolveSelection(noTalk, const [_betaSession], const DshSessionSelection('w2', 's-beta')),
+        const DshSessionSelection('w2', 's-beta'),
       );
       expect(
-        resolveSelection(noTalk, const [_betaSession], (workspaceId: 'w2', conversationId: null, sessionId: 's-gone')),
-        (workspaceId: 'w2', conversationId: null, sessionId: 's-beta'),
+        resolveSelection(noTalk, const [_betaSession], const DshSessionSelection('w2', 's-gone')),
+        const DshSessionSelection('w2', 's-beta'),
       );
     });
 
@@ -162,14 +162,14 @@ void main() {
       const state = AgentsState(workspaces: [linked], conversations: [], catalog: [], home: '/Users/me');
       const session = SessionSummary(sessionId: 's-linked', cwd: '/private/tmp/scratch');
       expect(
-        resolveSelection(state, const [session], (workspaceId: 'w3', conversationId: null, sessionId: 's-linked')),
-        (workspaceId: 'w3', conversationId: null, sessionId: 's-linked'),
+        resolveSelection(state, const [session], const DshSessionSelection('w3', 's-linked')),
+        const DshSessionSelection('w3', 's-linked'),
       );
-      expect(resolveSelection(state, const [session], _none).sessionId, 's-linked');
+      expect(resolveSelection(state, const [session], _none), const DshSessionSelection('w3', 's-linked'));
       // 没有真实路径（目录已不可达）时只认原路径
       const gone = WorkspaceRecord(id: 'w3', path: '/tmp/scratch', name: 'scratch', addedAt: '2026-12-03T00:00:00.000Z');
       const goneState = AgentsState(workspaces: [gone], conversations: [], catalog: [], home: '/Users/me');
-      expect(resolveSelection(goneState, const [session], _none).sessionId, isNull);
+      expect(resolveSelection(goneState, const [session], _none), const BotSelection('w3'));
     });
   });
 
@@ -194,12 +194,12 @@ void main() {
 
     test('不传机器人时按会话 / DSH 会话自己的归属选（组可以只展开不选中）', () async {
       controller().selectConversation(_betaTalk.id);
-      expect(container.read(sessionSelectionProvider), (workspaceId: 'w2', conversationId: 'c-beta', sessionId: null));
-      expect(container.read(effectiveSelectionProvider).conversationId, 'c-beta');
+      expect(container.read(sessionSelectionProvider), const ConversationSelection('w2', 'c-beta'));
+      expect(container.read(effectiveSelectionProvider), const ConversationSelection('w2', 'c-beta'));
 
       controller().selectSession(_betaSession.sessionId);
-      expect(container.read(sessionSelectionProvider), (workspaceId: 'w2', conversationId: null, sessionId: 's-beta'));
-      expect(container.read(effectiveSelectionProvider).sessionId, 's-beta');
+      expect(container.read(sessionSelectionProvider), const DshSessionSelection('w2', 's-beta'));
+      expect(container.read(effectiveSelectionProvider), const DshSessionSelection('w2', 's-beta'));
 
       // 查不到归属的回落当前机器人
       controller().selectSession('s-x');
@@ -208,13 +208,13 @@ void main() {
 
     test('切换选中丢掉空草稿；相等不触发', () async {
       controller().selectConversation(_draft.id);
-      expect(container.read(effectiveSelectionProvider).conversationId, _draft.id);
+      expect(container.read(effectiveSelectionProvider), const ConversationSelection('w1', 'c-draft'));
 
       controller().selectConversation(_draft.id);
       controller().selectWorkspace(_alpha.id);
       await settle();
       expect(app.deleted, [_draft.id]);
-      expect(container.read(sessionSelectionProvider), (workspaceId: 'w1', conversationId: null, sessionId: null));
+      expect(container.read(sessionSelectionProvider), const BotSelection('w1'));
     });
 
     test('live 在跑或已有条目时不丢草稿', () async {
@@ -245,27 +245,27 @@ void main() {
       controller().selectSession('s-x', workspaceId: _beta.id);
       await settle();
       expect(app.deleted, isEmpty);
-      expect(container.read(sessionSelectionProvider), (workspaceId: 'w2', conversationId: null, sessionId: 's-x'));
+      expect(container.read(sessionSelectionProvider), const DshSessionSelection('w2', 's-x'));
     });
 
     test('删除时打开的对话撤销后重开；期间切走即作废；非选中对话删除不影响', () async {
       controller().selectConversation(_latest.id);
       controller().forgetDeleted(_old.id);
-      expect(container.read(sessionSelectionProvider).conversationId, _latest.id);
+      expect(container.read(sessionSelectionProvider), const ConversationSelection('w1', 'c-latest'));
 
       await app.deleteConversation(_latest.id);
       controller().forgetDeleted(_latest.id);
-      expect(container.read(sessionSelectionProvider).conversationId, isNull);
+      expect(container.read(sessionSelectionProvider), const BotSelection('w1'));
       // 快照里被删对话已不在，回落到旧对话
-      expect(container.read(effectiveSelectionProvider).conversationId, _old.id);
+      expect(container.read(effectiveSelectionProvider), const ConversationSelection('w1', 'c-old'));
       app.restoreSnapshots();
       controller().restoreDeleted(_latest.id);
-      expect(container.read(sessionSelectionProvider).conversationId, _latest.id);
+      expect(container.read(sessionSelectionProvider), const ConversationSelection('w1', 'c-latest'));
 
       controller().forgetDeleted(_latest.id);
       controller().selectConversation(_old.id);
       controller().restoreDeleted(_latest.id);
-      expect(container.read(sessionSelectionProvider).conversationId, _old.id);
+      expect(container.read(sessionSelectionProvider), const ConversationSelection('w1', 'c-old'));
     });
   });
 }

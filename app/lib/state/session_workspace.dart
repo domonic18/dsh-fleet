@@ -12,35 +12,34 @@ typedef SessionWorkspace = ({String path, int finishedTools, bool running});
 
 final sessionWorkspaceProvider = Provider<SessionWorkspace?>((ref) {
   final selection = ref.watch(effectiveSelectionProvider);
-  final conversationId = selection.conversationId;
-  final sessionId = selection.sessionId;
-  if (conversationId != null) {
-    final path = ref.watch(
-      appStateProvider.select((state) {
-        final data = state.value;
-        final record = data?.conversations.where((item) => item.id == conversationId).firstOrNull;
-        return data?.workspaces.where((item) => item.id == record?.workspaceId).firstOrNull?.path;
-      }),
-    );
-    // 工具收尾才是「文件可能刚被改」的时刻（item-start 时还没落盘）：预览与文件树都按已收尾工具数重读
-    final live = ref.watch(
-      conversationProvider(conversationId).select(
-        (state) => (finishedTools: finishedToolsIn(state?.timeline?.entries ?? const []), running: state?.conversation?.status == 'running'),
-      ),
-    );
-    return path == null ? null : (path: path, finishedTools: live.finishedTools, running: live.running);
-  }
-  if (sessionId != null) {
-    final live = ref.watch(
-      dshSessionProvider(sessionId).select(
-        (state) => (
-          path: state?.projection?.workingDirectory,
-          finishedTools: finishedToolsIn(state?.projection?.entries ?? const []),
-          running: state?.projection?.running == true,
+  switch (selection) {
+    case ConversationSelection(:final conversationId):
+      final path = ref.watch(
+        appStateProvider.select((state) {
+          final data = state.value;
+          final record = data?.conversations.where((item) => item.id == conversationId).firstOrNull;
+          return data?.workspaces.where((item) => item.id == record?.workspaceId).firstOrNull?.path;
+        }),
+      );
+      // 工具收尾才是「文件可能刚被改」的时刻（item-start 时还没落盘）：预览与文件树都按已收尾工具数重读
+      final live = ref.watch(
+        conversationProvider(conversationId).select(
+          (state) => (finishedTools: finishedToolsIn(state?.timeline?.entries ?? const []), running: state?.conversation?.status == 'running'),
         ),
-      ),
-    );
-    return live.path == null ? null : (path: live.path!, finishedTools: live.finishedTools, running: live.running);
+      );
+      return path == null ? null : (path: path, finishedTools: live.finishedTools, running: live.running);
+    case DshSessionSelection(:final sessionId):
+      final live = ref.watch(
+        dshSessionProvider(sessionId).select(
+          (state) => (
+            path: state?.projection?.workingDirectory,
+            finishedTools: finishedToolsIn(state?.projection?.entries ?? const []),
+            running: state?.projection?.running == true,
+          ),
+        ),
+      );
+      return live.path == null ? null : (path: live.path!, finishedTools: live.finishedTools, running: live.running);
+    case NoSelection() || BotSelection():
+      return null;
   }
-  return null;
 });

@@ -20,21 +20,44 @@ import 'model_labels.dart';
 const _customModelTag = '__custom__';
 const _loadingTag = '__loading__';
 const _errorTag = '__error__';
-const _dshAgentTag = '__dsh__';
+const _dshAgentTag = '__dsh__'; // 下拉项的值；提交时换成 DshTarget
+
+/// 新建会话发给谁：外部 Agent（走 Agent 服务）或 DSH 引擎
+sealed class NewSessionTarget {
+  const NewSessionTarget();
+}
+
+final class AgentTarget extends NewSessionTarget {
+  const AgentTarget(this.agentId);
+
+  final String agentId;
+
+  @override
+  bool operator ==(Object other) => other is AgentTarget && other.agentId == agentId;
+
+  @override
+  int get hashCode => agentId.hashCode;
+}
+
+final class DshTarget extends NewSessionTarget {
+  const DshTarget();
+
+  @override
+  bool operator ==(Object other) => other is DshTarget;
+
+  @override
+  int get hashCode => 0;
+}
 
 class CreateConversationRequest {
-  const CreateConversationRequest({required this.workspaceId, this.agentId, this.model, this.permissionMode, this.effort, this.dshModel});
+  const CreateConversationRequest({required this.workspaceId, required this.target, this.model, this.permissionMode, this.effort, this.dshModel});
 
   final String workspaceId;
-
-  // null = DSH（走 dsh 引擎，不经外部 Agent 服务）
-  final String? agentId;
+  final NewSessionTarget target;
   final String? model;
   final String? permissionMode;
   final String? effort;
   final DshModelRef? dshModel;
-
-  bool get isDsh => agentId == null;
 }
 
 Future<CreateConversationRequest?> showCreateConversationDialog(
@@ -301,15 +324,14 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
           onPressed: _workspaceId == null || _agentId == null
               ? null
               : () => Navigator.of(context).pop(
-                  dsh
-                      ? CreateConversationRequest(workspaceId: _workspaceId!, dshModel: _dshRequest)
-                      : CreateConversationRequest(
-                          workspaceId: _workspaceId!,
-                          agentId: _agentId!,
-                          model: _requestModel,
-                          permissionMode: _permissionMode == '' ? null : _permissionMode,
-                          effort: _effort == '' ? null : _effort,
-                        ),
+                  CreateConversationRequest(
+                    workspaceId: _workspaceId!,
+                    target: dsh ? const DshTarget() : AgentTarget(_agentId!),
+                    model: dsh ? null : _requestModel,
+                    permissionMode: dsh || _permissionMode == '' ? null : _permissionMode,
+                    effort: dsh || _effort == '' ? null : _effort,
+                    dshModel: dsh ? _dshRequest : null,
+                  ),
                 ),
           child: const Text('创建'),
         ),

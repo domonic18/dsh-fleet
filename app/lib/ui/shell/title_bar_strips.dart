@@ -35,13 +35,12 @@ class SessionTitleStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selection = ref.watch(effectiveSelectionProvider);
-    final conversationId = selection.conversationId;
-    final sessionId = selection.sessionId;
-    final workspaceId = selection.workspaceId;
-    if (conversationId != null) return _ConversationStrip(conversationId: conversationId, panelFits: panelFits);
-    if (sessionId != null) return _DshStrip(sessionId: sessionId, panelFits: panelFits);
-    return _StripFrame(actions: const [], tab: workspaceId == null ? const SizedBox.shrink() : _BotTab(workspaceId: workspaceId));
+    return switch (ref.watch(effectiveSelectionProvider)) {
+      ConversationSelection(:final conversationId) => _ConversationStrip(conversationId: conversationId, panelFits: panelFits),
+      DshSessionSelection(:final sessionId) => _DshStrip(sessionId: sessionId, panelFits: panelFits),
+      BotSelection(:final workspaceId) => _StripFrame(actions: const [], tab: _BotTab(workspaceId: workspaceId)),
+      NoSelection() => const _StripFrame(actions: [], tab: SizedBox.shrink()),
+    };
   }
 }
 
