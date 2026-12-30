@@ -1,6 +1,8 @@
 import { request as httpRequest } from "node:http";
 import type { IncomingHttpHeaders } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AttachmentError } from "./agents/attachments.js";
+import type { AgentsService } from "./agents/service.js";
 import { createFleetServer, listen } from "./server.js";
 
 const servers: ReturnType<typeof createFleetServer>[] = [];
@@ -45,6 +47,34 @@ describe("fleet server", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({ ok: true, version: "0.1.0" });
+  });
+
+  it("业务层抛的 StatusError 在出口按它的状态码落成响应，其它异常落成 500", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failing = (error: Error): AgentsService =>
+      ({
+        manager: {
+          listWorkspaces: () => {
+            throw error;
+          },
+        },
+      }) as unknown as AgentsService;
+    try {
+      const first = createFleetServer({ agents: failing(new AttachmentError(413, "附件过大")) });
+      servers.push(first);
+      const rejected = await fetch(new URL("/api/agents/state", await listen(first)));
+      expect(rejected.status).toBe(413);
+      expect(await rejected.json()).toEqual({ ok: false, error: "附件过大" });
+
+      const second = createFleetServer({ agents: failing(new Error("磁盘炸了")) });
+      servers.push(second);
+      const internal = await fetch(new URL("/api/agents/state", await listen(second)));
+      expect(internal.status).toBe(500);
+      expect(await internal.json()).toEqual({ ok: false, error: "服务器内部错误" });
+      expect(logged).toHaveBeenCalledTimes(1);
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it("rejects unknown api paths with 404 JSON", async () => {

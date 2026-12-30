@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, promises as fs } from "node:fs";
 import { basename, join } from "node:path";
+import { StatusError } from "../shared/errors.js";
 export const ATTACHMENT_LIMITS = {
   imageBytes: 5 * 1024 * 1024,
   fileBytes: 20 * 1024 * 1024,
@@ -38,15 +39,7 @@ export interface PromptRequest {
   attachmentIds?: string[];
 }
 
-// status 映射到 HTTP 状态码；attachments 不依赖 http 层，由路由转换
-export class AttachmentError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export class AttachmentError extends StatusError {}
 
 function ascii(bytes: Buffer, from: number, to: number): string {
   return bytes.subarray(from, to).toString("latin1");

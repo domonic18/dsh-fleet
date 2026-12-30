@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { cpSync, closeSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { StatusError } from "../shared/errors.js";
 import { sniffImage } from "./attachments.js";
 import { normalizeWorkspacePath } from "./store-records.js";
 
@@ -14,15 +15,7 @@ const TRASH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const TOKEN = /^[0-9]{13}-[0-9a-f-]{36}$/;
 const SVG_HEAD_BYTES = 1024;
 
-// status 映射到 HTTP 状态码；本模块不依赖 http 层，由路由转换
-export class WorkspaceFileError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export class WorkspaceFileError extends StatusError {}
 
 export type FileView =
   | { kind: "text"; path: string; name: string; size: number; mtime: number; content: string; truncated: boolean }

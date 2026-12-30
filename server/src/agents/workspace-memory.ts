@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { StatusError } from "../shared/errors.js";
 import type { WorkspaceMemoryView } from "./types.js";
 
 // 与 dsh-agent-instructions 每条指令链的默认 maxBytes 一致：超出部分 DSH 不会加载
@@ -13,14 +14,7 @@ const CLAUDE_FILE = "CLAUDE.md";
 const GENERATED_CLAUDE_MD = "@AGENTS.md\n";
 const CLAUDE_IMPORT = /(^|\s)@\.?\/?AGENTS\.md(?=\s|$)/;
 
-export class WorkspaceMemoryError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export class WorkspaceMemoryError extends StatusError {}
 
 function readText(path: string): string | undefined {
   let size: number;

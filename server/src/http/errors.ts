@@ -1,16 +1,10 @@
 import type { ServerResponse } from "node:http";
+import { StatusError } from "../shared/errors.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } as const;
 
-export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    options?: ErrorOptions,
-  ) {
-    super(message, options);
-  }
-}
+// 请求层失败（参数缺失、信封类型不对等）；业务层的失败是 StatusError 的各域子类，出口同样处理
+export class HttpError extends StatusError {}
 
 export interface ResultLike {
   ok: boolean;
