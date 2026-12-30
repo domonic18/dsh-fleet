@@ -2,9 +2,9 @@ import type { ServerResponse } from "node:http";
 import type { FollowValue } from "../dsh-client/client.js";
 import type { DshBridge } from "./dsh-bridge.js";
 import { HttpError } from "./errors.js";
-import { openSse } from "./sse.js";
+import { openSse, pumpFollow, streamBroken } from "./sse.js";
 
-function toFrame(value: FollowValue): Record<string, unknown> {
+function toFrame(value: FollowValue): unknown {
   switch (value.type) {
     case "snapshot":
       return { kind: "snapshot", snapshot: value };
@@ -21,21 +21,7 @@ export async function handleDshEvents(response: ServerResponse, bridge: DshBridg
   if (sessionId.length === 0) throw new HttpError(400, "缺少参数：sessionId");
   const followClient = await bridge.followClient();
   const sse = openSse(response);
-  const iterator = followClient.follow(sessionId)[Symbol.asyncIterator]();
+  const frames = followClient.follow(sessionId);
   sse.onClose(() => followClient.close());
-  void (async () => {
-    try {
-      for (;;) {
-        const { done, value } = await iterator.next();
-        if (done === true) break;
-        sse.send(toFrame(value));
-      }
-      sse.close();
-    } catch (error) {
-      sse.send({ kind: "notice", text: `引擎流中断：${error instanceof Error ? error.message : String(error)}` });
-      sse.close();
-    } finally {
-      followClient.close();
-    }
-  })();
+  pumpFollow(sse, { frames, toFrame, failure: streamBroken, onEnd: () => followClient.close() });
 }
