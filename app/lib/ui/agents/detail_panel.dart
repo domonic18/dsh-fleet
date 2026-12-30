@@ -19,8 +19,15 @@ import 'file_tree_tab.dart';
 import 'mode_picker.dart';
 import 'model_picker.dart';
 
-// 窄于这个宽度挤压聊天区，右侧详情面板自动隐藏（标题栏的开关据此与页面同算）
+// 窄于这个宽度挤压聊天区，右侧详情面板自动隐藏
 const double detailPanelMinWidth = 1100;
+
+/// 页面区宽 pageWidth 下面板的停靠形态，标题栏右段与 agents_page 都按它算——两边必须同判同宽，面板的分隔线才对得上。
+/// fits：放得下；docked：开着 + 放得下 + 有选中会话；width：停靠宽，取 30% 夹在 320–420
+({bool fits, bool docked, double width}) detailPanelLayout(double pageWidth, {required bool open, String? conversationId, String? sessionId}) {
+  final fits = pageWidth >= detailPanelMinWidth;
+  return (fits: fits, docked: open && fits && (conversationId != null || sessionId != null), width: (pageWidth * 0.3).clamp(320.0, 420.0).toDouble());
+}
 
 /// 右侧「对话详情」面板：接 Riverpod 取当前对话与 Agent 目录，渲染委托给纯 widget DetailPanelBody
 class DetailPanel extends ConsumerWidget {
@@ -84,7 +91,6 @@ class DetailPanel extends ConsumerWidget {
       conversationRunning: conversation.status == 'running',
       tab: panel.tab,
       onTab: (tab) => ref.read(detailPanelProvider.notifier).selectTab(tab),
-      onClose: () => ref.read(detailPanelProvider.notifier).close(),
       onRename: () => renameConversationFlow(context, ref, conversation),
       // ACP 驱动不消费 model；无权限模式的 Agent 不显示该行
       onPickModel: agent == null || conversation.kind == acpKind ? null : pickModel,
@@ -105,7 +111,6 @@ class DetailPanelBody extends StatelessWidget {
     required this.conversationRunning,
     required this.tab,
     required this.onTab,
-    required this.onClose,
     required this.onRename,
     this.onPickModel,
     this.onPickMode,
@@ -123,7 +128,6 @@ class DetailPanelBody extends StatelessWidget {
   final bool conversationRunning;
   final String tab;
   final ValueChanged<String> onTab;
-  final VoidCallback onClose;
   final VoidCallback onRename;
   final void Function(Rect anchor)? onPickModel;
   final void Function(Rect anchor)? onPickMode;
@@ -140,7 +144,6 @@ class DetailPanelBody extends StatelessWidget {
       agentLabel: agent?.label ?? conversation.agentId,
       renameTooltip: '重命名对话',
       onRename: onRename,
-      onClose: onClose,
       tabs: tabs,
       activeTab: active,
       onTab: onTab,

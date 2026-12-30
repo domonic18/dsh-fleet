@@ -227,7 +227,6 @@ void main() {
                   conversationRunning: false,
                   tab: tab,
                   onTab: (_) {},
-                  onClose: () {},
                   onRename: () {},
                 ),
               ),

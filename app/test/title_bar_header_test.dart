@@ -1,0 +1,81 @@
+import 'package:fleet/client/prefs.dart';
+import 'package:fleet/state/detail_panel.dart';
+import 'package:fleet/state/shell_nav.dart';
+import 'package:fleet/ui/agents/detail_panel.dart' show detailPanelMinWidth;
+import 'package:fleet/ui/agents/detail_panel_frame.dart' show DetailPanelHeader;
+import 'package:fleet/ui/shell/app_rail.dart' show railWidth;
+import 'package:fleet/ui/shell/sidebar_frame.dart' show sidebarWidth;
+import 'package:fleet/ui/shell/title_bar.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'title_bar_fixture.dart';
+
+Finder dividers() => find.descendant(of: find.byType(TitleBar), matching: find.byType(VerticalDivider));
+
+void main() {
+  testWidgets('三段式头部：应用名在左段，标题胶囊起于内容区左缘，左列与内容标题栏之间有贯穿头部的分隔线', (tester) async {
+    const leftEdge = railWidth + 1 + sidebarWidth;
+    await pumpTitleBar(tester, width: 1400);
+    expect(tester.getRect(find.text('dsh-fleet')).right, lessThan(leftEdge));
+    expect(tester.getRect(find.byKey(const Key('session-title'))).left, leftEdge + 1 + 8);
+    final divider = tester.getRect(dividers());
+    expect(divider.left, leftEdge);
+    expect(divider.top, 0);
+    expect(divider.height, titleBarHeight);
+    // 开合钮与图标栏按钮同一条中轴，并与标题胶囊同一水平中线
+    expect(tester.getCenter(find.byTooltip('收起侧栏')).dx, railWidth / 2);
+    expect(tester.getCenter(find.byTooltip('收起侧栏')).dy, tester.getCenter(find.byKey(const Key('session-title'))).dy);
+
+    // 侧栏收起：左段缩成图标栏宽，标题胶囊让到开合钮右侧
+    writePref('fleet.sidebarCollapsed', '1');
+    await pumpTitleBar(tester, width: 1400);
+    expect(tester.getRect(find.byKey(const Key('session-title'))).left, railWidth + 1 + 8);
+    expect(tester.getRect(dividers()).left, railWidth);
+    writePref('fleet.sidebarCollapsed', '0');
+  });
+
+  testWidgets('面板停靠：标题栏右段是面板头部，关闭钮贴窗口右上角且与开合钮同行，右侧动作止于面板分隔线', (tester) async {
+    final width = detailPanelMinWidth + railWidth + 1;
+    await pumpTitleBar(tester, width: width);
+    expect(find.text('对话详情'), findsNothing);
+    ProviderScope.containerOf(tester.element(find.byType(TitleBar))).read(detailPanelProvider.notifier).toggle();
+    await tester.pumpAndSettle();
+
+    expect(find.text('对话详情'), findsOneWidget);
+    // 页面区 1100 宽 → 面板 330：头部左缘与 agents_page 里面板的左缘同 x，分隔线在其左
+    final header = tester.getRect(find.byType(DetailPanelHeader));
+    expect(header.left, width - 330);
+    expect(header.width, 330);
+    expect(header.top, 0);
+    expect(tester.getRect(dividers().last).left, width - 1 - 330);
+    final close = tester.getRect(find.byTooltip('关闭详情面板'));
+    expect(close.right, width - 6);
+    expect(close.center.dy, tester.getCenter(find.byTooltip('收起侧栏')).dy);
+    expect(find.byTooltip('对话详情面板'), findsNothing);
+    expect(tester.getRect(find.byTooltip('对话操作')).right, lessThanOrEqualTo(width - 331));
+
+    await tester.tap(find.byTooltip('关闭详情面板'));
+    await tester.pumpAndSettle();
+    expect(find.text('对话详情'), findsNothing);
+    expect(find.byTooltip('对话详情面板'), findsOneWidget);
+  });
+
+  testWidgets('面板开着时切到设置页不画面板头部，回工作台恢复', (tester) async {
+    final width = detailPanelMinWidth + railWidth + 1;
+    await pumpTitleBar(tester, width: width);
+    final container = ProviderScope.containerOf(tester.element(find.byType(TitleBar)));
+    container.read(detailPanelProvider.notifier).toggle();
+    container.read(shellPageProvider.notifier).select(shellPageSettings);
+    await tester.pumpAndSettle();
+    expect(find.text('对话详情'), findsNothing);
+    expect(find.byTooltip('关闭详情面板'), findsNothing);
+    expect(dividers(), findsOneWidget);
+
+    container.read(shellPageProvider.notifier).select(shellPageAgents);
+    await tester.pumpAndSettle();
+    expect(find.text('对话详情'), findsOneWidget);
+    expect(find.byTooltip('关闭详情面板'), findsOneWidget);
+  });
+}

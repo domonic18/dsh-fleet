@@ -30,7 +30,7 @@ class SettingsPage extends ConsumerWidget {
       children: [
         if (!sidebarCollapsed) ...[
           SidePanel(child: _SettingsNav(index: section, onSelect: (index) => ref.read(settingsSectionProvider.notifier).select(index))),
-          const VerticalDivider(width: 1),
+          const VerticalDivider(width: shellDividerWidth),
         ],
         Expanded(
           child: IndexedStack(

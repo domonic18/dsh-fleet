@@ -71,7 +71,7 @@ class _StripFrame extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ConstrainedBox(constraints: const BoxConstraints(maxWidth: _tabMaxWidth), child: tab),
-                const SizedBox(width: 4),
+                const SizedBox(width: 8),
                 const NewChatButton(),
               ],
             ),
@@ -92,7 +92,7 @@ class NewChatButton extends ConsumerWidget {
   }
 }
 
-// 面板开着且放得下时它自带关闭钮，标题栏不再放开关
+// 面板开着且放得下时它停靠，关闭钮在标题栏右段（DetailPanelHeader），内容标题栏不再放开关
 class _PanelToggle extends ConsumerWidget {
   const _PanelToggle({required this.fits});
 

@@ -1,54 +1,113 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../state/detail_panel.dart';
 import '../../state/prefs.dart';
+import '../../state/session_selection.dart';
 import '../../state/shell_nav.dart';
-import '../agents/detail_panel.dart' show detailPanelMinWidth;
+import '../agents/detail_panel.dart' show detailPanelLayout;
+import '../agents/detail_panel_frame.dart' show DetailPanelHeader;
 import '../common/anchored_menu.dart';
 import '../common/widgets.dart';
-import 'app_rail.dart';
+import 'app_rail.dart' show railWidth;
 import 'sidebar_frame.dart';
 import 'title_bar_strips.dart';
 
 const double titleBarHeight = 36;
 
-/// 跨图标栏与侧栏的通栏标题栏：左 = 侧栏开合 + 应用名，中 = 会话标题胶囊 + 新建对话，右 = 模型 / 详情面板 / 操作菜单
+// 左段的宽 = 图标栏 + 分隔线 + 侧栏，侧栏收起时只剩图标栏（与下方「图标栏 | 侧栏」那行同口径）
+double _leftHeaderWidth(bool sidebarCollapsed) => railWidth + (sidebarCollapsed ? 0.0 : shellDividerWidth + sidebarWidth);
+
+/// 标题栏（orca 式三段）：左列 header（开合钮 + 应用名）｜ 内容标题栏（会话标题胶囊 + 动作）｜ 右侧面板头部（面板停靠时）
 class TitleBar extends ConsumerWidget {
   const TitleBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final scheme = Theme.of(context).colorScheme;
     final page = ref.watch(shellPageProvider);
     final collapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
+    final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
+    final selection = ref.watch(effectiveSelectionProvider);
     return LayoutBuilder(
       builder: (context, constraints) {
         // 页面区宽度 = 标题栏宽度 - 图标栏 - 分隔线，与 agents_page 的 LayoutBuilder 同口径
-        final panelFits = constraints.maxWidth - railWidth - 1 >= detailPanelMinWidth;
+        final panel = detailPanelLayout(
+          constraints.maxWidth - railWidth - shellDividerWidth,
+          open: panelOpen,
+          conversationId: selection.conversationId,
+          sessionId: selection.sessionId,
+        );
         return SizedBox(
           height: titleBarHeight,
-          child: Material(
-            color: scheme.surfaceContainerLowest,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Row(
-                children: [
-                  const SidebarToggleButton(),
-                  const SizedBox(width: 10),
-                  if (!collapsed) ...[
-                    Text('dsh-fleet', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: page == shellPageSettings ? const SettingsTitleStrip() : SessionTitleStrip(panelFits: panelFits),
-                  ),
-                ],
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(width: _leftHeaderWidth(collapsed), child: _LeftHeader(collapsed: collapsed)),
+              const VerticalDivider(width: shellDividerWidth),
+              Expanded(
+                child: _Segment(
+                  padding: const EdgeInsets.only(left: 8, right: 6),
+                  child: page == shellPageSettings ? const SettingsTitleStrip() : SessionTitleStrip(panelFits: panel.fits),
+                ),
               ),
-            ),
+              if (page == shellPageAgents && panel.docked) ...[
+                const VerticalDivider(width: shellDividerWidth),
+                SizedBox(width: panel.width, child: _Segment(color: scheme.surfaceContainerLowest, child: const DetailPanelHeader())),
+              ],
+            ],
           ),
         );
       },
+    );
+  }
+}
+
+/// 左列 header：开合钮 + 应用名，与图标栏、侧栏同色，整列读起来是一块面板
+class _LeftHeader extends StatelessWidget {
+  const _LeftHeader({required this.collapsed});
+
+  final bool collapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return _Segment(
+      color: theme.colorScheme.surfaceContainerLowest,
+      bottomLine: false,
+      padding: const EdgeInsets.only(left: 6),
+      child: Row(
+        children: [
+          const SidebarToggleButton(),
+          if (!collapsed) ...[
+            const SizedBox(width: 8),
+            Text('dsh-fleet', style: theme.textTheme.bodySmall?.copyWith(fontSize: 12, color: theme.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 标题栏的一段：底色 + 留白 + 底部 1px 线。线的位置恒占位（不画线的段填自己的底色），各段内容才垂直对齐
+class _Segment extends StatelessWidget {
+  const _Segment({required this.child, this.color, this.padding = EdgeInsets.zero, this.bottomLine = true});
+
+  final Widget child;
+  final Color? color;
+  final EdgeInsetsGeometry padding;
+  final bool bottomLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final surface = color ?? scheme.surface;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: Material(color: surface, child: Padding(padding: padding, child: child))),
+        ColoredBox(color: bottomLine ? scheme.outlineVariant : surface, child: const SizedBox(height: 1)),
+      ],
     );
   }
 }
@@ -68,7 +127,7 @@ class SessionTitleTab extends StatelessWidget {
       key: const Key('session-title'),
       height: 26,
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(10)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -6,6 +6,9 @@ import '../common/panel_toggle.dart';
 
 const double sidebarWidth = 264;
 
+// 外壳里所有竖向分隔线（图标栏｜侧栏、侧栏｜内容、内容｜详情面板）同宽，标题栏左段与页面区宽度都按它算
+const double shellDividerWidth = 1;
+
 /// 侧栏面板外框：固定宽 + 底色（图标栏与标题栏由 workbench 统一负责）
 class SidePanel extends StatelessWidget {
   const SidePanel({required this.child, super.key});
@@ -113,6 +116,7 @@ final compactMenuButtonStyle = IconButton.styleFrom(
   minimumSize: const Size(28, 28),
   maximumSize: const Size(28, 28),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
 );
 
 /// 侧栏 / 图标栏里 28×28 的轻量图标按钮
@@ -138,6 +142,8 @@ class SidebarIconButton extends StatelessWidget {
         backgroundColor: highlighted ? scheme.surfaceContainerHigh : scheme.surface.withValues(alpha: 0),
         foregroundColor: highlighted ? scheme.onSurface : scheme.onSurfaceVariant,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        // 紧凑按钮的布局尺寸就是 28：移动平台默认 padded 会把热区撑到 48，溢出 40 宽的图标栏并压住相邻控件
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       icon: Icon(icon),
     );
