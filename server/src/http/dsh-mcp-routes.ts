@@ -1,22 +1,16 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { ServerResponse } from "node:http";
 import type { McpProbeResult, SettingsDescribeValue, SettingsNamespaceView, SettingsPathOp } from "../dsh-client/types.js";
 import { readJsonBody, requireBool, requireString } from "./body.js";
 import type { DshBridge } from "./dsh-bridge.js";
 import { rpc } from "./dsh-rpc.js";
 import { HttpError, sendJson } from "./errors.js";
-import type { RouteHandler } from "./route.js";
+import { createRouteHandler } from "./route.js";
+import type { RouteHandler, RouteTable } from "./route.js";
 import { openSse, pumpFollow, streamBroken } from "./sse.js";
 
 const MCP_NS = "mcp-manager";
 // 宿主 mcp-manager 的 server key：同时也是工具名前缀，限制同宿主
 const MCP_NAME = /^[A-Za-z0-9_-]{1,32}$/;
-
-interface Call {
-  request: IncomingMessage;
-  response: ServerResponse;
-}
-
-type Handler = (call: Call) => Promise<void>;
 
 interface McpServerState {
   name: string;
@@ -167,7 +161,7 @@ export function createDshMcpRoutes(bridge: DshBridge): RouteHandler {
     return toState(view, true);
   };
 
-  const routes = new Map<string, Handler>([
+  const routes: RouteTable = [
     [
       "GET /api/dsh/mcp",
       async ({ response }) => {
@@ -233,13 +227,7 @@ export function createDshMcpRoutes(bridge: DshBridge): RouteHandler {
         await handleMcpEvents(response, bridge);
       },
     ],
-  ]);
+  ];
 
-  return {
-    async handle(request, response, pathname) {
-      const handler = routes.get(`${request.method ?? "GET"} ${pathname}`);
-      if (handler === undefined) throw new HttpError(404, "not found");
-      await handler({ request, response });
-    },
-  };
+  return createRouteHandler(routes);
 }

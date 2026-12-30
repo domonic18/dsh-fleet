@@ -1,30 +1,22 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
 import type { DshClient, ModelSelection } from "../dsh-client/client.js";
 import { optionalString, readJsonBody, requireBool, requireString } from "./body.js";
 import type { DshBridge } from "./dsh-bridge.js";
 import { handleDshEvents } from "./dsh-events.js";
 import { createDshMcpRoutes } from "./dsh-mcp-routes.js";
-import { manage, rpc as rpcOn } from "./dsh-rpc.js";
+import { rpc as rpcOn } from "./dsh-rpc.js";
 import { HttpError, sendJson } from "./errors.js";
-import type { RouteHandler } from "./route.js";
+import { createRouteHandler } from "./route.js";
+import type { RouteHandler, RouteTable } from "./route.js";
 
 const MAX_PROMPT = 20_000;
 // 宿主标题上限（超出会被静默截断），前置校验给明确错误
 const MAX_SESSION_TITLE = 80;
 
-interface Call {
-  request: IncomingMessage;
-  response: ServerResponse;
-  query: URLSearchParams;
-}
-
-type Handler = (call: Call) => Promise<void>;
-
 export function createDshRoutes(bridge: DshBridge): RouteHandler {
   const rpc = <T>(run: (client: DshClient) => Promise<T>): Promise<T> => rpcOn(bridge, run);
   const mcpRoutes = createDshMcpRoutes(bridge);
 
-  const routes = new Map<string, Handler>([
+  const routes: RouteTable = [
     [
       "GET /api/dsh/state",
       async ({ response }) => {
@@ -61,7 +53,7 @@ export function createDshRoutes(bridge: DshBridge): RouteHandler {
         const title = requireString(body, "title").trim();
         if (title.length === 0) throw new HttpError(400, "标题不能为空");
         if (title.length > MAX_SESSION_TITLE) throw new HttpError(400, `标题过长（上限 ${String(MAX_SESSION_TITLE)} 字符）`);
-        const renamed = await manage(() => bridge.renameSession(requireString(body, "sessionId"), title));
+        const renamed = await bridge.renameSession(requireString(body, "sessionId"), title);
         sendJson(response, 200, { ok: true, title: renamed });
       },
     ],
@@ -69,7 +61,7 @@ export function createDshRoutes(bridge: DshBridge): RouteHandler {
       "POST /api/dsh/session/archive",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        await manage(() => bridge.archiveSession(requireString(body, "sessionId")));
+        await bridge.archiveSession(requireString(body, "sessionId"));
         sendJson(response, 200, { ok: true });
       },
     ],
@@ -77,7 +69,7 @@ export function createDshRoutes(bridge: DshBridge): RouteHandler {
       "POST /api/dsh/session/unarchive",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        await manage(() => bridge.unarchiveSession(requireString(body, "sessionId")));
+        await bridge.unarchiveSession(requireString(body, "sessionId"));
         sendJson(response, 200, { ok: true });
       },
     ],
@@ -85,7 +77,7 @@ export function createDshRoutes(bridge: DshBridge): RouteHandler {
       "POST /api/dsh/session/pin",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        await manage(() => bridge.pinSession(requireString(body, "sessionId"), requireBool(body, "pinned")));
+        await bridge.pinSession(requireString(body, "sessionId"), requireBool(body, "pinned"));
         sendJson(response, 200, { ok: true });
       },
     ],
@@ -158,18 +150,9 @@ export function createDshRoutes(bridge: DshBridge): RouteHandler {
         await handleDshEvents(response, bridge, query.get("sessionId") ?? "");
       },
     ],
-  ]);
-  return {
-    async handle(request, response, pathname, query) {
-      if (pathname.startsWith("/api/dsh/mcp/") || pathname === "/api/dsh/mcp") {
-        await mcpRoutes.handle(request, response, pathname, query);
-        return;
-      }
-      const handler = routes.get(`${request.method ?? "GET"} ${pathname}`);
-      if (handler === undefined) {
-        throw new HttpError(404, "not found");
-      }
-      await handler({ request, response, query });
-    },
-  };
+  ];
+  return createRouteHandler(routes, {
+    matches: (pathname) => pathname.startsWith("/api/dsh/mcp/") || pathname === "/api/dsh/mcp",
+    handler: mcpRoutes,
+  });
 }

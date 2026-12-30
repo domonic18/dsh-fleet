@@ -1,37 +1,23 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
 import { ATTACHMENT_LIMITS } from "../agents/attachments.js";
-import { homeDirectory, withRealPaths } from "../agents/fs-list.js";
 import type { AgentsService } from "../agents/service.js";
 import type { AgentDirectoryListing, ConfigureConversationInput, CreateConversationInput, WorkspaceUpdateInput } from "../agents/types.js";
 import { createAgentsFsRoutes } from "./agents-fs-routes.js";
 import { handleAgentsEvents } from "./agents-events.js";
-import { optionalBool, optionalString, optionalStringArray, readJsonBody, requireBool, requireString } from "./body.js";
+import { boolValue, optionalFields, optionalString, optionalStringArray, readJsonBody, requireBool, requireString, stringValue } from "./body.js";
 import { HttpError, sendBinary, sendJson, sendResult } from "./errors.js";
-import type { RouteHandler } from "./route.js";
+import { createRouteHandler } from "./route.js";
+import type { RouteHandler, RouteTable } from "./route.js";
 
-interface Call {
-  request: IncomingMessage;
-  response: ServerResponse;
-  query: URLSearchParams;
-}
-
-type Handler = (call: Call) => Promise<void>;
+// 路由只做「解析入参 → 调 manager / service → 发响应」；目录快照的聚合在 service.state()
 
 export function createAgentsRoutes(service: AgentsService): RouteHandler {
   const { manager } = service;
   const fsRoutes = createAgentsFsRoutes(service);
-  const routes = new Map<string, Handler>([
+  const routes: RouteTable = [
     [
       "GET /api/agents/state",
       async ({ response }) => {
-        sendJson(response, 200, {
-          workspaces: withRealPaths(manager.listWorkspaces()),
-          conversations: manager.listConversations(),
-          pendingRequests: manager.pendingRequests(),
-          catalog: await service.catalog(),
-          home: homeDirectory(),
-          dataDir: service.dataDir,
-        });
+        sendJson(response, 200, await service.state());
       },
     ],
     [
@@ -101,23 +87,12 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       "POST /api/agents/workspace/update",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        const input: WorkspaceUpdateInput = {};
-        const name = optionalString(body, "name");
-        if (name !== undefined) {
-          input.name = name;
-        }
-        const pinned = optionalBool(body, "pinned");
-        if (pinned !== undefined) {
-          input.pinned = pinned;
-        }
-        const avatarIcon = optionalString(body, "avatarIcon");
-        if (avatarIcon !== undefined) {
-          input.avatarIcon = avatarIcon;
-        }
-        const avatarColor = optionalString(body, "avatarColor");
-        if (avatarColor !== undefined) {
-          input.avatarColor = avatarColor;
-        }
+        const input = optionalFields<WorkspaceUpdateInput>(body, {
+          name: stringValue,
+          pinned: boolValue,
+          avatarIcon: stringValue,
+          avatarColor: stringValue,
+        });
         sendResult(response, await manager.updateWorkspace(requireString(body, "id"), input));
       },
     ],
@@ -145,19 +120,12 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         const input: CreateConversationInput = {
           workspaceId: requireString(body, "workspaceId"),
           agentId: requireString(body, "agentId"),
+          ...optionalFields<Pick<CreateConversationInput, "model" | "permissionMode" | "effort">>(body, {
+            model: stringValue,
+            permissionMode: stringValue,
+            effort: stringValue,
+          }),
         };
-        const model = optionalString(body, "model");
-        if (model !== undefined) {
-          input.model = model;
-        }
-        const permissionMode = optionalString(body, "permissionMode");
-        if (permissionMode !== undefined) {
-          input.permissionMode = permissionMode;
-        }
-        const effort = optionalString(body, "effort");
-        if (effort !== undefined) {
-          input.effort = effort;
-        }
         sendResult(response, await manager.createConversation(input));
       },
     ],
@@ -165,19 +133,11 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       "POST /api/agents/conversation/configure",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        const input: ConfigureConversationInput = {};
-        const model = optionalString(body, "model");
-        if (model !== undefined) {
-          input.model = model;
-        }
-        const permissionMode = optionalString(body, "permissionMode");
-        if (permissionMode !== undefined) {
-          input.permissionMode = permissionMode;
-        }
-        const effort = optionalString(body, "effort");
-        if (effort !== undefined) {
-          input.effort = effort;
-        }
+        const input = optionalFields<ConfigureConversationInput>(body, {
+          model: stringValue,
+          permissionMode: stringValue,
+          effort: stringValue,
+        });
         sendResult(response, await manager.configureConversation(requireString(body, "conversationId"), input));
       },
     ],
@@ -301,18 +261,9 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
         return Promise.resolve();
       },
     ],
-  ]);
-  return {
-    async handle(request, response, pathname, query) {
-      if (pathname.startsWith("/api/agents/fs/") || pathname.startsWith("/api/agents/git/")) {
-        await fsRoutes.handle(request, response, pathname, query);
-        return;
-      }
-      const handler = routes.get(`${request.method ?? "GET"} ${pathname}`);
-      if (handler === undefined) {
-        throw new HttpError(404, "not found");
-      }
-      await handler({ request, response, query });
-    },
-  };
+  ];
+  return createRouteHandler(routes, {
+    matches: (pathname) => pathname.startsWith("/api/agents/fs/") || pathname.startsWith("/api/agents/git/"),
+    handler: fsRoutes,
+  });
 }
