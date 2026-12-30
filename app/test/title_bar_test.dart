@@ -7,9 +7,9 @@ import 'package:fleet/state/detail_panel.dart';
 import 'package:fleet/state/session_selection.dart';
 import 'package:fleet/state/shell_nav.dart';
 import 'package:fleet/state/timeline.dart';
-import 'package:fleet/ui/agents/detail_panel.dart' show detailPanelMinWidth;
 import 'package:fleet/ui/common/widgets.dart' show StatusDot;
 import 'package:fleet/ui/shell/app_rail.dart' show railWidth;
+import 'package:fleet/ui/shell/columns.dart' show detailPanelMinWidth;
 import 'package:fleet/ui/shell/title_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,17 +96,29 @@ void main() {
     // 删除后选中态回落到同机器人其余对话里最近的
     expect(tester.widget<Text>(titleText()).data, 'ACP 对话');
   });
-  testWidgets('详情面板开关：面板开着且放得下时隐藏，窄屏或没开时显示', (tester) async {
+  testWidgets('详情面板开关：默认展开，开着且放得下时停靠不显开关，关掉后开关可重开；窄屏开关置灰并说明原因', (tester) async {
     final fits = detailPanelMinWidth + railWidth + 1;
     await pumpTitleBar(tester, width: fits);
-    expect(find.byTooltip('对话详情面板'), findsOneWidget);
+    // 默认展开且放得下：面板停靠，标题栏右段是面板头部而不是开关
+    expect(find.byTooltip('对话详情面板'), findsNothing);
+    expect(find.byTooltip('关闭详情面板'), findsOneWidget);
     final container = ProviderScope.containerOf(tester.element(find.byType(TitleBar)));
     container.read(detailPanelProvider.notifier).toggle();
     await tester.pumpAndSettle();
-    expect(find.byTooltip('对话详情面板'), findsNothing);
-
-    await pumpTitleBar(tester, width: fits - 1);
     expect(find.byTooltip('对话详情面板'), findsOneWidget);
+    expect(readPref('fleet.detailPanelOpen'), '0');
+    await tester.tap(find.byTooltip('对话详情面板'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('对话详情面板'), findsNothing);
+    expect(readPref('fleet.detailPanelOpen'), '1');
+
+    // 窄屏：默认展开也放不下 → 开关在但置灰，点了不翻转
+    await pumpTitleBar(tester, width: fits - 1);
+    expect(find.byTooltip('窗口太窄，对话详情面板已隐藏'), findsOneWidget);
+    await tester.tap(find.byTooltip('窗口太窄，对话详情面板已隐藏'));
+    await tester.pumpAndSettle();
+    expect(readPref('fleet.detailPanelOpen'), '1');
+    expect(find.byTooltip('关闭详情面板'), findsNothing);
   });
   testWidgets('没有选中机器人时标题为空、无状态点、无操作菜单，[+] 仍在', (tester) async {
     final app = FakeTitleBarApp();

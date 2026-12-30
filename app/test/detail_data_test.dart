@@ -1,3 +1,4 @@
+import 'package:fleet/client/prefs.dart';
 import 'package:fleet/state/detail_data.dart';
 import 'package:fleet/state/detail_panel.dart';
 import 'package:fleet/state/timeline.dart';
@@ -76,16 +77,32 @@ void main() {
     expect(bare.totalUsage, isNull);
   });
 
-  test('detailPanelProvider 开关与 tab 选择', () {
+  test('detailPanelProvider 默认展开；开关与 tab 落 prefs，重建容器（= 刷新页面）后沿用', () {
+    writePref('fleet.detailPanelOpen', '');
+    writePref('fleet.detailPanelTab', '');
+    addTearDown(() {
+      writePref('fleet.detailPanelOpen', '');
+      writePref('fleet.detailPanelTab', '');
+    });
     final container = ProviderContainer();
     addTearDown(container.dispose);
+    expect(container.read(detailPanelProvider).open, isTrue);
+    expect(container.read(detailPanelProvider).tab, detailTabInfo);
+    container.read(detailPanelProvider.notifier).close();
     expect(container.read(detailPanelProvider).open, isFalse);
+    expect(readPref('fleet.detailPanelOpen'), '0');
     container.read(detailPanelProvider.notifier).toggle();
     expect(container.read(detailPanelProvider).open, isTrue);
     container.read(detailPanelProvider.notifier).selectTab(detailTabUsage);
     expect(container.read(detailPanelProvider).tab, detailTabUsage);
-    container.read(detailPanelProvider.notifier).close();
-    expect(container.read(detailPanelProvider).open, isFalse);
-    expect(container.read(detailPanelProvider).tab, detailTabUsage);
+    expect(readPref('fleet.detailPanelTab'), detailTabUsage);
+
+    final again = ProviderContainer();
+    addTearDown(again.dispose);
+    expect(again.read(detailPanelProvider).open, isTrue);
+    expect(again.read(detailPanelProvider).tab, detailTabUsage);
+    again.read(detailPanelProvider.notifier).setOpen(false);
+    expect(readPref('fleet.detailPanelOpen'), '0');
+    expect(again.read(detailPanelProvider).tab, detailTabUsage);
   });
 }

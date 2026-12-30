@@ -5,14 +5,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/api.dart';
 import '../../client/dto_file_tree.dart';
+import '../../state/file_ops.dart';
+import '../../state/file_preview.dart';
 import '../../state/file_tree.dart';
+import '../../state/list_rules.dart';
 import '../../state/timeline.dart';
+import '../common/notices.dart';
 import 'diff_card.dart';
+import 'file_tree_inline_input.dart';
+import 'file_tree_menu.dart';
 import 'file_tree_row.dart';
 
 const _refreshDebounce = Duration(milliseconds: 180);
 
-/// 详情面板「文件」tab：工作区目录的懒加载树 + git 着色 + 本会话改动标记；工具收尾 / 回合结束后防抖自动刷新
+/// 详情面板「文件」tab：工作区目录的懒加载树 + git 着色 + 本会话改动标记。
+/// 点文件在预览列打开；右键给新建 / 复制路径 / 重命名 / 删除；工具收尾 / 回合结束后防抖自动刷新
 class FileTreeTab extends ConsumerStatefulWidget {
   const FileTreeTab({required this.rootPath, required this.diffs, required this.toolRevision, required this.running, super.key});
 
@@ -28,6 +35,11 @@ class FileTreeTab extends ConsumerStatefulWidget {
 class _FileTreeTabState extends ConsumerState<FileTreeTab> {
   final _expanded = <String>{};
   Timer? _refreshTimer;
+  FileTreeInput? _input;
+  // 失焦提交失败还回的输入框不抢焦点（用户已经点到别处去了）
+  bool _inputAutofocus = true;
+
+  String get _root => normalizeDirPath(widget.rootPath);
 
   @override
   void didUpdateWidget(FileTreeTab oldWidget) {
@@ -35,6 +47,7 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
     if (oldWidget.rootPath != widget.rootPath) {
       _refreshTimer?.cancel();
       _expanded.clear();
+      _input = null;
       return;
     }
     // 新落地的改动：展开所在目录让标记可见
@@ -56,9 +69,102 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
   }
 
   void _refresh() {
-    if (!mounted) return;
-    ref.invalidate(fileTreeProvider);
-    ref.invalidate(gitStatusProvider(widget.rootPath));
+    if (mounted) ref.read(fileOpsProvider).refresh(widget.rootPath);
+  }
+
+  void _open(FileTreeEntry entry) => ref.read(filePreviewProvider.notifier).open(workspacePath: widget.rootPath, path: entry.path);
+
+  void _toggle(String path) => setState(() {
+    if (!_expanded.remove(path)) _expanded.add(path);
+  });
+
+  // 新建落点与 orca 一致：右键目录建在它里面（没展开先展开，输入框插在它的子树里），右键文件建成它的同级；空白处右键建在根目录
+  void _startNew(FileTreeInputKind kind, FileTreeEntryLine? line) {
+    final entry = line?.entry;
+    final inside = entry != null && entry.isDir;
+    setState(() {
+      if (inside) _expanded.add(entry.path);
+      _inputAutofocus = true;
+      _input = FileTreeInput(
+        kind: kind,
+        parentPath: entry == null ? _root : (inside ? entry.path : parentDir(entry.path)),
+        depth: line == null ? 0 : (inside ? line.depth + 1 : line.depth),
+      );
+    });
+  }
+
+  void _startRename(FileTreeEntryLine line) => setState(() {
+    _inputAutofocus = true;
+    _input = FileTreeInput(kind: FileTreeInputKind.rename, parentPath: parentDir(line.entry.path), depth: line.depth, path: line.entry.path, text: line.entry.name);
+  });
+
+  void _closeInput() => setState(() => _input = null);
+
+  Future<void> _submitInput(String value, {required bool fromBlur}) async {
+    final input = _input;
+    if (input == null) return;
+    final path = input.path;
+    if (path != null && value == input.text) return _closeInput();
+    final problem = entryNameProblem(value);
+    if (problem != null) {
+      showNotice(context, problem);
+      return _returnInput(input.withText(value), refocus: !fromBlur);
+    }
+    final ops = ref.read(fileOpsProvider);
+    setState(() => _input = null);
+    try {
+      if (path == null) {
+        await ops.create(root: widget.rootPath, parentPath: input.parentPath, name: value, dir: input.kind == FileTreeInputKind.folder);
+      } else {
+        final target = await ops.rename(root: widget.rootPath, path: path, name: value);
+        if (mounted) {
+          setState(() {
+            for (final expanded in _expanded.where((p) => p == path || p.startsWith('$path/')).toList()) {
+              _expanded.remove(expanded);
+              _expanded.add('$target${expanded.substring(path.length)}');
+            }
+          });
+        }
+      }
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      showNotice(context, error.message);
+      _returnInput(input.withText(value), refocus: !fromBlur);
+    }
+  }
+
+  // 出错把输入框连同名目还回去：实例是新的，key 跟着换会重建并按需重新聚焦，改一改就能重试
+  void _returnInput(FileTreeInput input, {required bool refocus}) => setState(() {
+    _input = input;
+    _inputAutofocus = refocus;
+  });
+
+  Future<void> _rowMenu(Offset position, FileTreeEntryLine line, DiffInfo? diff) async {
+    final action = await showFileTreeMenu(context, position: position, canViewDiff: diff != null);
+    if (!mounted || action == null) return;
+    switch (action) {
+      case FileTreeAction.newFile:
+        _startNew(FileTreeInputKind.file, line);
+      case FileTreeAction.newFolder:
+        _startNew(FileTreeInputKind.folder, line);
+      case FileTreeAction.copyPath:
+        copyToClipboard(context, line.entry.path, '已复制路径');
+      case FileTreeAction.copyRelativePath:
+        copyToClipboard(context, relativePathTo(widget.rootPath, line.entry.path), '已复制相对路径');
+      case FileTreeAction.viewDiff:
+        showDiffDialog(context, diff!);
+      case FileTreeAction.rename:
+        _startRename(line);
+      case FileTreeAction.delete:
+        deleteFileEntryFlow(context, ref, root: widget.rootPath, path: line.entry.path);
+    }
+  }
+
+  Future<void> _backgroundMenu(Offset position) async {
+    final action = await showFileTreeBackgroundMenu(context, position: position);
+    if (!mounted || action == null) return;
+    if (action == FileTreeAction.newFile) _startNew(FileTreeInputKind.file, null);
+    if (action == FileTreeAction.newFolder) _startNew(FileTreeInputKind.folder, null);
   }
 
   // 刷新期间保留旧值不闪烁；Riverpod 3 失败后会带 error 的 loading 态自动退避重试，这里按失败直接显示，手动重试按钮仍在
@@ -87,6 +193,13 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
     );
     // 同一文件多次改动取最后一次
     final latestDiff = {for (final diff in widget.diffs) resolveTreePath(widget.rootPath, diff.path): diff};
+    final selectedPath = ref.watch(activeFilePreviewProvider)?.path;
+    // 行内输入的位置：新建插在目标目录子树之后（多出一行），重命名直接占原行
+    final input = _input;
+    final renamePath = input?.kind == FileTreeInputKind.rename ? input!.path : null;
+    final insertIndex = input != null && renamePath == null
+        ? fileTreeNewInputIndex(lines, root: widget.rootPath, parentPath: input.parentPath)
+        : null;
     final gitError = gitAsync.error;
     return Column(
       children: [
@@ -97,32 +210,52 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
           onRefresh: _refresh,
         ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-            itemCount: lines.length,
-            itemBuilder: (context, index) => switch (lines[index]) {
-              FileTreeEntryLine line => _entryRow(line, latestDiff),
-              final FileTreeMessageLine line => FileTreeMessageRow(
-                line: line,
-                onRetry: line.kind == FileTreeMessageKind.failed ? () => ref.invalidate(fileTreeProvider(line.path)) : null,
-              ),
-            },
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onSecondaryTapUp: (details) => _backgroundMenu(details.globalPosition),
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              itemCount: lines.length + (insertIndex == null ? 0 : 1),
+              itemBuilder: (context, index) {
+                if (insertIndex != null && index == insertIndex) return _inputRow(input, _inputAutofocus);
+                final lineIndex = insertIndex != null && index > insertIndex ? index - 1 : index;
+                final FileTreeLine line = lines[lineIndex];
+                if (line is FileTreeEntryLine && line.entry.path == renamePath) return _inputRow(input, _inputAutofocus);
+                return switch (line) {
+                  FileTreeEntryLine() => _entryRow(line, latestDiff, selectedPath),
+                  final FileTreeMessageLine message => FileTreeMessageRow(
+                    line: message,
+                    onRetry: message.kind == FileTreeMessageKind.failed ? () => ref.invalidate(fileTreeProvider(message.path)) : null,
+                  ),
+                };
+              },
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _entryRow(FileTreeEntryLine line, Map<String, DiffInfo> latestDiff) {
-    final path = line.entry.path;
-    final diff = latestDiff[path];
+  Widget _inputRow(FileTreeInput? input, bool autofocus) => FileTreeInlineInput(
+    key: ValueKey(input),
+    kind: input!.kind,
+    depth: input.depth,
+    initialName: input.text,
+    autofocus: autofocus,
+    onSubmit: (value, {required bool fromBlur}) => _submitInput(value, fromBlur: fromBlur),
+    onCancel: _closeInput,
+  );
+
+  Widget _entryRow(FileTreeEntryLine line, Map<String, DiffInfo> latestDiff, String? selectedPath) {
+    final entry = line.entry;
     return FileTreeRow(
       line: line,
-      expanded: _expanded.contains(path),
-      onToggle: () => setState(() {
-        if (!_expanded.remove(path)) _expanded.add(path);
-      }),
-      onOpen: diff == null ? null : () => showDiffDialog(context, diff),
+      expanded: _expanded.contains(entry.path),
+      selected: !line.absent && entry.path == selectedPath,
+      onToggle: () => _toggle(entry.path),
+      // git 记为删除且磁盘上已没有的文件没内容可看
+      onOpen: entry.isDir || line.absent ? null : () => _open(entry),
+      onSecondaryTap: (position) => _rowMenu(position, line, latestDiff[entry.path]),
     );
   }
 }
@@ -141,6 +274,7 @@ class _TreeToolbar extends StatelessWidget {
     final parts = root.split('/').where((part) => part.isNotEmpty);
     final hint = this.hint;
     final hintDetail = this.hintDetail;
+    final hintStyle = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     return SizedBox(
       height: 32,
       child: Row(
@@ -160,11 +294,8 @@ class _TreeToolbar extends StatelessWidget {
           ),
           if (hint != null)
             hintDetail == null
-                ? Text(hint, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))
-                : Tooltip(
-                    message: hintDetail,
-                    child: Text(hint, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                  ),
+                ? Text(hint, style: hintStyle)
+                : Tooltip(message: hintDetail, child: Text(hint, style: hintStyle)),
           IconButton(
             onPressed: onRefresh,
             icon: const Icon(Icons.refresh, size: 16),

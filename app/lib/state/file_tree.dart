@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../client/api.dart';
@@ -29,12 +31,15 @@ enum FileTreeMessageKind { loading, failed, truncated, empty }
 
 sealed class FileTreeLine {
   const FileTreeLine();
+
+  int get depth;
 }
 
 class FileTreeEntryLine extends FileTreeLine {
   const FileTreeEntryLine({required this.entry, required this.depth, this.gitCode, this.absent = false, this.changed = false});
 
   final FileTreeEntry entry;
+  @override
   final int depth;
   final String? gitCode;
   // git 记为删除且磁盘上已不存在：合成行
@@ -47,6 +52,7 @@ class FileTreeMessageLine extends FileTreeLine {
   const FileTreeMessageLine({required this.kind, required this.depth, required this.path, this.message});
 
   final FileTreeMessageKind kind;
+  @override
   final int depth;
   // 所属目录（重试 / 展开用）
   final String path;
@@ -55,27 +61,92 @@ class FileTreeMessageLine extends FileTreeLine {
 
 String _stripSlash(String path) => path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
 
-String _parentOf(String path) {
+enum FileTreeInputKind { file, folder, rename }
+
+/// 树内行内输入（新建文件 / 新建文件夹 / 重命名）的位置与初值
+class FileTreeInput {
+  const FileTreeInput({required this.kind, required this.parentPath, required this.depth, this.path, this.text = ''});
+
+  final FileTreeInputKind kind;
+  // 新建的目标目录；重命名时是目标所在目录
+  final String parentPath;
+  final int depth;
+  // 重命名的目标
+  final String? path;
+  final String text;
+
+  FileTreeInput withText(String value) => FileTreeInput(kind: kind, parentPath: parentPath, depth: depth, path: path, text: value);
+}
+
+String parentDir(String path) {
   final index = path.lastIndexOf('/');
   return index <= 0 ? '/' : path.substring(0, index);
 }
 
-bool _within(String path, String dir) => path == dir || path.startsWith(dir.isEmpty ? '/' : '$dir/');
+bool _within(String path, String dir) => path == dir || path.startsWith(dir == '/' ? '/' : '$dir/');
 
-String _basename(String path) => path.substring(path.lastIndexOf('/') + 1);
+String baseName(String path) => path.substring(path.lastIndexOf('/') + 1);
 
 // 工具 diff 里的路径可能是相对工作区的写法，换成绝对路径
 String resolveTreePath(String root, String path) => path.startsWith('/') ? _stripSlash(path) : '${_stripSlash(root)}/$path';
+
+/// path 在 root 之下时的相对路径；不在其下（或就是 root 本身）原样返回
+String relativePathTo(String root, String path) {
+  final rootDir = _stripSlash(root);
+  if (!_within(path, rootDir) || path == rootDir) return path;
+  return path.substring(rootDir == '/' ? 1 : rootDir.length + 1);
+}
+
+/// 以 dir 为基准解析 markdown 里的相对地址（去掉 #片段 与 ?查询，处理 . 与 ..）；
+/// 绝对地址、带协议的（http:、data:）返回 null——外链图片一律不拉
+String? resolveRelativePath(String dir, String relative) {
+  final cleaned = relative.replaceAll(RegExp(r'[?#].*$'), '').trim();
+  if (cleaned.isEmpty || cleaned.startsWith('/') || RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:').hasMatch(cleaned)) return null;
+  final String decoded;
+  try {
+    decoded = Uri.decodeComponent(cleaned);
+  } on ArgumentError {
+    return null;
+  }
+  final parts = <String>[];
+  for (final part in '${_stripSlash(dir)}/$decoded'.split('/')) {
+    if (part.isEmpty || part == '.') continue;
+    if (part == '..') {
+      if (parts.isNotEmpty) parts.removeLast();
+    } else {
+      parts.add(part);
+    }
+  }
+  return '/${parts.join('/')}';
+}
+
+const _nameMaxBytes = 255;
+const _markdownExts = {'md', 'markdown'};
+
+bool isMarkdownFile(String name) {
+  final dot = name.lastIndexOf('.');
+  return dot >= 0 && _markdownExts.contains(name.substring(dot + 1).toLowerCase());
+}
+
+/// 新建 / 重命名的名称校验，与服务端 workspace-files 的 validateName 同规则：返回问题描述，合法为 null
+String? entryNameProblem(String name) {
+  if (name.trim().isEmpty) return '名称不能为空';
+  if (name == '.' || name == '..') return '名称不合法';
+  if (name != name.trim()) return '名称首尾不能有空格';
+  if (name.contains(RegExp(r'[/\\]')) || name.runes.any((rune) => rune < 0x20 || rune == 0x7f)) return '名称不能包含 / 或控制字符';
+  if (utf8.encode(name).length > _nameMaxBytes) return '名称过长（最多 $_nameMaxBytes 字节）';
+  return null;
+}
 
 /// root 之下、path 之上的各级目录（由近及远）；path 不在 root 下返回空
 List<String> ancestorDirs(String root, String path) {
   final rootDir = _stripSlash(root);
   if (!_within(path, rootDir)) return const [];
   final dirs = <String>[];
-  var current = _parentOf(path);
+  var current = parentDir(path);
   while (current.length > rootDir.length && current != '/') {
     dirs.add(current);
-    current = _parentOf(current);
+    current = parentDir(current);
   }
   return dirs;
 }
@@ -134,7 +205,7 @@ List<FileTreeLine> buildFileTreeLines({
   final deletedByDir = <String, Set<String>>{};
   for (final item in gitByPath.entries) {
     if (item.value != 'D') continue;
-    deletedByDir.putIfAbsent(_parentOf(item.key), () => <String>{}).add(item.key);
+    deletedByDir.putIfAbsent(parentDir(item.key), () => <String>{}).add(item.key);
   }
 
   void walk(String dirPath, int depth) {
@@ -164,7 +235,7 @@ List<FileTreeLine> buildFileTreeLines({
     final names = {for (final entry in listing.entries) entry.name};
     var merged = false;
     for (final path in deletedByDir[dirPath] ?? const <String>{}) {
-      final name = _basename(path);
+      final name = baseName(path);
       if (names.contains(name)) continue;
       files.add(
         FileTreeEntryLine(
@@ -188,3 +259,24 @@ List<FileTreeLine> buildFileTreeLines({
   walk(_stripSlash(root), 0);
   return lines;
 }
+
+/// 树内「新建」输入框插在哪：目标目录行之后、其子树末尾（目录自己的加载 / 空目录状态行也算在内）；根目录排在全部行之后
+int fileTreeNewInputIndex(List<FileTreeLine> lines, {required String root, required String parentPath}) {
+  final parent = _stripSlash(parentPath);
+  var index = 0;
+  var depth = -1;
+  if (parent != _stripSlash(root)) {
+    final found = lines.indexWhere((line) => line is FileTreeEntryLine && line.entry.path == parent);
+    if (found < 0) return lines.length;
+    depth = (lines[found] as FileTreeEntryLine).depth;
+    index = found + 1;
+  }
+  while (index < lines.length && lines[index].depth > depth) {
+    index += 1;
+  }
+  return index;
+}
+
+/// 「重命名」输入框占原行的位置；行不在（被折叠或已消失）返回 -1
+int fileTreeRenameIndex(List<FileTreeLine> lines, String path) =>
+    lines.indexWhere((line) => line is FileTreeEntryLine && line.entry.path == path);

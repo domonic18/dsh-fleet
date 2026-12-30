@@ -193,15 +193,16 @@ void main() {
     expect(tab.left, sidebar.right + 1 + 8);
     expect(tab.center.dy, tester.getCenter(inBar('收起侧栏')).dy);
     expect(tester.getRect(find.text('dsh-fleet')).right, lessThan(sidebar.right));
-    // 头部里的分隔线与下方侧栏分隔线在同一条 x 上
-    final dividers = tester.widgetList<VerticalDivider>(find.byType(VerticalDivider)).map((widget) => tester.getRect(find.byWidget(widget)).left);
+    // 头部里的分隔线与下方侧栏分隔线在同一条 x 上（面板默认停靠时还多一道面板分隔线，只查必须包含的）
+    final dividers = [
+      for (final element in tester.elementList(find.byType(VerticalDivider))) tester.getRect(find.byElementPredicate((candidate) => identical(candidate, element))).left,
+    ];
     expect(dividers, containsAll([sidebar.right, sidebar.left - 1]));
   });
 
-  testWidgets('面板停靠：头部在标题栏行、与下方面板同宽对齐；面板体紧接标题栏且不再有自己的标题行', (tester) async {
+  testWidgets('面板默认展开停靠：头部在标题栏行、与下方面板同宽对齐；面板体紧接标题栏且不再有自己的标题行', (tester) async {
     await _pumpShell(tester);
-    await tester.tap(inBar('对话详情面板'));
-    await tester.pumpAndSettle();
+    expect(inBar('对话详情面板'), findsNothing);
     final panel = tester.getRect(find.byType(DetailPanel));
     final header = tester.getRect(find.byType(DetailPanelHeader));
     expect(panel.top, titleBarHeight);
@@ -213,7 +214,6 @@ void main() {
     expect(inBarText('对话详情'), findsOneWidget);
     expect(tester.getRect(inBar('关闭详情面板')).right, 1400 - 6);
     expect(tester.getCenter(inBar('关闭详情面板')).dy, tester.getCenter(inBar('收起侧栏')).dy);
-    expect(inBar('对话详情面板'), findsNothing);
     expect(tester.getRect(inBar('对话操作')).right, lessThanOrEqualTo(panel.left - 1));
 
     await tester.tap(inBar('关闭详情面板'));
@@ -221,6 +221,11 @@ void main() {
     expect(find.byType(DetailPanel), findsNothing);
     expect(inBarText('对话详情'), findsNothing);
     expect(inBar('对话详情面板'), findsOneWidget);
+
+    await tester.tap(inBar('对话详情面板'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailPanel), findsOneWidget);
+    expect(inBar('关闭详情面板'), findsOneWidget);
   });
 
   testWidgets('状态栏：本机工作台常显；运行中 / 待确认计数有才显示', (tester) async {

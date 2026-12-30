@@ -6,6 +6,8 @@ const _fontSizeKey = 'fleet.fontSize';
 const _enterSendsKey = 'fleet.enterSends';
 const _notifyKey = 'fleet.notifyEnabled';
 const _sidebarCollapsedKey = 'fleet.sidebarCollapsed';
+const _detailPanelOpenKey = 'fleet.detailPanelOpen';
+const _detailPanelTabKey = 'fleet.detailPanelTab';
 
 // 字号档位：倍率走全局 textScaler（MaterialApp.builder），Markdown 与代码块一并缩放
 enum FontSizeOption {
@@ -21,19 +23,38 @@ enum FontSizeOption {
 }
 
 class PrefsState {
-  const PrefsState({this.fontSize = FontSizeOption.medium, this.enterSends = true, this.notifyEnabled = false, this.sidebarCollapsed = false});
+  const PrefsState({
+    this.fontSize = FontSizeOption.medium,
+    this.enterSends = true,
+    this.notifyEnabled = false,
+    this.sidebarCollapsed = false,
+    this.detailPanelOpen = true,
+    this.detailPanelTab = '',
+  });
 
   final FontSizeOption fontSize;
   final bool enterSends;
   final bool notifyEnabled;
   // 主侧栏（机器人列表 / 设置分区菜单）收起态，跨页面、跨刷新记住
   final bool sidebarCollapsed;
+  // 右侧对话详情面板默认展开；开合与所在 tab（空串 = 信息页）跨刷新记住
+  final bool detailPanelOpen;
+  final String detailPanelTab;
 
-  PrefsState copyWith({FontSizeOption? fontSize, bool? enterSends, bool? notifyEnabled, bool? sidebarCollapsed}) => PrefsState(
+  PrefsState copyWith({
+    FontSizeOption? fontSize,
+    bool? enterSends,
+    bool? notifyEnabled,
+    bool? sidebarCollapsed,
+    bool? detailPanelOpen,
+    String? detailPanelTab,
+  }) => PrefsState(
     fontSize: fontSize ?? this.fontSize,
     enterSends: enterSends ?? this.enterSends,
     notifyEnabled: notifyEnabled ?? this.notifyEnabled,
     sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
+    detailPanelOpen: detailPanelOpen ?? this.detailPanelOpen,
+    detailPanelTab: detailPanelTab ?? this.detailPanelTab,
   );
 }
 
@@ -44,6 +65,8 @@ class PrefsController extends Notifier<PrefsState> {
     enterSends: readPref(_enterSendsKey) != '0',
     notifyEnabled: readPref(_notifyKey) == '1',
     sidebarCollapsed: readPref(_sidebarCollapsedKey) == '1',
+    detailPanelOpen: readPref(_detailPanelOpenKey) != '0',
+    detailPanelTab: readPref(_detailPanelTabKey) ?? '',
   );
 
   static FontSizeOption _readFontSize() {
@@ -70,6 +93,16 @@ class PrefsController extends Notifier<PrefsState> {
     final value = !state.sidebarCollapsed;
     writePref(_sidebarCollapsedKey, value ? '1' : '0');
     state = state.copyWith(sidebarCollapsed: value);
+  }
+
+  void setDetailPanelOpen(bool value) {
+    writePref(_detailPanelOpenKey, value ? '1' : '0');
+    state = state.copyWith(detailPanelOpen: value);
+  }
+
+  void setDetailPanelTab(String tab) {
+    writePref(_detailPanelTabKey, tab);
+    state = state.copyWith(detailPanelTab: tab);
   }
 }
 

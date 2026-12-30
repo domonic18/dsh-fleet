@@ -1,7 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import type { AgentsService } from "../agents/service.js";
+import { createWorkspaceFiles } from "../agents/workspace-files.js";
 import { startAgentsServer } from "./agents-routes-fixture.js";
 import { json, post, raw } from "./testkit.js";
 
@@ -73,5 +75,80 @@ describe("agents fs routes", () => {
     expect(json(relative.text).error).toBe("路径须为绝对路径");
     expect(calls).toHaveLength(before);
     expect((await raw(base, "GET", "/api/agents/git/status?path=/repo")).status).toBe(404);
+  });
+
+  // 文件读写只对已登记机器人目录开放：测试把 files 换成以临时目录为根的实现
+  function useRoot(service: AgentsService, root: string) {
+    const dataDir = mkdtempSync(join(tmpdir(), "fleet-files-routes-"));
+    cleanups.push(async () => rmSync(dataDir, { recursive: true, force: true }));
+    service.files = createWorkspaceFiles({ dataDir, roots: () => [root] });
+  }
+
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+  it("fs/read：文本内容原样下发；目录之外 403、相对路径 400", async () => {
+    const { base, service } = await startAgentsServer(cleanups);
+    const dir = mkdtempSync(join(tmpdir(), "fleet-read-routes-"));
+    const other = mkdtempSync(join(tmpdir(), "fleet-read-outside-"));
+    cleanups.push(async () => rmSync(dir, { recursive: true, force: true }), async () => rmSync(other, { recursive: true, force: true }));
+    useRoot(service, dir);
+    writeFileSync(join(dir, "a.md"), "你好");
+    writeFileSync(join(other, "secret.txt"), "s");
+    const result = json((await post(base, "/api/agents/fs/read", { path: join(dir, "a.md") })).text);
+    expect(result).toEqual({ ok: true, file: { kind: "text", path: join(dir, "a.md"), name: "a.md", size: 6, mtime: expect.any(Number), content: "你好", truncated: false } });
+    const outside = await post(base, "/api/agents/fs/read", { path: join(other, "secret.txt") });
+    expect(outside.status).toBe(403);
+    expect(json(outside.text).error).toBe("只能访问机器人目录内的文件");
+    expect((await post(base, "/api/agents/fs/read", { path: "relative.md" })).status).toBe(400);
+    expect((await post(base, "/api/agents/fs/read", {})).status).toBe(400);
+  });
+
+  it("fs/file：图片字节与魔数类型一致并带 CSP；非图片 415；缺参 400", async () => {
+    const { base, service } = await startAgentsServer(cleanups);
+    const dir = mkdtempSync(join(tmpdir(), "fleet-image-routes-"));
+    cleanups.push(async () => rmSync(dir, { recursive: true, force: true }));
+    useRoot(service, dir);
+    writeFileSync(join(dir, "p.png"), PNG);
+    writeFileSync(join(dir, "n.txt"), "x");
+    const url = `${base.origin}/api/agents/fs/file?path=${encodeURIComponent(join(dir, "p.png"))}`;
+    const response = await fetch(url);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
+    expect(Buffer.from(await response.arrayBuffer()).equals(PNG)).toBe(true);
+    expect((await fetch(`${base.origin}/api/agents/fs/file?path=${encodeURIComponent(join(dir, "n.txt"))}`)).status).toBe(415);
+    expect((await fetch(`${base.origin}/api/agents/fs/file`)).status).toBe(400);
+    expect((await raw(base, "POST", "/api/agents/fs/file", { "content-type": "application/json" }, "{}")).status).toBe(404);
+  });
+
+  it("fs/create → rename → delete → restore 全链路；重名 409、kind 不合法 400", async () => {
+    const { base, service } = await startAgentsServer(cleanups);
+    const dir = mkdtempSync(join(tmpdir(), "fleet-mutate-routes-"));
+    cleanups.push(async () => rmSync(dir, { recursive: true, force: true }));
+    useRoot(service, dir);
+    const created = json((await post(base, "/api/agents/fs/create", { path: join(dir, "docs"), kind: "dir" })).text);
+    expect(created).toEqual({ ok: true, path: join(dir, "docs") });
+    expect(existsSync(join(dir, "docs")) && readdirSync(join(dir, "docs")).length === 0, "目录已建且为空").toBe(true);
+    const file = join(dir, "docs", "a.md");
+    expect(json((await post(base, "/api/agents/fs/create", { path: file, kind: "file" })).text)).toEqual({ ok: true, path: file });
+    writeFileSync(file, "内容");
+    expect((await post(base, "/api/agents/fs/create", { path: file, kind: "file" })).status).toBe(409);
+    expect((await post(base, "/api/agents/fs/create", { path: file, kind: "symlink" })).status).toBe(400);
+
+    const renamed = join(dir, "docs", "b.md");
+    expect(json((await post(base, "/api/agents/fs/rename", { path: file, name: "b.md" })).text)).toEqual({ ok: true, path: renamed });
+    expect((await post(base, "/api/agents/fs/rename", { path: renamed, name: "b.md" })).status).toBe(200);
+    expect((await post(base, "/api/agents/fs/rename", { path: dir, name: "x" })).status).toBe(400);
+
+    const removed = json((await post(base, "/api/agents/fs/delete", { path: renamed })).text);
+    expect(removed.ok).toBe(true);
+    expect(existsSync(renamed)).toBe(false);
+    const tree = json((await post(base, "/api/agents/fs/tree", { path: join(dir, "docs") })).text);
+    expect((tree.entries as unknown[]).map((entry) => (entry as { name: string }).name)).toEqual([]);
+    expect(json((await post(base, "/api/agents/fs/restore", { token: removed.token })).text)).toEqual({ ok: true, path: renamed });
+    expect(readFileSync(renamed, "utf8")).toBe("内容");
+    expect((await post(base, "/api/agents/fs/restore", { token: removed.token })).status).toBe(404);
+    expect((await post(base, "/api/agents/fs/delete", { path: renamed })).status).toBe(200);
+    expect((await post(base, "/api/agents/fs/delete", { path: dir })).status).toBe(400);
   });
 });

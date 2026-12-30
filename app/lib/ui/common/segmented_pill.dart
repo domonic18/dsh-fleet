@@ -62,6 +62,8 @@ class SegmentedPill<T> extends StatelessWidget {
                             button: true,
                             selected: i == active,
                             label: segment.label,
+                            // excludeSemantics 会丢掉里面 GestureDetector 的 tap 动作，这里显式补上，读屏与语义点按才点得动
+                            onTap: onChanged == null ? null : () => onChanged!(segment.value),
                             excludeSemantics: true,
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,

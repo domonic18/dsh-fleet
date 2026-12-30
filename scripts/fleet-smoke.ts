@@ -1,13 +1,14 @@
 // L2 冒烟：HTTP + SSE 全回路（假 Agent approve 模式，零凭据、无需真实 CLI）。
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAgentsService } from "../server/src/agents/service.js";
 import type { TimelineItem } from "../server/src/agents/conversation.js";
 import type { ConversationRecord, WorkspaceRecord } from "../server/src/agents/types.js";
 import { createFleetServer, listen } from "../server/src/server.js";
+import { fileOpsSmoke } from "./smoke/file-ops.js";
 
 const TURN_TIMEOUT_MS = 10_000;
 
@@ -358,6 +359,14 @@ async function main(): Promise<void> {
     const purged = await service.manager.purgeExpired(0);
     assert(purged === 1 && !existsSync(attachmentDir), "⑲m 到期清理硬删并清暂存目录");
     assert((await post(base, "/api/agents/conversation/restore", { conversationId: attachmentConversation })).status === 404, "⑲n 硬删后不可撤销");
+
+    // ⑳ 机器人目录内的文件读写：新建 → 读取 → 重命名 → 删除进回收站 → 撤销；目录之外 403
+    const outside = join(mkdtempSync(join(tmpdir(), "fleet-smoke-outside-")), "secret.txt");
+    writeFileSync(outside, "s");
+    // ⑮ 登记过整个临时目录：先注销它，临时目录下的 outside 才算机器人目录之外
+    assert(json((await post(base, "/api/agents/workspace/remove", { id: secondId })).text).ok === true, "⑳i 注销临时目录工作区");
+    await fileOpsSmoke((path, body) => post(base, path, body), json, assert, root, outside);
+    rmSync(dirname(outside), { recursive: true, force: true });
 
     console.log("fleet-smoke ok");
   } finally {
