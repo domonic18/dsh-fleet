@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../common/panel_toggle.dart';
 import '../shell/sidebar_frame.dart';
 import 'bot_overview.dart';
 import 'conversation_rows.dart';
@@ -17,6 +18,7 @@ class ConversationListColumn extends StatelessWidget {
     required this.onSelectConversation,
     required this.onSelectSession,
     required this.onConversationDeleted,
+    required this.onCollapse,
     this.onCreateConversation,
     this.onConversationRestored,
     super.key,
@@ -33,6 +35,8 @@ class ConversationListColumn extends StatelessWidget {
   final void Function(String id) onSelectConversation;
   final void Function(String sessionId) onSelectSession;
   final void Function(String id) onConversationDeleted;
+  // 收起会话列（会话列头右侧的面板钮）
+  final VoidCallback onCollapse;
   final VoidCallback? onCreateConversation;
   final void Function(String id)? onConversationRestored;
 
@@ -78,6 +82,7 @@ class ConversationListColumn extends StatelessWidget {
                 ),
                 if (workspace != null && onCreateConversation != null)
                   SidebarIconButton(icon: Icons.add_rounded, tooltip: '新建对话', onPressed: onCreateConversation!),
+                PanelToggleButton(side: PanelSide.right, tooltip: '收起会话列表', onPressed: onCollapse),
               ],
             ),
           ),

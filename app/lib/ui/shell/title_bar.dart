@@ -17,9 +17,9 @@ import 'title_bar_strips.dart';
 
 const double titleBarHeight = 36;
 
-// 左段的宽 = 图标栏 + 分隔线 + 侧栏（工作台两列 / 设置页单列），侧栏收起时只剩图标栏
-double _leftHeaderWidth(bool sidebarCollapsed, int page) {
-  final sidebar = page == shellPageSettings ? sidebarWidth : agentsSidebarWidth;
+// 左段的宽 = 图标栏 + 分隔线 + 侧栏（工作台两列、会话列可收起 / 设置页单列），侧栏收起时只剩图标栏
+double _leftHeaderWidth(bool sidebarCollapsed, int page, bool conversationCollapsed) {
+  final sidebar = page == shellPageSettings ? sidebarWidth : agentsSidebarWidth(conversationCollapsed);
   return railWidth + (sidebarCollapsed ? 0.0 : shellDividerWidth + sidebar);
 }
 
@@ -33,6 +33,7 @@ class TitleBar extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final page = ref.watch(shellPageProvider);
     final collapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
+    final conversationCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.conversationColumnCollapsed));
     final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
     final selection = ref.watch(effectiveSelectionProvider);
     final previewOpen = page == shellPageAgents && ref.watch(activeFilePreviewProvider) != null;
@@ -43,6 +44,7 @@ class TitleBar extends ConsumerWidget {
         final columns = shellColumnsLayout(
           constraints.maxWidth - railWidth - shellDividerWidth,
           sidebarCollapsed: collapsed,
+          conversationColumnCollapsed: conversationCollapsed,
           panelOpen: panelOpen,
           previewOpen: previewOpen,
           conversationId: selection.conversationId,
@@ -67,7 +69,7 @@ class TitleBar extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: _leftHeaderWidth(collapsed, page), child: _LeftHeader(collapsed: collapsed)),
+              SizedBox(width: _leftHeaderWidth(collapsed, page, conversationCollapsed), child: _LeftHeader(collapsed: collapsed)),
               // 第一段吃掉余量（与算出的宽度一致，Expanded 只为兜住浮点误差），其余按算好的宽
               for (final (index, segment) in segments.indexed) ...[
                 const VerticalDivider(width: shellDividerWidth),

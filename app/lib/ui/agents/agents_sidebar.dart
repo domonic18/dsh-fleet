@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../common/panel_toggle.dart';
 import '../common/widgets.dart';
 import '../shell/sidebar_frame.dart';
 import 'bot_overview.dart';
@@ -11,6 +12,8 @@ import 'list_groups.dart';
 /// 对话页侧栏（两列并排）：左列机器人过滤列表（搜索 + 筛选 chips + 机器人行），右列选中机器人的会话列表
 class AgentsSidebar extends StatefulWidget {
   const AgentsSidebar({
+    required this.conversationCollapsed,
+    required this.onToggleConversationColumn,
     required this.workspaces,
     required this.conversations,
     required this.dshSessions,
@@ -29,6 +32,10 @@ class AgentsSidebar extends StatefulWidget {
     this.onConversationRestored,
     super.key,
   });
+
+  // 会话列（第二列）默认收起；收起时只渲染机器人列，机器人列头露「展开会话列表」钮
+  final bool conversationCollapsed;
+  final VoidCallback onToggleConversationColumn;
 
   final List<WorkspaceRecord> workspaces;
   final List<ConversationRecord> conversations;
@@ -84,23 +91,26 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SidePanel(width: botColumnWidth, child: _buildBotColumn(context, summaries, selected?.id)),
-        const VerticalDivider(width: shellDividerWidth),
-        SidePanel(
-          child: ConversationListColumn(
-            summary: selected == null
-                ? null
-                : buildBotSummary(selected, widget.conversations, dshSessions: widget.dshSessions, pendingRequests: widget.pendingRequests),
-            selectedConversationId: widget.selectedConversationId,
-            selectedSessionId: widget.selectedSessionId,
-            selectedDraft: widget.selectedDraft,
-            agentLabels: widget.agentLabels,
-            onSelectConversation: widget.onSelectConversation,
-            onSelectSession: widget.onSelectSession,
-            onConversationDeleted: widget.onConversationDeleted,
-            onConversationRestored: widget.onConversationRestored,
-            onCreateConversation: selected == null ? null : () => widget.onCreateConversation(selected.id),
+        if (!widget.conversationCollapsed) ...[
+          const VerticalDivider(width: shellDividerWidth),
+          SidePanel(
+            child: ConversationListColumn(
+              summary: selected == null
+                  ? null
+                  : buildBotSummary(selected, widget.conversations, dshSessions: widget.dshSessions, pendingRequests: widget.pendingRequests),
+              selectedConversationId: widget.selectedConversationId,
+              selectedSessionId: widget.selectedSessionId,
+              selectedDraft: widget.selectedDraft,
+              agentLabels: widget.agentLabels,
+              onSelectConversation: widget.onSelectConversation,
+              onSelectSession: widget.onSelectSession,
+              onConversationDeleted: widget.onConversationDeleted,
+              onConversationRestored: widget.onConversationRestored,
+              onCreateConversation: selected == null ? null : () => widget.onCreateConversation(selected.id),
+              onCollapse: widget.onToggleConversationColumn,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -130,6 +140,8 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
                   ),
                 ),
                 SidebarIconButton(icon: Icons.add_rounded, tooltip: '创建机器人', onPressed: widget.onAddBot),
+                if (widget.conversationCollapsed)
+                  PanelToggleButton(side: PanelSide.right, tooltip: '展开会话列表', onPressed: widget.onToggleConversationColumn),
               ],
             ),
           ),

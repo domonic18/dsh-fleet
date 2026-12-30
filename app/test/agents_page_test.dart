@@ -11,6 +11,7 @@ import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agents_page.dart';
 import 'package:fleet/ui/agents/agents_sidebar.dart';
 import 'package:fleet/ui/agents/bot_row.dart';
+import 'package:fleet/ui/agents/conversation_list_column.dart';
 import 'package:fleet/ui/agents/conversation_view.dart';
 import 'package:fleet/ui/agents/empty_chat.dart';
 import 'package:fleet/ui/dsh/session_view.dart';
@@ -127,7 +128,9 @@ class _FakeDshSession extends DshSessionController {
   );
 }
 
-Future<_FakeApp> _pumpPage(WidgetTester tester, {List<SessionSummary> sessions = const [], _FakeApp? app}) async {
+// conversationCollapsed：null = 模拟首次打开（不设偏好，走默认值 = 收起）；默认展开便于点会话列里的行
+Future<_FakeApp> _pumpPage(WidgetTester tester, {List<SessionSummary> sessions = const [], _FakeApp? app, bool? conversationCollapsed = false}) async {
+  writePref('fleet.conversationColumnCollapsed', conversationCollapsed == null ? '' : (conversationCollapsed ? '1' : '0'));
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -263,4 +266,41 @@ void main() {
     expect(find.byType(AgentsSidebar), findsOneWidget);
     expect(find.byType(BotRow), findsNWidgets(3));
   });
+
+  testWidgets('会话列默认收起：只有机器人列，点机器人直接切主区会话；展开钮露出会话列并落盘，再点收起', (tester) async {
+    await _pumpPage(tester, conversationCollapsed: null);
+    expect(find.byType(ConversationListColumn), findsNothing);
+    expect(inSidebar('alpha'), findsOneWidget);
+    expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c2');
+
+    // 点机器人：主区直接切到它的最近会话
+    await tester.tap(inSidebar('beta'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c3');
+
+    // 点「展开会话列表」：会话列出现（beta 的对话），偏好落盘
+    await tester.tap(find.byTooltip('展开会话列表'));
+    await tester.pumpAndSettle();
+    expect(readPref('fleet.conversationColumnCollapsed'), '0');
+    expect(find.byType(ConversationListColumn), findsOneWidget);
+    expect(find.descendant(of: find.byType(ConversationListColumn), matching: find.text('beta 对话')), findsOneWidget);
+
+    // 再点「收起会话列表」：会话列消失，偏好落盘
+    await tester.tap(find.byTooltip('收起会话列表'));
+    await tester.pumpAndSettle();
+    expect(readPref('fleet.conversationColumnCollapsed'), '1');
+    expect(find.byType(ConversationListColumn), findsNothing);
+    expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c3');
+  });
+
+  testWidgets('会话列展开偏好跨刷新保持：偏好为展开时重开就有会话列，收起偏好同样保持', (tester) async {
+    await _pumpPage(tester);
+    expect(find.byType(ConversationListColumn), findsOneWidget);
+    await _pumpPage(tester, conversationCollapsed: true);
+    expect(find.byType(ConversationListColumn), findsNothing);
+    await _pumpPage(tester, conversationCollapsed: true);
+    expect(readPref('fleet.conversationColumnCollapsed'), '1');
+    expect(find.byType(ConversationListColumn), findsNothing);
+  });
+
 }

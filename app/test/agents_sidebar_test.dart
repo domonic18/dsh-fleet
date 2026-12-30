@@ -65,6 +65,8 @@ Future<void> _pumpSidebar(
   void Function(String id)? onSelectConversation,
   void Function(String id)? onSelectSession,
   void Function(String workspaceId)? onCreateConversation,
+  bool conversationCollapsed = false,
+  VoidCallback? onToggleConversationColumn,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -72,9 +74,11 @@ Future<void> _pumpSidebar(
       child: MaterialApp(
         home: Scaffold(
           body: SizedBox(
-            width: agentsSidebarWidth,
+            width: agentsSidebarWidth(conversationCollapsed),
             height: 600,
             child: AgentsSidebar(
+              conversationCollapsed: conversationCollapsed,
+              onToggleConversationColumn: onToggleConversationColumn ?? () {},
               workspaces: workspaces,
               conversations: conversations,
               dshSessions: dshSessions,
@@ -281,4 +285,35 @@ void main() {
     expect(find.byType(UnreadBadge), findsOneWidget);
     expect(find.descendant(of: find.byType(UnreadBadge), matching: find.text('1')), findsOneWidget);
   });
+
+  testWidgets('会话列收起：只渲染机器人列，机器人列头露出「展开会话列表」钮，点按回调', (tester) async {
+    var toggled = 0;
+    String? selected;
+    await _pumpSidebar(
+      tester,
+      conversationCollapsed: true,
+      onToggleConversationColumn: () => toggled++,
+      onSelectWorkspace: (id) => selected = id,
+    );
+    expect(find.byType(ConversationListColumn), findsNothing);
+    expect(find.byTooltip('展开会话列表'), findsOneWidget);
+    expect(find.byTooltip('收起会话列表'), findsNothing);
+    expect(find.byType(BotRow), findsNWidgets(2));
+    // 收起时机器人列照常可选
+    await tester.tap(inBots('beta'));
+    expect(selected, 'w2');
+    await tester.tap(find.byTooltip('展开会话列表'));
+    expect(toggled, 1);
+  });
+
+  testWidgets('会话列展开：头部「收起会话列表」钮点按回调；机器人列头不显展开钮', (tester) async {
+    var toggled = 0;
+    await _pumpSidebar(tester, onToggleConversationColumn: () => toggled++);
+    expect(find.byType(ConversationListColumn), findsOneWidget);
+    expect(find.byTooltip('展开会话列表'), findsNothing);
+    expect(find.byTooltip('收起会话列表'), findsOneWidget);
+    await tester.tap(find.byTooltip('收起会话列表'));
+    expect(toggled, 1);
+  });
+
 }
