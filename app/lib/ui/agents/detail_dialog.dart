@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/api.dart';
+import '../../client/agents_api.dart' as agents_api;
 import '../../client/dto.dart';
 import '../../client/download.dart';
 import '../../state/conversation_export.dart';
@@ -18,9 +18,7 @@ Future<void> showConversationDetailDialog(
   required String? workspaceName,
   Future<Map<String, dynamic>> Function()? loadSnapshot,
 }) {
-  final load =
-      loadSnapshot ??
-      () => getJson('/api/agents/conversation?conversationId=${Uri.encodeQueryComponent(conversation.id)}');
+  final load = loadSnapshot ?? (() => agents_api.fetchConversationSnapshot(conversation.id));
   return showDialog<void>(
     context: context,
     builder: (context) => _DetailDialog(conversation: conversation, agent: agent, workspaceName: workspaceName, load: load),

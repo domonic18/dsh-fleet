@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../client/api.dart';
+import '../client/agents_api.dart' as agents_api;
 import '../client/dto.dart';
 import 'app_state.dart';
 import 'settings_state.dart';
@@ -31,7 +31,7 @@ class AgentInstallsNotifier extends Notifier<Map<String, AgentInstallProgress>> 
   // 返回 null = 成功，或本次只是加入已在跑的任务；否则为失败原因
   Future<String?> install(String agentId) async {
     if (isRunning(agentId)) return null;
-    await postJson('/api/agents/install/start', {'agentId': agentId});
+    await agents_api.startAgentInstall(agentId);
     _set(agentId, const AgentInstallProgress(running: true, stage: 'starting', lines: []));
     return _poll(agentId);
   }
@@ -42,7 +42,7 @@ class AgentInstallsNotifier extends Notifier<Map<String, AgentInstallProgress>> 
       await Future<void>.delayed(_pollInterval);
       final AgentInstallStatus status;
       try {
-        status = AgentInstallStatus.fromJson(await getJson('/api/agents/install/status?agentId=${Uri.encodeQueryComponent(agentId)}'));
+        status = await agents_api.fetchAgentInstallStatus(agentId);
         failures = 0;
       } catch (_) {
         // 单次轮询失败不打断：服务端任务仍在跑

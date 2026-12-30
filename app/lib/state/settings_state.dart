@@ -1,25 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../client/api.dart';
+import '../client/agents_api.dart' as agents_api;
 import '../client/dto.dart';
 import 'app_state.dart';
 
 // Agent 目录（设置页可写）；保存/删除会改变合成目录，所以顺带刷新工作台 state 的 catalog
 class AgentDirectoryNotifier extends AsyncNotifier<AgentDirectory> {
   @override
-  Future<AgentDirectory> build() async => AgentDirectory.fromJson(await getJson('/api/agents/directory'));
+  Future<AgentDirectory> build() async => agents_api.fetchAgentDirectory();
 
   Future<void> refresh() async {
-    state = await AsyncValue.guard(() async => AgentDirectory.fromJson(await getJson('/api/agents/directory')));
+    state = await AsyncValue.guard(() async => agents_api.fetchAgentDirectory());
   }
 
   Future<void> saveAgent(Map<String, dynamic> input) async {
-    await postJson('/api/agents/directory/save', input);
+    await agents_api.saveAgentEntry(input);
     await _mutate();
   }
 
   Future<void> removeAgent(String id) async {
-    await postJson('/api/agents/directory/remove', {'id': id});
+    await agents_api.removeAgentEntry(id);
     await _mutate();
   }
 

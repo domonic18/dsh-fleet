@@ -1,8 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../client/api.dart';
 import '../client/dto_file_tree.dart';
-import '../client/file_api.dart';
+import '../client/fs_api.dart';
 import 'file_tree.dart';
 import 'list_rules.dart';
 import 'session_workspace.dart';
@@ -66,8 +65,4 @@ String? fileImageUrl(String directory, String url) {
 }
 
 /// 文件内容：按路径缓存；工具收尾或手动刷新后 invalidate 重读
-final fileContentProvider = FutureProvider.autoDispose.family<FileContent, String>((ref, path) async {
-  final raw = (await postJson('/api/agents/fs/read', {'path': path}))['file'];
-  if (raw is! Map<String, dynamic>) throw const ApiException(0, '响应缺少文件内容');
-  return FileContent.fromJson(raw);
-});
+final fileContentProvider = FutureProvider.autoDispose.family<FileContent, String>((ref, path) => fetchFileContent(path));

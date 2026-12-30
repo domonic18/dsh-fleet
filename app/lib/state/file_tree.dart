@@ -2,30 +2,17 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../client/api.dart';
 import '../client/dto_file_tree.dart';
+import '../client/fs_api.dart';
 
 // 展开目录每进一级换一个 path 重新 watch
-final fileTreeProvider = FutureProvider.autoDispose.family<FileTreeListing, String>((ref, path) async =>
-    FileTreeListing.fromJson(await postJson('/api/agents/fs/tree', {'path': path})));
+final fileTreeProvider = FutureProvider.autoDispose.family<FileTreeListing, String>((ref, path) => fetchFileTree(path));
 
 // 目录选择弹窗用：空路径 = home；每进一级换一个 path 重新 watch
-final fsListProvider = FutureProvider.autoDispose.family<DirListing, String>((ref, path) async {
-  final map = await postJson('/api/agents/fs/list', path.isEmpty ? <String, dynamic>{} : {'path': path});
-  return DirListing(
-    path: map['path'] as String,
-    parent: map['parent'] as String?,
-    dirs: (map['dirs'] as List)
-        .map((item) => DirEntry(name: item['name'] as String, path: item['path'] as String))
-        .toList(),
-  );
-});
+final fsListProvider = FutureProvider.autoDispose.family<DirListing, String>((ref, path) => fetchDirListing(path));
 
 // git 状态与目录列表分开取：展开目录不重跑 git
-final gitStatusProvider = FutureProvider.autoDispose.family<GitStatusDto, String>((ref, path) async {
-  final map = await postJson('/api/agents/git/status', {'path': path});
-  return GitStatusDto.fromJson(map['status']);
-});
+final gitStatusProvider = FutureProvider.autoDispose.family<GitStatusDto, String>((ref, path) => fetchGitStatus(path));
 
 /// 展开目录的读取状态：listing 与 error 同空 = 加载中
 class FileTreeDirState {

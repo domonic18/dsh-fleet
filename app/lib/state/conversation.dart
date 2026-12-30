@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../client/api.dart';
+import '../client/agents_api.dart' as agents_api;
 import '../client/dto.dart';
 import '../client/sse.dart';
 import 'app_state.dart';
@@ -45,7 +45,7 @@ class ConversationController extends SseSessionController<ConversationState> {
   final String conversationId;
 
   @override
-  String get streamPath => '/api/agents/events?conversationId=${Uri.encodeQueryComponent(conversationId)}';
+  String get streamPath => agents_api.conversationStreamPath(conversationId);
 
   @override
   ConversationState unavailable(String message) => ConversationState.unavailable(message);
@@ -101,20 +101,15 @@ class ConversationController extends SseSessionController<ConversationState> {
     unawaited(ref.read(appStateProvider.notifier).markSeen(record.id));
   }
 
-  Future<void> prompt(String text, {List<String> attachmentIds = const []}) => postJson('/api/agents/conversation/prompt', {
-    'conversationId': conversationId,
-    'text': text,
-    if (attachmentIds.isNotEmpty) 'attachmentIds': attachmentIds,
-  });
+  Future<void> prompt(String text, {List<String> attachmentIds = const []}) =>
+      agents_api.promptConversation(conversationId, text, attachmentIds: attachmentIds);
 
-  Future<void> respond(String requestId, Map<String, dynamic> decision) => postJson(
-    '/api/agents/conversation/respond',
-    {'conversationId': conversationId, 'requestId': requestId, 'decision': decision},
-  );
+  Future<void> respond(String requestId, Map<String, dynamic> decision) =>
+      agents_api.respondToRequest(conversationId, requestId, decision);
 
-  Future<void> cancel() => postJson('/api/agents/conversation/cancel', {'conversationId': conversationId});
+  Future<void> cancel() => agents_api.cancelConversation(conversationId);
 
-  Future<void> clearQueue() => postJson('/api/agents/conversation/clearQueue', {'conversationId': conversationId});
+  Future<void> clearQueue() => agents_api.clearConversationQueue(conversationId);
 }
 
 // autoDispose：只保持当前打开对话的 SSE，切走即断，切回快照重建

@@ -2,14 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../client/api.dart';
+import '../client/agents_api.dart' as agents_api;
 import '../client/dto.dart';
 import '../client/json_equal.dart';
 import 'app_notifications.dart';
 
 // 快照里有对话在跑时轮询目录的间隔：没打开的对话回合结束没有 SSE 可听，靠轮询收敛
 const stateSyncInterval = Duration(seconds: 3);
-const _statePath = '/api/agents/state';
 
 class AppStateNotifier extends AsyncNotifier<AgentsState> {
   Timer? _polling;
@@ -36,7 +35,7 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
   }
 
   // 目录快照的数据源，单独成方法便于测试替换
-  Future<Map<String, dynamic>> fetchState() => getJson(_statePath);
+  Future<Map<String, dynamic>> fetchState() => agents_api.fetchAgentsStateJson();
 
   // 目录有变才返回新状态，没变返回 null：DTO 没有值相等，换个内容相同的新实例会让整状态订阅方白重建一轮
   Future<AgentsState?> _fetchChanges({bool initial = false}) async {
@@ -88,42 +87,24 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
 
   // 创建机器人：名称/头像按需补一次 update（name 空串用默认目录名）
   Future<WorkspaceRecord> addWorkspace(String path, {String? name, String? avatarIcon, String? avatarColor}) async {
-    final map = await postJson('/api/agents/workspace/add', {'path': path});
-    var workspace = WorkspaceRecord.fromJson(map['workspace'] as Map<String, dynamic>);
+    var workspace = await agents_api.addWorkspace(path);
     final trimmed = name?.trim() ?? '';
-    final body = <String, dynamic>{'id': workspace.id};
-    if (trimmed.isNotEmpty && trimmed != workspace.name) body['name'] = trimmed;
-    if (avatarIcon != null) body['avatarIcon'] = avatarIcon;
-    if (avatarColor != null) body['avatarColor'] = avatarColor;
-    if (body.length > 1) {
-      final updated = await postJson('/api/agents/workspace/update', body);
-      workspace = WorkspaceRecord.fromJson(updated['workspace'] as Map<String, dynamic>);
+    final renamed = trimmed.isNotEmpty && trimmed != workspace.name;
+    if (renamed || avatarIcon != null || avatarColor != null) {
+      workspace = await agents_api.updateWorkspace(workspace.id, name: renamed ? trimmed : null, avatarIcon: avatarIcon, avatarColor: avatarColor);
     }
     await refresh();
     return workspace;
   }
 
   Future<void> removeWorkspace(String id) async {
-    await postJson('/api/agents/workspace/remove', {'id': id});
+    await agents_api.removeWorkspace(id);
     await refresh();
   }
 
-  // group/avatar 传空串 = 清除，不传 = 不改（镜像 server update 语义）
-  Future<void> updateWorkspace(
-    String id, {
-    String? name,
-    bool? pinned,
-    String? group,
-    String? avatarIcon,
-    String? avatarColor,
-  }) async {
-    final body = <String, dynamic>{'id': id};
-    if (name != null) body['name'] = name;
-    if (pinned != null) body['pinned'] = pinned;
-    if (group != null) body['group'] = group;
-    if (avatarIcon != null) body['avatarIcon'] = avatarIcon;
-    if (avatarColor != null) body['avatarColor'] = avatarColor;
-    await postJson('/api/agents/workspace/update', body);
+  // 名称/头像传空串 = 清除，不传 = 不改（镜像 server update 语义）
+  Future<void> updateWorkspace(String id, {String? name, bool? pinned, String? avatarIcon, String? avatarColor}) async {
+    await agents_api.updateWorkspace(id, name: name, pinned: pinned, avatarIcon: avatarIcon, avatarColor: avatarColor);
     await refresh();
   }
 
@@ -134,51 +115,48 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
     String? permissionMode,
     String? effort,
   }) async {
-    final body = <String, dynamic>{'workspaceId': workspaceId, 'agentId': agentId};
-    if (model != null) body['model'] = model;
-    if (permissionMode != null) body['permissionMode'] = permissionMode;
-    if (effort != null) body['effort'] = effort;
-    final map = await postJson('/api/agents/conversation/create', body);
+    final conversation = await agents_api.createConversation(
+      workspaceId: workspaceId,
+      agentId: agentId,
+      model: model,
+      permissionMode: permissionMode,
+      effort: effort,
+    );
     await refresh();
-    return ConversationRecord.fromJson(map['conversation'] as Map<String, dynamic>);
+    return conversation;
   }
 
   // 空串 = 清除配置，null = 不改（镜像 server configure 语义）
   Future<void> configureConversation(String conversationId, {String? model, String? permissionMode, String? effort}) async {
-    final body = <String, dynamic>{'conversationId': conversationId};
-    if (model != null) body['model'] = model;
-    if (permissionMode != null) body['permissionMode'] = permissionMode;
-    if (effort != null) body['effort'] = effort;
-    await postJson('/api/agents/conversation/configure', body);
+    await agents_api.configureConversation(conversationId, model: model, permissionMode: permissionMode, effort: effort);
     await refresh();
   }
 
   Future<void> renameConversation(String conversationId, String title) async {
-    await postJson('/api/agents/conversation/rename', {'conversationId': conversationId, 'title': title});
+    await agents_api.renameConversation(conversationId, title);
     await refresh();
   }
 
   Future<void> pinConversation(String conversationId, bool pinned) async {
-    await postJson('/api/agents/conversation/pin', {'conversationId': conversationId, 'pinned': pinned});
+    await agents_api.pinConversation(conversationId, pinned);
     await refresh();
   }
 
   // 软删：7 天内可经 restoreConversation 撤销，到期由服务端硬删
   Future<void> deleteConversation(String conversationId) async {
-    await postJson('/api/agents/conversation/delete', {'conversationId': conversationId});
+    await agents_api.deleteConversation(conversationId);
     await refresh();
   }
 
   Future<void> restoreConversation(String conversationId) async {
-    await postJson('/api/agents/conversation/restore', {'conversationId': conversationId});
+    await agents_api.restoreConversation(conversationId);
     await refresh();
   }
 
   // 已读：服务端把 lastSeenAt 追平 updatedAt，这里只换那一条记录，不重拉整个快照
   Future<void> markSeen(String conversationId) async {
     try {
-      final map = await postJson('/api/agents/conversation/markSeen', {'conversationId': conversationId});
-      final record = ConversationRecord.fromJson(map['conversation'] as Map<String, dynamic>);
+      final record = await agents_api.markConversationSeen(conversationId);
       final current = state.value;
       if (current != null) state = AsyncData(current.replaceConversation(record));
     } catch (_) {
