@@ -9,8 +9,11 @@ import 'package:fleet/state/settings_state.dart';
 import 'package:fleet/state/shell_nav.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agents_sidebar.dart';
+import 'package:fleet/ui/agents/detail_panel.dart';
+import 'package:fleet/ui/agents/detail_panel_frame.dart' show DetailPanelHeader;
 import 'package:fleet/ui/common/widgets.dart' show StatusDot;
 import 'package:fleet/ui/shell/app_rail.dart';
+import 'package:fleet/ui/shell/sidebar_frame.dart' show sidebarWidth;
 import 'package:fleet/ui/shell/title_bar.dart';
 import 'package:fleet/ui/shell/workbench.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -122,6 +125,8 @@ Future<void> _pumpShell(WidgetTester tester, {_FakeApp? app, double width = 1400
 
 Finder inBar(String tooltip) => find.descendant(of: find.byType(TitleBar), matching: find.byTooltip(tooltip));
 
+Finder inBarText(String text) => find.descendant(of: find.byType(TitleBar), matching: find.text(text));
+
 Finder titleText() => find.descendant(of: find.byKey(const Key('session-title')), matching: find.byType(Text));
 
 int pageOf(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(WorkbenchShell))).read(shellPageProvider);
@@ -176,6 +181,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AgentsSidebar), findsOneWidget);
     expect(find.text('dsh-fleet'), findsOneWidget);
+  });
+
+  testWidgets('头部与下方对齐：侧栏紧接左列 header，标题胶囊在侧栏右边线右侧、与开合钮同行', (tester) async {
+    await _pumpShell(tester);
+    final sidebar = tester.getRect(find.byType(AgentsSidebar));
+    expect(sidebar.left, railWidth + 1);
+    expect(sidebar.right, railWidth + 1 + sidebarWidth);
+    expect(sidebar.top, titleBarHeight);
+    final tab = tester.getRect(find.byKey(const Key('session-title')));
+    expect(tab.left, sidebar.right + 1 + 8);
+    expect(tab.center.dy, tester.getCenter(inBar('收起侧栏')).dy);
+    expect(tester.getRect(find.text('dsh-fleet')).right, lessThan(sidebar.right));
+    // 头部里的分隔线与下方侧栏分隔线在同一条 x 上
+    final dividers = tester.widgetList<VerticalDivider>(find.byType(VerticalDivider)).map((widget) => tester.getRect(find.byWidget(widget)).left);
+    expect(dividers, containsAll([sidebar.right, sidebar.left - 1]));
+  });
+
+  testWidgets('面板停靠：头部在标题栏行、与下方面板同宽对齐；面板体紧接标题栏且不再有自己的标题行', (tester) async {
+    await _pumpShell(tester);
+    await tester.tap(inBar('对话详情面板'));
+    await tester.pumpAndSettle();
+    final panel = tester.getRect(find.byType(DetailPanel));
+    final header = tester.getRect(find.byType(DetailPanelHeader));
+    expect(panel.top, titleBarHeight);
+    expect(header.top, 0);
+    // 头部左缘与下方面板左缘同 x，各自的分隔线也同 x
+    expect(header.left, panel.left);
+    expect(header.width, panel.width);
+    expect(find.descendant(of: find.byType(DetailPanel), matching: find.text('对话详情')), findsNothing);
+    expect(inBarText('对话详情'), findsOneWidget);
+    expect(tester.getRect(inBar('关闭详情面板')).right, 1400 - 6);
+    expect(tester.getCenter(inBar('关闭详情面板')).dy, tester.getCenter(inBar('收起侧栏')).dy);
+    expect(inBar('对话详情面板'), findsNothing);
+    expect(tester.getRect(inBar('对话操作')).right, lessThanOrEqualTo(panel.left - 1));
+
+    await tester.tap(inBar('关闭详情面板'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailPanel), findsNothing);
+    expect(inBarText('对话详情'), findsNothing);
+    expect(inBar('对话详情面板'), findsOneWidget);
   });
 
   testWidgets('状态栏：本机工作台常显；运行中 / 待确认计数有才显示', (tester) async {

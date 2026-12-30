@@ -46,7 +46,6 @@ class DshDetailPanel extends ConsumerWidget {
         ref,
         SessionSummary(sessionId: sessionId, title: projection.title, cwd: projection.workingDirectory),
       ),
-      onClose: () => ref.read(detailPanelProvider.notifier).close(),
       tabs: tabs,
       activeTab: active,
       onTab: (tab) => ref.read(detailPanelProvider.notifier).selectTab(tab),

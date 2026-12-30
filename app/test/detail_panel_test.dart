@@ -70,7 +70,6 @@ Future<void> _pumpPanel(
   List<TimelineEntry>? entries,
   ConversationRecord conversation = _conversation,
   CatalogItem agent = _agent,
-  VoidCallback? onClose,
   VoidCallback? onRename,
   bool conversationRunning = false,
   void Function(Rect anchor)? onPickModel,
@@ -96,7 +95,6 @@ Future<void> _pumpPanel(
                 conversationRunning: conversationRunning,
                 tab: tab,
                 onTab: (next) => setState(() => tab = next),
-                onClose: onClose ?? () {},
                 onRename: onRename ?? () {},
                 onPickModel: onPickModel ?? (_) {},
                 onPickMode: onPickMode ?? (_) {},
@@ -115,7 +113,9 @@ void main() {
   group('DetailPanelBody', () {
     testWidgets('信息 tab：标题、统计卡、可点行与次要信息', (tester) async {
       await _pumpPanel(tester);
-      expect(find.text('对话详情'), findsOneWidget);
+      // 标题与关闭钮在标题栏右段（DetailPanelHeader），面板自身从 Agent 行开始
+      expect(find.text('对话详情'), findsNothing);
+      expect(find.byTooltip('关闭详情面板'), findsNothing);
       expect(find.text('Claude Code'), findsOneWidget);
       expect(find.text('修一个 bug'), findsOneWidget);
       expect(find.text('共 1 轮'), findsOneWidget);
@@ -188,7 +188,6 @@ void main() {
                   conversationRunning: false,
                   tab: tab,
                   onTab: (next) => setState(() => tab = next),
-                  onClose: () {},
                   onRename: () {},
                 ),
               ),
@@ -253,13 +252,10 @@ void main() {
       expect(find.text('版本'), findsNothing);
     });
 
-    testWidgets('关闭与重命名按钮回调', (tester) async {
-      var closed = false;
+    testWidgets('重命名按钮回调', (tester) async {
       var renamed = false;
-      await _pumpPanel(tester, onClose: () => closed = true, onRename: () => renamed = true);
-      await tester.tap(find.byTooltip('关闭详情面板'));
+      await _pumpPanel(tester, onRename: () => renamed = true);
       await tester.tap(find.byTooltip('重命名对话'));
-      expect(closed, isTrue);
       expect(renamed, isTrue);
     });
 

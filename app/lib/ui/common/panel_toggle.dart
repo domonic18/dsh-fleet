@@ -63,6 +63,8 @@ class PanelToggleButton extends StatelessWidget {
       style: ButtonStyle(
         foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? scheme.onSurface : scheme.onSurfaceVariant),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(7))),
+        // 布局尺寸就是 28：移动平台默认 padded 会把热区撑到 48，放不进 40 宽的图标栏
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       icon: PanelIcon(side: side),
     );

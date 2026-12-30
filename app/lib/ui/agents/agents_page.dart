@@ -136,9 +136,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         : appState.conversations.where((item) => item.id == conversationId && isEmptyDraft(item)).firstOrNull;
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 窄屏自动隐藏右侧面板；宽屏按 dsh-Go 取 30% 并夹在 320–420
-        final showPanel = panelOpen && constraints.maxWidth >= detailPanelMinWidth;
-        final panelWidth = (constraints.maxWidth * 0.3).clamp(320.0, 420.0);
+        final panel = detailPanelLayout(constraints.maxWidth, open: panelOpen, conversationId: conversationId, sessionId: sessionId);
         final selectionNotifier = ref.read(sessionSelectionProvider.notifier);
         final workspace = appState.workspaces.where((item) => item.id == selection.workspaceId).firstOrNull;
         return Row(
@@ -164,7 +162,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
                   onConversationRestored: selectionNotifier.restoreDeleted,
                 ),
               ),
-              const VerticalDivider(width: 1),
+              const VerticalDivider(width: shellDividerWidth),
             ],
             Expanded(
               child: conversationId != null
@@ -175,12 +173,12 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
                   ? EmptyChat(workspace: workspace, onCreate: () => _createConversation(workspace.id))
                   : const EmptyView('还没有机器人，点击左侧 + 创建', icon: Icons.smart_toy_outlined),
             ),
-            if (showPanel && conversationId != null) ...[
-              const VerticalDivider(width: 1),
-              SizedBox(width: panelWidth, child: DetailPanel(conversationId: conversationId)),
-            ] else if (showPanel && sessionId != null) ...[
-              const VerticalDivider(width: 1),
-              SizedBox(width: panelWidth, child: DshDetailPanel(sessionId: sessionId)),
+            if (panel.docked && conversationId != null) ...[
+              const VerticalDivider(width: shellDividerWidth),
+              SizedBox(width: panel.width, child: DetailPanel(conversationId: conversationId)),
+            ] else if (panel.docked) ...[
+              const VerticalDivider(width: shellDividerWidth),
+              SizedBox(width: panel.width, child: DshDetailPanel(sessionId: sessionId!)),
             ],
           ],
         );
