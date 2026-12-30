@@ -100,10 +100,10 @@ async function main(): Promise<void> {
     assert((await service.catalog()).find((item) => item.id === "fake-claude")?.available === true, "注入的假 Agent 通过可用性探测");
 
     const added = await manager.addWorkspace(root);
-    if (added.workspace === undefined) throw new Error("工作区未创建");
+    if (!added.ok) throw new Error(`工作区未创建：${added.error}`);
     const created = await manager.createConversation({ workspaceId: added.workspace.id, agentId: "fake-claude" });
-    const conversationId = created.conversation?.id;
-    if (conversationId === undefined) throw new Error("对话未创建");
+    if (!created.ok) throw new Error(`对话未创建：${created.error}`);
+    const conversationId = created.conversation.id;
 
     // ① 同链保序：delta 晚于同 itemId 的 item-start
     const first = collect(manager, conversationId);
@@ -167,8 +167,8 @@ async function main(): Promise<void> {
 
     // ⑤ stubborn 忽略 interrupt → 宽限后 turn-end cancelled + 进程消亡
     const stubborn = await manager.createConversation({ workspaceId: added.workspace.id, agentId: "fake-stubborn" });
-    const stubbornId = stubborn.conversation?.id;
-    if (stubbornId === undefined) throw new Error("stubborn 对话未创建");
+    if (!stubborn.ok) throw new Error(`stubborn 对话未创建：${stubborn.error}`);
+    const stubbornId = stubborn.conversation.id;
     const hanging = collect(manager, stubbornId);
     await manager.prompt(stubbornId, { text: "挂起" });
     await waitUntil(() => hanging.payloads.some((payload) => payload.kind === "delta"), "stubborn 流出首段 delta", TURN_END_TIMEOUT_MS);

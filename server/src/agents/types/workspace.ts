@@ -1,3 +1,5 @@
+import type { Result } from "./result.js";
+
 export interface WorkspaceRecord {
   id: string;
   path: string;
@@ -17,13 +19,7 @@ export interface WorkspaceUpdateInput {
   avatarColor?: string;
 }
 
-export interface WorkspaceResult {
-  ok: boolean;
-  error?: string;
-  notFound?: boolean;
-  existing?: boolean;
-  workspace?: WorkspaceRecord;
-}
+export type WorkspaceResult = Result<{ workspace: WorkspaceRecord; existing?: boolean }>;
 
 // 机器人记忆 = 工作区根 AGENTS.md；claudeMd 描述 CLAUDE.md 是否引用了它
 export interface WorkspaceMemoryView {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventsOf, setup, settle, workspaceAndConversation } from "./manager-fixture.js";
+import { eventsOf, expectOk, setup, settle, workspaceAndConversation } from "./manager-fixture.js";
 
 describe("agents manager markSeen", () => {
   it("new conversations start seen; a finished turn makes them unseen until markSeen catches up to updatedAt", async () => {
@@ -36,9 +36,8 @@ describe("agents manager markSeen", () => {
     await settle();
     ctx.calls[0]?.hooks.emit({ type: "turn-end", status: "ok" });
     await settle();
-    const renamed = await ctx.manager.renameConversation(conversation.id, "改名");
-    expect(renamed.ok).toBe(true);
-    expect(renamed.conversation?.lastSeenAt).toBe(renamed.conversation?.updatedAt);
+    const renamed = expectOk(await ctx.manager.renameConversation(conversation.id, "改名"));
+    expect(renamed.conversation.lastSeenAt).toBe(renamed.conversation.updatedAt);
   });
 });
 

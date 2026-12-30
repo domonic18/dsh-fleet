@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventsOf, setup, settle, workspaceAndConversation } from "./manager-fixture.js";
+import { eventsOf, expectOk, setup, settle, workspaceAndConversation } from "./manager-fixture.js";
 import type { SetupCtx } from "./manager-fixture.js";
 import type { BroadcastPayload, ConversationRecord } from "./types.js";
 
@@ -43,10 +43,7 @@ describe("agents manager soft delete and restore", () => {
     // 删除时 forget 掉了旧订阅者，撤销后的 status 只送给新订阅者
     const restoredPayloads: BroadcastPayload[] = [];
     ctx.manager.subscribe(conversation.id, (p) => restoredPayloads.push(p));
-    const restored = await ctx.manager.restoreConversation(conversation.id);
-    expect(restored.ok).toBe(true);
-    const record = restored.conversation;
-    if (record === undefined) throw new Error("restore 未返回对话");
+    const record = expectOk(await ctx.manager.restoreConversation(conversation.id)).conversation;
     expect(record).not.toHaveProperty("deletedAt");
     expect(record.updatedAt > conversation.updatedAt).toBe(true);
     expect(record.title).toBe("hi");

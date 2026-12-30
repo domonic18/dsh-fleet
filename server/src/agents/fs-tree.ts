@@ -2,6 +2,7 @@ import { readdirSync, statSync } from "node:fs";
 import type { Dirent, Stats } from "node:fs";
 import { join } from "node:path";
 import { normalizeWorkspacePath } from "./store-records.js";
+import type { Result } from "./types.js";
 
 const MAX_ENTRIES = 500;
 // .git 内部结构对工作台无意义且体量大；其余 dotfile 照常列出、由 UI 淡化
@@ -15,9 +16,7 @@ export interface FileTreeEntry {
   mtime: number;
 }
 
-export type FileTreeListing =
-  | { ok: false; error: string }
-  | { ok: true; path: string; entries: FileTreeEntry[]; truncated: boolean };
+export type FileTreeListing = Result<{ path: string; entries: FileTreeEntry[]; truncated: boolean }>;
 
 export function listEntries(inputPath: string): FileTreeListing {
   const path = normalizeWorkspacePath(inputPath);

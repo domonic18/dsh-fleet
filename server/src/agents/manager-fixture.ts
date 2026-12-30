@@ -14,6 +14,7 @@ import type {
   CreateConversationInput,
   Protocol,
   ResolvedAgent,
+  Result,
   Table,
   TranscriptRecord,
   WorkspaceRecord,
@@ -136,14 +137,18 @@ export const settle = (): Promise<void> =>
     setTimeout(() => resolve(), 0);
   });
 
+// 测试里的操作默认成功：失败直接抛，省掉每处的 undefined 判断
+export function expectOk<T extends object>(result: Result<T>): { ok: true } & T {
+  if (!result.ok) throw new Error(`期望成功，实际失败：${result.error}`);
+  return result;
+}
+
 export async function workspaceAndConversation(
   ctx: SetupCtx,
   input: Partial<CreateConversationInput> = {},
 ): Promise<{ workspace: WorkspaceRecord; conversation: ConversationRecord }> {
-  const added = await ctx.manager.addWorkspace("/tmp/work");
-  if (added.workspace === undefined) throw new Error("workspace 未创建");
-  const created = await ctx.manager.createConversation({ workspaceId: added.workspace.id, agentId: "claude-code", ...input });
-  if (created.conversation === undefined) throw new Error("conversation 未创建");
+  const added = expectOk(await ctx.manager.addWorkspace("/tmp/work"));
+  const created = expectOk(await ctx.manager.createConversation({ workspaceId: added.workspace.id, agentId: "claude-code", ...input }));
   return { workspace: added.workspace, conversation: created.conversation };
 }
 

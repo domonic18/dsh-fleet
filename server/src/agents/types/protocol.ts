@@ -1,5 +1,6 @@
 import type { PromptInput } from "../attachments.js";
 import type { DeltaField, MetaPatch } from "./frames.js";
+import type { Result } from "./result.js";
 import type { TranscriptEvent } from "./transcript.js";
 
 export interface ProtocolHooks {
@@ -17,10 +18,7 @@ export interface ProtocolStartOptions {
   sessionRef?: string;
 }
 
-export interface RespondResult {
-  ok: boolean;
-  error?: string;
-}
+export type RespondResult = Result;
 
 export interface Protocol {
   start(options: ProtocolStartOptions): void;

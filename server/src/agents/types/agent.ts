@@ -1,3 +1,5 @@
+import type { Result } from "./result.js";
+
 export type AgentKind = "claude-code" | "codex" | "workbuddy" | "acp";
 
 export interface AgentEntry {
@@ -33,12 +35,7 @@ export interface CatalogItem {
   source?: string;
 }
 
-export interface AgentResult {
-  ok: boolean;
-  error?: string;
-  notFound?: boolean;
-  agent?: AgentEntry;
-}
+export type AgentResult = Result<{ agent?: AgentEntry }>;
 
 export interface AgentDirectoryListing {
   ok: true;

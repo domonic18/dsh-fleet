@@ -1,4 +1,5 @@
 import type { AgentKind } from "./agent.js";
+import type { Result } from "./result.js";
 
 export type ConversationStatus = "idle" | "running" | "error";
 
@@ -45,10 +46,4 @@ export interface ConfigureConversationInput {
   effort?: string;
 }
 
-export interface ConversationResult {
-  ok: boolean;
-  error?: string;
-  notFound?: boolean;
-  conflict?: boolean;
-  conversation?: ConversationRecord;
-}
+export type ConversationResult = Result<{ conversation: ConversationRecord }>;

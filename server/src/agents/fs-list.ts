@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import type { Probe } from "./catalog.js";
 import { normalizeWorkspacePath } from "./store-records.js";
-import type { WorkspaceRecord } from "./types.js";
+import type { Result, WorkspaceRecord } from "./types.js";
 
 const MAX_DIRS = 500;
 
@@ -13,9 +13,7 @@ export interface DirectoryEntry {
   path: string;
 }
 
-export type DirectoryListing =
-  | { ok: false; error: string }
-  | { ok: true; path: string; parent?: string; dirs: DirectoryEntry[] };
+export type DirectoryListing = Result<{ path: string; parent?: string; dirs: DirectoryEntry[] }>;
 
 export function listDirectories(inputPath: string): DirectoryListing {
   const path = normalizeWorkspacePath(inputPath);

@@ -76,7 +76,7 @@ export function createPromptQueue(deps: PromptQueueDeps): PromptQueue {
         return runDirect(conversationId, { text: parsed.text, attachmentIds: parsed.attachmentIds });
       }
       const target = resolvePromptTarget({ store, resolveAgent }, conversation, parsed.attachmentIds);
-      if ("error" in target) return { ok: false, error: target.error };
+      if (!target.ok) return target;
       const missing = await checkAttachments(attachments, conversationId, parsed.attachmentIds);
       if (missing !== undefined) return { ok: false, error: missing };
       const queued = [...(conversation.queued ?? []), { text: parsed.text, attachmentIds: parsed.attachmentIds }];
@@ -130,7 +130,7 @@ export function createPromptQueue(deps: PromptQueueDeps): PromptQueue {
         await write(current, [head, ...(current.queued ?? [])]);
         return;
       }
-      log.notice(conversationId, `排队消息发送失败：${result.error ?? "未知错误"}`);
+      log.notice(conversationId, `排队消息发送失败：${result.error}`);
     }
   }
 

@@ -7,6 +7,7 @@ import type {
   AgentEntry,
   ConversationRecord,
   MutationResult,
+  Result,
   Protocol,
   ResolvedAgent,
   WorkspaceRecord,
@@ -14,7 +15,7 @@ import type {
 
 export const MAX_PROMPT = 20000;
 
-export type ParsedPrompt = { ok: true; text: string; attachmentIds: string[] } | { ok: false; error: string };
+type ParsedPrompt = Result<{ text: string; attachmentIds: string[] }>;
 
 export function parsePromptRequest(input: PromptRequest): ParsedPrompt {
   const text = input.text.trim();
@@ -64,14 +65,14 @@ export function resolvePromptTarget(
   deps: PromptTargetDeps,
   conversation: ConversationRecord,
   attachmentIds: readonly string[],
-): PromptTarget | { error: string } {
+): Result<PromptTarget> {
   const workspace = deps.store.getWorkspace(conversation.workspaceId);
-  if (workspace === undefined) return { error: "工作区不存在" };
+  if (workspace === undefined) return { ok: false, error: "工作区不存在" };
   const resolved = deps.resolveAgent(conversation.agentId);
-  if (resolved === undefined) return { error: "Agent 不存在" };
-  if (!resolved.item.available) return { error: `Agent ${resolved.item.label} 在本机不可用` };
-  if (attachmentIds.length > 0 && resolved.entry.kind === "codex") return { error: "Codex 暂不支持附件" };
-  return { workspace, resolved };
+  if (resolved === undefined) return { ok: false, error: "Agent 不存在" };
+  if (!resolved.item.available) return { ok: false, error: `Agent ${resolved.item.label} 在本机不可用` };
+  if (attachmentIds.length > 0 && resolved.entry.kind === "codex") return { ok: false, error: "Codex 暂不支持附件" };
+  return { ok: true, workspace, resolved };
 }
 
 export interface PromptRunnerDeps extends PromptTargetDeps {
@@ -97,7 +98,7 @@ export function createPromptRunner(deps: PromptRunnerDeps): PromptRunner {
       return { ok: false, error: "当前对话正在运行，请等待或取消", conflict: true };
     }
     const target = resolvePromptTarget({ store, resolveAgent }, conversation, parsed.attachmentIds);
-    if ("error" in target) return { ok: false, error: target.error };
+    if (!target.ok) return target;
     pendingPrompts.add(conversationId);
     try {
       // 先解析附件再翻 running：附件缺失时直接报错，不留一个没有回合的 running 状态
