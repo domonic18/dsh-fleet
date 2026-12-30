@@ -73,7 +73,7 @@ void main() {
     expect(summary.pending, isTrue);
     // c2 lastSeenAt 落后 updatedAt → 未读；c1 已读；running 不算未读
     expect(summary.unreadCount, 1);
-    expect(summary.conversationCount, 3);
+    expect(summary.sessionCount, 3);
   });
 
   test('预览回落：无 preview 用标题，无对话用 DSH 会话标题（cwd 去尾斜杠匹配）', () {
@@ -96,7 +96,7 @@ void main() {
     expect(beta.preview, '引擎会话');
     expect(beta.latest, isNull);
     expect(beta.timeLabel, '');
-    expect(beta.sessions, hasLength(1));
+    expect(beta.entries.whereType<DshEntry>(), hasLength(1));
   });
 
   test('机器人路径经符号链接登记：DSH 会话按服务端给的真实路径归入', () {
@@ -106,7 +106,7 @@ void main() {
       dshSessions: const [SessionSummary(sessionId: 's-real', cwd: '/private/tmp/scratch', title: '真实路径会话')],
       now: _now,
     );
-    expect(summary.sessions.single.sessionId, 's-real');
+    expect(summary.entries.whereType<DshEntry>().single.session.sessionId, 's-real');
     expect(summary.preview, '真实路径会话');
   });
 

@@ -1,6 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../../state/app_state.dart';
+import '../../state/dsh_state.dart';
+import '../../state/prefs.dart';
+import '../../state/session_selection.dart';
 import '../common/panel_toggle.dart';
 import '../common/widgets.dart';
 import '../shell/sidebar_frame.dart';
@@ -9,58 +14,19 @@ import 'bot_row.dart';
 import 'conversation_list_column.dart';
 import 'list_groups.dart';
 
-/// 对话页侧栏（两列并排）：左列机器人过滤列表（搜索 + 筛选 chips + 机器人行），右列选中机器人的会话列表
-class AgentsSidebar extends StatefulWidget {
-  const AgentsSidebar({
-    required this.conversationCollapsed,
-    required this.onToggleConversationColumn,
-    required this.workspaces,
-    required this.conversations,
-    required this.dshSessions,
-    required this.pendingRequests,
-    required this.selectedWorkspaceId,
-    required this.selectedConversationId,
-    required this.selectedSessionId,
-    required this.selectedDraft,
-    required this.agentLabels,
-    required this.onSelectWorkspace,
-    required this.onSelectConversation,
-    required this.onSelectSession,
-    required this.onCreateConversation,
-    required this.onAddBot,
-    required this.onConversationDeleted,
-    this.onConversationRestored,
-    super.key,
-  });
+/// 对话页侧栏（两列并排）：左列机器人过滤列表（搜索 + 筛选 chips + 机器人行），右列选中机器人的会话列表。
+/// 数据与选中态直接读 Riverpod（目录快照、DSH 会话目录、生效选中、会话列收起偏好），只把两个弹窗流程留给页面
+class AgentsSidebar extends ConsumerStatefulWidget {
+  const AgentsSidebar({required this.onAddBot, required this.onCreateConversation, super.key});
 
-  // 会话列（第二列）默认收起；收起时只渲染机器人列，机器人列头露「展开会话列表」钮
-  final bool conversationCollapsed;
-  final VoidCallback onToggleConversationColumn;
-
-  final List<WorkspaceRecord> workspaces;
-  final List<ConversationRecord> conversations;
-  final List<SessionSummary> dshSessions;
-  final Map<String, int> pendingRequests;
-  final String? selectedWorkspaceId;
-  final String? selectedConversationId;
-  final String? selectedSessionId;
-  // 选中的空草稿（列表天然不含），在会话列最前常显
-  final ConversationRecord? selectedDraft;
-  final Map<String, String> agentLabels;
-
-  final void Function(String id) onSelectWorkspace;
-  final void Function(String id) onSelectConversation;
-  final void Function(String sessionId) onSelectSession;
-  final void Function(String workspaceId) onCreateConversation;
   final VoidCallback onAddBot;
-  final void Function(String id) onConversationDeleted;
-  final void Function(String id)? onConversationRestored;
+  final void Function(String workspaceId) onCreateConversation;
 
   @override
-  State<AgentsSidebar> createState() => _AgentsSidebarState();
+  ConsumerState<AgentsSidebar> createState() => _AgentsSidebarState();
 }
 
-class _AgentsSidebarState extends State<AgentsSidebar> {
+class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
   final _searchController = TextEditingController();
   String _query = '';
   ConversationFilter _filter = ConversationFilter.all;
@@ -78,36 +44,49 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
 
   @override
   Widget build(BuildContext context) {
+    final appState = ref.watch(appStateProvider).value;
+    final workspaces = appState?.workspaces ?? const <WorkspaceRecord>[];
+    final conversations = appState?.conversations ?? const <ConversationRecord>[];
+    final dshSessions = ref.watch(dshSessionsProvider).value?.sessions ?? const <SessionSummary>[];
+    final pendingRequests = appState?.pendingRequests ?? const <String, int>{};
+    final selection = ref.watch(effectiveSelectionProvider);
+    // 会话列（第二列）默认收起；收起时只渲染机器人列，机器人列头露「展开会话列表」钮
+    final conversationCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.conversationColumnCollapsed));
     final summaries = buildBotSummaries(
-      widget.workspaces,
-      widget.conversations,
-      dshSessions: widget.dshSessions,
-      pendingRequests: widget.pendingRequests,
+      workspaces,
+      conversations,
+      dshSessions: dshSessions,
+      pendingRequests: pendingRequests,
       filter: _filter,
       query: _query,
     );
-    final selected = widget.workspaces.where((item) => item.id == widget.selectedWorkspaceId).firstOrNull;
+    final selected = workspaces.where((item) => item.id == selection.workspaceId).firstOrNull;
+    // 选中的空草稿（列表天然不含），在会话列最前常显
+    final selectedDraft = switch (selection) {
+      ConversationSelection(:final conversationId) =>
+        conversations.where((item) => item.id == conversationId && isEmptyDraft(item)).firstOrNull,
+      _ => null,
+    };
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SidePanel(width: botColumnWidth, child: _buildBotColumn(context, summaries, selected?.id)),
-        if (!widget.conversationCollapsed) ...[
+        SidePanel(width: botColumnWidth, child: _buildBotColumn(context, summaries, selected?.id, conversationCollapsed)),
+        if (!conversationCollapsed) ...[
           const VerticalDivider(width: shellDividerWidth),
           SidePanel(
             child: ConversationListColumn(
               summary: selected == null
                   ? null
-                  : buildBotSummary(selected, widget.conversations, dshSessions: widget.dshSessions, pendingRequests: widget.pendingRequests),
-              selectedConversationId: widget.selectedConversationId,
-              selectedSessionId: widget.selectedSessionId,
-              selectedDraft: widget.selectedDraft,
-              agentLabels: widget.agentLabels,
-              onSelectConversation: widget.onSelectConversation,
-              onSelectSession: widget.onSelectSession,
-              onConversationDeleted: widget.onConversationDeleted,
-              onConversationRestored: widget.onConversationRestored,
+                  : buildBotSummary(selected, conversations, dshSessions: dshSessions, pendingRequests: pendingRequests),
+              selection: selection,
+              selectedDraft: selectedDraft,
+              agentLabels: {for (final item in appState?.catalog ?? const <CatalogItem>[]) item.id: item.label},
+              onSelectConversation: ref.read(sessionSelectionProvider.notifier).selectConversation,
+              onSelectSession: ref.read(sessionSelectionProvider.notifier).selectSession,
+              onConversationDeleted: ref.read(sessionSelectionProvider.notifier).forgetDeleted,
+              onConversationRestored: ref.read(sessionSelectionProvider.notifier).restoreDeleted,
               onCreateConversation: selected == null ? null : () => widget.onCreateConversation(selected.id),
-              onCollapse: widget.onToggleConversationColumn,
+              onCollapse: ref.read(prefsProvider.notifier).toggleConversationColumnCollapsed,
             ),
           ),
         ],
@@ -115,10 +94,10 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
     );
   }
 
-  Widget _buildBotColumn(BuildContext context, List<BotSummary> summaries, String? selectedWorkspaceId) {
+  Widget _buildBotColumn(BuildContext context, List<BotSummary> summaries, String? selectedWorkspaceId, bool conversationCollapsed) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final noBots = widget.workspaces.isEmpty;
+    final noBots = summaries.isEmpty && _query.isEmpty && _filter == ConversationFilter.all;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -130,7 +109,7 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
               children: [
                 Expanded(
                   child: Text(
-                    '机器人 · ${widget.workspaces.length}',
+                    '机器人 · ${ref.watch(appStateProvider).value?.workspaces.length ?? 0}',
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontSize: 12,
                       color: scheme.onSurfaceVariant,
@@ -140,8 +119,8 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
                   ),
                 ),
                 SidebarIconButton(icon: Icons.add_rounded, tooltip: '创建机器人', onPressed: widget.onAddBot),
-                if (widget.conversationCollapsed)
-                  PanelToggleButton(side: PanelSide.right, tooltip: '展开会话列表', onPressed: widget.onToggleConversationColumn),
+                if (conversationCollapsed)
+                  PanelToggleButton(side: PanelSide.right, tooltip: '展开会话列表', onPressed: ref.read(prefsProvider.notifier).toggleConversationColumnCollapsed),
               ],
             ),
           ),
@@ -208,7 +187,7 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
                       key: ValueKey('bot-${summary.workspace.id}'),
                       summary: summary,
                       selected: summary.workspace.id == selectedWorkspaceId,
-                      onSelect: () => widget.onSelectWorkspace(summary.workspace.id),
+                      onSelect: () => ref.read(sessionSelectionProvider.notifier).selectWorkspace(summary.workspace.id),
                     );
                   },
                 ),

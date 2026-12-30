@@ -1,6 +1,10 @@
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/prefs.dart';
 import 'package:fleet/client/sse.dart';
+import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/conversation.dart';
+import 'package:fleet/state/dsh_state.dart';
+import 'package:fleet/state/session_selection.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agents_sidebar.dart';
 import 'package:fleet/ui/agents/bot_row.dart';
@@ -18,6 +22,24 @@ class _LiveController extends ConversationController {
 
   @override
   ConversationState? build() => ConversationState(conversation: null, timeline: Timeline(), sseStatus: SseStatus.online);
+}
+
+class _FakeApp extends AppStateNotifier {
+  _FakeApp(this.data);
+
+  final AgentsState data;
+
+  @override
+  Future<AgentsState> build() async => data;
+}
+
+class _FakeDsh extends DshSessionsNotifier {
+  _FakeDsh(this.sessions);
+
+  final List<SessionSummary> sessions;
+
+  @override
+  Future<DshState> build() async => DshState(engine: 'ready', sessions: sessions, source: 'engine');
 }
 
 const _bot = WorkspaceRecord(id: 'w1', path: '/Users/me/alpha', name: 'alpha', addedAt: '2026-12-01T00:00:00.000Z');
@@ -51,7 +73,13 @@ const _running = ConversationRecord(
 const _session = SessionSummary(sessionId: 's1', cwd: '/Users/me/alpha', title: 'DSH 会话');
 const _session2 = SessionSummary(sessionId: 's2', cwd: '/Users/me/alpha', title: '另一个会话');
 
-Future<void> _pumpSidebar(
+const _catalog = [
+  CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: [], efforts: []),
+  CatalogItem(id: 'codex', kind: 'codex', label: 'Codex', available: true, permissionModes: [], efforts: []),
+];
+
+/// 侧栏自己读 Riverpod：这里只喂目录快照与 DSH 会话目录；selected* 直接写进选中态
+Future<ProviderContainer> _pumpSidebar(
   WidgetTester tester, {
   List<WorkspaceRecord> workspaces = const [_bot, _other],
   List<ConversationRecord> conversations = const [_idle, _running],
@@ -60,63 +88,62 @@ Future<void> _pumpSidebar(
   String? selectedWorkspaceId = 'w1',
   String? selectedConversationId,
   String? selectedSessionId,
-  ConversationRecord? selectedDraft,
-  void Function(String id)? onSelectWorkspace,
-  void Function(String id)? onSelectConversation,
-  void Function(String id)? onSelectSession,
   void Function(String workspaceId)? onCreateConversation,
   bool conversationCollapsed = false,
-  VoidCallback? onToggleConversationColumn,
 }) async {
+  writePref('fleet.conversationColumnCollapsed', conversationCollapsed ? '1' : '0');
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [conversationProvider.overrideWith2(_LiveController.new)],
+      // 同一测试里二次 pumpWidget：不带 key 会复用旧容器
+      key: UniqueKey(),
+      overrides: [
+        appStateProvider.overrideWith(
+          () => _FakeApp(
+            AgentsState(
+              workspaces: workspaces,
+              conversations: conversations,
+              catalog: _catalog,
+              home: '/Users/me',
+              pendingRequests: pendingRequests,
+            ),
+          ),
+        ),
+        dshSessionsProvider.overrideWith(() => _FakeDsh(dshSessions)),
+        conversationProvider.overrideWith2(_LiveController.new),
+      ],
       child: MaterialApp(
         home: Scaffold(
           body: SizedBox(
-            width: agentsSidebarWidth(conversationCollapsed),
+            // 固定给展开态的宽：收起 / 展开都只是这一列里的事，外层不跟着变
+            width: agentsSidebarWidth(false),
             height: 600,
-            child: AgentsSidebar(
-              conversationCollapsed: conversationCollapsed,
-              onToggleConversationColumn: onToggleConversationColumn ?? () {},
-              workspaces: workspaces,
-              conversations: conversations,
-              dshSessions: dshSessions,
-              pendingRequests: pendingRequests,
-              selectedWorkspaceId: selectedWorkspaceId,
-              selectedConversationId: selectedConversationId,
-              selectedSessionId: selectedSessionId,
-              selectedDraft: selectedDraft,
-              agentLabels: const {'claude-code': 'Claude Code', 'codex': 'Codex'},
-              onSelectWorkspace: onSelectWorkspace ?? (_) {},
-              onSelectConversation: onSelectConversation ?? (_) {},
-              onSelectSession: onSelectSession ?? (_) {},
-              onCreateConversation: onCreateConversation ?? (_) {},
-              onAddBot: () {},
-              onConversationDeleted: (_) {},
-            ),
+            child: AgentsSidebar(onAddBot: () {}, onCreateConversation: onCreateConversation ?? (_) {}),
           ),
         ),
       ),
     ),
   );
+  final container = ProviderScope.containerOf(tester.element(find.byType(AgentsSidebar)));
+  await container.read(appStateProvider.future);
+  await container.read(dshSessionsProvider.future);
+  final selection = container.read(sessionSelectionProvider.notifier);
+  if (selectedConversationId != null) {
+    selection.selectConversation(selectedConversationId, workspaceId: selectedWorkspaceId);
+  } else if (selectedSessionId != null) {
+    selection.selectSession(selectedSessionId, workspaceId: selectedWorkspaceId);
+  } else if (selectedWorkspaceId != null) {
+    selection.selectWorkspace(selectedWorkspaceId);
+  }
   await tester.pump();
+  return container;
 }
 
 Finder inBots(String text) => find.descendant(of: find.byType(BotRow), matching: find.text(text));
 Finder inConversations(String text) => find.descendant(of: find.byType(ConversationListColumn), matching: find.text(text));
 
 void main() {
-  testWidgets('两列并排：左列机器人（扁平行），右列选中机器人的会话列表；点机器人 / 会话行回调', (tester) async {
-    String? selectedWorkspace;
-    String? selectedConversation;
-    String? selectedSession;
-    await _pumpSidebar(
-      tester,
-      onSelectWorkspace: (id) => selectedWorkspace = id,
-      onSelectConversation: (id) => selectedConversation = id,
-      onSelectSession: (id) => selectedSession = id,
-    );
+  testWidgets('两列并排：左列机器人（扁平行），右列选中机器人的会话列表；点机器人 / 会话行写进选中态', (tester) async {
+    final container = await _pumpSidebar(tester);
     expect(find.text('机器人 · 2'), findsOneWidget);
     expect(find.byTooltip('创建机器人'), findsOneWidget);
     expect(inBots('alpha'), findsOneWidget);
@@ -129,12 +156,12 @@ void main() {
     expect(find.text('跑一个任务'), findsNothing);
     expect(inBots('正在执行'), findsOneWidget);
 
-    await tester.tap(inBots('beta'));
-    expect(selectedWorkspace, 'w2');
     await tester.tap(inConversations('修一个 bug'));
-    expect(selectedConversation, 'c1');
+    expect(container.read(sessionSelectionProvider), const ConversationSelection('w1', 'c1'));
     await tester.tap(inConversations('DSH 会话'));
-    expect(selectedSession, 's1');
+    expect(container.read(sessionSelectionProvider), const DshSessionSelection('w1', 's1'));
+    await tester.tap(inBots('beta'));
+    expect(container.read(sessionSelectionProvider), const BotSelection('w2'));
   });
 
   testWidgets('搜索只筛机器人列（名称 / 路径 / 预览 / 任一行），会话列不受影响；清除恢复', (tester) async {
@@ -253,10 +280,9 @@ void main() {
     const pinnedSession = SessionSummary(sessionId: 's-pin', cwd: '/Users/me/alpha', title: '置顶会话', pinned: true);
     await _pumpSidebar(
       tester,
-      conversations: const [_idle, pinnedConv],
+      conversations: const [_idle, pinnedConv, draft],
       dshSessions: const [_session, pinnedSession],
       selectedConversationId: 'c-draft',
-      selectedDraft: draft,
     );
     final rows = tester.widgetList<ConversationRow>(find.byType(ConversationRow)).toList();
     expect(rows.first.conversation.id, 'c-draft');
@@ -286,34 +312,29 @@ void main() {
     expect(find.descendant(of: find.byType(UnreadBadge), matching: find.text('1')), findsOneWidget);
   });
 
-  testWidgets('会话列收起：只渲染机器人列，机器人列头露出「展开会话列表」钮，点按回调', (tester) async {
-    var toggled = 0;
-    String? selected;
-    await _pumpSidebar(
-      tester,
-      conversationCollapsed: true,
-      onToggleConversationColumn: () => toggled++,
-      onSelectWorkspace: (id) => selected = id,
-    );
+  testWidgets('会话列收起：只渲染机器人列，机器人列头露出「展开会话列表」钮，点按写回偏好', (tester) async {
+    final container = await _pumpSidebar(tester, conversationCollapsed: true);
     expect(find.byType(ConversationListColumn), findsNothing);
     expect(find.byTooltip('展开会话列表'), findsOneWidget);
     expect(find.byTooltip('收起会话列表'), findsNothing);
     expect(find.byType(BotRow), findsNWidgets(2));
     // 收起时机器人列照常可选
     await tester.tap(inBots('beta'));
-    expect(selected, 'w2');
+    expect(container.read(sessionSelectionProvider), const BotSelection('w2'));
     await tester.tap(find.byTooltip('展开会话列表'));
-    expect(toggled, 1);
+    await tester.pump();
+    expect(readPref('fleet.conversationColumnCollapsed'), '0');
+    expect(find.byType(ConversationListColumn), findsOneWidget);
   });
 
-  testWidgets('会话列展开：头部「收起会话列表」钮点按回调；机器人列头不显展开钮', (tester) async {
-    var toggled = 0;
-    await _pumpSidebar(tester, onToggleConversationColumn: () => toggled++);
+  testWidgets('会话列展开：头部「收起会话列表」钮点按写回偏好；机器人列头不显展开钮', (tester) async {
+    await _pumpSidebar(tester);
     expect(find.byType(ConversationListColumn), findsOneWidget);
     expect(find.byTooltip('展开会话列表'), findsNothing);
     expect(find.byTooltip('收起会话列表'), findsOneWidget);
     await tester.tap(find.byTooltip('收起会话列表'));
-    expect(toggled, 1);
+    await tester.pump();
+    expect(readPref('fleet.conversationColumnCollapsed'), '1');
+    expect(find.byType(ConversationListColumn), findsNothing);
   });
-
 }

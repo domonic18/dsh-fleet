@@ -133,13 +133,18 @@ void main() {
     });
   });
 
-  group('dshCaptionLocation', () {
-    test('DSH 底注按真实路径认领经符号链接登记的机器人，认领不到缩写路径', () {
+  group('captionLocation', () {
+    test('DSH 底注按真实路径认领经符号链接登记的机器人，认领不到缩写路径；外部对话按所属机器人取名', () {
       const linked = WorkspaceRecord(id: 'w1', path: '/tmp/scratch', name: 'scratch', addedAt: '', realPath: '/private/tmp/scratch');
-      expect(dshCaptionLocation('/private/tmp/scratch', const [linked], '/Users/me'), 'scratch');
-      expect(dshCaptionLocation('/tmp/scratch/', const [linked], '/Users/me'), 'scratch');
-      expect(dshCaptionLocation('/Users/me/other', const [linked], '/Users/me'), '~/other');
-      expect(dshCaptionLocation(null, const [linked], '/Users/me'), '引擎默认目录');
+      const state = AgentsState(workspaces: [linked], conversations: [], catalog: [], home: '/Users/me');
+      expect(captionLocation(state, workingDirectory: '/private/tmp/scratch'), 'scratch');
+      expect(captionLocation(state, workingDirectory: '/tmp/scratch/'), 'scratch');
+      expect(captionLocation(state, workingDirectory: '/Users/me/other'), '~/other');
+      expect(captionLocation(state, workingDirectory: null), '引擎默认目录');
+      expect(captionLocation(state, workspaceId: 'w1'), 'scratch');
+      // 机器人已移除 / 快照还没到：外部对话回落「工作区」
+      expect(captionLocation(state, workspaceId: 'gone'), '工作区');
+      expect(captionLocation(null, workspaceId: 'w1'), '工作区');
     });
   });
 

@@ -38,17 +38,6 @@ bool matchesConversationFilter(ConversationRecord conversation, ConversationFilt
 String conversationTitle(ConversationRecord conversation) =>
     conversation.title.isEmpty ? '新对话' : conversation.title;
 
-// DSH 会话列表标题：有名字用名字，否则回落短 sessionId（去 session- 前缀取 12 字符）
-String shortSessionId(String id) {
-  final trimmed = id.startsWith('session-') ? id.substring(8) : id;
-  return trimmed.length > 12 ? trimmed.substring(0, 12) : trimmed;
-}
-
-String sessionTitle(SessionSummary session) {
-  final title = session.title;
-  return title == null || title.isEmpty ? shortSessionId(session.sessionId) : title;
-}
-
 // 侧栏副标题用的本地时刻；非法时间串回空串
 String formatClock(String iso) {
   final time = DateTime.tryParse(iso)?.toLocal();
@@ -123,11 +112,14 @@ String abbreviateDir(String path, String home) {
   return normalizedPath;
 }
 
-// 输入区底注「本机 · 位置」：DSH 会话按工作目录认领机器人名，认领不到缩写路径，没目录则是引擎默认目录
-String dshCaptionLocation(String? workingDirectory, List<WorkspaceRecord> workspaces, String home) {
+/// 输入区底注「本机 · 位置」：外部对话按所属机器人取名（机器人已移除回落「工作区」）；
+/// DSH 会话按工作目录认领机器人名，认领不到缩写路径，没目录则是引擎默认目录
+String captionLocation(AgentsState? appState, {String? workspaceId, String? workingDirectory}) {
+  final workspaces = appState?.workspaces ?? const <WorkspaceRecord>[];
+  if (workspaceId != null) return workspaces.where((workspace) => workspace.id == workspaceId).firstOrNull?.name ?? '工作区';
   for (final workspace in workspaces) {
     if (ownsDirectory(workspace, workingDirectory)) return workspace.name;
   }
   if (workingDirectory == null || workingDirectory.isEmpty) return '引擎默认目录';
-  return abbreviateDir(workingDirectory, home);
+  return abbreviateDir(workingDirectory, appState?.home ?? '');
 }

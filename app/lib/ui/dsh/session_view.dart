@@ -83,7 +83,7 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
     final todos = groups.lastOrNull?.todos;
     final efforts = dshEffortsFor(modelCatalog, projection.modelRef);
     final appState = ref.watch(appStateProvider).value;
-    final location = dshCaptionLocation(projection.workingDirectory, appState?.workspaces ?? const [], appState?.home ?? '');
+    final location = captionLocation(appState, workingDirectory: projection.workingDirectory);
     return Column(
       children: [
         if (state.sseStatus == SseStatus.offline)
