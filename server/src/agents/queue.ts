@@ -83,7 +83,7 @@ export function createPromptQueue(deps: PromptQueueDeps): PromptQueue {
       if (queued.length > maxQueue) return { ok: false, error: `排队消息已达上限（${maxQueue} 条）` };
       if (!(await write(conversation, queued))) return { ok: false, error: "排队消息写入失败" };
       return { ok: true, queued: true };
-    }) as Promise<MutationResult>;
+    });
   }
 
   function clear(conversationId: string): Promise<MutationResult> {
@@ -95,7 +95,7 @@ export function createPromptQueue(deps: PromptQueueDeps): PromptQueue {
       if (!(await write(conversation, []))) return { ok: false, error: "排队消息写入失败" };
       return { ok: true, cleared: queued.length };
     };
-    return log.enqueue(conversationId, task) as Promise<MutationResult>;
+    return log.enqueue(conversationId, task);
   }
 
   // 回合收尾后的续跑/清空都跑在事件链任务里：与 clear/删除/下一次入队天然串行

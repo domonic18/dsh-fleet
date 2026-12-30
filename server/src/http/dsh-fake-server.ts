@@ -20,6 +20,8 @@ export interface FakeDsh {
   cancels: string[];
   mcp: FakeMcp;
   sessionList: "ok" | "error" | "absent";
+  // 收下请求后永不回应的方法（模拟引擎半死：TCP 通、不回包）
+  readonly hang: Set<string>;
   // 归档时若命中则拒绝 workspace/session-active（镜像宿主对运行中会话的约束）
   runningSession: string | undefined;
   push(streamIndex: number, value: unknown): void;
@@ -48,6 +50,7 @@ export async function startFakeDsh(): Promise<FakeDsh> {
   const followStreams: FollowStream[] = [];
   const workspaceStreams: FollowStream[] = [];
   const cancels: string[] = [];
+  const hang = new Set<string>();
   let connects = 0;
   let sessionCounter = 0;
   const state = { sessionList: "ok" as "ok" | "error" | "absent", runningSession: undefined as string | undefined };
@@ -91,6 +94,7 @@ export async function startFakeDsh(): Promise<FakeDsh> {
         const method = url.pathname.slice("/api/".length);
         const body = JSON.parse(await readBody(request)) as { rpcId: string; method: string; payload: { args: unknown } };
         apiCalls.push({ method: body.method, args: body.payload.args });
+        if (hang.has(body.method)) return;
         const envelope = (value: unknown) => {
           response.writeHead(200, { "content-type": "application/json" });
           response.end(JSON.stringify({ type: "server-response", rpcId: body.rpcId, result: { ok: true, value } }));
@@ -288,6 +292,7 @@ export async function startFakeDsh(): Promise<FakeDsh> {
       return connects;
     },
     apiCalls,
+    hang,
     followStreams,
     workspaceStreams,
     cancels,

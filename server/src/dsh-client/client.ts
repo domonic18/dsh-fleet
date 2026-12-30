@@ -17,6 +17,14 @@ import type {
 
 export type { FollowValue } from "./types.js";
 
+// 引擎半死（TCP 通、不回包）时请求不能无限挂着；连接测试要拉起 MCP 服务器，等得久一些
+const CALL_TIMEOUT_MS = 30_000;
+const PROBE_TIMEOUT_MS = 60_000;
+
+export interface CallOptions {
+  timeoutMs?: number;
+}
+
 export interface SessionRef {
   sessionId: string;
   cwd?: string;
@@ -57,13 +65,22 @@ export class DshClient {
     return this.#dead;
   }
 
-  async call(method: string, args: unknown = {}): Promise<unknown> {
+  async call(method: string, args: unknown = {}, options: CallOptions = {}): Promise<unknown> {
     this.#assertAlive();
-    const response = await fetch(`http://127.0.0.1:${this.#port}/api/${method}`, {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: this.#cookie },
-      body: JSON.stringify(encodeRequest(method, args)),
-    });
+    const timeoutMs = options.timeoutMs ?? CALL_TIMEOUT_MS;
+    const signal = AbortSignal.timeout(timeoutMs);
+    let response: Response;
+    try {
+      response = await fetch(`http://127.0.0.1:${this.#port}/api/${method}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: this.#cookie },
+        body: JSON.stringify(encodeRequest(method, args)),
+        signal,
+      });
+    } catch (error) {
+      if (signal.aborted) throw new DshRpcError("client/timeout", `${method} 在 ${String(timeoutMs)}ms 内没有响应`, undefined);
+      throw error;
+    }
     if (response.status === 401) {
       this.#dead ??= "cookie 已失效（401）";
       throw new DshRpcError("client/unauthorized", "引擎连接已失效，需重建 DshClient", method);
@@ -196,7 +213,7 @@ export class DshClient {
   }
 
   async probeMcpServer(name: string): Promise<McpProbeResult> {
-    return (await this.call("mcpManager/probe", { name })) as McpProbeResult;
+    return (await this.call("mcpManager/probe", { name }, { timeoutMs: PROBE_TIMEOUT_MS })) as McpProbeResult;
   }
 
   async restartMcpServer(name: string): Promise<void> {

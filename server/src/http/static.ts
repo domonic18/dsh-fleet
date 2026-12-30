@@ -101,5 +101,8 @@ function streamFile(request: IncomingMessage, response: ServerResponse, path: st
     response.end();
     return;
   }
-  createReadStream(path).pipe(response);
+  // 头已经发出去了，读不出来只能掐断连接；不挂 error 监听的话流错误是未捕获异常，会把服务进程连同 Agent 子进程一起带崩
+  const stream = createReadStream(path);
+  stream.on("error", () => response.destroy());
+  stream.pipe(response);
 }
