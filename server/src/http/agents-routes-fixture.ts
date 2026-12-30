@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { AGENTS, setup } from "../agents/manager-fixture.js";
 import type { SetupCtx } from "../agents/manager-fixture.js";
 import type { AgentsService } from "../agents/service.js";
-import { createAgentsService } from "../agents/service.js";
+import type { CatalogItem } from "../agents/types.js";
+import { createAgentsService, createAgentsState } from "../agents/service.js";
 import { createFleetServer, listen } from "../server.js";
 
 // fixture manager 接进真实 HTTP 服务，供 /api/agents 路由层测试共用；cleanups 由测试文件收集并在 afterEach 释放
@@ -16,11 +17,13 @@ export async function startAgentsServer(cleanups: (() => Promise<void>)[]): Prom
     real.dispose();
     rmSync(root, { recursive: true, force: true });
   });
+  const catalog = async (): Promise<CatalogItem[]> => Object.values(AGENTS).map((agent) => agent.item);
   const service: AgentsService = {
     ...real,
     manager: ctx.manager,
     attachments: ctx.attachments,
-    catalog: async () => Object.values(AGENTS).map((agent) => agent.item),
+    state: () => createAgentsState({ manager: ctx.manager, catalog, dataDir: "/tmp/fleet-agents-test" }),
+    catalog,
     models: async (agentId) => {
       const agent = AGENTS[agentId];
       return agent === undefined ? undefined : (agent.entry.models ?? []).map((id) => ({ id }));

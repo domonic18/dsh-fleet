@@ -2,9 +2,9 @@
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { Duplex } from "node:stream";
-import { createFakeMcp } from "./dsh-fake-mcp.js";
-import { decodeFrames, encodeText, WS_GUID } from "./dsh-fake-ws.js";
-import type { FakeMcp } from "./dsh-fake-mcp.js";
+import { createFakeMcp } from "./dsh-fake-mcp-fixture.js";
+import { decodeFrames, encodeText, WS_GUID } from "./dsh-fake-ws-fixture.js";
+import type { FakeMcp } from "./dsh-fake-mcp-fixture.js";
 
 interface FollowStream {
   streamId: string;

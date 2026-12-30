@@ -1,25 +1,17 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
 import { homeDirectory } from "../agents/fs-list.js";
+import { normalizeWorkspacePath } from "../agents/paths.js";
 import type { AgentsService } from "../agents/service.js";
-import { normalizeWorkspacePath } from "../agents/store-records.js";
 import { optionalString, readJsonBody } from "./body.js";
 import { HttpError, sendBinary, sendJson } from "./errors.js";
-import type { RouteHandler } from "./route.js";
-
-interface Call {
-  request: IncomingMessage;
-  response: ServerResponse;
-  query: URLSearchParams;
-}
-
-type Handler = (call: Call) => Promise<void>;
+import { createRouteHandler } from "./route.js";
+import type { RouteHandler, RouteTable } from "./route.js";
 
 // 工作区图片走 <img> 加载，可能被直接当页面打开：禁止一切脚本与子资源加载
 const FILE_HEADERS = { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" };
 
 // /api/agents/fs/* 与 /api/agents/git/*：工作区文件树、文件读写与 git 状态，由 agents-routes 按前缀转交
 export function createAgentsFsRoutes(service: AgentsService): RouteHandler {
-  const routes = new Map<string, Handler>([
+  const routes: RouteTable = [
     [
       "POST /api/agents/fs/list",
       async ({ request, response }) => {
@@ -99,14 +91,6 @@ export function createAgentsFsRoutes(service: AgentsService): RouteHandler {
         sendJson(response, 200, { ok: true, path: service.files.restore(String(body["token"] ?? "")) });
       },
     ],
-  ]);
-  return {
-    async handle(request, response, pathname, query) {
-      const handler = routes.get(`${request.method ?? "GET"} ${pathname}`);
-      if (handler === undefined) {
-        throw new HttpError(404, "not found");
-      }
-      await handler({ request, response, query });
-    },
-  };
+  ];
+  return createRouteHandler(routes);
 }

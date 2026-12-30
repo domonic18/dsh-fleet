@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from "node:fs";
 import type { Dirent, Stats } from "node:fs";
 import { join } from "node:path";
-import { normalizeWorkspacePath } from "./store-records.js";
+import { normalizeWorkspacePath } from "./paths.js";
 import type { Result } from "./types.js";
 
 const MAX_ENTRIES = 500;

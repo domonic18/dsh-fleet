@@ -54,10 +54,8 @@ describe("fleet server", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const failing = (error: Error): AgentsService =>
       ({
-        manager: {
-          listWorkspaces: () => {
-            throw error;
-          },
+        state: () => {
+          throw error;
         },
       }) as unknown as AgentsService;
     try {

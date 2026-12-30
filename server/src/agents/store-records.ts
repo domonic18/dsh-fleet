@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { isAbsolute, normalize } from "node:path";
 import { AGENT_KINDS } from "./config.js";
 import { isSafeId } from "./ids.js";
+import { normalizeWorkspacePath } from "./paths.js";
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -45,14 +45,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isIsoMs(value: unknown): boolean {
   return typeof value === "string" && ISO_MS.test(value);
-}
-
-export function normalizeWorkspacePath(input: unknown): string | undefined {
-  if (typeof input !== "string" || input.length === 0 || input.includes("\0")) return undefined;
-  if (!isAbsolute(input)) return undefined;
-  const normalized = normalize(input);
-  if (normalized.length > 1 && normalized.endsWith("/")) return normalized.slice(0, -1);
-  return normalized;
 }
 
 export function workspaceId(path: string): string {

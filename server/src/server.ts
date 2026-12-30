@@ -1,8 +1,10 @@
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AgentsService } from "./agents/service.js";
+import { DshRpcError } from "./dsh-client/envelope.js";
 import { createAgentsRoutes } from "./http/agents-routes.js";
 import type { DshBridge } from "./http/dsh-bridge.js";
+import { toHttpError } from "./http/dsh-rpc.js";
 import { createDshRoutes } from "./http/dsh-routes.js";
 import { fail, sendJson } from "./http/errors.js";
 import { createStaticHandler } from "./http/static.js";
@@ -29,6 +31,12 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
       }
       if (error instanceof StatusError) {
         fail(response, error.status, error.message);
+        return;
+      }
+      // 宿主（dsh 引擎）错误码 → HTTP 状态与文案，映射表在 http/dsh-rpc.ts
+      if (error instanceof DshRpcError) {
+        const mapped = toHttpError(error);
+        fail(response, mapped.status, mapped.message);
         return;
       }
       console.error("未处理异常：", error);
