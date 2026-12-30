@@ -40,9 +40,7 @@ export function createDshRoutes(bridge: DshBridge): RouteHandler {
       "POST /api/dsh/session/create",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        const cwd = optionalString(body, "cwd");
-        const ref = await rpc((client) => client.createSession(cwd === undefined || cwd.length === 0 ? {} : { cwd }));
-        bridge.registerSession(ref);
+        const ref = await bridge.createSession(optionalString(body, "cwd"));
         sendJson(response, 200, { ok: true, session: ref });
       },
     ],

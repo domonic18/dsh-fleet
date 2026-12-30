@@ -1,10 +1,7 @@
+import type { Probe } from "./fs-list.js";
 import { isInstallable } from "./install.js";
 import { kindSpec } from "./kinds.js";
 import type { AgentEntry, CatalogItem } from "./types.js";
-
-export interface Probe {
-  commandExists(command: string): boolean;
-}
 
 // 安装来源只按路径前缀推断（Intel Homebrew 的符号链接在 /usr/local 下，同样归 Homebrew）；认不出不带，UI 不显示
 export function installSource(path: string, dataDir: string): string | undefined {

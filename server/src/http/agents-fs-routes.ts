@@ -1,5 +1,4 @@
-import { homeDirectory } from "../agents/fs-list.js";
-import { normalizeWorkspacePath } from "../agents/paths.js";
+import { homeDirectory, normalizeWorkspacePath } from "../agents/paths.js";
 import type { AgentsService } from "../agents/service.js";
 import { optionalString, readJsonBody } from "./body.js";
 import { HttpError, sendBinary, sendJson } from "./errors.js";

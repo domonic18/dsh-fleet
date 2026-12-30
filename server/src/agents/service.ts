@@ -4,8 +4,9 @@ import { builtinAgentIds, normalizeAgents } from "./config.js";
 import { kindSpec } from "./kinds.js";
 import { createAgentDirectory, parseAgentSave } from "./directory.js";
 import { startDriver } from "./driver.js";
-import { createFsProbe, homeDirectory, listDirectories, withRealPaths } from "./fs-list.js";
+import { createFsProbe, listDirectories, withRealPaths } from "./fs-list.js";
 import type { DirectoryListing, WorkspaceView } from "./fs-list.js";
+import { homeDirectory } from "./paths.js";
 import type { FileTreeListing } from "./fs-tree.js";
 import { listEntries } from "./fs-tree.js";
 import { createGitStatus } from "./git-status.js";
@@ -118,11 +119,12 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
     );
     return items;
   };
+  // 发消息、建对话都要用：只给这一条建目录项，不为整个目录做 PATH 扫描
   const resolveAgent = (agentId: string): ResolvedAgent | undefined => {
-    const list = entries();
-    const entry = list.find((candidate) => candidate.id === agentId);
-    const item = buildCatalog(list, probe).find((candidate) => candidate.id === agentId);
-    return entry !== undefined && item !== undefined ? { entry, item } : undefined;
+    const entry = entries().find((candidate) => candidate.id === agentId);
+    if (entry === undefined) return undefined;
+    const item = buildCatalog([entry], probe)[0];
+    return item === undefined ? undefined : { entry, item };
   };
   const store = createAgentsStoreFs(fsOptions);
   const files = createWorkspaceFiles({ dataDir, roots: () => store.listWorkspaces().map((record) => record.path) });

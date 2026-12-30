@@ -1,6 +1,5 @@
 import { spawn as nodeSpawn } from "node:child_process";
-
-const TERM_GRACE_MS = 500;
+import { SHORT_KILL_GRACE_MS } from "../shared/process.js";
 
 export interface ProbeProcess {
   stdin: { write(line: string): unknown; end(): void } | null;
@@ -41,8 +40,8 @@ export function shutdownProbeProcess(child: ProbeProcess): void {
       } catch {
         /* 进程已退出 */
       }
-    }, TERM_GRACE_MS);
+    }, SHORT_KILL_GRACE_MS);
     killer.unref();
-  }, TERM_GRACE_MS);
+  }, SHORT_KILL_GRACE_MS);
   timer.unref();
 }

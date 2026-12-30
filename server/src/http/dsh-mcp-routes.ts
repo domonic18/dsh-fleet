@@ -6,7 +6,7 @@ import { rpc } from "./dsh-rpc.js";
 import { HttpError, sendJson } from "./errors.js";
 import { createRouteHandler } from "./route.js";
 import type { RouteHandler, RouteTable } from "./route.js";
-import { openSse, pumpFollow, streamBroken } from "./sse.js";
+import { openFollowStream, streamBroken } from "./sse.js";
 
 const MCP_NS = "mcp-manager";
 // 宿主 mcp-manager 的 server key：同时也是工具名前缀，限制同宿主
@@ -139,16 +139,14 @@ function requireRevision(body: Record<string, unknown>): number {
 }
 
 // 每条 SSE 独占一条 watch 连接：watch 每帧都是全量视图，统一按 snapshot 帧下发（客户端据此归零重连退避）
-async function handleMcpEvents(response: ServerResponse, bridge: DshBridge): Promise<void> {
-  const followClient = await bridge.followClient();
-  const sse = openSse(response);
-  const frames = followClient.watchMcpServers();
-  sse.onClose(() => followClient.close());
-  pumpFollow(sse, {
-    frames,
+function handleMcpEvents(response: ServerResponse, bridge: DshBridge): Promise<void> {
+  return openFollowStream(response, {
+    open: async () => {
+      const client = await bridge.followClient();
+      return { frames: client.watchMcpServers(), release: () => client.close() };
+    },
     toFrame: (servers) => ({ kind: "snapshot", servers }),
     failure: streamBroken,
-    onEnd: () => followClient.close(),
   });
 }
 

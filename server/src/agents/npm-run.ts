@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { delimiter, dirname, join } from "node:path";
+import { NPM_KILL_GRACE_MS } from "../shared/process.js";
 import { executableFile } from "./fs-list.js";
 import { cleanDiagnostic, failureCodeOf, isScriptFailure } from "./install-diagnostics.js";
 import { createLineBuffer } from "./line-buffer.js";
@@ -7,7 +8,6 @@ import { INSTALL_TAIL_LINES } from "./limits.js";
 
 const NPM_FALLBACKS = ["/opt/homebrew/bin/npm", "/usr/local/bin/npm"];
 const STDOUT_LIMIT = 16_000;
-const KILL_GRACE_MS = 1000;
 
 // launchd/CI 的 PATH 往往不含 brew 目录，兜底探测两处常见位置
 export function findNpm(env: NodeJS.ProcessEnv, fallbacks: readonly string[] = NPM_FALLBACKS): string | undefined {
@@ -84,7 +84,7 @@ export function runNpm(npmPath: string, args: string[], options: NpmRunOptions):
     const onAbort = (): void => {
       aborted = true;
       killGroup("SIGTERM");
-      killTimer = setTimeout(() => killGroup("SIGKILL"), options.killGraceMs ?? KILL_GRACE_MS);
+      killTimer = setTimeout(() => killGroup("SIGKILL"), options.killGraceMs ?? NPM_KILL_GRACE_MS);
       killTimer.unref();
     };
 

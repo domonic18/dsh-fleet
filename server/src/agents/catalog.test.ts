@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCatalog, installSource, isAvailable } from "./catalog.js";
-import type { Probe } from "./catalog.js";
+import type { Probe } from "./fs-list.js";
 import { normalizeAgents } from "./config.js";
 
 function probe({ commands = ["claude"] }: { commands?: string[] } = {}): Probe {

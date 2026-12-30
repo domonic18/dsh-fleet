@@ -1,8 +1,6 @@
 import { accessSync, constants, readdirSync, realpathSync, statSync } from "node:fs";
 import type { Dirent, Stats } from "node:fs";
-import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
-import type { Probe } from "./catalog.js";
 import { normalizeWorkspacePath } from "./paths.js";
 import type { Result, WorkspaceRecord } from "./types.js";
 
@@ -73,6 +71,11 @@ export function executableFile(path: string): boolean {
   }
 }
 
+// 命令可用性探测的最小接口（catalog 只依赖这一条）
+export interface Probe {
+  commandExists(command: string): boolean;
+}
+
 export interface FsProbe extends Probe {
   // PATH 上解析到的绝对路径（绝对命令可执行时原样返回）；找不到 undefined
   commandPath(command: string): string | undefined;
@@ -93,8 +96,4 @@ export function createFsProbe(env: NodeJS.ProcessEnv = process.env): FsProbe {
   }
 
   return { commandExists: (command) => commandPath(command) !== undefined, commandPath };
-}
-
-export function homeDirectory(): string {
-  return homedir();
 }

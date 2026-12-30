@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createFsProbe, homeDirectory, listDirectories } from "./fs-list.js";
+import { createFsProbe, listDirectories } from "./fs-list.js";
+import { homeDirectory } from "./paths.js";
 
 const roots: string[] = [];
 

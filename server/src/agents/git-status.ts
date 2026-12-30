@@ -2,7 +2,7 @@ import { spawn as nodeSpawn } from "node:child_process";
 import { normalizeWorkspacePath } from "./paths.js";
 
 const TIMEOUT_MS = 5_000;
-const KILL_GRACE_MS = 500;
+import { SHORT_KILL_GRACE_MS } from "../shared/process.js";
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 const MAX_ENTRIES = 20_000;
 
@@ -115,7 +115,7 @@ function runGit(spawn: GitSpawnFn, args: string[], cwd: string, timeoutMs: numbe
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill("SIGTERM");
-      const killer = setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS);
+      const killer = setTimeout(() => child.kill("SIGKILL"), SHORT_KILL_GRACE_MS);
       killer.unref();
     }, timeoutMs);
     timer.unref();

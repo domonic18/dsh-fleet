@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { AGENT_KILL_GRACE_MS } from "../shared/process.js";
 import type { ChildProcess } from "node:child_process";
 import type { AgentEntry, AgentKind, ConversationRecord, DeltaField, Driver, DriverExitInfo, MetaPatch, Protocol, ProtocolHooks, ProtocolStartOptions, TranscriptEvent } from "./types.js";
 import { buildDriverArgs } from "./args.js";
@@ -10,7 +11,6 @@ import { createClaudeStreamProtocol } from "./protocol/claude-stream.js";
 import { createCodexProtocol } from "./protocol/codex-app-server.js";
 
 const STDERR_TAIL = 4000;
-const KILL_GRACE_MS = 2000;
 
 export interface RuntimeHooks {
   emit(event: TranscriptEvent): void;
@@ -126,7 +126,7 @@ export function startDriver(input: DriverStartInput): Driver {
           /* ignore */
         }
       }
-    }, KILL_GRACE_MS);
+    }, AGENT_KILL_GRACE_MS);
     timer.unref();
   };
 
