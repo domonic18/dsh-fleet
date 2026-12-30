@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAgentsService } from "../server/src/agents/service.js";
-import type { TimelineItem } from "../server/src/agents/conversation.js";
+import type { TimelineItem } from "../server/src/agents/timeline.js";
 import type { ConversationRecord, WorkspaceRecord } from "../server/src/agents/types.js";
 import { createFleetServer, listen } from "../server/src/server.js";
 import { fileOpsSmoke } from "./smoke/file-ops.js";

@@ -1,7 +1,7 @@
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import fs from "node:fs";
 import path from "node:path";
-import type { ConversationSnapshot } from "../../server/src/agents/conversation.js";
+import type { ConversationSnapshot } from "../../server/src/agents/timeline.js";
 import type { CatalogItem, ConversationRecord, WorkspaceRecord } from "../../server/src/agents/types.js";
 
 // 浏览器层 L3 走查的公共件：真实 Chromium + Flutter web 语义树 + 服务端 API。永不进 CI。

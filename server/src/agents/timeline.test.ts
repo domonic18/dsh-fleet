@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createTimeline, projectEvents } from "./conversation.js";
-import type { TimelineItem } from "./conversation.js";
+import { createTimeline, projectEvents } from "./timeline.js";
+import type { TimelineItem } from "./timeline.js";
 
 describe("createTimeline", () => {
   it("projects user messages, assistant text deltas and finals in order", () => {

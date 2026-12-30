@@ -1,4 +1,4 @@
-import { projectEvents } from "./conversation.js";
+import { projectEvents } from "./timeline.js";
 import type { AgentsStore } from "./types.js";
 
 function isPendingRequest(item: { kind: string; status: string }): boolean {

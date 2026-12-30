@@ -1,5 +1,5 @@
 import type { Locator } from "playwright";
-import type { ConversationSnapshot, TimelineItem } from "../../server/src/agents/conversation.js";
+import type { ConversationSnapshot, TimelineItem } from "../../server/src/agents/timeline.js";
 import type { DiffInfo, TurnEndEvent, UserMessageEvent, WorkspaceRecord } from "../../server/src/agents/types.js";
 import { Api, clickWhere, sleep, typeIntoField, until, type Rig } from "./lib.js";
 

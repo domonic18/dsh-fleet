@@ -1,4 +1,4 @@
-import { createTimeline } from "./conversation.js";
+import { createTimeline } from "./timeline.js";
 import { latestPreview, normalizePreview } from "./preview.js";
 import type { AgentsStore, BroadcastListener, BroadcastPayload, DeltaPayload, MetaPatch, NoticeCode, TranscriptEvent, TurnEndEvent, TurnStatus } from "./types.js";
 
