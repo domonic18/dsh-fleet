@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { WorkspaceRecord } from "../agents/types.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { startAgentsServer } from "./agents-routes-fixture.js";
-import { json, post, raw } from "./testkit.js";
+import { json, post, raw } from "./http-fixture.js";
 
 const cleanups: (() => Promise<void>)[] = [];
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { DshRpcError } from "../dsh-client/envelope.js";
 import { createDshBridge } from "./dsh-bridge.js";
-import { startFakeDsh } from "./dsh-fake-server.js";
+import { startFakeDsh } from "./dsh-fake-server-fixture.js";
 import { toHttpError } from "./dsh-rpc.js";
 
 const cleanups: (() => Promise<void>)[] = [];

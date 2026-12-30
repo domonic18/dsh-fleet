@@ -3,7 +3,7 @@ import { AGENTS } from "../agents/manager-fixture.js";
 import type { AgentEntry, ConversationRecord, WorkspaceRecord } from "../agents/types.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { startAgentsServer } from "./agents-routes-fixture.js";
-import { json, post, raw, SseReader } from "./testkit.js";
+import { json, post, raw, SseReader } from "./http-fixture.js";
 
 const cleanups: (() => Promise<void>)[] = [];
 

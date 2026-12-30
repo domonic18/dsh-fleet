@@ -1,5 +1,5 @@
 import { spawn as nodeSpawn } from "node:child_process";
-import { normalizeWorkspacePath } from "./store-records.js";
+import { normalizeWorkspacePath } from "./paths.js";
 
 const TIMEOUT_MS = 5_000;
 const KILL_GRACE_MS = 500;

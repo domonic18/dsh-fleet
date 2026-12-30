@@ -2,9 +2,9 @@ import type { EngineState } from "../engine/engine.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDshBridge } from "./dsh-bridge.js";
 import type { DshBridge, EngineLike } from "./dsh-bridge.js";
-import { startFakeDsh } from "./dsh-fake-server.js";
-import type { FakeDsh } from "./dsh-fake-server.js";
-import { json, post, raw, SseReader, until } from "./testkit.js";
+import { startFakeDsh } from "./dsh-fake-server-fixture.js";
+import type { FakeDsh } from "./dsh-fake-server-fixture.js";
+import { json, post, raw, SseReader, until } from "./http-fixture.js";
 import { createFleetServer, listen } from "../server.js";
 
 const cleanups: (() => Promise<void>)[] = [];

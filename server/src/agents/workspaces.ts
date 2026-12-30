@@ -1,4 +1,5 @@
-import { normalizeWorkspacePath, workspaceId, workspaceName } from "./store-records.js";
+import { normalizeWorkspacePath } from "./paths.js";
+import { workspaceId, workspaceName } from "./store-records.js";
 import type { AgentsStore, MutationResult, WorkspaceMemoryView, WorkspaceRecord, WorkspaceResult, WorkspaceUpdateInput } from "./types.js";
 import { readMemory, WorkspaceMemoryError, writeMemory } from "./workspace-memory.js";
 

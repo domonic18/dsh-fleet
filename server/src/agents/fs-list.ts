@@ -3,7 +3,7 @@ import type { Dirent, Stats } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import type { Probe } from "./catalog.js";
-import { normalizeWorkspacePath } from "./store-records.js";
+import { normalizeWorkspacePath } from "./paths.js";
 import type { Result, WorkspaceRecord } from "./types.js";
 
 const MAX_DIRS = 500;

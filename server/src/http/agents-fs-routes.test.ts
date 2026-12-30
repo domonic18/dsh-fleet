@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AgentsService } from "../agents/service.js";
 import { createWorkspaceFiles } from "../agents/workspace-files.js";
 import { startAgentsServer } from "./agents-routes-fixture.js";
-import { json, post, raw } from "./testkit.js";
+import { json, post, raw } from "./http-fixture.js";
 
 const cleanups: (() => Promise<void>)[] = [];
 
