@@ -1,9 +1,10 @@
-import { accessSync, constants, readdirSync, statSync } from "node:fs";
+import { accessSync, constants, readdirSync, realpathSync, statSync } from "node:fs";
 import type { Dirent, Stats } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import type { Probe } from "./catalog.js";
 import { normalizeWorkspacePath } from "./store-records.js";
+import type { WorkspaceRecord } from "./types.js";
 
 const MAX_DIRS = 500;
 
@@ -48,6 +49,20 @@ export function listDirectories(inputPath: string): DirectoryListing {
   const dirs = names.slice(0, MAX_DIRS).map((name) => ({ name, path: join(path, name) }));
   const parent = path === "/" ? undefined : dirname(path);
   return parent === undefined ? { ok: true, path, dirs } : { ok: true, path, parent, dirs };
+}
+
+// 下发给界面的工作区：带真实路径（解掉符号链接）。引擎回报的会话目录是真实路径，
+// 而机器人路径可能经符号链接登记（macOS 的 /tmp → /private/tmp），界面按两者之一认领会话；目录已不可达时省略
+export type WorkspaceView = WorkspaceRecord & { realPath?: string };
+
+export function withRealPaths(workspaces: readonly WorkspaceRecord[]): WorkspaceView[] {
+  return workspaces.map((workspace) => {
+    try {
+      return { ...workspace, realPath: realpathSync(workspace.path) };
+    } catch {
+      return { ...workspace };
+    }
+  });
 }
 
 export function executableFile(path: string): boolean {

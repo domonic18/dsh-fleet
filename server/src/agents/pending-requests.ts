@@ -6,7 +6,7 @@ function isPendingRequest(item: { kind: string; status: string }): boolean {
 }
 
 // 每对话待应答的审批/提问数，供侧栏「待确认」过滤：只有 running 的对话可能挂 pending（回合收尾即收敛成 cancelled），
-// 投影语义同 snapshot（keepPendingRequests = true）
+// 投影语义同 snapshot（turnLive = true）
 export function collectPendingRequests(store: AgentsStore): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const conversation of store.listConversations()) {

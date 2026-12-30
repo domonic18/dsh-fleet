@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
+import { mkdirSync, promises as fs } from "node:fs";
 import { basename, join } from "node:path";
 export const ATTACHMENT_LIMITS = {
   imageBytes: 5 * 1024 * 1024,
@@ -97,6 +97,8 @@ export interface AttachmentStore {
   read(attachment: PromptAttachment): Promise<Buffer>;
   remove(conversationId: string, id: string): Promise<boolean>;
   clear(conversationId: string): Promise<void>;
+  // 该对话的暂存目录，不存在就建出来；会话 id 不合法时 undefined
+  ensureStagingDir(conversationId: string): string | undefined;
 }
 
 // 暂存 <dataDir>/attachments/<conversationId>/<uuid>-<安全文件名>；按 id 前缀扫目录定位，不另建索引
@@ -158,6 +160,11 @@ export function createAttachmentStore(deps: { dataDir: string; warn?(message: st
   return {
     save,
     resolve,
+    ensureStagingDir(conversationId) {
+      const dir = dirOf(conversationId);
+      if (dir !== undefined) mkdirSync(dir, { recursive: true });
+      return dir;
+    },
     read: (attachment) => fs.readFile(attachment.path),
     async remove(conversationId, id) {
       const found = await locate(conversationId, id);

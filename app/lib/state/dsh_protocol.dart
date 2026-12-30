@@ -92,6 +92,15 @@ DiffInfo? diffFromMeta(dynamic meta) {
   return DiffInfo(path: path, oldText: capText(oldText, 20000), newText: capText(newText, 20000));
 }
 
+// 宿主 0.3.0-rc.4 对「新建文件」不给 diffs（meta 只有 operation: create + path）：用调用入参里的全文补一个新增 diff
+DiffInfo? createdFileDiff(Map<String, dynamic> meta, Map<String, dynamic>? args) {
+  if (meta['operation'] != 'create') return null;
+  final path = meta['path'];
+  final content = args?['content'];
+  if (path is! String || path.isEmpty || content is! String || content.isEmpty) return null;
+  return DiffInfo(path: path, oldText: '', newText: capText(content, 20000));
+}
+
 String describeError(dynamic error) {
   if (error is Map) {
     for (final key in ['message', 'reason', 'name']) {

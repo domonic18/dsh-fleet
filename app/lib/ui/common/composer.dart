@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
+import '../../client/browser_text_focus.dart' show consumeFieldRefocus;
+import 'field_focus.dart';
+
 class PromptComposer extends StatelessWidget {
   const PromptComposer({
     required this.controller,
@@ -69,10 +72,8 @@ class PromptComposer extends StatelessWidget {
               const SingleActivator(LogicalKeyboardKey.enter, control: true): _submit,
               const SingleActivator(LogicalKeyboardKey.enter, meta: true): _submit,
             },
-            child: TextField(
+            child: _ComposerField(
               controller: controller,
-              minLines: 1,
-              maxLines: 6,
               style: TextStyle(fontSize: 14, height: 1.5, color: scheme.onSurface),
               decoration: InputDecoration(
                 hintText: running ? (queueOnRunning ? '回合运行中，发送将排队' : '回合运行中…') : hint,
@@ -128,4 +129,39 @@ class PromptComposer extends StatelessWidget {
       ),
     );
   }
+}
+
+// 自持 FocusNode：点按后可能要重走一遍失焦 → 聚焦（见 field_focus.dart）
+class _ComposerField extends StatefulWidget {
+  const _ComposerField({required this.controller, required this.style, required this.decoration});
+
+  final TextEditingController controller;
+  final TextStyle style;
+  final InputDecoration decoration;
+
+  @override
+  State<_ComposerField> createState() => _ComposerFieldState();
+}
+
+class _ComposerFieldState extends State<_ComposerField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: widget.controller,
+        focusNode: _focus,
+        minLines: 1,
+        maxLines: 6,
+        style: widget.style,
+        decoration: widget.decoration,
+        onTap: () {
+          if (consumeFieldRefocus()) resyncFieldFocus(_focus);
+        },
+      );
 }

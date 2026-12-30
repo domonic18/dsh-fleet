@@ -148,7 +148,7 @@ describe("claude-stream protocol", () => {
     ctx.line({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: '{"cmd":' } } });
     ctx.line({
       type: "assistant",
-      message: { id: "msg_1", content: [{ type: "tool_use", id: "tool_1", name: "Bash", input: { cmd: "ls" } }] },
+      message: { id: "msg_1", content: [{ type: "tool_use", id: "tool_1", name: "Bash", input: { command: "ls -la\n# second" } }] },
     });
     expect(ctx.types("item-start")[0]).toEqual({
       type: "item-start",
@@ -159,7 +159,10 @@ describe("claude-stream protocol", () => {
       status: "running",
     });
     expect(ctx.deltas).toEqual([{ itemId: "tool_1", field: "input", delta: '{"cmd":' }]);
-    expect(ctx.types("item-update")).toEqual([{ type: "item-update", itemId: "tool_1", patch: { input: '{"cmd":"ls"}' } }]);
+    // 流式开始时入参未到，标题先是工具名；全量消息到了补成命令首行，界面不再显示成「Bash：Bash」
+    expect(ctx.types("item-update")).toEqual([
+      { type: "item-update", itemId: "tool_1", patch: { input: '{"command":"ls -la\\n# second"}', title: "ls -la" } },
+    ]);
     ctx.line({
       type: "user",
       message: { content: [{ type: "tool_result", tool_use_id: "tool_1", content: [{ type: "text", text: "file.txt" }] }] },

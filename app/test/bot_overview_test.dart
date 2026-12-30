@@ -99,6 +99,17 @@ void main() {
     expect(beta.sessions, hasLength(1));
   });
 
+  test('机器人路径经符号链接登记：DSH 会话按服务端给的真实路径归入', () {
+    final summary = buildBotSummary(
+      const WorkspaceRecord(id: 'w9', path: '/tmp/scratch', name: 'scratch', addedAt: '', realPath: '/private/tmp/scratch'),
+      [],
+      dshSessions: const [SessionSummary(sessionId: 's-real', cwd: '/private/tmp/scratch', title: '真实路径会话')],
+      now: _now,
+    );
+    expect(summary.sessions.single.sessionId, 's-real');
+    expect(summary.preview, '真实路径会话');
+  });
+
   test('过滤「运行中」「待确认」与搜索（名称/路径/预览），过滤先于搜索', () {
     final bots = [
       _bot('w1', 'alpha', path: '/Users/me/alpha'),

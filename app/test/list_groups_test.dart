@@ -133,6 +133,25 @@ void main() {
     });
   });
 
+  group('dshCaptionLocation', () {
+    test('DSH 底注按真实路径认领经符号链接登记的机器人，认领不到缩写路径', () {
+      const linked = WorkspaceRecord(id: 'w1', path: '/tmp/scratch', name: 'scratch', addedAt: '', realPath: '/private/tmp/scratch');
+      expect(dshCaptionLocation('/private/tmp/scratch', const [linked], '/Users/me'), 'scratch');
+      expect(dshCaptionLocation('/tmp/scratch/', const [linked], '/Users/me'), 'scratch');
+      expect(dshCaptionLocation('/Users/me/other', const [linked], '/Users/me'), '~/other');
+      expect(dshCaptionLocation(null, const [linked], '/Users/me'), '引擎默认目录');
+    });
+  });
+
+  group('formatIsoTime', () {
+    test('ISO 串转本地 YYYY-MM-DD HH:mm:ss，解析不了原样显示', () {
+      final local = DateTime(2026, 12, 30, 17, 50, 3);
+      expect(formatIsoTime(local.toUtc().toIso8601String()), '2026-12-30 17:50:03');
+      expect(formatIsoTime('2026-12-30T17:50:00'), '2026-12-30 17:50:00');
+      expect(formatIsoTime('bad'), 'bad');
+    });
+  });
+
   group('abbreviateDir', () {
     test('home 下路径用 ~ 缩写，其它原样；尾部斜杠归一', () {
       expect(abbreviateDir('/Users/me', '/Users/me'), '~');

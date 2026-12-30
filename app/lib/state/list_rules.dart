@@ -7,4 +7,11 @@ bool isEmptyDraft(ConversationRecord conversation) =>
 // 目录路径归一去尾斜杠（根 / 除外）
 String normalizeDirPath(String path) => path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
 
-bool sameDirPath(String? a, String b) => a != null && normalizeDirPath(a) == normalizeDirPath(b);
+bool sameDirPath(String? a, String? b) => a != null && b != null && normalizeDirPath(a) == normalizeDirPath(b);
+
+/// 目录是否属于这个机器人：机器人路径可能经符号链接登记，引擎回报的会话目录却是真实路径，两者都认
+bool ownsDirectory(WorkspaceRecord workspace, String? directory) =>
+    directory != null && (sameDirPath(directory, workspace.path) || sameDirPath(directory, workspace.realPath));
+
+List<SessionSummary> sessionsOfWorkspace(Iterable<SessionSummary> sessions, WorkspaceRecord workspace) =>
+    sessions.where((session) => ownsDirectory(workspace, session.cwd)).toList();

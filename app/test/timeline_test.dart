@@ -164,15 +164,22 @@ void main() {
       expect(timeline.entries, hasLength(1));
     });
 
-    test('finalize 保留运行中回合的 pending 审批/提问，其余照常中断', () {
+    // 运行中刷新页面时快照按此回放：进行中的条目只是还没收尾，不能标成中断
+    test('finalize 回合仍在跑时保留全部未收尾条目的原状', () {
       final timeline = Timeline();
       timeline.apply({'type': 'turn-start'});
       timeline.apply({'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant'});
+      timeline.apply({'type': 'item-delta', 'itemId': 'a1', 'field': 'text', 'delta': 'partial'});
+      timeline.apply({'type': 'item-start', 'itemId': 't1', 'kind': 'tool', 'status': 'running'});
       timeline.apply({'type': 'item-start', 'itemId': 'p1', 'kind': 'approval', 'status': 'pending'});
       timeline.apply({'type': 'item-start', 'itemId': 'q1', 'kind': 'question', 'status': 'pending'});
-      timeline.finalize(keepPendingRequests: true);
+      timeline.finalize(turnLive: true);
       expect(timeline.turn, 'running');
-      expect(byId(timeline, 'a1')?.status, 'interrupted');
+      expect(byId(timeline, 'a1')?.status, 'running');
+      expect(byId(timeline, 'a1')?.text, 'partial');
+      expect(byId(timeline, 'a1')?.finished, isFalse);
+      expect(byId(timeline, 't1')?.status, 'running');
+      expect(byId(timeline, 't1')?.finished, isFalse);
       expect(byId(timeline, 'p1')?.status, 'pending');
       expect(byId(timeline, 'p1')?.finished, isFalse);
       expect(byId(timeline, 'q1')?.status, 'pending');

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'client/browser_text_focus.dart';
 import 'state/prefs.dart';
 import 'ui/common/context_menu_region.dart';
 import 'ui/shell/workbench.dart';
@@ -8,6 +9,7 @@ import 'ui/theme/fleet_theme.dart';
 
 void main() {
   installContextMenuSupport();
+  installBrowserTextFocusGuard();
   runApp(const ProviderScope(child: FleetApp()));
 }
 

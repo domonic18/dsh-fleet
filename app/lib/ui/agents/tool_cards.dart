@@ -53,7 +53,10 @@ class ToolCard extends StatelessWidget {
     final theme = Theme.of(context);
     final labelStyle = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final codeStyle = theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace', color: theme.colorScheme.onSurface);
-    final title = '${item.toolName ?? '工具'}：${item.title ?? ''}';
+    // 标题是工具名本身（入参未到或取不到有辨识度的入参）时不重复显示成「Bash：Bash」
+    final name = item.toolName ?? '工具';
+    final detail = item.title ?? '';
+    final title = detail.isEmpty || detail == name ? name : '$name：$detail';
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ExpansionTile(

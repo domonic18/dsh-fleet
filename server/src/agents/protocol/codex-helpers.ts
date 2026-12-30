@@ -1,5 +1,6 @@
 import type { ApprovalOption, Question, QuestionAnswers } from "../types.js";
 import { firstLine, summarize, truncate } from "../text.js";
+import { changedPathsTitle, toolTitle } from "../tool-title.js";
 
 const MAX_OUTPUT = 8000;
 
@@ -137,10 +138,10 @@ export function toolStartMeta(item: Record<string, unknown>): Record<string, unk
     return { toolName: type, title, status: "running", input: summarize(item.arguments) };
   }
   if (type === "webSearch") {
-    return { toolName: type, title: type, status: "running", input: summarize(item.query) };
+    return { toolName: type, title: toolTitle("WebSearch", item), status: "running", input: summarize(item.query) };
   }
   if (type === "fileChange") {
-    return { toolName: type, title: type, status: "running", input: summarize(item.changes ?? item) };
+    return { toolName: type, title: changedPathsTitle(item.changes) ?? type, status: "running", input: summarize(item.changes ?? item) };
   }
   return { toolName: type, title: type, status: "running", input: summarize(item) };
 }

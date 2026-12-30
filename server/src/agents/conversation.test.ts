@@ -118,11 +118,14 @@ describe("projectEvents", () => {
     expect(byId.get("d1")).toMatchObject({ text: "done", status: "done", finished: true });
   });
 
-  it("keeps pending requests answerable while the turn is live", () => {
+  // 运行中刷新页面时快照按此投影：进行中的条目只是还没收尾，不能标成中断
+  it("keeps open items untouched while the turn is live", () => {
     const result = projectEvents(
       [
         { type: "turn-start" },
         { type: "item-start", itemId: "a1", kind: "assistant" },
+        { type: "item-delta", itemId: "a1", field: "text", delta: "partial" },
+        { type: "item-start", itemId: "t1", kind: "tool", toolName: "Bash", status: "running" },
         { type: "item-start", itemId: "p1", kind: "approval", status: "pending" },
         { type: "item-start", itemId: "q1", kind: "question", status: "pending" },
       ],
@@ -133,7 +136,10 @@ describe("projectEvents", () => {
     for (const entry of result.entries) {
       if (entry.type === "item") byId.set(entry.item.itemId, entry.item);
     }
-    expect(byId.get("a1")).toMatchObject({ status: "interrupted", finished: true });
+    expect(byId.get("a1")).toMatchObject({ text: "partial", status: "running" });
+    expect(byId.get("a1")?.finished).toBeUndefined();
+    expect(byId.get("t1")).toMatchObject({ status: "running" });
+    expect(byId.get("t1")?.finished).toBeUndefined();
     expect(byId.get("p1")).toMatchObject({ status: "pending" });
     expect(byId.get("p1")?.finished).toBeUndefined();
     expect(byId.get("q1")).toMatchObject({ status: "pending" });

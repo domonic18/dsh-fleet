@@ -120,7 +120,9 @@ void main() {
         ..input = '{"file_path":"a.ts"}'
         ..diff = const DiffInfo(path: 'a.ts', oldText: 'a', newText: 'b');
       await tester.pumpWidget(_host(ToolCard(item)));
-      await tester.tap(find.text('Edit：Edit'));
+      // 旧转录里标题就是工具名：不重复显示成「Edit：Edit」
+      expect(find.text('Edit：Edit'), findsNothing);
+      await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       expect(find.byType(DiffCard), findsOneWidget);
       expect(find.text('输入'), findsNothing);

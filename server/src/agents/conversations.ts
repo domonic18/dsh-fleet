@@ -159,6 +159,8 @@ export function createConversationCrud(deps: ConversationCrudDeps): Conversation
       if (effort.value) updated.effort = effort.value;
       else delete updated.effort;
     }
+    // 模型或档位换了，CLI 上次上报的实际模型就不再可信：清掉，下一回合重新上报
+    if (!model.skip || !effort.skip) delete updated.resolvedModel;
     const result = await updateConversation(conversationId, updated, "对话配置写入失败");
     if (result.ok) killRuntime(conversationId);
     return result;

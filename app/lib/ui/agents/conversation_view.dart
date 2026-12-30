@@ -11,6 +11,7 @@ import '../../state/prefs.dart';
 import '../../state/turn_groups.dart';
 import '../common/composer_caption.dart';
 import '../common/guard.dart';
+import '../common/timeline_list.dart';
 import '../common/widgets.dart';
 import 'capsules.dart';
 import 'composer_area.dart';
@@ -31,15 +32,13 @@ class ConversationView extends ConsumerStatefulWidget {
 
 class _ConversationViewState extends ConsumerState<ConversationView> {
   final _inputController = TextEditingController();
-  final _scrollController = ScrollController();
   final List<AttachmentMeta> _pending = [];
   bool _uploading = false;
-  int _lastEntryCount = 0;
+  int _snap = 0;
 
   @override
   void dispose() {
     _inputController.dispose();
-    _scrollController.dispose();
     super.dispose();
   }
 
@@ -49,6 +48,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     if (text.isEmpty && _pending.isEmpty) return;
     final ids = _pending.map((attachment) => attachment.id).toList();
     _inputController.clear();
+    setState(() => _snap++);
     await guardApi(context, () async {
       await ref.read(conversationProvider(widget.conversationId).notifier).prompt(text, attachmentIds: ids);
       if (mounted) setState(_pending.clear);
@@ -102,16 +102,6 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     );
   }
 
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) return;
-      final max = _scrollController.position.maxScrollExtent;
-      // 几何异常（无限高条目）时别跳：跳到 infinity 会让整条时间线空白且再也滚不回来
-      if (!max.isFinite) return;
-      _scrollController.jumpTo(max);
-    });
-  }
-
   void _respond(String requestId, Map<String, dynamic> decision) => guardApi(
     context,
     () => ref.read(conversationProvider(widget.conversationId).notifier).respond(requestId, decision),
@@ -121,6 +111,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
   Future<void> _retry(TurnGroup group) async {
     final user = group.user;
     if (user == null) return;
+    setState(() => _snap++);
     await guardApi(
       context,
       () => ref
@@ -147,12 +138,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           ? EmptyView(state!.fatal!, icon: Icons.cloud_off)
           : const Center(child: CircularProgressIndicator());
     }
-    final timeline = state.timeline!;
-    final entries = timeline.entries;
-    if (entries.length != _lastEntryCount) {
-      _lastEntryCount = entries.length;
-      _scrollToBottom();
-    }
+    final entries = state.timeline!.entries;
     final running = conversation.status == 'running';
     final theme = Theme.of(context);
     final appState = ref.watch(appStateProvider).value;
@@ -176,14 +162,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
             actions: const [SizedBox.shrink()],
           ),
         Expanded(
-          child: rows.isEmpty
-              ? const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline)
-              : ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: rows.length,
-                  itemBuilder: (context, index) => ReadingRow(rows[index]),
-                ),
+          child: TimelineList(rows: rows, empty: const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline), snap: _snap),
         ),
         if (todos != null)
           Center(
