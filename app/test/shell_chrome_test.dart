@@ -13,7 +13,8 @@ import 'package:fleet/ui/agents/detail_panel.dart';
 import 'package:fleet/ui/agents/detail_panel_frame.dart' show DetailPanelHeader;
 import 'package:fleet/ui/common/widgets.dart' show StatusDot;
 import 'package:fleet/ui/shell/app_rail.dart';
-import 'package:fleet/ui/shell/sidebar_frame.dart' show sidebarWidth;
+import 'package:fleet/ui/agents/conversation_list_column.dart';
+import 'package:fleet/ui/shell/sidebar_frame.dart' show agentsSidebarWidth, botColumnWidth, sidebarWidth;
 import 'package:fleet/ui/shell/title_bar.dart';
 import 'package:fleet/ui/shell/workbench.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,7 +34,7 @@ const _idle = ConversationRecord(
   updatedAt: '2026-12-28T03:00:00.000Z',
   status: 'idle',
 );
-// 归在折叠的 beta 组里：组内行不渲染，没有呼吸动效，可以 pumpAndSettle
+// beta 不是选中机器人：会话列不渲染它，没有呼吸动效，可以 pumpAndSettle
 const _running = ConversationRecord(
   id: 'c2',
   workspaceId: 'w2',
@@ -187,8 +188,13 @@ void main() {
     await _pumpShell(tester);
     final sidebar = tester.getRect(find.byType(AgentsSidebar));
     expect(sidebar.left, railWidth + 1);
-    expect(sidebar.right, railWidth + 1 + sidebarWidth);
+    expect(sidebar.right, railWidth + 1 + agentsSidebarWidth);
     expect(sidebar.top, titleBarHeight);
+    // 侧栏两列并排：左机器人列 200 ｜ 分隔线 ｜ 会话列 264
+    final conversationColumn = tester.getRect(find.byType(ConversationListColumn));
+    expect(conversationColumn.left, sidebar.left + botColumnWidth + 1);
+    expect(conversationColumn.width, sidebarWidth);
+    expect(conversationColumn.top, titleBarHeight);
     final tab = tester.getRect(find.byKey(const Key('session-title')));
     expect(tab.left, sidebar.right + 1 + 8);
     expect(tab.center.dy, tester.getCenter(inBar('收起侧栏')).dy);

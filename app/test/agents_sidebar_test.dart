@@ -3,8 +3,11 @@ import 'package:fleet/client/sse.dart';
 import 'package:fleet/state/conversation.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agents_sidebar.dart';
-import 'package:fleet/ui/agents/bot_group.dart';
+import 'package:fleet/ui/agents/bot_row.dart';
+import 'package:fleet/ui/agents/conversation_list_column.dart';
 import 'package:fleet/ui/agents/conversation_rows.dart';
+import 'package:fleet/ui/shell/sidebar_frame.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,7 +51,6 @@ const _running = ConversationRecord(
 const _session = SessionSummary(sessionId: 's1', cwd: '/Users/me/alpha', title: 'DSH 会话');
 const _session2 = SessionSummary(sessionId: 's2', cwd: '/Users/me/alpha', title: '另一个会话');
 
-// 侧栏只有 w1 组展开：没动过的组跟随选中机器人
 Future<void> _pumpSidebar(
   WidgetTester tester, {
   List<WorkspaceRecord> workspaces = const [_bot, _other],
@@ -70,7 +72,7 @@ Future<void> _pumpSidebar(
       child: MaterialApp(
         home: Scaffold(
           body: SizedBox(
-            width: 264,
+            width: agentsSidebarWidth,
             height: 600,
             child: AgentsSidebar(
               workspaces: workspaces,
@@ -97,129 +99,101 @@ Future<void> _pumpSidebar(
   await tester.pump();
 }
 
+Finder inBots(String text) => find.descendant(of: find.byType(BotRow), matching: find.text(text));
+Finder inConversations(String text) => find.descendant(of: find.byType(ConversationListColumn), matching: find.text(text));
+
 void main() {
-  testWidgets('分组列表：组头名称 + 时间，展开组显示对话 / DSH 会话行，点组头展开并选中', (tester) async {
-    String? selected;
+  testWidgets('两列并排：左列机器人（扁平行），右列选中机器人的会话列表；点机器人 / 会话行回调', (tester) async {
+    String? selectedWorkspace;
     String? selectedConversation;
-    await _pumpSidebar(tester, onSelectWorkspace: (id) => selected = id, onSelectConversation: (id) => selectedConversation = id);
+    String? selectedSession;
+    await _pumpSidebar(
+      tester,
+      onSelectWorkspace: (id) => selectedWorkspace = id,
+      onSelectConversation: (id) => selectedConversation = id,
+      onSelectSession: (id) => selectedSession = id,
+    );
     expect(find.text('机器人 · 2'), findsOneWidget);
     expect(find.byTooltip('创建机器人'), findsOneWidget);
-    expect(find.text('alpha'), findsOneWidget);
-    expect(find.text('beta'), findsOneWidget);
-    // w1 展开：对话行 + DSH 会话行；w2 折叠：第二行预览
-    expect(find.text('修一个 bug'), findsOneWidget);
-    expect(find.text('DSH 会话'), findsOneWidget);
-    expect(find.text('正在执行'), findsOneWidget);
+    expect(inBots('alpha'), findsOneWidget);
+    expect(inBots('beta'), findsOneWidget);
+    expect(find.byType(BotRow), findsNWidgets(2));
+    // 右列只显示选中机器人 alpha 的会话：beta 的对话标题不出现（beta 行只露它的预览）
+    expect(inConversations('alpha'), findsOneWidget);
+    expect(inConversations('修一个 bug'), findsOneWidget);
+    expect(inConversations('DSH 会话'), findsOneWidget);
     expect(find.text('跑一个任务'), findsNothing);
+    expect(inBots('正在执行'), findsOneWidget);
 
-    // 最近消息倒序：beta（03:00）在 alpha（02:00）前
-    await tester.tap(find.descendant(of: find.byType(BotGroup).first, matching: find.text('beta')));
-    await tester.pump();
-    expect(selected, 'w2');
-    expect(find.text('跑一个任务'), findsOneWidget);
-    expect(find.text('正在执行'), findsNothing);
-
-    await tester.tap(find.text('修一个 bug'));
+    await tester.tap(inBots('beta'));
+    expect(selectedWorkspace, 'w2');
+    await tester.tap(inConversations('修一个 bug'));
     expect(selectedConversation, 'c1');
+    await tester.tap(inConversations('DSH 会话'));
+    expect(selectedSession, 's1');
   });
 
-  testWidgets('chevron 只开合不选中；折叠组头显示预览，展开后隐藏', (tester) async {
-    String? selected;
-    await _pumpSidebar(tester, onSelectWorkspace: (id) => selected = id);
-    // alpha 组展开中（跟随选中机器人），beta 组折叠
-    final chevron = find.descendant(of: find.byType(BotGroup).last, matching: find.byIcon(Icons.expand_more_rounded));
-    expect(chevron, findsOneWidget);
-    await tester.tap(chevron);
-    await tester.pump();
-    expect(selected, isNull);
-    expect(find.text('修一个 bug'), findsNothing);
-    expect(find.text('已经修好了'), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(2));
-  });
-
-  testWidgets('搜索强制全部展开：机器人级先筛（名称 / 路径 / 预览 / 任一行），组内行按命中过滤、无命中显示全部行', (tester) async {
-    // 搜索框里输入的文本本身也会被 find.text 命中，组内断言限定在分组里找
-    Finder inGroups(String text) => find.descendant(of: find.byType(BotGroup), matching: find.text(text));
+  testWidgets('搜索只筛机器人列（名称 / 路径 / 预览 / 任一行），会话列不受影响；清除恢复', (tester) async {
     await _pumpSidebar(tester);
     await tester.enterText(find.byType(TextField), 'DSH');
     await tester.pump();
-    expect(inGroups('alpha'), findsOneWidget);
-    expect(inGroups('beta'), findsNothing);
-    // 会话行按标题过滤，对话行无命中回退全部
-    expect(inGroups('DSH 会话'), findsOneWidget);
-    expect(inGroups('另一个会话'), findsNothing);
-    expect(inGroups('修一个 bug'), findsOneWidget);
+    expect(find.byType(BotRow), findsOneWidget);
+    expect(inBots('alpha'), findsOneWidget);
+    expect(inBots('beta'), findsNothing);
     expect(find.byTooltip('清除搜索'), findsOneWidget);
+    // 搜索不隐藏右列选中机器人的会话
+    expect(inConversations('修一个 bug'), findsOneWidget);
 
-    // 只搜到 beta（预览命中）：全部展开，beta 的对话行也露出来
     await tester.enterText(find.byType(TextField), '正在执行');
     await tester.pump();
-    expect(inGroups('alpha'), findsNothing);
-    expect(inGroups('beta'), findsOneWidget);
-    expect(inGroups('跑一个任务'), findsOneWidget);
+    expect(find.byType(BotRow), findsOneWidget);
+    expect(inBots('beta'), findsOneWidget);
+    expect(inConversations('alpha'), findsOneWidget);
 
     await tester.tap(find.byTooltip('清除搜索'));
     await tester.pump();
-    // 清除后回到跟随选中机器人展开：beta 折叠只剩预览
-    expect(inGroups('跑一个任务'), findsNothing);
-    expect(inGroups('正在执行'), findsOneWidget);
+    expect(find.byType(BotRow), findsNWidgets(2));
   });
 
   testWidgets('筛选 chips：运行中 / 待确认按机器人过滤，无结果显示「没有匹配的机器人」', (tester) async {
-    Finder inGroups(String text) => find.descendant(of: find.byType(BotGroup), matching: find.text(text));
     await _pumpSidebar(tester, pendingRequests: const {'c1': 2});
-    expect(inGroups('alpha'), findsOneWidget);
-    expect(inGroups('beta'), findsOneWidget);
+    expect(find.byType(BotRow), findsNWidgets(2));
 
     await tester.tap(find.text('运行中'));
     await tester.pump();
-    expect(inGroups('alpha'), findsNothing);
-    expect(inGroups('beta'), findsOneWidget);
+    expect(find.byType(BotRow), findsOneWidget);
+    expect(inBots('beta'), findsOneWidget);
 
     await tester.tap(find.text('待确认'));
     await tester.pump();
-    expect(inGroups('alpha'), findsOneWidget);
-    expect(inGroups('beta'), findsNothing);
+    expect(find.byType(BotRow), findsOneWidget);
+    expect(inBots('alpha'), findsOneWidget);
 
-    await tester.tap(find.text('运行中'));
-    await tester.pump();
-    await tester.enterText(find.byType(TextField), 'alpha');
+    await tester.enterText(find.byType(TextField), 'beta');
     await tester.pump();
     expect(find.text('没有匹配的机器人'), findsOneWidget);
 
     await tester.tap(find.text('全部'));
     await tester.pump();
-    expect(inGroups('alpha'), findsOneWidget);
+    expect(find.byType(BotRow), findsOneWidget);
+    await tester.tap(find.byTooltip('清除搜索'));
+    await tester.pump();
+    expect(find.byType(BotRow), findsNWidgets(2));
   });
 
-  testWidgets('选中对话行高亮；选中空草稿常显在组内最前', (tester) async {
-    const draft = ConversationRecord(
-      id: 'c-draft',
-      workspaceId: 'w1',
-      agentId: 'claude-code',
-      kind: 'claude-code',
-      title: '',
-      createdAt: '2026-12-28T06:00:00.000Z',
-      updatedAt: '2026-12-28T06:00:00.000Z',
-      status: 'idle',
-    );
-    await _pumpSidebar(tester, selectedConversationId: 'c-draft', selectedDraft: draft);
-    final rows = tester.widgetList<ConversationRow>(find.byType(ConversationRow)).toList();
-    expect(rows.first.conversation.id, 'c-draft');
-    expect(rows.first.selected, isTrue);
-    expect(find.text('新对话'), findsOneWidget);
-  });
-
-  testWidgets('展开或选中的组头露出新建对话与机器人操作菜单', (tester) async {
-    String? createdFor;
-    await _pumpSidebar(tester, onCreateConversation: (id) => createdFor = id);
-    expect(find.byTooltip('新建对话'), findsOneWidget);
+  testWidgets('选中机器人行露出操作菜单、其余行显时间；悬停也露出；菜单项可点中', (tester) async {
+    await _pumpSidebar(tester);
     expect(find.byTooltip('机器人操作'), findsOneWidget);
+    // 非选中行尾部是最近时间（2026-12-28 → 12-28）
+    expect(inBots('12-28'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('新建对话'));
-    expect(createdFor, 'w1');
+    // 按最近消息倒序：beta（03:00）在前，选中的 alpha 在后；悬停未选中的 beta 行
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(tester.getCenter(find.byType(BotRow).first)));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('机器人操作'), findsNWidgets(2));
 
-    await tester.tap(find.byTooltip('机器人操作'));
+    await tester.tap(find.byTooltip('机器人操作').first);
     await tester.pumpAndSettle();
     expect(find.text('记忆'), findsOneWidget);
     expect(find.text('移除机器人'), findsOneWidget);
@@ -232,7 +206,65 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('未读徽标聚合显示在组头；没有机器人和无匹配各显示空态', (tester) async {
+  testWidgets('会话列：头部机器人名 + 新建对话；空态「还没有对话」；无机器人时两列空态', (tester) async {
+    String? createdFor;
+    await _pumpSidebar(tester, workspaces: const [_bot], conversations: const [], dshSessions: const [], onCreateConversation: (id) => createdFor = id);
+    expect(inConversations('alpha'), findsOneWidget);
+    expect(inConversations('还没有对话'), findsOneWidget);
+    final create = find.descendant(of: find.byType(AgentsSidebar), matching: find.byTooltip('新建对话'));
+    expect(create, findsOneWidget);
+    await tester.tap(create);
+    expect(createdFor, 'w1');
+
+    await _pumpSidebar(tester, workspaces: const [], conversations: const [], dshSessions: const [], selectedWorkspaceId: null);
+    expect(find.text('还没有机器人'), findsOneWidget);
+    expect(find.text('机器人 · 0'), findsOneWidget);
+    expect(inConversations('会话'), findsOneWidget);
+    expect(find.descendant(of: find.byType(ConversationListColumn), matching: find.byTooltip('新建对话')), findsNothing);
+    expect(find.descendant(of: find.byType(ConversationListColumn), matching: find.byType(ListTile)), findsNothing);
+  });
+
+  testWidgets('会话列行序：选中草稿 → 置顶对话 → 置顶 DSH 会话 → 其余对话 → 其余 DSH 会话', (tester) async {
+    const draft = ConversationRecord(
+      id: 'c-draft',
+      workspaceId: 'w1',
+      agentId: 'claude-code',
+      kind: 'claude-code',
+      title: '',
+      createdAt: '2026-12-28T06:00:00.000Z',
+      updatedAt: '2026-12-28T06:00:00.000Z',
+      status: 'idle',
+    );
+    const pinnedConv = ConversationRecord(
+      id: 'c-pin',
+      workspaceId: 'w1',
+      agentId: 'claude-code',
+      kind: 'claude-code',
+      title: '置顶对话',
+      createdAt: '2026-12-28T00:00:00.000Z',
+      updatedAt: '2026-12-28T00:00:00.000Z',
+      status: 'idle',
+      pinned: true,
+    );
+    const pinnedSession = SessionSummary(sessionId: 's-pin', cwd: '/Users/me/alpha', title: '置顶会话', pinned: true);
+    await _pumpSidebar(
+      tester,
+      conversations: const [_idle, pinnedConv],
+      dshSessions: const [_session, pinnedSession],
+      selectedConversationId: 'c-draft',
+      selectedDraft: draft,
+    );
+    final rows = tester.widgetList<ConversationRow>(find.byType(ConversationRow)).toList();
+    expect(rows.first.conversation.id, 'c-draft');
+    expect(rows.first.selected, isTrue);
+    expect(rows[1].conversation.id, 'c-pin');
+    expect(rows[2].conversation.id, 'c1');
+    final sessions = tester.widgetList<DshSessionRow>(find.byType(DshSessionRow)).toList();
+    expect(sessions.map((row) => row.session.sessionId), ['s-pin', 's1']);
+    expect(inConversations('新对话'), findsOneWidget);
+  });
+
+  testWidgets('未读徽标聚合显示在机器人行', (tester) async {
     const unread = ConversationRecord(
       id: 'u1',
       workspaceId: 'w1',
@@ -246,10 +278,7 @@ void main() {
       lastSeenAt: '2026-12-28T02:00:00.000Z',
     );
     await _pumpSidebar(tester, conversations: const [_idle, unread, _running]);
-    expect(find.text('1'), findsOneWidget);
-
-    await _pumpSidebar(tester, workspaces: const [], conversations: const [], dshSessions: const [], selectedWorkspaceId: null);
-    expect(find.text('还没有机器人'), findsOneWidget);
-    expect(find.text('机器人 · 0'), findsOneWidget);
+    expect(find.byType(UnreadBadge), findsOneWidget);
+    expect(find.descendant(of: find.byType(UnreadBadge), matching: find.text('1')), findsOneWidget);
   });
 }

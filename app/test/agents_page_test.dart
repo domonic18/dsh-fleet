@@ -10,7 +10,7 @@ import 'package:fleet/state/shell_nav.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agents_page.dart';
 import 'package:fleet/ui/agents/agents_sidebar.dart';
-import 'package:fleet/ui/agents/bot_group.dart';
+import 'package:fleet/ui/agents/bot_row.dart';
 import 'package:fleet/ui/agents/conversation_view.dart';
 import 'package:fleet/ui/agents/empty_chat.dart';
 import 'package:fleet/ui/dsh/session_view.dart';
@@ -261,6 +261,6 @@ void main() {
     writePref('fleet.sidebarCollapsed', '0');
     await _pumpPage(tester);
     expect(find.byType(AgentsSidebar), findsOneWidget);
-    expect(find.byType(BotGroup), findsNWidgets(3));
+    expect(find.byType(BotRow), findsNWidgets(3));
   });
 }

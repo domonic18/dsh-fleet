@@ -17,8 +17,11 @@ import 'title_bar_strips.dart';
 
 const double titleBarHeight = 36;
 
-// 左段的宽 = 图标栏 + 分隔线 + 侧栏，侧栏收起时只剩图标栏（与下方「图标栏 | 侧栏」那行同口径）
-double _leftHeaderWidth(bool sidebarCollapsed) => railWidth + (sidebarCollapsed ? 0.0 : shellDividerWidth + sidebarWidth);
+// 左段的宽 = 图标栏 + 分隔线 + 侧栏（工作台两列 / 设置页单列），侧栏收起时只剩图标栏
+double _leftHeaderWidth(bool sidebarCollapsed, int page) {
+  final sidebar = page == shellPageSettings ? sidebarWidth : agentsSidebarWidth;
+  return railWidth + (sidebarCollapsed ? 0.0 : shellDividerWidth + sidebar);
+}
 
 /// 标题栏（orca 式分段）：左列 header（开合钮 + 应用名）｜ 对话段（会话标题胶囊 + 动作）｜ 文件预览段（打开时）｜ 右侧面板头部（面板停靠时）。
 /// 每段正对下方同宽的一列，分隔线才连得起来
@@ -36,6 +39,7 @@ class TitleBar extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         // 页面区宽度 = 标题栏宽度 - 图标栏 - 分隔线，与 agents_page 的 LayoutBuilder 同口径
+        // （设置页只看 conversationWidth > 0，段是 Expanded 吃余量，按工作台侧栏宽算不影响结果）
         final columns = shellColumnsLayout(
           constraints.maxWidth - railWidth - shellDividerWidth,
           sidebarCollapsed: collapsed,
@@ -63,7 +67,7 @@ class TitleBar extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: _leftHeaderWidth(collapsed), child: _LeftHeader(collapsed: collapsed)),
+              SizedBox(width: _leftHeaderWidth(collapsed, page), child: _LeftHeader(collapsed: collapsed)),
               // 第一段吃掉余量（与算出的宽度一致，Expanded 只为兜住浮点误差），其余按算好的宽
               for (final (index, segment) in segments.indexed) ...[
                 const VerticalDivider(width: shellDividerWidth),

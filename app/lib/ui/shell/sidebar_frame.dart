@@ -4,22 +4,28 @@ import 'package:material_ui/material_ui.dart';
 import '../../state/prefs.dart';
 import '../common/panel_toggle.dart';
 
+/// 设置页侧栏 / 工作台会话列宽
 const double sidebarWidth = 264;
+/// 工作台机器人列宽（与右侧会话列之间隔 shellDividerWidth）
+const double botColumnWidth = 200;
+/// 工作台两列侧栏总宽：标题栏左段与 shellColumnsLayout 都按它算
+const double agentsSidebarWidth = botColumnWidth + shellDividerWidth + sidebarWidth;
 
 // 外壳里所有竖向分隔线（图标栏｜侧栏、侧栏｜内容、内容｜详情面板）同宽，标题栏左段与页面区宽度都按它算
 const double shellDividerWidth = 1;
 
 /// 侧栏面板外框：固定宽 + 底色（图标栏与标题栏由 workbench 统一负责）
 class SidePanel extends StatelessWidget {
-  const SidePanel({required this.child, super.key});
+  const SidePanel({required this.child, this.width = sidebarWidth, super.key});
 
   final Widget child;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     // Material 而非 Container(color:)：侧栏内的 ListTile 选中色/水波要画在这层上
     return SizedBox(
-      width: sidebarWidth,
+      width: width,
       child: Material(
         color: Theme.of(context).colorScheme.surfaceContainerLowest,
         child: child,
