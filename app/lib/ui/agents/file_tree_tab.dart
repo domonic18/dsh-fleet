@@ -10,6 +10,7 @@ import '../../state/file_preview.dart';
 import '../../state/file_tree.dart';
 import '../../state/list_rules.dart';
 import '../../state/timeline.dart';
+import '../common/context_menu_region.dart';
 import '../common/notices.dart';
 import 'diff_card.dart';
 import 'file_tree_inline_input.dart';
@@ -210,9 +211,9 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
           onRefresh: _refresh,
         ),
         Expanded(
-          child: GestureDetector(
+          child: ContextMenuRegion(
             behavior: HitTestBehavior.translucent,
-            onSecondaryTapUp: (details) => _backgroundMenu(details.globalPosition),
+            onContextMenu: _backgroundMenu,
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
               itemCount: lines.length + (insertIndex == null ? 0 : 1),
@@ -236,14 +237,17 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
     );
   }
 
-  Widget _inputRow(FileTreeInput? input, bool autofocus) => FileTreeInlineInput(
-    key: ValueKey(input),
-    kind: input!.kind,
-    depth: input.depth,
-    initialName: input.text,
-    autofocus: autofocus,
-    onSubmit: (value, {required bool fromBlur}) => _submitInput(value, fromBlur: fromBlur),
-    onCancel: _closeInput,
+  // 输入框上右键不落到空白处菜单，留给浏览器原生菜单（粘贴文件名）
+  Widget _inputRow(FileTreeInput? input, bool autofocus) => ContextMenuRegion(
+    child: FileTreeInlineInput(
+      key: ValueKey(input),
+      kind: input!.kind,
+      depth: input.depth,
+      initialName: input.text,
+      autofocus: autofocus,
+      onSubmit: (value, {required bool fromBlur}) => _submitInput(value, fromBlur: fromBlur),
+      onCancel: _closeInput,
+    ),
   );
 
   Widget _entryRow(FileTreeEntryLine line, Map<String, DiffInfo> latestDiff, String? selectedPath) {

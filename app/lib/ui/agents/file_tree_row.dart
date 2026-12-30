@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/file_tree.dart';
+import '../common/context_menu_region.dart';
 import '../theme/status_colors.dart';
 import 'list_groups.dart';
 
@@ -70,8 +71,8 @@ class FileTreeRow extends StatelessWidget {
     return Tooltip(
       message: meta == null ? entry.path : '${entry.path}\n$meta',
       waitDuration: const Duration(milliseconds: 500),
-      child: GestureDetector(
-        onSecondaryTapUp: onSecondaryTap == null ? null : (details) => onSecondaryTap!(details.globalPosition),
+      child: ContextMenuRegion(
+        onContextMenu: onSecondaryTap,
         child: Material(
           color: selected ? scheme.surfaceContainerHigh : scheme.surface.withValues(alpha: 0),
           child: InkWell(
