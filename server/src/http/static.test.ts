@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,11 +28,16 @@ function raw(base: URL, path: string, method = "GET"): Promise<{ status: number;
   return new Promise((resolve, reject) => {
     const request = httpRequest({ hostname: "127.0.0.1", port: base.port, method, path }, (response) => {
       let text = "";
+      let ended = false;
       response.setEncoding("utf8");
       response.on("data", (chunk: string) => {
         text += chunk;
       });
+      response.on("close", () => {
+        if (!ended) reject(new Error("连接被掐断"));
+      });
       response.on("end", () => {
+        ended = true;
         resolve({
           status: response.statusCode ?? 0,
           text,
@@ -85,6 +90,21 @@ describe("static files", () => {
     expect(head.text).toBe("");
     const missing = await raw(base, "/missing.txt");
     expect(missing.status).toBe(404);
+  });
+
+  it.skipIf(process.getuid?.() === 0)("stat 之后读不出来的文件掐断连接，服务不崩", async () => {
+    const { base, web } = await startWithBuild();
+    const locked = join(web, "assets", "locked.png");
+    writeFileSync(locked, "png-bytes");
+    chmodSync(locked, 0o000);
+    try {
+      await expect(raw(base, "/assets/locked.png")).rejects.toThrow(/连接被掐断|socket hang up/);
+    } finally {
+      chmodSync(locked, 0o600);
+    }
+    const js = await raw(base, "/assets/app.js");
+    expect(js.status).toBe(200);
+    expect(js.text).toBe("console.log(1)");
   });
 
   it("blocks dot segments, encoded traversal and null bytes", async () => {

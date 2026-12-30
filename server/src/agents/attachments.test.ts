@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ATTACHMENT_LIMITS, attachmentText, createAttachmentStore, resolveAttachments, safeAttachmentName, sniffImage } from "./attachments.js";
-import type { PromptAttachment } from "./attachments.js";
+import type { AttachmentStore, PromptAttachment } from "./attachments.js";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
@@ -124,6 +124,13 @@ describe("resolveAttachments", () => {
     expect(second).not.toHaveProperty("data");
     expect(await resolveAttachments(attachments, "c1", [png.id, "missing"])).toEqual({ error: "附件不存在或已移除" });
     expect(await resolveAttachments(attachments, "c1", [])).toEqual([]);
+  });
+
+  it("图片暂存文件读不出来：归到 { error }，不抛给调用方变成 500", async () => {
+    const { attachments } = store();
+    const png = await attachments.save("c1", { name: "shot.png", mimeType: "image/png", data: PNG.toString("base64") });
+    const unreadable: AttachmentStore = { ...attachments, read: async () => Promise.reject(new Error("EIO")) };
+    expect(await resolveAttachments(unreadable, "c1", [png.id])).toEqual({ error: "附件读取失败，请重新上传" });
   });
 });
 

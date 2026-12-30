@@ -237,9 +237,13 @@ export interface StatusPayload {
   conversation: ConversationRecord;
 }
 
+// 客户端要据以改变行为的提示才带 code（文案只给人看，不参与判定）
+export type NoticeCode = "deleted";
+
 export interface NoticePayload {
   kind: "notice";
   text: string;
+  code?: NoticeCode;
 }
 
 export type BroadcastPayload = EventPayload | DeltaPayload | StatusPayload | NoticePayload;

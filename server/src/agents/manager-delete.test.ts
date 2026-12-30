@@ -34,7 +34,7 @@ describe("agents manager soft delete and restore", () => {
     expect(ctx.store.listDeletedConversations()).toEqual([expect.objectContaining({ id: conversation.id, status: "idle", deletedAt: expect.any(String) })]);
     expect(eventsOf(ctx, conversation.id)).toHaveLength(eventCount);
     expect(await ctx.attachments.resolve(conversation.id, staged.id)).toBeDefined();
-    expect(payloads).toContainEqual({ kind: "notice", text: "对话已删除" });
+    expect(payloads).toContainEqual({ kind: "notice", text: "对话已删除", code: "deleted" });
     expect(await ctx.manager.deleteConversation(conversation.id)).toEqual({ ok: false, error: "对话不存在", notFound: true });
     expect(await ctx.manager.prompt(conversation.id, { text: "again" })).toEqual({ ok: false, error: "对话不存在", notFound: true });
     expect(ctx.manager.cancel(conversation.id)).toEqual({ ok: false, error: "对话不存在", notFound: true });

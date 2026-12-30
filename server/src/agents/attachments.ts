@@ -188,7 +188,8 @@ export function createAttachmentStore(deps: { dataDir: string; warn?(message: st
   };
 }
 
-// 发消息前把 id 解析成暂存附件；图片此时才读全文转 base64，文件只带路径
+// 发消息前把 id 解析成暂存附件；图片此时才读全文转 base64，文件只带路径。
+// 读失败同样归到 { error }：暂存文件被外部删掉是用户重新上传就能解决的事，不该报成 500
 export async function resolveAttachments(
   store: AttachmentStore,
   conversationId: string,
@@ -198,7 +199,17 @@ export async function resolveAttachments(
   for (const id of new Set(ids)) {
     const attachment = await store.resolve(conversationId, id);
     if (attachment === undefined) return { error: "附件不存在或已移除" };
-    resolved.push(attachment.kind === "image" ? { ...attachment, data: (await store.read(attachment)).toString("base64") } : attachment);
+    if (attachment.kind !== "image") {
+      resolved.push(attachment);
+      continue;
+    }
+    let data: string;
+    try {
+      data = (await store.read(attachment)).toString("base64");
+    } catch {
+      return { error: "附件读取失败，请重新上传" };
+    }
+    resolved.push({ ...attachment, data });
   }
   return resolved;
 }

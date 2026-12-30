@@ -1,14 +1,15 @@
 import { createTimeline } from "./conversation.js";
 import { latestPreview, normalizePreview } from "./preview.js";
-import type { AgentsStore, BroadcastListener, BroadcastPayload, DeltaPayload, MetaPatch, TranscriptEvent, TurnEndEvent, TurnStatus } from "./types.js";
+import type { AgentsStore, BroadcastListener, BroadcastPayload, DeltaPayload, MetaPatch, NoticeCode, TranscriptEvent, TurnEndEvent, TurnStatus } from "./types.js";
 
 export interface EventLog {
   broadcast(conversationId: string, payload: BroadcastPayload): void;
-  notice(conversationId: string, text: string): void;
-  delta(conversationId: string, payload: DeltaPayload): Promise<unknown>;
-  enqueue(conversationId: string, task: () => Promise<unknown>): Promise<unknown>;
-  emitEvent(conversationId: string, event: TranscriptEvent): Promise<unknown>;
-  applyMeta(conversationId: string, patch: MetaPatch): Promise<unknown>;
+  notice(conversationId: string, text: string, code?: NoticeCode): void;
+  delta(conversationId: string, payload: DeltaPayload): Promise<void>;
+  // 任务抛错时调用方拿到 reject；不接返回值的调用方（驱动回调里的 emit）等于忽略，不会变成未处理拒绝
+  enqueue<T>(conversationId: string, task: () => Promise<T>): Promise<T>;
+  emitEvent(conversationId: string, event: TranscriptEvent): Promise<void>;
+  applyMeta(conversationId: string, patch: MetaPatch): Promise<void>;
   subscribe(conversationId: string, listener: BroadcastListener): () => void;
   awaitChain(conversationId: string): Promise<unknown> | undefined;
   forget(conversationId: string): void;
@@ -33,25 +34,27 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
     }
   }
 
-  function notice(conversationId: string, text: string): void {
-    broadcast(conversationId, { kind: "notice", text });
+  function notice(conversationId: string, text: string, code?: NoticeCode): void {
+    broadcast(conversationId, code === undefined ? { kind: "notice", text } : { kind: "notice", text, code });
   }
 
   // delta 走同一条串行链，保证晚于前一条 item-start 到达订阅方（itemId 会跨回合复用）
-  function delta(conversationId: string, payload: DeltaPayload): Promise<unknown> {
+  function delta(conversationId: string, payload: DeltaPayload): Promise<void> {
     return enqueue(conversationId, async () => {
       broadcast(conversationId, payload);
     });
   }
 
-  function enqueue(conversationId: string, task: () => Promise<unknown>): Promise<unknown> {
-    const previous = chains.get(conversationId) ?? Promise.resolve();
-    const next = previous.then(task).catch(() => undefined);
-    chains.set(conversationId, next);
-    next.then(() => {
-      if (chains.get(conversationId) === next) chains.delete(conversationId);
+  // 链尾只管排序、永不 reject：前一个任务失败不挡后面的任务，awaitChain 也不会抛。
+  // 返回给调用方的是任务自己的 promise，失败如实上报
+  function enqueue<T>(conversationId: string, task: () => Promise<T>): Promise<T> {
+    const run = (chains.get(conversationId) ?? Promise.resolve()).then(task);
+    const tail = run.catch(() => undefined);
+    chains.set(conversationId, tail);
+    void tail.then(() => {
+      if (chains.get(conversationId) === tail) chains.delete(conversationId);
     });
-    return next;
+    return run;
   }
 
   function nextSeq(conversationId: string): number {
@@ -122,7 +125,7 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
     if (!persisted) notice(conversationId, "事件写入存储失败，刷新后可能缺失该条");
   }
 
-  function emitEvent(conversationId: string, event: TranscriptEvent): Promise<unknown> {
+  function emitEvent(conversationId: string, event: TranscriptEvent): Promise<void> {
     return enqueue(conversationId, async () => {
       if (event.type === "turn-end") await closeOpenItems(conversationId);
       await append(conversationId, event);
@@ -131,7 +134,7 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
     });
   }
 
-  function applyMeta(conversationId: string, patch: MetaPatch): Promise<unknown> {
+  function applyMeta(conversationId: string, patch: MetaPatch): Promise<void> {
     return enqueue(conversationId, async () => {
       const conversation = store.getConversation(conversationId);
       if (conversation === undefined) return;
@@ -178,7 +181,7 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
   function forget(conversationId: string): void {
     seqCounters.delete(conversationId);
     chains.delete(conversationId);
-    notice(conversationId, "对话已删除");
+    notice(conversationId, "对话已删除", "deleted");
     listeners.delete(conversationId);
   }
 

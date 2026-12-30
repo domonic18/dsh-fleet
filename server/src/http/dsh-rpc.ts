@@ -12,6 +12,7 @@ const RPC_ERRORS: Record<string, { status: number; message?: string }> = {
   "gateway/bad-request": { status: 400 },
   "settings/conflict": { status: 409, message: "配置已被其他窗口修改，请刷新后重试" },
   "settings/rejected": { status: 400 },
+  "client/timeout": { status: 504, message: "dsh 引擎响应超时，请稍后重试" },
 };
 
 export function toHttpError(error: DshRpcError): HttpError {
