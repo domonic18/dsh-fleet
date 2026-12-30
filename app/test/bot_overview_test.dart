@@ -129,6 +129,20 @@ void main() {
     expect(names(ConversationFilter.all, query: '不存在'), isEmpty);
   });
 
+  test('搜索命中任一对话标题 / DSH 会话标题或 cwd（不只看最近预览；Agent 名不参与）', () {
+    final bots = [_bot('w1', 'alpha'), _bot('w2', 'beta')];
+    final convs = [
+      _conv('c1', 'w1', title: '修一个 bug', preview: '已经修好了', updatedAt: DateTime(2026, 12, 29, 9)),
+      _conv('c2', 'w1', title: '旧任务', preview: '已经修好了', updatedAt: DateTime(2026, 12, 28, 9)),
+    ];
+    const sessions = [SessionSummary(sessionId: 's1', cwd: '/Users/me/beta', title: '引擎会话')];
+    List<String> names(String query) =>
+        buildBotSummaries(bots, convs, dshSessions: sessions, query: query, now: _now).map((item) => item.workspace.name).toList();
+    expect(names('旧任务'), ['alpha']);
+    expect(names('引擎'), ['beta']);
+    expect(names('claude-code'), isEmpty);
+  });
+
   test('排序：置顶在前，其余按最近消息时间倒序，无对话按 addedAt', () {
     final bots = [
       _bot('w1', 'alpha', pinned: true, addedAt: _iso(DateTime(2026, 12, 1))),

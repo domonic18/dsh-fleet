@@ -16,7 +16,7 @@ import 'mcp_section.dart';
 import 'model_config_section.dart';
 import 'skill_section.dart';
 
-/// 设置页（dsh-Go 式两栏）：左侧栏骨架里放「返回应用」+ 分区菜单，右侧内容区；IndexedStack 保住各分区状态。
+/// 设置页（dsh-Go 式两栏）：左侧栏放分区菜单，右侧内容区（回工作台走图标栏）；IndexedStack 保住各分区状态。
 /// 分区走 settingsSectionProvider（单 Agent 设置走 agents/agent_settings_page 独立页）；
 /// 「Agent」（Agent 实体管理）与「模型与 API」（模型/API 调用配置）分成两个设置项。
 class SettingsPage extends ConsumerWidget {
@@ -29,41 +29,20 @@ class SettingsPage extends ConsumerWidget {
     return Row(
       children: [
         if (!sidebarCollapsed) ...[
-          SidebarScaffold(
-            header: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 8),
-                SidebarNavRow(
-                  icon: Icons.arrow_back_rounded,
-                  selectedIcon: Icons.arrow_back_rounded,
-                  label: '返回应用',
-                  selected: false,
-                  onTap: () => ref.read(shellPageProvider.notifier).select(shellPageAgents),
-                ),
-                const SidebarHairline(),
-              ],
-            ),
-            child: _SettingsNav(
-              index: section,
-              onSelect: (index) => ref.read(settingsSectionProvider.notifier).select(index),
-            ),
-          ),
+          SidePanel(child: _SettingsNav(index: section, onSelect: (index) => ref.read(settingsSectionProvider.notifier).select(index))),
           const VerticalDivider(width: 1),
         ],
         Expanded(
-          child: CollapsedSidebarHost(
-            child: IndexedStack(
-              index: section,
-              children: const [
-                AgentConfigSection(),
-                ModelConfigSection(),
-                McpSection(),
-                SkillSection(),
-                AppearanceSection(),
-                _AboutSection(),
-              ],
-            ),
+          child: IndexedStack(
+            index: section,
+            children: const [
+              AgentConfigSection(),
+              ModelConfigSection(),
+              McpSection(),
+              SkillSection(),
+              AppearanceSection(),
+              _AboutSection(),
+            ],
           ),
         ),
       ],

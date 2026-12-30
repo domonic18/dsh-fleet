@@ -2,83 +2,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/prefs.dart';
-import '../../state/shell_nav.dart';
 import '../common/panel_toggle.dart';
-import '../common/widgets.dart';
 
 const double sidebarWidth = 264;
 
-/// 侧栏公共外框：固定宽 + 底色 + 页头（可选）+ 页面自有内容 + 底部状态行/设置入口（设置唯一入口，仿 Codex）
-class SidebarScaffold extends ConsumerWidget {
-  const SidebarScaffold({required this.child, this.header, super.key});
+/// 侧栏面板外框：固定宽 + 底色（图标栏与标题栏由 workbench 统一负责）
+class SidePanel extends StatelessWidget {
+  const SidePanel({required this.child, super.key});
 
-  final Widget child;
-  final Widget? header;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final page = ref.watch(shellPageProvider);
-    final scheme = Theme.of(context).colorScheme;
-    // Material 而非 Container(color:)：侧栏内的 ListTile 选中色/水波要画在这层上
-    return SizedBox(
-      width: sidebarWidth,
-      child: Material(
-        color: scheme.surfaceContainerLowest,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ?header,
-            Expanded(child: child),
-            const SidebarHairline(),
-            _Footer(
-              selected: page == shellPageSettings,
-              onSettings: () => ref.read(shellPageProvider.notifier).select(shellPageSettings),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 对话页侧栏骨架：页头「消息」+ 创建机器人 + 页面自有内容 + 底部状态行（仿飞书消息列表）
-class WorkbenchSidebar extends StatelessWidget {
-  const WorkbenchSidebar({required this.onAddBot, required this.child, super.key});
-
-  final VoidCallback onAddBot;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SidebarScaffold(
-      header: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '消息',
-                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                SidebarIconButton(icon: Icons.add_rounded, tooltip: '创建机器人', onPressed: onAddBot),
-              ],
-            ),
-          ),
-          const SidebarHairline(),
-        ],
+    // Material 而非 Container(color:)：侧栏内的 ListTile 选中色/水波要画在这层上
+    return SizedBox(
+      width: sidebarWidth,
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
+        child: child,
       ),
-      child: child,
     );
   }
 }
 
-/// 侧栏导航行：未选中灰字透明底，选中实底 + 主色描边；设置页的分区菜单也复用
+/// 侧栏导航行：未选中灰字透明底，选中实底 + 主色描边；设置页的分区菜单复用
 class SidebarNavRow extends StatelessWidget {
   const SidebarNavRow({
     required this.icon,
@@ -133,46 +80,7 @@ class SidebarNavRow extends StatelessWidget {
   }
 }
 
-class _Footer extends StatelessWidget {
-  const _Footer({required this.selected, required this.onSettings});
-
-  final bool selected;
-  final VoidCallback onSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-      child: Row(
-        children: [
-          const StatusDot('ready'),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('本机工作台', style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface), overflow: TextOverflow.ellipsis),
-                Text('监听 127.0.0.1', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant), overflow: TextOverflow.ellipsis),
-              ],
-            ),
-          ),
-          const SidebarToggleButton(),
-          SidebarIconButton(
-            icon: Icons.settings_outlined,
-            tooltip: '设置',
-            highlighted: selected,
-            onPressed: onSettings,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 主侧栏开合（持久化偏好）：收起后同一按钮出现在内容区左上角（会话头部 / CollapsedSidebarHost）
+/// 主侧栏开合（持久化偏好）：常驻标题栏最左，收起后图标栏与标题栏仍在
 class SidebarToggleButton extends ConsumerWidget {
   const SidebarToggleButton({super.key});
 
@@ -183,24 +91,6 @@ class SidebarToggleButton extends ConsumerWidget {
       side: PanelSide.left,
       tooltip: collapsed ? '展开侧栏' : '收起侧栏',
       onPressed: () => ref.read(prefsProvider.notifier).toggleSidebarCollapsed(),
-    );
-  }
-}
-
-/// 没有会话头部的页面（空态 / 设置分区）：侧栏收起时在内容区左上角放展开按钮
-class CollapsedSidebarHost extends ConsumerWidget {
-  const CollapsedSidebarHost({required this.child, super.key});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final collapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
-    if (!collapsed) return child;
-    // expand：子内容撑满可用区域，否则 Stack 按子内容尺寸收窄会把左上角的按钮裁掉
-    return Stack(
-      fit: StackFit.expand,
-      children: [child, const Positioned(top: 10, left: 8, child: SidebarToggleButton())],
     );
   }
 }
@@ -218,7 +108,14 @@ class SidebarHairline extends StatelessWidget {
   }
 }
 
-/// 侧栏里 28×28 的轻量图标按钮
+/// PopupMenuButton 的 constraints 参数约束的是弹出菜单而非按钮，按钮要 28×28 只能走 style
+final compactMenuButtonStyle = IconButton.styleFrom(
+  minimumSize: const Size(28, 28),
+  maximumSize: const Size(28, 28),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+);
+
+/// 侧栏 / 图标栏里 28×28 的轻量图标按钮
 class SidebarIconButton extends StatelessWidget {
   const SidebarIconButton({required this.icon, required this.tooltip, required this.onPressed, this.highlighted = false, this.iconSize = 17, super.key});
 

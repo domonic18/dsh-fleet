@@ -59,55 +59,31 @@ void main() {
     expect(painter.shouldRepaint(painter), isFalse);
   });
 
-  testWidgets('SidebarToggleButton：点按翻转持久化偏好，tooltip 随收起态切换', (tester) async {
+  testWidgets('SidebarToggleButton：左侧图形，点按翻转持久化偏好，tooltip 随收起态切换', (tester) async {
     writePref('fleet.sidebarCollapsed', '0');
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
           home: Scaffold(
-            body: Column(
-              children: const [
-                SidebarToggleButton(),
-                Expanded(child: CollapsedSidebarHost(child: Text('内容'))),
-              ],
-            ),
+            body: Row(children: const [SidebarToggleButton(), Expanded(child: Text('内容'))]),
           ),
         ),
       ),
     );
     expect(find.byTooltip('收起侧栏'), findsOneWidget);
-    expect(find.byType(SidebarToggleButton), findsOneWidget);
+    expect(tester.widget<PanelIcon>(find.byType(PanelIcon)).side, PanelSide.left);
 
     await tester.tap(find.byTooltip('收起侧栏'));
     await tester.pump();
     expect(readPref('fleet.sidebarCollapsed'), '1');
-    expect(find.byTooltip('展开侧栏'), findsNWidgets(2));
-    // 收起态：内容区左上角浮出同一个展开按钮
-    final host = tester.getRect(find.byType(CollapsedSidebarHost));
-    final reopen = find.byType(SidebarToggleButton).at(1);
-    expect(tester.getRect(reopen).topLeft, host.topLeft + const Offset(8, 10));
+    expect(find.byTooltip('展开侧栏'), findsOneWidget);
+    // 收起态只是偏好：按钮本身不随之外浮，常驻标题栏
+    expect(find.byType(SidebarToggleButton), findsOneWidget);
+    expect(find.text('内容'), findsOneWidget);
 
-    await tester.tap(reopen);
+    await tester.tap(find.byTooltip('展开侧栏'));
     await tester.pump();
     expect(readPref('fleet.sidebarCollapsed'), '0');
     expect(find.byTooltip('收起侧栏'), findsOneWidget);
-    expect(find.byType(SidebarToggleButton), findsOneWidget);
-  });
-
-  testWidgets('CollapsedSidebarHost：未收起时只渲染子内容；偏好已持久化时挂载即收起', (tester) async {
-    writePref('fleet.sidebarCollapsed', '0');
-    await tester.pumpWidget(
-      ProviderScope(child: MaterialApp(home: Scaffold(body: CollapsedSidebarHost(child: const Text('内容'))))),
-    );
-    expect(find.text('内容'), findsOneWidget);
-    expect(find.byType(SidebarToggleButton), findsNothing);
-
-    writePref('fleet.sidebarCollapsed', '1');
-    await tester.pumpWidget(
-      ProviderScope(key: UniqueKey(), child: MaterialApp(home: Scaffold(body: CollapsedSidebarHost(child: const Text('内容'))))),
-    );
-    expect(find.text('内容'), findsOneWidget);
-    expect(find.byTooltip('展开侧栏'), findsOneWidget);
-    writePref('fleet.sidebarCollapsed', '0');
   });
 }

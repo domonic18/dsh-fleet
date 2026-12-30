@@ -19,6 +19,9 @@ import 'file_tree_tab.dart';
 import 'mode_picker.dart';
 import 'model_picker.dart';
 
+// 窄于这个宽度挤压聊天区，右侧详情面板自动隐藏（标题栏的开关据此与页面同算）
+const double detailPanelMinWidth = 1100;
+
 /// 右侧「对话详情」面板：接 Riverpod 取当前对话与 Agent 目录，渲染委托给纯 widget DetailPanelBody
 class DetailPanel extends ConsumerWidget {
   const DetailPanel({required this.conversationId, super.key});

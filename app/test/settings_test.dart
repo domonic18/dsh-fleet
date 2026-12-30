@@ -9,7 +9,6 @@ import 'package:fleet/state/agent_install.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/settings_state.dart';
-import 'package:fleet/state/shell_nav.dart';
 import 'package:fleet/ui/agents/capsules.dart';
 import 'package:fleet/ui/agents/agent_edit_dialog.dart';
 import 'package:fleet/ui/agents/agent_settings_page.dart';
@@ -157,7 +156,7 @@ void main() {
     expect(find.text('Agent 目录'), findsOneWidget);
   });
 
-  testWidgets('设置页两栏：左侧分区菜单，默认 Agent 配置，切分区换内容，左上角返回应用', (tester) async {
+  testWidgets('设置页两栏：左侧分区菜单，默认 Agent 配置，切分区换内容', (tester) async {
     await tester.pumpWidget(_host(const SettingsPage(), _directory()));
     await tester.pumpAndSettle();
     expect(find.text('Agent 目录'), findsOneWidget);
@@ -181,35 +180,14 @@ void main() {
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
     expect(find.text('DSH 引擎'), findsOneWidget);
-
-    final container = ProviderScope.containerOf(tester.element(find.byType(SettingsPage)));
-    container.read(shellPageProvider.notifier).select(shellPageSettings);
-    await tester.pumpAndSettle();
-    expect(find.text('返回应用'), findsOneWidget);
-    await tester.tap(find.text('返回应用'));
-    expect(container.read(shellPageProvider), shellPageAgents);
   });
 
-  testWidgets('设置页侧栏可收起：分区菜单隐藏、内容区左上角展开后分区选中态保留', (tester) async {
-    writePref('fleet.sidebarCollapsed', '0');
+  testWidgets('设置页侧栏收起偏好：分区菜单不渲染，内容区照常', (tester) async {
+    writePref('fleet.sidebarCollapsed', '1');
     await tester.pumpWidget(_host(const SettingsPage(), _directory()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('模型与 API'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('收起侧栏'));
-    await tester.pumpAndSettle();
-    expect(find.text('返回应用'), findsNothing);
     expect(find.text('外观'), findsNothing);
-    expect(find.text('外部 Agent 默认模型'), findsOneWidget);
-    expect(find.byTooltip('展开侧栏'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('展开侧栏'));
-    await tester.pumpAndSettle();
-    expect(find.text('返回应用'), findsOneWidget);
-    // 分区菜单行 + 内容区标题各一处
-    expect(find.text('模型与 API'), findsNWidgets(2));
-    expect(find.text('Agent 目录'), findsNothing);
+    expect(find.text('Agent 目录'), findsOneWidget);
     writePref('fleet.sidebarCollapsed', '0');
   });
 
