@@ -4,8 +4,8 @@ import { builtinAgentIds, normalizeAgents } from "./config.js";
 import { kindSpec } from "./kinds.js";
 import { createAgentDirectory, parseAgentSave } from "./directory.js";
 import { startDriver } from "./driver.js";
-import { createFsProbe, listDirectories } from "./fs-list.js";
-import type { DirectoryListing } from "./fs-list.js";
+import { createFsProbe, homeDirectory, listDirectories, withRealPaths } from "./fs-list.js";
+import type { DirectoryListing, WorkspaceView } from "./fs-list.js";
 import type { FileTreeListing } from "./fs-tree.js";
 import { listEntries } from "./fs-tree.js";
 import { createGitStatus } from "./git-status.js";
@@ -18,7 +18,7 @@ import { createModelProbe } from "./model-probe.js";
 import { createAgentsStoreFs, defaultAgentsDataDir } from "./store-fs.js";
 import { createVersionProbe } from "./version-probe.js";
 import type { AttachmentStore } from "./attachments.js";
-import type { AgentEntry, AgentModel, AgentResult, CatalogItem, ResolvedAgent } from "./types.js";
+import type { AgentEntry, AgentModel, AgentResult, CatalogItem, ConversationRecord, ResolvedAgent } from "./types.js";
 import { createWorkspaceFiles } from "./workspace-files.js";
 import type { WorkspaceFiles } from "./workspace-files.js";
 
@@ -32,9 +32,36 @@ export interface AgentsServiceOptions {
   warn?(message: string): void;
 }
 
+export interface AgentsStateView {
+  workspaces: WorkspaceView[];
+  conversations: ConversationRecord[];
+  pendingRequests: Record<string, number>;
+  catalog: CatalogItem[];
+  home: string;
+  dataDir: string;
+}
+
+// 目录快照的聚合（GET /api/agents/state）：路由只发这个结果；工作区带 realPath 供 DSH 会话归属判定
+export async function createAgentsState(source: {
+  manager: Pick<AgentsManager, "listWorkspaces" | "listConversations" | "pendingRequests">;
+  catalog(): Promise<CatalogItem[]>;
+  dataDir: string;
+}): Promise<AgentsStateView> {
+  const catalog = await source.catalog();
+  return {
+    workspaces: withRealPaths(source.manager.listWorkspaces()),
+    conversations: source.manager.listConversations(),
+    pendingRequests: source.manager.pendingRequests(),
+    catalog,
+    home: homeDirectory(),
+    dataDir: source.dataDir,
+  };
+}
+
 export interface AgentsService {
   manager: AgentsManager;
   attachments: AttachmentStore;
+  state(): Promise<AgentsStateView>;
   catalog(): Promise<CatalogItem[]>;
   entries(): AgentEntry[];
   userIds(): string[];
@@ -183,6 +210,7 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
   return {
     manager,
     attachments,
+    state: () => createAgentsState({ manager, catalog, dataDir }),
     catalog,
     entries,
     userIds: directory.ids,

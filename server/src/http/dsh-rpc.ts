@@ -25,16 +25,7 @@ export function toHttpError(error: DshRpcError): HttpError {
   return new HttpError(known.status, message, { cause: error });
 }
 
-export async function manage<T>(run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof HttpError) throw error;
-    if (error instanceof DshRpcError) throw toHttpError(error);
-    throw error;
-  }
-}
-
-export function rpc<T>(bridge: DshBridge, run: (client: DshClient) => Promise<T>): Promise<T> {
-  return manage(async () => run(await bridge.client()));
+// 拿共享 client 再执行；宿主错误（DshRpcError）不在这里转，由 server.ts 的出口统一映射
+export async function rpc<T>(bridge: DshBridge, run: (client: DshClient) => Promise<T>): Promise<T> {
+  return run(await bridge.client());
 }
