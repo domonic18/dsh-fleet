@@ -3,11 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../common/widgets.dart';
 import '../shell/sidebar_frame.dart';
-import 'bot_group.dart';
 import 'bot_overview.dart';
+import 'bot_row.dart';
+import 'conversation_list_column.dart';
 import 'list_groups.dart';
 
-/// 对话页侧栏（orca 式合并列表）：搜索 + 筛选 chips + 机器人分组（组头可展开，组内嵌套对话 / DSH 会话行）
+/// 对话页侧栏（两列并排）：左列机器人过滤列表（搜索 + 筛选 chips + 机器人行），右列选中机器人的会话列表
 class AgentsSidebar extends StatefulWidget {
   const AgentsSidebar({
     required this.workspaces,
@@ -36,7 +37,7 @@ class AgentsSidebar extends StatefulWidget {
   final String? selectedWorkspaceId;
   final String? selectedConversationId;
   final String? selectedSessionId;
-  // 选中的空草稿（列表天然不含），在其机器人组内常显
+  // 选中的空草稿（列表天然不含），在会话列最前常显
   final ConversationRecord? selectedDraft;
   final Map<String, String> agentLabels;
 
@@ -56,8 +57,6 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
   final _searchController = TextEditingController();
   String _query = '';
   ConversationFilter _filter = ConversationFilter.all;
-  // 用户手动开合的覆盖；没动过的组跟随选中机器人展开，搜索时全部展开
-  final _expanded = <String, bool>{};
 
   @override
   void dispose() {
@@ -70,42 +69,73 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
     setState(() => _query = '');
   }
 
-  bool _isExpanded(String workspaceId) =>
-      _query.trim().isNotEmpty || (_expanded[workspaceId] ?? workspaceId == widget.selectedWorkspaceId);
-
-  // 点组头 = 展开并选中该机器人（最近对话随之显示）
-  void _selectWorkspace(String id) {
-    setState(() => _expanded[id] = true);
-    widget.onSelectWorkspace(id);
-  }
-
-  // 搜索时组内行按标题 / Agent / cwd 过滤；组匹配但行无命中则显示全部行
-  List<T> _filterRows<T>(List<T> items, bool Function(T item) hit) {
-    if (_query.trim().isEmpty) return items;
-    final hits = items.where(hit).toList();
-    return hits.isEmpty ? items : hits;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final filter = _filter;
-    final query = _query.trim().toLowerCase();
     final summaries = buildBotSummaries(
       widget.workspaces,
       widget.conversations,
       dshSessions: widget.dshSessions,
       pendingRequests: widget.pendingRequests,
-      filter: filter,
+      filter: _filter,
       query: _query,
     );
+    final selected = widget.workspaces.where((item) => item.id == widget.selectedWorkspaceId).firstOrNull;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SidePanel(width: botColumnWidth, child: _buildBotColumn(context, summaries, selected?.id)),
+        const VerticalDivider(width: shellDividerWidth),
+        SidePanel(
+          child: ConversationListColumn(
+            summary: selected == null
+                ? null
+                : buildBotSummary(selected, widget.conversations, dshSessions: widget.dshSessions, pendingRequests: widget.pendingRequests),
+            selectedConversationId: widget.selectedConversationId,
+            selectedSessionId: widget.selectedSessionId,
+            selectedDraft: widget.selectedDraft,
+            agentLabels: widget.agentLabels,
+            onSelectConversation: widget.onSelectConversation,
+            onSelectSession: widget.onSelectSession,
+            onConversationDeleted: widget.onConversationDeleted,
+            onConversationRestored: widget.onConversationRestored,
+            onCreateConversation: selected == null ? null : () => widget.onCreateConversation(selected.id),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBotColumn(BuildContext context, List<BotSummary> summaries, String? selectedWorkspaceId) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final noBots = widget.workspaces.isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          padding: const EdgeInsets.fromLTRB(10, 4, 6, 2),
+          child: SizedBox(
+            height: 28,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '机器人 · ${widget.workspaces.length}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ),
+                SidebarIconButton(icon: Icons.add_rounded, tooltip: '创建机器人', onPressed: widget.onAddBot),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
           child: TextField(
             controller: _searchController,
             style: theme.textTheme.bodySmall,
@@ -119,7 +149,7 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
               filled: true,
               fillColor: scheme.surfaceContainerLow,
               prefixIcon: Icon(Icons.search, size: 15, color: scheme.onSurfaceVariant),
-              prefixIconConstraints: const BoxConstraints(minWidth: 30, minHeight: 34),
+              prefixIconConstraints: const BoxConstraints(minWidth: 28, minHeight: 34),
               suffixIcon: _query.isEmpty
                   ? null
                   : Tooltip(
@@ -130,14 +160,14 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
                         child: Icon(Icons.close, size: 14, color: scheme.onSurfaceVariant),
                       ),
                     ),
-              suffixIconConstraints: const BoxConstraints(minWidth: 28, minHeight: 34),
+              suffixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 34),
               border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(9)),
             ),
             onChanged: (value) => setState(() => _query = value),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+          padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -146,7 +176,7 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
                   if (i > 0) const SizedBox(width: 4),
                   _FilterChip(
                     label: entry.value,
-                    selected: entry.key == filter,
+                    selected: entry.key == _filter,
                     onTap: () => setState(() => _filter = entry.key),
                   ),
                 ],
@@ -154,59 +184,21 @@ class _AgentsSidebarState extends State<AgentsSidebar> {
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 4, 6, 2),
-          child: Row(
-            children: [
-              Text(
-                '机器人 · ${widget.workspaces.length}',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 12,
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.8,
-                ),
-              ),
-              const Spacer(),
-              SidebarIconButton(icon: Icons.add_rounded, tooltip: '创建机器人', onPressed: widget.onAddBot),
-            ],
-          ),
-        ),
         Expanded(
           child: summaries.isEmpty
               ? EmptyView(noBots ? '还没有机器人' : '没有匹配的机器人', icon: noBots ? Icons.smart_toy_outlined : Icons.search_off)
-              : ListView(
+              : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-                  children: [
-                    for (final summary in summaries)
-                      BotGroup(
-                        summary: summary,
-                        expanded: _isExpanded(summary.workspace.id),
-                        selected: summary.workspace.id == widget.selectedWorkspaceId,
-                        conversations: _filterRows(
-                          summary.conversations,
-                          (item) =>
-                              conversationTitle(item).toLowerCase().contains(query) ||
-                              (widget.agentLabels[item.agentId] ?? '').toLowerCase().contains(query) ||
-                              summary.workspace.path.toLowerCase().contains(query),
-                        ),
-                        sessions: _filterRows(
-                          summary.sessions,
-                          (item) => sessionTitle(item).toLowerCase().contains(query) || (item.cwd ?? '').toLowerCase().contains(query),
-                        ),
-                        selectedConversationId: widget.selectedConversationId,
-                        selectedSessionId: widget.selectedSessionId,
-                        selectedDraft: summary.workspace.id == widget.selectedDraft?.workspaceId ? widget.selectedDraft : null,
-                        agentLabels: widget.agentLabels,
-                        onSelect: () => _selectWorkspace(summary.workspace.id),
-                        onToggle: () => setState(() => _expanded[summary.workspace.id] = !_isExpanded(summary.workspace.id)),
-                        onSelectConversation: widget.onSelectConversation,
-                        onSelectSession: widget.onSelectSession,
-                        onCreateConversation: () => widget.onCreateConversation(summary.workspace.id),
-                        onConversationDeleted: widget.onConversationDeleted,
-                        onConversationRestored: widget.onConversationRestored,
-                      ),
-                  ],
+                  itemCount: summaries.length,
+                  itemBuilder: (context, index) {
+                    final summary = summaries[index];
+                    return BotRow(
+                      key: ValueKey('bot-${summary.workspace.id}'),
+                      summary: summary,
+                      selected: summary.workspace.id == selectedWorkspaceId,
+                      onSelect: () => widget.onSelectWorkspace(summary.workspace.id),
+                    );
+                  },
                 ),
         ),
       ],

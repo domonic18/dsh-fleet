@@ -5,7 +5,7 @@ import 'package:fleet/state/shell_nav.dart';
 import 'package:fleet/ui/agents/detail_panel_frame.dart' show DetailPanelHeader;
 import 'package:fleet/ui/shell/app_rail.dart' show railWidth;
 import 'package:fleet/ui/shell/columns.dart' show detailPanelMinWidth;
-import 'package:fleet/ui/shell/sidebar_frame.dart' show sidebarWidth;
+import 'package:fleet/ui/shell/sidebar_frame.dart' show agentsSidebarWidth;
 import 'package:fleet/ui/shell/title_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +18,7 @@ Finder dividers() => find.descendant(of: find.byType(TitleBar), matching: find.b
 
 void main() {
   testWidgets('三段式头部：应用名在左段，标题胶囊起于内容区左缘，左列与内容标题栏之间有贯穿头部的分隔线', (tester) async {
-    const leftEdge = railWidth + 1 + sidebarWidth;
+    const leftEdge = railWidth + 1 + agentsSidebarWidth;
     await pumpTitleBar(tester, width: 1400);
     expect(tester.getRect(find.text('dsh-fleet')).right, lessThan(leftEdge));
     expect(tester.getRect(find.byKey(const Key('session-title'))).left, leftEdge + 1 + 8);
@@ -99,19 +99,19 @@ void main() {
     container.read(filePreviewProvider.notifier).open(workspacePath: '/Users/me/alpha', path: '/Users/me/alpha/README.md');
     await tester.pumpAndSettle();
 
-    // 页面区 1639 − 侧栏 265 = 1374：对话 476 ｜ 预览 476 ｜ 面板 420
-    const left = railWidth + 1 + sidebarWidth; // 305
+    // 页面区 1639 − 侧栏 466 = 1173：对话 420 ｜ 预览 360 ｜ 面板 391（三列并排时面板先让宽）
+    const left = railWidth + 1 + agentsSidebarWidth; // 506
     final xs = [for (final element in tester.elementList(dividers())) tester.getRect(find.byElementPredicate((e) => identical(e, element))).left];
-    expect(xs, [left, left + 1 + 476, left + 1 + 476 + 1 + 476]);
-    expect(tester.getRect(find.byKey(const Key('file-preview-title'))).left, left + 1 + 476 + 1 + 8);
+    expect(xs, [left, left + 1 + 420, left + 1 + 420 + 1 + 360]);
+    expect(tester.getRect(find.byKey(const Key('file-preview-title'))).left, left + 1 + 420 + 1 + 8);
     expect(find.descendant(of: find.byKey(const Key('file-preview-title')), matching: find.text('README.md')), findsOneWidget);
-    // 面板头部仍在最右、宽 420
+    // 面板头部仍在最右、宽 391
     final header = tester.getRect(find.byType(DetailPanelHeader));
-    expect(header.left, left + 1 + 476 + 1 + 476 + 1);
-    expect(header.width, 420);
+    expect(header.left, left + 1 + 420 + 1 + 360 + 1);
+    expect(header.width, 391);
     // 会话标题胶囊起于对话段左缘，操作菜单止于预览段分隔线之前
     expect(tester.getRect(find.byKey(const Key('session-title'))).left, left + 1 + 8);
-    expect(tester.getRect(find.byTooltip('对话操作')).right, lessThanOrEqualTo(left + 1 + 476));
+    expect(tester.getRect(find.byTooltip('对话操作')).right, lessThanOrEqualTo(left + 1 + 420));
 
     await tester.tap(find.byTooltip('关闭预览'));
     await tester.pumpAndSettle();

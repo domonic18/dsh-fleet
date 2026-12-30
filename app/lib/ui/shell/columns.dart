@@ -29,7 +29,7 @@ ShellColumns shellColumnsLayout(
 }) {
   final panelWidth = (pageWidth * 0.3).clamp(detailPanelLeastWidth, 420.0).toDouble();
   final hasSession = conversationId != null || sessionId != null;
-  final sidebarWidthTaken = sidebarCollapsed ? 0.0 : shellDividerWidth + sidebarWidth;
+  final sidebarWidthTaken = sidebarCollapsed ? 0.0 : shellDividerWidth + agentsSidebarWidth;
   if (!previewOpen) {
     final fits = pageWidth >= detailPanelMinWidth;
     final docked = panelOpen && fits && hasSession;

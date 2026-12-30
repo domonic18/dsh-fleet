@@ -1,9 +1,9 @@
 import 'package:fleet/ui/shell/columns.dart';
-import 'package:fleet/ui/shell/sidebar_frame.dart' show shellDividerWidth, sidebarWidth;
+import 'package:fleet/ui/shell/sidebar_frame.dart' show agentsSidebarWidth, shellDividerWidth;
 import 'package:flutter_test/flutter_test.dart';
 
 // 侧栏展开占掉的宽（分隔线 + 侧栏）
-const _sidebar = shellDividerWidth + sidebarWidth;
+const _sidebar = shellDividerWidth + agentsSidebarWidth;
 
 void main() {
   group('shellColumnsLayout：无预览', () {
@@ -43,13 +43,13 @@ void main() {
 
   group('shellColumnsLayout：打开文件预览', () {
     test('宽窗口三列并排：对话与预览平分余量，面板收到不超自身宽', () {
-      // 页面区 1639 − 侧栏 265 = 1374：对话 476 ｜ 预览 476 ｜ 面板 420
+      // 页面区 1639 − 侧栏 466 = 1173：对话保底 420 ｜ 预览保底 360 ｜ 面板先让到 391
       final columns = shellColumnsLayout(1639, sidebarCollapsed: false, panelOpen: true, previewOpen: true, conversationId: 'c1');
       expect(columns.panelFits, isTrue);
       expect(columns.panelDocked, isTrue);
-      expect(columns.panelWidth, 420);
-      expect(columns.previewWidth, closeTo(476, 1e-9));
-      expect(columns.conversationWidth, closeTo(476, 1e-9));
+      expect(columns.panelWidth, closeTo(391, 1e-9));
+      expect(columns.previewWidth, previewMinWidth);
+      expect(columns.conversationWidth, conversationMinWidth);
       // 三列 + 两道分隔线正好铺满
       expect(columns.conversationWidth + shellDividerWidth + columns.previewWidth + shellDividerWidth + columns.panelWidth, closeTo(1639 - _sidebar, 1e-9));
     });

@@ -71,7 +71,8 @@ class _StripFrame extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ConstrainedBox(constraints: const BoxConstraints(maxWidth: _tabMaxWidth), child: tab),
+                // 段被压窄（窗口小 + 两列侧栏）时胶囊跟着收短截断，别撑出段外
+                Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _tabMaxWidth), child: tab)),
                 const SizedBox(width: 8),
                 const NewChatButton(),
               ],

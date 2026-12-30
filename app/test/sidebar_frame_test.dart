@@ -8,12 +8,29 @@ Widget _host(Widget child) => MaterialApp(home: Scaffold(body: Center(child: chi
 Finder _face(Finder button) => find.descendant(of: button, matching: find.byType(Material)).first;
 
 void main() {
-  testWidgets('SidePanel：固定 264 宽 + surfaceContainerLowest 底色，子内容铺满', (tester) async {
-    await tester.pumpWidget(_host(const SizedBox(height: 300, child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SidePanel(child: Text('内容')), SizedBox(width: 10)]))));
-    expect(tester.getSize(find.byType(SidePanel)), const Size(sidebarWidth, 300));
-    final material = tester.widget<Material>(find.descendant(of: find.byType(SidePanel), matching: find.byType(Material)).first);
-    expect(material.color, Theme.of(tester.element(find.byType(SidePanel))).colorScheme.surfaceContainerLowest);
+  testWidgets('SidePanel：默认 264 宽、可指定宽（机器人列 200）+ surfaceContainerLowest 底色，子内容铺满', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        const SizedBox(
+          height: 300,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SidePanel(child: Text('内容')),
+              SidePanel(width: botColumnWidth, child: Text('机器人')),
+              SizedBox(width: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+    final panels = find.byType(SidePanel);
+    expect(tester.getSize(panels.at(0)), const Size(sidebarWidth, 300));
+    expect(tester.getSize(panels.at(1)), const Size(botColumnWidth, 300));
+    final material = tester.widget<Material>(find.descendant(of: panels.first, matching: find.byType(Material)).first);
+    expect(material.color, Theme.of(tester.element(panels.first)).colorScheme.surfaceContainerLowest);
     expect(find.text('内容'), findsOneWidget);
+    expect(find.text('机器人'), findsOneWidget);
   });
 
   testWidgets('SidebarNavRow：选中换实底图标与字重，点按回调', (tester) async {
