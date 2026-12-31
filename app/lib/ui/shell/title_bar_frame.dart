@@ -80,6 +80,8 @@ Widget sessionMenu({
   required VoidCallback onRename,
   required VoidCallback onDetail,
   required VoidCallback onDelete,
+  // IM 绑定入口：只有外部 Agent 对话有（DSH 会话 v1 不支持）
+  VoidCallback? onImPair,
 }) {
   return PopupMenuButton<String>(
     tooltip: '对话操作',
@@ -90,10 +92,12 @@ Widget sessionMenu({
       if (action == 'rename') onRename();
       if (action == 'detail') onDetail();
       if (action == 'delete') onDelete();
+      if (action == 'imPair') onImPair?.call();
     },
     itemBuilder: (context) => [
       const PopupMenuItem(value: 'rename', child: Text('重命名')),
       const PopupMenuItem(value: 'detail', child: Text('详情')),
+      if (onImPair != null) const PopupMenuItem(value: 'imPair', child: Text('绑定飞书')),
       PopupMenuItem(value: 'delete', child: Text(deleteLabel)),
     ],
   );

@@ -11,6 +11,7 @@ import '../agents/capsules.dart';
 import '../agents/conversation_actions.dart';
 import '../agents/conversation_config.dart';
 import '../agents/detail_dialog.dart';
+import '../agents/im_pair_dialog.dart';
 import '../agents/list_groups.dart';
 import '../agents/session_actions.dart';
 import '../dsh/dsh_detail_dialog.dart';
@@ -79,6 +80,10 @@ class ConversationStrip extends ConsumerWidget {
           },
           onDetail: () => _showDetail(context, ref, conversationId),
           onDelete: () => _delete(context, ref, conversationId),
+          onImPair: () {
+            final found = conversationContext(ref, conversationId);
+            if (found != null) showImPairDialog(context, found.record);
+          },
         ),
       ],
     );

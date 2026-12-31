@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAgentsService } from "../server/src/agents/service.js";
 import type { ConversationRecord, WorkspaceRecord } from "../server/src/agents/types.js";
+import { createImService } from "../server/src/im/service.js";
 import { createFleetServer, listen } from "../server/src/server.js";
 import { fileOpsSmoke } from "./smoke/file-ops.js";
 import { SseClient, assert, assertInOrder, json, label, post, raw, timelineItems } from "./smoke/http-helpers.js";
@@ -19,8 +20,9 @@ async function main(): Promise<void> {
     configAgents: [{ id: "fake-approve", kind: "claude-code", label: "Fake Approve", command: process.execPath, args: [fixture, "approve"], models: ["fake-a", "fake-b"] }],
     cancelGraceMs: 300,
   });
+  const im = createImService({ agents: service, dir: join(root, "im") });
   const bareServer = createFleetServer();
-  const server = createFleetServer({ agents: service });
+  const server = createFleetServer({ agents: service, im: { service: im } });
   let sse: SseClient | undefined;
   try {
     const bareBase = await listen(bareServer);
@@ -241,9 +243,18 @@ async function main(): Promise<void> {
     await fileOpsSmoke((path, body) => post(base, path, body), json, assert, root, outside);
     rmSync(dirname(outside), { recursive: true, force: true });
 
+    // ㉑ IM 通道路由（零凭据、无适配器）：目录为空、未知通道 404、未接飞书时注册路由 503
+    const channels = await raw(base, "GET", "/api/im/channels");
+    assert(channels.status === 200 && json(channels.text).ok === true && (json(channels.text).channels as unknown[]).length === 0, "㉑a 通道目录返回空列表");
+    assert((json((await raw(base, "GET", "/api/im/bindings")).text).bindings as unknown[]).length === 0, "㉑b 绑定列表为空");
+    assert((await post(base, "/api/im/bindings/create", { conversationId: "missing", channel: "feishu" })).status === 404, "㉑c 未知通道配对 404");
+    assert((await post(base, "/api/im/feishu/register/begin", {})).status === 503, "㉑d 未接飞书适配器时扫码路由 503");
+    assert((await raw(bareBase, "GET", "/api/im/channels")).status === 503, "㉑e 未注入 IM 时整组 503");
+
     console.log("fleet-smoke ok");
   } finally {
     sse?.stop();
+    await im.dispose();
     service.manager.dispose();
     await new Promise((resolve) => server.close(() => resolve(null)));
     await new Promise((resolve) => bareServer.close(() => resolve(null)));
