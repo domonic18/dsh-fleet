@@ -7,6 +7,7 @@ import type { InboundMessage } from "../types.js";
 import { createFeishuAdapter } from "./adapter.js";
 import type { FeishuAdapter } from "./adapter.js";
 import { createLarkCli } from "./cli.js";
+import { statusCard } from "./client.js";
 import { readState } from "./state.js";
 
 const FIXTURE = fileURLToPath(new URL("./lark-fixture.mjs", import.meta.url));
@@ -134,16 +135,17 @@ describe("飞书适配器", () => {
 
     const calls = fx.log();
     const sends = calls.filter((call) => call.args[1] === "+messages-send");
-    expect(sends).toHaveLength(4);
-    expect(sends[0]?.args).toContain("--chat-id=oc_1");
-    expect(sends[0]?.args).toContain("--text=已收到，正在处理…");
-    const patches = calls.filter((call) => call.args[0] === "api");
+    expect(sends).toHaveLength(3);
+    const post = calls.find((call) => call.args[0] === "api" && call.args[1] === "POST");
+    expect(post?.args).toContain("/open-apis/im/v1/messages");
+    expect(post?.args).toContain(JSON.stringify({ receive_id_type: "chat_id" }));
+    expect(JSON.parse(post?.stdin ?? "{}")).toEqual({ receive_id: "oc_1", msg_type: "interactive", content: statusCard("已收到，正在处理…") });
+    const patches = calls.filter((call) => call.args[0] === "api" && call.args[1] === "PATCH");
     expect(patches).toHaveLength(2);
-    expect(patches[0]?.args[1]).toBe("PATCH");
     expect(patches[0]?.args[2]).toBe("/open-apis/im/v1/messages/om_fx1");
-    expect(JSON.parse(patches[0]?.stdin ?? "{}")).toEqual({ content: JSON.stringify({ text: "正在执行 Bash：npm test" }) });
-    expect(JSON.parse(patches[1]?.stdin ?? "{}")).toEqual({ content: JSON.stringify({ text: "已完成 · 1 秒" }) });
-    expect(sends[2]?.args).toContain(`--text=【审批】命令执行审批\n1. 允许\n回复编号应答，或发送「停止」结束回合。`);
+    expect(JSON.parse(patches[0]?.stdin ?? "{}")).toEqual({ content: statusCard("正在执行 Bash：npm test") });
+    expect(JSON.parse(patches[1]?.stdin ?? "{}")).toEqual({ content: statusCard("已完成 · 1 秒") });
+    expect(sends[1]?.args).toContain(`--text=【审批】命令执行审批\n1. 允许\n回复编号应答，或发送「停止」结束回合。`);
     await fx.adapter.stop();
   });
 

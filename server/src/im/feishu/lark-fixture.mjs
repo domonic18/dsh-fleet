@@ -7,9 +7,13 @@ import process from "node:process";
 import { setInterval } from "node:timers";
 
 const args = process.argv.slice(2);
+const [command, sub] = args;
 let stdin = "";
-process.stdin.setEncoding("utf8");
-for await (const chunk of process.stdin) stdin += chunk;
+// event consume 是长驻进程且 stdin 保持打开（真实 lark-cli 把 stdin EOF 当退出信号），不能等读完再干活
+if (!(command === "event" && sub === "consume")) {
+  process.stdin.setEncoding("utf8");
+  for await (const chunk of process.stdin) stdin += chunk;
+}
 
 const logPath = process.env.LARK_FX_LOG ?? "";
 const write = (text) => process.stdout.write(text);
@@ -24,11 +28,12 @@ function previousCalls(command) {
     .filter((entry) => entry.args[0] === command).length;
 }
 
-const [command, sub] = args;
 if (command === "profile" && sub === "list") {
   write(process.env.LARK_FX_PROFILES ?? "[]");
 } else if (command === "im" && sub === "+messages-send") {
   write(JSON.stringify({ code: 0, data: { messages_id: `om_fx${previousCalls("im")}` } }));
+} else if (command === "api" && sub === "POST") {
+  write(JSON.stringify({ code: 0, data: { chat_id: "oc_1", message_id: `om_fx${previousCalls("api")}` } }));
 } else if (command === "event" && sub === "consume") {
   process.on("SIGTERM", () => process.exit(0));
   write(process.env.LARK_FX_EVENTS ?? "");
