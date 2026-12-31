@@ -8,6 +8,7 @@ import 'app_notifications.dart';
 import 'dsh_timeline.dart';
 import 'list_rules.dart';
 import 'session_stream.dart';
+import 'timeline.dart';
 import 'turn_groups.dart';
 
 class DshSessionState {
@@ -88,7 +89,7 @@ class DshSessionController extends SseSessionController<DshSessionState> {
     ref.read(appNotificationsProvider).deliver(
       TransitionNotice(
         title: title == null || title.isEmpty ? shortSessionId(sessionId) : title,
-        body: lastTurn?.status == 'error' ? '回合出错' : '回合完成',
+        body: lastTurn?.status == TurnStatus.error ? '回合出错' : '回合完成',
       ),
     );
   }

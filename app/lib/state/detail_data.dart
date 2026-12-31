@@ -28,7 +28,7 @@ class DetailData {
       if (entry is! ItemEntry) continue;
       final item = entry.item;
       switch (item.kind) {
-        case 'tool':
+        case ItemKind.tool:
           tools += 1;
           final diff = item.diff;
           if (diff != null) diffs.add(diff);
@@ -36,10 +36,12 @@ class DetailData {
             final todos = parseTodos(item.input);
             if (todos != null) latestTodo = todos;
           }
-        case 'approval':
+        case ItemKind.approval:
           approvals += 1;
-        case 'question':
+        case ItemKind.question:
           questions += 1;
+        case ItemKind.assistant || ItemKind.reasoning || ItemKind.notice || ItemKind.error:
+          break;
       }
     }
     return DetailData._(

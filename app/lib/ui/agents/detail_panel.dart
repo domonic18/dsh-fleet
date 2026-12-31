@@ -78,7 +78,7 @@ class DetailPanel extends ConsumerWidget {
       workspaceName: workspace?.name,
       workspacePath: workspace?.path,
       entries: timeline.entries,
-      conversationRunning: conversation.status == 'running',
+      conversationRunning: conversation.status == ConversationStatus.running,
       tab: panel.tab,
       onTab: (tab) => ref.read(detailPanelProvider.notifier).selectTab(tab),
       onRename: () => renameConversationFlow(context, ref, conversation),
@@ -116,8 +116,8 @@ class DetailPanelBody extends StatelessWidget {
   final String? workspacePath;
   final List<TimelineEntry> entries;
   final bool conversationRunning;
-  final String tab;
-  final ValueChanged<String> onTab;
+  final DetailTab tab;
+  final ValueChanged<DetailTab> onTab;
   final VoidCallback onRename;
   final void Function(Rect anchor)? onPickModel;
   final void Function(Rect anchor)? onPickMode;
@@ -138,15 +138,15 @@ class DetailPanelBody extends StatelessWidget {
       activeTab: active,
       onTab: onTab,
       child: switch (active) {
-        detailTabDiff => DiffTab(diffs: data.diffs),
-        detailTabFiles => FileTreeTab(
+        DetailTab.diff => DiffTab(diffs: data.diffs),
+        DetailTab.files => FileTreeTab(
           rootPath: workspacePath!,
           diffs: data.diffs,
           finishedTools: data.finishedTools,
           running: conversationRunning,
         ),
-        detailTabUsage => UsageTab(groups: data.groups, total: data.totalUsage!, totalSteps: data.totalSteps),
-        detailTabTodo => TodoTab(todos: data.latestTodo!),
+        DetailTab.usage => UsageTab(groups: data.groups, total: data.totalUsage!, totalSteps: data.totalSteps),
+        DetailTab.todo => TodoTab(todos: data.latestTodo!),
         _ => InfoTab(
           conversation: conversation,
           agent: agent,

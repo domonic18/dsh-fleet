@@ -5,7 +5,7 @@ import '../client/dto.dart';
 import 'app_state.dart';
 
 // Agent 目录（设置页可写）；保存/删除会改变合成目录，所以顺带刷新工作台 state 的 catalog
-class AgentDirectoryNotifier extends AsyncNotifier<AgentDirectory> {
+class AgentDirectoryController extends AsyncNotifier<AgentDirectory> {
   @override
   Future<AgentDirectory> build() async => agents_api.fetchAgentDirectory();
 
@@ -29,4 +29,4 @@ class AgentDirectoryNotifier extends AsyncNotifier<AgentDirectory> {
   }
 }
 
-final agentDirectoryProvider = AsyncNotifierProvider<AgentDirectoryNotifier, AgentDirectory>(AgentDirectoryNotifier.new);
+final agentDirectoryProvider = AsyncNotifierProvider<AgentDirectoryController, AgentDirectory>(AgentDirectoryController.new);

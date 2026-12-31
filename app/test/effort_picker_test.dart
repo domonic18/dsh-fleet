@@ -21,7 +21,7 @@ const _conversation = ConversationRecord(
   title: '',
   createdAt: '2026-12-29T00:00:00.000Z',
   updatedAt: '2026-12-29T00:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 
 Widget _host({required String? current, required void Function(String?) onResult}) => MaterialApp(
@@ -64,7 +64,7 @@ void main() {
       title: '',
       createdAt: '2026-12-29T00:00:00.000Z',
       updatedAt: '2026-12-29T00:00:00.000Z',
-      status: 'idle',
+      status: ConversationStatus.idle,
       effort: 'high',
     );
     expect(effectiveEffortLabel(overridden, _agent), '高');

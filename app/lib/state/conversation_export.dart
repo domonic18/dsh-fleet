@@ -66,7 +66,7 @@ String exportMarkdown({
         turnTools = 0;
         buffer.writeln('## 用户\n\n$text\n');
       case ItemEntry(:final item):
-        if (item.kind == 'tool') turnTools += 1;
+        if (item.kind == ItemKind.tool) turnTools += 1;
         buffer.write(_itemBlock(item));
       case TurnEndEntry(:final usage):
         if (usage != null) buffer.writeln('> 统计：${usage.formatSummary(turnTools)}\n');
@@ -78,11 +78,11 @@ String exportMarkdown({
 
 String _itemBlock(TimelineItem item) {
   switch (item.kind) {
-    case 'assistant':
+    case ItemKind.assistant:
       return '## 助手\n\n${item.text ?? ''}\n';
-    case 'reasoning':
+    case ItemKind.reasoning:
       return '> 推理：${_oneLine(item.text ?? '')}\n';
-    case 'tool':
+    case ItemKind.tool:
       // 与 DiffCard 一致：有 diff 时它就是输入的可读形态，不再重复贴原始 input
       final detail = switch (item.diff) {
         // 补丁自带结尾换行，围栏内会多出空行
@@ -91,17 +91,17 @@ String _itemBlock(TimelineItem item) {
         _ => null,
       };
       return '### 工具 · ${item.toolName ?? '工具'}：${item.title ?? ''}\n\n'
-          '- 状态：${item.status}${item.exitCode == null ? '' : '（exit ${item.exitCode}）'}\n'
+          '- 状态：${item.status.name}${item.exitCode == null ? '' : '（exit ${item.exitCode}）'}\n'
           '${detail == null ? '' : '\n$detail\n'}'
           '${item.output == null || item.output!.isEmpty ? '' : '\n${_fence('', _truncate(item.output!))}\n'}\n';
-    case 'approval':
+    case ItemKind.approval:
       final options = (item.options ?? const []).map((option) => option['label'] ?? option['id'] ?? '').where((label) => label.isNotEmpty);
       final decision = item.decision;
       return '### 审批 · ${item.title ?? ''}\n\n'
-          '- 状态：${item.status}\n'
+          '- 状态：${item.status.name}\n'
           '${options.isEmpty ? '' : '- 选项：${options.join(' / ')}\n'}'
           '- 决定：${decision == null ? '未决定' : (decision['label'] ?? decision['optionId'] ?? '')}\n\n';
-    case 'question':
+    case ItemKind.question:
       final questions = item.questions ?? const [];
       final buffer = StringBuffer('### 提问 · ${questions.firstOrNull?['header'] ?? questions.firstOrNull?['question'] ?? ''}\n\n');
       for (final question in questions) {
@@ -109,7 +109,7 @@ String _itemBlock(TimelineItem item) {
         buffer.writeln('- ${question['question'] ?? ''}：${answers.isEmpty ? '未回答' : answers.join('、')}');
       }
       return '$buffer\n';
-    case 'error':
+    case ItemKind.error:
       return '> 错误：${_oneLine(item.text ?? '')}\n';
     default:
       return '> 提示：${_oneLine(item.text ?? '')}\n';

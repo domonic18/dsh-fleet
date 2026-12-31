@@ -132,7 +132,7 @@ class _BotTab extends ConsumerWidget {
   }
 }
 
-typedef _ConversationSnapshot = ({String? title, String? status, String? model});
+typedef _ConversationSnapshot = ({String? title, ConversationStatus? status, String? model});
 
 // 标题栏按值订阅：DTO 无 ==，3s 轮询换新实例会让整条栏重建
 _ConversationSnapshot _conversationSnapshot(AgentsState? data, String conversationId) {
@@ -166,7 +166,7 @@ class _ConversationStrip extends ConsumerWidget {
     );
     final snapshot = ref.watch(appStateProvider.select((state) => _conversationSnapshot(state.value, conversationId)));
     return _StripFrame(
-      tab: SessionTitleTab(title: _nonEmpty(live.title) ?? snapshot.title ?? '新对话', status: live.status ?? snapshot.status ?? 'idle'),
+      tab: SessionTitleTab(title: _nonEmpty(live.title) ?? snapshot.title ?? '新对话', status: live.status ?? snapshot.status ?? ConversationStatus.idle),
       actions: [
         if (snapshot.model != null) HeaderPill(label: snapshot.model!, onTap: (anchor) => _pickModel(context, ref, conversationId, anchor)),
         _PanelToggle(fits: panelFits),
@@ -228,12 +228,12 @@ class _DshStrip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final live = ref.watch(
       dshSessionProvider(sessionId).select((state) => (
-        status: state?.projection?.running == true ? 'running' : 'idle',
+        status: ConversationStatus.ofRunning(state?.projection?.running ?? false),
         title: state?.projection?.title,
       )),
     );
     final listedTitle = ref.watch(
-      dshSessionsProvider.select((state) => state.value?.sessions.where((session) => session.sessionId == sessionId).firstOrNull?.title),
+      dshStateProvider.select((state) => state.value?.sessions.where((session) => session.sessionId == sessionId).firstOrNull?.title),
     );
     final modelRef = ref.watch(dshSessionProvider(sessionId).select((state) => state?.projection?.modelRef));
     final modelLabel = dshModelLabel(ref.watch(dshModelsProvider).value, modelRef);
@@ -255,7 +255,7 @@ class _DshStrip extends ConsumerWidget {
   // 列表标题先于 SSE 快照到位（刚建/切过来时），projection 来了以它为准
   SessionSummary _sessionSummary(WidgetRef ref, String sessionId) {
     final projection = ref.read(dshSessionProvider(sessionId))?.projection;
-    final listed = ref.read(dshSessionsProvider).value?.sessions.where((session) => session.sessionId == sessionId).firstOrNull;
+    final listed = ref.read(dshStateProvider).value?.sessions.where((session) => session.sessionId == sessionId).firstOrNull;
     return SessionSummary(
       sessionId: sessionId,
       title: _nonEmpty(projection?.title) ?? listed?.title,

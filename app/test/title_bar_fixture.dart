@@ -24,7 +24,7 @@ const claudeConversation = ConversationRecord(
   title: '修一个 bug',
   createdAt: '2026-12-28T00:00:00.000Z',
   updatedAt: '2026-12-28T03:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 // ACP：不消费模型，标题栏无模型胶囊
 const acpConversation = ConversationRecord(
@@ -35,7 +35,7 @@ const acpConversation = ConversationRecord(
   title: 'ACP 对话',
   createdAt: '2026-12-28T00:00:00.000Z',
   updatedAt: '2026-12-28T02:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 
 const titleBarCatalog = [
@@ -43,7 +43,7 @@ const titleBarCatalog = [
   CatalogItem(id: 'mine', kind: 'acp', label: 'Mine', available: true, permissionModes: [], efforts: []),
 ];
 
-class FakeTitleBarApp extends AppStateNotifier {
+class FakeTitleBarApp extends AppStateController {
   FakeTitleBarApp();
   var conversations = <ConversationRecord>[claudeConversation, acpConversation];
   final configured = <String>[];
@@ -84,7 +84,7 @@ class FakeTitleBarApp extends AppStateNotifier {
   }
 }
 
-class FakeTitleBarDsh extends DshSessionsNotifier {
+class FakeTitleBarDsh extends DshStateController {
   FakeTitleBarDsh();
 
   @override
@@ -125,7 +125,7 @@ Future<void> pumpTitleBar(WidgetTester tester, {required double width, FakeTitle
       key: UniqueKey(),
       overrides: [
         appStateProvider.overrideWith(() => notifier),
-        dshSessionsProvider.overrideWith(FakeTitleBarDsh.new),
+        dshStateProvider.overrideWith(FakeTitleBarDsh.new),
         live ? conversationProvider.overrideWith2(LiveTitleBarController.new) : conversationProvider.overrideWith2(FakeTitleBarController.new),
         fakeTitleBarModels,
         ...overrides,

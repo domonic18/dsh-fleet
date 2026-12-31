@@ -21,8 +21,10 @@ List<TransitionNotice> notifyTransitions(AgentsState before, AgentsState after) 
     final old = previous[conversation.id];
     if (old == null) continue;
     final title = _conversationTitle(conversation);
-    if (old.status == 'running' && conversation.status != 'running') {
-      notices.add(TransitionNotice(title: title, body: conversation.status == 'error' ? '回合出错' : '回合完成'));
+    if (old.status == ConversationStatus.running && conversation.status != ConversationStatus.running) {
+      notices.add(
+        TransitionNotice(title: title, body: conversation.status == ConversationStatus.error ? '回合出错' : '回合完成'),
+      );
       continue;
     }
     final beforePending = before.pendingRequests[conversation.id] ?? 0;

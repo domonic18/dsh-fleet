@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../state/timeline.dart';
 import '../../state/turn_groups.dart';
 import '../theme/status_colors.dart';
 import 'cards.dart';
@@ -34,12 +35,12 @@ class _TurnSummaryCardState extends State<TurnSummaryCard> {
     final group = widget.group;
     final muted = theme.colorScheme.onSurfaceVariant;
     final (icon, tint, prefix) = switch (group.status) {
-      'error' => (Icons.error_outline, colors.failed, '失败'),
-      'interrupted' => (Icons.pause_circle_outline, colors.pending, '中断'),
-      'cancelled' => (Icons.cancel_outlined, colors.muted, '已取消'),
-      _ => (Icons.check_circle_outline, colors.ok, '已完成'),
+      TurnStatus.error => (Icons.error_outline, colors.failed, '失败'),
+      TurnStatus.interrupted => (Icons.pause_circle_outline, colors.pending, '中断'),
+      TurnStatus.cancelled => (Icons.cancel_outlined, colors.muted, '已取消'),
+      TurnStatus.ok => (Icons.check_circle_outline, colors.ok, '已完成'),
     };
-    final questionCount = group.process.where((entry) => entry.item.kind == 'question').length;
+    final questionCount = group.process.where((entry) => entry.item.kind == ItemKind.question).length;
     final parts = [
       prefix,
       if (group.toolCount > 0) '${group.toolCount} 次工具调用',

@@ -43,16 +43,16 @@ class DshStreamTracker {
     final delta = chunk['text'];
     if (delta is! String || delta.isEmpty) return;
     if (chunk['type'] == 'reasoning-delta') {
-      attempt.reasoningId ??= _open('stream-r-${attempt.attemptId}', 'reasoning');
-      _timeline.apply({'type': 'item-delta', 'itemId': attempt.reasoningId, 'delta': delta});
+      attempt.reasoningId ??= _open('stream-r-${attempt.attemptId}', ItemKind.reasoning);
+      _timeline.appendDelta(attempt.reasoningId!, delta);
     } else if (chunk['type'] == 'text-delta') {
-      attempt.assistantId ??= _open('stream-a-${attempt.attemptId}', 'assistant');
-      _timeline.apply({'type': 'item-delta', 'itemId': attempt.assistantId, 'delta': delta});
+      attempt.assistantId ??= _open('stream-a-${attempt.attemptId}', ItemKind.assistant);
+      _timeline.appendDelta(attempt.assistantId!, delta);
     }
   }
 
-  String _open(String itemId, String kind) {
-    _timeline.apply({'type': 'item-start', 'itemId': itemId, 'kind': kind, 'status': 'running'});
+  String _open(String itemId, ItemKind kind) {
+    _timeline.startItem(itemId: itemId, kind: kind);
     return itemId;
   }
 
@@ -66,7 +66,7 @@ class DshStreamTracker {
     } else {
       // committed 兜底：正常路径由 assistant/message 事件收敛，这里把残留流式条目收尾
       for (final id in [attempt.assistantId, attempt.reasoningId]) {
-        if (id != null) _timeline.apply({'type': 'item-final', 'itemId': id, 'patch': {'status': 'done'}});
+        if (id != null) _timeline.finishItem(id, const ItemPatch(status: ItemStatus.done));
       }
     }
     _drop(attempt);
@@ -92,8 +92,6 @@ class DshStreamTracker {
   }
 
   void _remove(String? itemId) {
-    if (itemId == null) return;
-    _timeline.items.remove(itemId);
-    _timeline.entries.removeWhere((entry) => entry is ItemEntry && entry.item.itemId == itemId);
+    if (itemId != null) _timeline.removeItem(itemId);
   }
 }

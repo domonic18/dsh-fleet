@@ -10,7 +10,7 @@ import 'package:fleet/state/prefs.dart';
 import 'package:fleet/ui/common/settings_kit.dart';
 import 'package:fleet/ui/settings/appearance_section.dart';
 
-ConversationRecord _conv(String id, String status, {String title = 'T'}) => ConversationRecord(
+ConversationRecord _conv(String id, ConversationStatus status, {String title = 'T'}) => ConversationRecord(
   id: id,
   workspaceId: 'w',
   agentId: 'claude-code',
@@ -61,39 +61,39 @@ void main() {
 
   group('notifyTransitions', () {
     test('running 回合结束：完成与出错文案', () {
-      final before = _state([_conv('c', 'running', title: '修 bug')], {});
-      final done = notifyTransitions(before, _state([_conv('c', 'idle', title: '修 bug')], {}));
+      final before = _state([_conv('c', ConversationStatus.running, title: '修 bug')], {});
+      final done = notifyTransitions(before, _state([_conv('c', ConversationStatus.idle, title: '修 bug')], {}));
       expect(done.single.title, '修 bug');
       expect(done.single.body, '回合完成');
-      final failed = notifyTransitions(before, _state([_conv('c', 'error', title: '修 bug')], {}));
+      final failed = notifyTransitions(before, _state([_conv('c', ConversationStatus.error, title: '修 bug')], {}));
       expect(failed.single.body, '回合出错');
     });
 
     test('空标题回落「新对话」', () {
-      final notices = notifyTransitions(_state([_conv('c', 'running', title: '')], {}), _state([_conv('c', 'idle', title: '')], {}));
+      final notices = notifyTransitions(_state([_conv('c', ConversationStatus.running, title: '')], {}), _state([_conv('c', ConversationStatus.idle, title: '')], {}));
       expect(notices.single.title, '新对话');
     });
 
     test('待审批数增加：单条与多条文案', () {
-      final before = _state([_conv('c', 'running')], {'c': 0});
-      final one = notifyTransitions(before, _state([_conv('c', 'running')], {'c': 1}));
+      final before = _state([_conv('c', ConversationStatus.running)], {'c': 0});
+      final one = notifyTransitions(before, _state([_conv('c', ConversationStatus.running)], {'c': 1}));
       expect(one.single.body, '等待审批或回复');
-      final many = notifyTransitions(before, _state([_conv('c', 'running')], {'c': 3}));
+      final many = notifyTransitions(before, _state([_conv('c', ConversationStatus.running)], {'c': 3}));
       expect(many.single.body, '有 3 条待审批');
     });
 
     test('回合结束与待审批增加同时发生只发一条（回合结束优先）', () {
-      final before = _state([_conv('c', 'running')], {'c': 0});
-      final notices = notifyTransitions(before, _state([_conv('c', 'idle')], {'c': 1}));
+      final before = _state([_conv('c', ConversationStatus.running)], {'c': 0});
+      final notices = notifyTransitions(before, _state([_conv('c', ConversationStatus.idle)], {'c': 1}));
       expect(notices, hasLength(1));
       expect(notices.single.body, '回合完成');
     });
 
     test('新建对话、状态未变、待审批未增加不发通知', () {
-      expect(notifyTransitions(_state([], {}), _state([_conv('c', 'running')], {})), isEmpty);
-      expect(notifyTransitions(_state([_conv('c', 'idle')], {}), _state([_conv('c', 'idle')], {})), isEmpty);
-      expect(notifyTransitions(_state([_conv('c', 'running')], {'c': 2}), _state([_conv('c', 'running')], {'c': 2})), isEmpty);
-      expect(notifyTransitions(_state([_conv('c', 'running')], {'c': 2}), _state([_conv('c', 'running')], {'c': 1})), isEmpty);
+      expect(notifyTransitions(_state([], {}), _state([_conv('c', ConversationStatus.running)], {})), isEmpty);
+      expect(notifyTransitions(_state([_conv('c', ConversationStatus.idle)], {}), _state([_conv('c', ConversationStatus.idle)], {})), isEmpty);
+      expect(notifyTransitions(_state([_conv('c', ConversationStatus.running)], {'c': 2}), _state([_conv('c', ConversationStatus.running)], {'c': 2})), isEmpty);
+      expect(notifyTransitions(_state([_conv('c', ConversationStatus.running)], {'c': 2}), _state([_conv('c', ConversationStatus.running)], {'c': 1})), isEmpty);
     });
   });
 

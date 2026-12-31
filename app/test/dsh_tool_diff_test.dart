@@ -28,7 +28,7 @@ void main() {
     final tool = _tool(timeline);
     expect(tool.toolName, 'Write');
     expect(tool.title, 'a.md');
-    expect(tool.status, 'done');
+    expect(tool.status, ItemStatus.done);
     expect(tool.diff?.path, '/w/a.md');
     expect(tool.diff?.oldText, '');
     expect(tool.diff?.newText, '# 你好\n');
@@ -37,7 +37,7 @@ void main() {
   test('写入失败不补 diff', () {
     final timeline = DshTimeline();
     _write(timeline, result: '权限不足', failed: true);
-    expect(_tool(timeline).status, 'failed');
+    expect(_tool(timeline).status, ItemStatus.failed);
     expect(_tool(timeline).diff, isNull);
   });
 

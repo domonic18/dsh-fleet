@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../client/dto.dart';
 import '../../state/detail_data.dart';
 import '../../state/dsh_projection.dart';
 import '../agents/detail_rows.dart';
@@ -37,7 +38,7 @@ Future<void> showDshDetailDialog(
               DetailRow('思考深度', effortLabel),
               DetailRow('权限模式', permissionLabel),
               DetailRow('工作目录', projection.workingDirectory ?? '引擎默认目录'),
-              DetailRow('状态', statusLabel(projection.running ? 'running' : 'idle')),
+              DetailRow('状态', statusLabel(ConversationStatus.ofRunning(projection.running))),
               DetailRow('创建时间', formatDshTime(projection.createdAtMs)),
               DetailRow('更新时间', formatDshTime(projection.updatedAtMs)),
               DetailRow('会话 ID', sessionId, selectable: true),

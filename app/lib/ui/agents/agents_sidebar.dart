@@ -47,7 +47,7 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
     final appState = ref.watch(appStateProvider).value;
     final workspaces = appState?.workspaces ?? const <WorkspaceRecord>[];
     final conversations = appState?.conversations ?? const <ConversationRecord>[];
-    final dshSessions = ref.watch(dshSessionsProvider).value?.sessions ?? const <SessionSummary>[];
+    final dshSessions = ref.watch(dshStateProvider).value?.sessions ?? const <SessionSummary>[];
     final pendingRequests = appState?.pendingRequests ?? const <String, int>{};
     final selection = ref.watch(effectiveSelectionProvider);
     // 会话列（第二列）默认收起；收起时只渲染机器人列，机器人列头露「展开会话列表」钮

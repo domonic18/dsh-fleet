@@ -14,7 +14,7 @@ const _conversation = ConversationRecord(
   title: '修一个 bug',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T02:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
   resolvedModel: 'claude-opus-4-7',
 );
 
@@ -66,7 +66,7 @@ List<TimelineEntry> _entries({bool withExtra = true, bool withUsage = true}) => 
 
 Future<void> _pumpPanel(
   WidgetTester tester, {
-  String initialTab = detailTabInfo,
+  DetailTab initialTab = DetailTab.info,
   List<TimelineEntry>? entries,
   ConversationRecord conversation = _conversation,
   CatalogItem agent = _agent,
@@ -172,7 +172,7 @@ void main() {
     });
 
     testWidgets('无回调时隐藏模型/思考深度/权限模式/Agent 设置行', (tester) async {
-      var tab = detailTabInfo;
+      var tab = DetailTab.info;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -211,7 +211,7 @@ void main() {
         title: '修一个 bug',
         createdAt: '2026-12-28T01:00:00.000Z',
         updatedAt: '2026-12-28T02:00:00.000Z',
-        status: 'idle',
+        status: ConversationStatus.idle,
         effort: 'high',
       );
       Rect? anchor;
@@ -311,7 +311,7 @@ void main() {
     });
 
     testWidgets('无 usage / 无 Todo 时隐藏 chip，非法 tab 回落信息', (tester) async {
-      await _pumpPanel(tester, entries: _entries(withExtra: false, withUsage: false), initialTab: detailTabUsage);
+      await _pumpPanel(tester, entries: _entries(withExtra: false, withUsage: false), initialTab: DetailTab.usage);
       expect(find.text('用量'), findsNothing);
       expect(find.text('进度'), findsNothing);
       expect(find.text('机器人'), findsOneWidget);

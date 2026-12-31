@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../client/dsh_api.dart' as dsh_api;
 import '../client/dto.dart';
 
-class DshSessionsNotifier extends AsyncNotifier<DshState> {
+class DshStateController extends AsyncNotifier<DshState> {
   @override
   Future<DshState> build() async => dsh_api.fetchDshState();
 
@@ -41,4 +41,4 @@ class DshSessionsNotifier extends AsyncNotifier<DshState> {
   }
 }
 
-final dshSessionsProvider = AsyncNotifierProvider<DshSessionsNotifier, DshState>(DshSessionsNotifier.new);
+final dshStateProvider = AsyncNotifierProvider<DshStateController, DshState>(DshStateController.new);

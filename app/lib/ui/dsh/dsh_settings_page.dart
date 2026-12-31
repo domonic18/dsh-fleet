@@ -22,7 +22,7 @@ class DshSettingsPage extends ConsumerWidget {
     return Scaffold(
       body: Stack(
         children: [
-          Positioned.fill(child: _DshSettingsBody(dsh: ref.watch(dshSessionsProvider))),
+          Positioned.fill(child: _DshSettingsBody(dsh: ref.watch(dshStateProvider))),
           Positioned(
             top: 12,
             left: 16,
@@ -43,7 +43,7 @@ class _DshSettingsBody extends ConsumerWidget {
   // 必须同步 pop：maybePop 的 pop 跑在微任务里，监听方同步 push 的新建对话框会先占栈顶，maybePop 见栈顶变了就放弃
   void _chatWithDsh(BuildContext context, WidgetRef ref) {
     Navigator.of(context).pop();
-    ref.read(shellPageProvider.notifier).select(shellPageAgents);
+    ref.read(shellPageProvider.notifier).select(ShellPage.agents);
     ref.read(newChatRequestProvider.notifier).request(dshAgent: true);
   }
 

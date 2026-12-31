@@ -129,7 +129,7 @@ class SessionSelectionController extends Notifier<SessionRef> {
       ref.read(appStateProvider).value?.conversations.where((item) => item.id == conversationId).firstOrNull?.workspaceId;
 
   String? _sessionWorkspace(String sessionId) {
-    final sessions = ref.read(dshSessionsProvider).value?.sessions;
+    final sessions = ref.read(dshStateProvider).value?.sessions;
     final cwd = sessions?.where((item) => item.sessionId == sessionId).firstOrNull?.cwd;
     return ref.read(appStateProvider).value?.workspaces.where((item) => ownsDirectory(item, cwd)).firstOrNull?.id;
   }
@@ -166,7 +166,7 @@ class SessionSelectionController extends Notifier<SessionRef> {
     final draft = ref.read(appStateProvider).value?.conversations.where((item) => item.id == id).firstOrNull;
     if (draft == null || !isEmptyDraft(draft)) return;
     final live = ref.read(conversationProvider(id));
-    if (live?.conversation?.status == 'running' || (live?.timeline?.entries.isNotEmpty ?? false)) return;
+    if (live?.conversation?.status == ConversationStatus.running || (live?.timeline?.entries.isNotEmpty ?? false)) return;
     unawaited(_discard(id));
   }
 
@@ -183,6 +183,6 @@ final sessionSelectionProvider = NotifierProvider<SessionSelectionController, Se
 
 final effectiveSelectionProvider = Provider<SessionRef>((ref) => resolveSelection(
       ref.watch(appStateProvider).value,
-      ref.watch(dshSessionsProvider).value?.sessions ?? const <SessionSummary>[],
+      ref.watch(dshStateProvider).value?.sessions ?? const <SessionSummary>[],
       ref.watch(sessionSelectionProvider),
     ));

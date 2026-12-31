@@ -31,7 +31,7 @@ const _c1 = ConversationRecord(
   title: '旧对话',
   createdAt: '2026-12-28T00:00:00.000Z',
   updatedAt: '2026-12-28T01:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 const _c2 = ConversationRecord(
   id: 'c2',
@@ -41,7 +41,7 @@ const _c2 = ConversationRecord(
   title: '最近对话',
   createdAt: '2026-12-28T00:00:00.000Z',
   updatedAt: '2026-12-28T03:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 const _c3 = ConversationRecord(
   id: 'c3',
@@ -51,7 +51,7 @@ const _c3 = ConversationRecord(
   title: 'beta 对话',
   createdAt: '2026-12-28T00:00:00.000Z',
   updatedAt: '2026-12-28T02:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 // 空草稿：alpha 里最新，但默认选中要跳过它
 const _draft = ConversationRecord(
@@ -62,7 +62,7 @@ const _draft = ConversationRecord(
   title: '',
   createdAt: '2026-12-28T00:00:00.000Z',
   updatedAt: '2026-12-28T05:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 
 const _agent = CatalogItem(
@@ -78,7 +78,7 @@ const _agent = CatalogItem(
 
 const _dshSession = SessionSummary(sessionId: 's-gamma-123456', cwd: '/Users/me/gamma/', title: 'Gamma 会话');
 
-class _FakeApp extends AppStateNotifier {
+class _FakeApp extends AppStateController {
   _FakeApp();
   var conversations = <ConversationRecord>[_c1, _c2, _c3, _draft];
   final deleted = <String>[];
@@ -99,7 +99,7 @@ class _FakeApp extends AppStateNotifier {
   }
 }
 
-class _FakeDsh extends DshSessionsNotifier {
+class _FakeDsh extends DshStateController {
   _FakeDsh(this._sessions);
 
   final List<SessionSummary> _sessions;
@@ -142,7 +142,7 @@ Future<_FakeApp> _pumpPage(WidgetTester tester, {List<SessionSummary> sessions =
       key: UniqueKey(),
       overrides: [
         appStateProvider.overrideWith(() => notifier),
-        dshSessionsProvider.overrideWith(() => _FakeDsh(sessions)),
+        dshStateProvider.overrideWith(() => _FakeDsh(sessions)),
         conversationProvider.overrideWith2(_FakeConversation.new),
         dshSessionProvider.overrideWith2(_FakeDshSession.new),
         dshModelsProvider.overrideWith((ref) async => const ModelsCatalog(defaultRef: null, routableProviders: [], groups: [])),

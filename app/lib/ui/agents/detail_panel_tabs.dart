@@ -20,23 +20,23 @@ import 'list_groups.dart';
 import 'todo_card.dart';
 
 /// 详情面板可用 tab 与回落后的当前 tab（无对应数据的 tab 隐藏并回落到信息页）；files = 会话有工作目录才给文件树
-({List<DetailPanelTab> tabs, String active}) buildDetailTabs(DetailData data, String requested, {bool files = false}) {
+({List<DetailPanelTab> tabs, DetailTab active}) buildDetailTabs(DetailData data, DetailTab requested, {bool files = false}) {
   final available = [
-    detailTabInfo,
-    if (data.latestTodo != null) detailTabTodo,
-    detailTabDiff,
-    if (files) detailTabFiles,
-    if (data.hasUsage) detailTabUsage,
+    DetailTab.info,
+    if (data.latestTodo != null) DetailTab.todo,
+    DetailTab.diff,
+    if (files) DetailTab.files,
+    if (data.hasUsage) DetailTab.usage,
   ];
   return (
     tabs: [
-      const DetailPanelTab(id: detailTabInfo, label: '信息', icon: Icons.info_outline),
-      if (data.latestTodo != null) const DetailPanelTab(id: detailTabTodo, label: '进度', icon: Icons.checklist_rounded),
-      DetailPanelTab(id: detailTabDiff, label: '改动 ${data.diffs.length}', icon: Icons.difference_outlined),
-      if (files) const DetailPanelTab(id: detailTabFiles, label: '文件', icon: Icons.snippet_folder_outlined),
-      if (data.hasUsage) const DetailPanelTab(id: detailTabUsage, label: '用量', icon: Icons.bar_chart_rounded),
+      const DetailPanelTab(DetailTab.info, label: '信息', icon: Icons.info_outline),
+      if (data.latestTodo != null) const DetailPanelTab(DetailTab.todo, label: '进度', icon: Icons.checklist_rounded),
+      DetailPanelTab(DetailTab.diff, label: '改动 ${data.diffs.length}', icon: Icons.difference_outlined),
+      if (files) const DetailPanelTab(DetailTab.files, label: '文件', icon: Icons.snippet_folder_outlined),
+      if (data.hasUsage) const DetailPanelTab(DetailTab.usage, label: '用量', icon: Icons.bar_chart_rounded),
     ],
-    active: available.contains(requested) ? requested : detailTabInfo,
+    active: available.contains(requested) ? requested : DetailTab.info,
   );
 }
 

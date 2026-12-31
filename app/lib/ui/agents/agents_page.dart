@@ -70,7 +70,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       switch (request.target) {
         case DshTarget():
           final workspace = appState.workspaces.where((item) => item.id == request.workspaceId).firstOrNull;
-          final notifier = ref.read(dshSessionsProvider.notifier);
+          final notifier = ref.read(dshStateProvider.notifier);
           final session = await notifier.createSession(cwd: workspace?.path);
           final model = request.dshModel;
           if (model != null) await notifier.selectModel(session.sessionId, model);

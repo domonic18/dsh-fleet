@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../client/dto.dart';
 import '../../state/detail_panel.dart';
 import '../../state/file_preview.dart';
 import '../../state/prefs.dart';
@@ -18,8 +19,8 @@ import 'title_bar_strips.dart';
 const double titleBarHeight = 36;
 
 // 左段的宽 = 图标栏 + 分隔线 + 侧栏（工作台两列、会话列可收起 / 设置页单列），侧栏收起时只剩图标栏
-double _leftHeaderWidth(bool sidebarCollapsed, int page, bool conversationCollapsed) {
-  final sidebar = page == shellPageSettings ? sidebarWidth : agentsSidebarWidth(conversationCollapsed);
+double _leftHeaderWidth(bool sidebarCollapsed, ShellPage page, bool conversationCollapsed) {
+  final sidebar = page == ShellPage.settings ? sidebarWidth : agentsSidebarWidth(conversationCollapsed);
   return railWidth + (sidebarCollapsed ? 0.0 : shellDividerWidth + sidebar);
 }
 
@@ -36,7 +37,7 @@ class TitleBar extends ConsumerWidget {
     final conversationCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.conversationColumnCollapsed));
     final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
     final selection = ref.watch(effectiveSelectionProvider);
-    final previewOpen = page == shellPageAgents && ref.watch(activeFilePreviewProvider) != null;
+    final previewOpen = page == ShellPage.agents && ref.watch(activeFilePreviewProvider) != null;
     return LayoutBuilder(
       builder: (context, constraints) {
         // 页面区宽度 = 标题栏宽度 - 图标栏 - 分隔线，与 agents_page 的 LayoutBuilder 同口径
@@ -55,12 +56,12 @@ class TitleBar extends ConsumerWidget {
               width: columns.conversationWidth,
               child: _Segment(
                 padding: const EdgeInsets.only(left: 8, right: 6),
-                child: page == shellPageSettings ? const SettingsTitleStrip() : SessionTitleStrip(panelFits: columns.panelFits),
+                child: page == ShellPage.settings ? const SettingsTitleStrip() : SessionTitleStrip(panelFits: columns.panelFits),
               ),
             ),
           if (columns.previewWidth > 0)
             (width: columns.previewWidth, child: _Segment(padding: const EdgeInsets.only(left: 8, right: 6), child: const FilePreviewStrip())),
-          if (page == shellPageAgents && columns.panelDocked)
+          if (page == ShellPage.agents && columns.panelDocked)
             (width: columns.panelWidth, child: _Segment(color: scheme.surfaceContainerLowest, child: const DetailPanelHeader())),
         ];
         return SizedBox(
@@ -136,7 +137,7 @@ class SessionTitleTab extends StatelessWidget {
   const SessionTitleTab({required this.title, this.status, super.key});
 
   final String title;
-  final String? status;
+  final ConversationStatus? status;
 
   @override
   Widget build(BuildContext context) {
@@ -150,7 +151,7 @@ class SessionTitleTab extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (status != null) ...[StatusDot(status), const SizedBox(width: 6)],
+          if (status != null) ...[StatusDot.conversation(status), const SizedBox(width: 6)],
           Flexible(
             child: Text(
               title,

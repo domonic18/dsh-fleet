@@ -83,13 +83,13 @@ void main() {
     final width = detailPanelMinWidth + railWidth + 1;
     await pumpTitleBar(tester, width: width);
     final container = ProviderScope.containerOf(tester.element(find.byType(TitleBar)));
-    container.read(shellPageProvider.notifier).select(shellPageSettings);
+    container.read(shellPageProvider.notifier).select(ShellPage.settings);
     await tester.pumpAndSettle();
     expect(find.text('对话详情'), findsNothing);
     expect(find.byTooltip('关闭详情面板'), findsNothing);
     expect(dividers(), findsOneWidget);
 
-    container.read(shellPageProvider.notifier).select(shellPageAgents);
+    container.read(shellPageProvider.notifier).select(ShellPage.agents);
     await tester.pumpAndSettle();
     expect(find.text('对话详情'), findsOneWidget);
     expect(find.byTooltip('关闭详情面板'), findsOneWidget);

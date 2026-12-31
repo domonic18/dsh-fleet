@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../client/dto_dsh.dart';
+import '../client/turn_usage.dart';
 import 'dsh_projection.dart';
 import 'dsh_protocol.dart';
 import 'dsh_stream.dart';
@@ -8,11 +9,11 @@ import 'timeline.dart';
 
 export 'dsh_projection.dart';
 
-const _approvalOutcomes = <String, (String, String)>{
-  'allowed-once': ('resolved', '已允许'),
-  'rejected': ('failed', '已拒绝'),
-  'cancelled': ('cancelled', '已取消'),
-  'unavailable': ('failed', '不可用'),
+const _approvalOutcomes = <String, (ItemStatus, String)>{
+  'allowed-once': (ItemStatus.resolved, '已允许'),
+  'rejected': (ItemStatus.failed, '已拒绝'),
+  'cancelled': (ItemStatus.cancelled, '已取消'),
+  'unavailable': (ItemStatus.failed, '不可用'),
 };
 
 const _maxToolOutput = 6000;
@@ -118,7 +119,7 @@ class DshTimeline {
         _running = true;
         _turnStartMs = time;
         _resetUsage();
-        _timeline.apply({'type': 'turn-start'});
+        _timeline.startTurn();
       case 'turn/end':
         _applyTurnEnd(data, time);
       case 'assistant/message':
@@ -147,7 +148,7 @@ class DshTimeline {
     // runtime-context 等系统注入消息不进时间线；仅用户自己发的消息渲染成气泡
     final kind = asMap(data['source'])['kind'];
     if (kind is String && kind != 'user') return;
-    _timeline.apply({'type': 'user-message', 'text': textOf(data['content'])});
+    _timeline.addUserMessage(textOf(data['content']));
   }
 
   void _applyAssistantMessage(Map<String, dynamic> data, String seqId) {
@@ -161,23 +162,23 @@ class DshTimeline {
         if (part['type'] == 'text') text.write(part['text'] as String);
       }
     }
-    final status = data['interrupted'] == true ? 'interrupted' : 'done';
+    final status = data['interrupted'] == true ? ItemStatus.interrupted : ItemStatus.done;
     final attempt = _streams.take(intOf(data['turn']), intOf(data['step']));
     final reasoningText = reasoning.toString();
     final assistantText = text.toString();
     final reasoningId = attempt?.reasoningId;
     if (reasoningId != null) {
-      _finalize(reasoningId, {'text': reasoningText, 'status': status});
+      _timeline.finishItem(reasoningId, ItemPatch(text: reasoningText, status: status));
     } else if (reasoningText.isNotEmpty) {
-      _startItem('am-$seqId-r', 'reasoning', text: reasoningText);
-      _finalize('am-$seqId-r', {'status': status});
+      _timeline.startItem(itemId: 'am-$seqId-r', kind: ItemKind.reasoning, text: reasoningText);
+      _timeline.finishItem('am-$seqId-r', ItemPatch(status: status));
     }
     final assistantId = attempt?.assistantId;
     if (assistantId != null) {
-      _finalize(assistantId, {'text': assistantText, 'status': status});
+      _timeline.finishItem(assistantId, ItemPatch(text: assistantText, status: status));
     } else if (assistantText.isNotEmpty) {
-      _startItem('am-$seqId', 'assistant', text: assistantText);
-      _finalize('am-$seqId', {'status': status});
+      _timeline.startItem(itemId: 'am-$seqId', kind: ItemKind.assistant, text: assistantText);
+      _timeline.finishItem('am-$seqId', ItemPatch(status: status));
     }
     _accumulateUsage(data['usage']);
   }
@@ -187,15 +188,13 @@ class DshTimeline {
     final name = data['name'] is String ? data['name'] as String : 'tool';
     final rawArgs = data['arguments'];
     final input = rawArgs is String ? rawArgs : (rawArgs == null ? null : jsonEncode(rawArgs));
-    _timeline.apply({
-      'type': 'item-start',
-      'itemId': 'tool:$callId',
-      'kind': 'tool',
-      'status': 'running',
-      'toolName': normalizeToolName(name),
-      'title': toolTitle(name, input),
-      'input': ?input,
-    });
+    _timeline.startItem(
+      itemId: 'tool:$callId',
+      kind: ItemKind.tool,
+      toolName: normalizeToolName(name),
+      title: toolTitle(name, input),
+      input: input,
+    );
   }
 
   void _applyToolResult(Map<String, dynamic> data) {
@@ -215,35 +214,35 @@ class DshTimeline {
     final combined = [if (output.isNotEmpty) output, ?errorText].join('\n');
     final meta = asMap(data['meta']);
     final diff = diffFromMeta(meta) ?? (isError ? null : createdFileDiff(meta, parseArgs(_timeline.items['tool:$callId']?.input)));
-    final patch = <String, dynamic>{'status': isError ? 'failed' : 'done'};
-    if (combined.isNotEmpty) patch['output'] = capText(combined, _maxToolOutput);
-    if (diff != null) patch['diff'] = <String, dynamic>{'path': diff.path, 'oldText': diff.oldText, 'newText': diff.newText};
-    _finalize('tool:$callId', patch);
+    _timeline.finishItem(
+      'tool:$callId',
+      ItemPatch(
+        status: isError ? ItemStatus.failed : ItemStatus.done,
+        output: combined.isEmpty ? null : capText(combined, _maxToolOutput),
+        diff: diff,
+      ),
+    );
   }
 
   void _applyApprovalAsked(Map<String, dynamic> data) {
     final id = data['id'] is String ? data['id'] as String : '${_seq++}';
     final toolName = data['toolName'] is String ? data['toolName'] as String : '';
     final reason = data['reason'];
-    _timeline.apply({
-      'type': 'item-start',
-      'itemId': 'approval:$id',
-      'kind': 'approval',
-      'status': 'pending',
-      'title': toolName.isEmpty ? '审批请求' : '工具审批：$toolName',
-      if (reason is String && reason.isNotEmpty) 'detail': reason,
-    });
+    _timeline.startItem(
+      itemId: 'approval:$id',
+      kind: ItemKind.approval,
+      status: ItemStatus.pending,
+      title: toolName.isEmpty ? '审批请求' : '工具审批：$toolName',
+      detail: reason is String && reason.isNotEmpty ? reason : null,
+    );
   }
 
   void _applyApprovalDecided(Map<String, dynamic> data) {
     final id = data['id'];
     if (id is! String) return;
     final outcome = data['outcome'] is String ? data['outcome'] as String : '';
-    final mapped = _approvalOutcomes[outcome] ?? ('resolved', outcome.isEmpty ? '已决议' : outcome);
-    _finalize('approval:$id', {
-      'status': mapped.$1,
-      'decision': <String, dynamic>{'label': mapped.$2},
-    });
+    final mapped = _approvalOutcomes[outcome] ?? (ItemStatus.resolved, outcome.isEmpty ? '已决议' : outcome);
+    _timeline.finishItem('approval:$id', ItemPatch(status: mapped.$1, decisionLabel: mapped.$2));
   }
 
   void _applySplice(Map<String, dynamic> data) {
@@ -266,44 +265,28 @@ class DshTimeline {
     final reason = asMap(data['reason']);
     final kind = reason['kind'] is String ? reason['kind'] as String : 'completed';
     final status = turnStatus(kind);
-    if (status == 'error') {
+    if (status == TurnStatus.error) {
       final message = reason['error'] is Map
           ? describeError(reason['error'])
           : (reason['message'] is String && (reason['message'] as String).isNotEmpty
                 ? reason['message'] as String
                 : describeError(reason));
-      _timeline.apply({
-        'type': 'item-start',
-        'itemId': 'error-${_seq++}',
-        'kind': 'error',
-        'status': 'failed',
-        'text': message,
-      });
+      _timeline.startItem(itemId: 'error-${_seq++}', kind: ItemKind.error, status: ItemStatus.failed, text: message);
     }
     // 回合收尾一致性（镜像服务端 closeOpenItems）：驱动来不及收尾的条目补终态
     for (final item in _timeline.items.values.toList()) {
       if (item.finished) continue;
-      final pending = item.kind == 'approval' || item.kind == 'question';
-      _finalize(item.itemId, {'status': pending ? (item.status == 'pending' ? 'cancelled' : 'done') : 'interrupted'});
+      final status = item.kind.isRequest
+          ? (item.status == ItemStatus.pending ? ItemStatus.cancelled : ItemStatus.done)
+          : ItemStatus.interrupted;
+      _timeline.finishItem(item.itemId, ItemPatch(status: status));
     }
     _streams.dropAll();
     final usage = _flushUsage(time);
-    _timeline.apply({
-      'type': 'turn-end',
-      'status': status,
-      'usage': ?usage,
-    }, at: time == null ? null : DateTime.fromMillisecondsSinceEpoch(time));
+    _timeline.endTurn(status, usage: usage, at: time == null ? null : DateTime.fromMillisecondsSinceEpoch(time));
     _running = false;
     _turnStartMs = null;
     _resetUsage();
-  }
-
-  void _startItem(String itemId, String kind, {String? text}) {
-    _timeline.apply({'type': 'item-start', 'itemId': itemId, 'kind': kind, 'status': 'running', 'text': ?text});
-  }
-
-  void _finalize(String itemId, Map<String, dynamic> patch) {
-    _timeline.apply({'type': 'item-final', 'itemId': itemId, 'patch': patch});
   }
 
   void _accumulateUsage(dynamic raw) {
@@ -329,7 +312,7 @@ class DshTimeline {
     _inCacheWrite = null;
   }
 
-  Map<String, dynamic>? _flushUsage(int? endTime) {
+  TurnUsage? _flushUsage(int? endTime) {
     if (!_hasUsage) return null;
     final usage = <String, dynamic>{};
     final start = _turnStartMs;
@@ -338,7 +321,7 @@ class DshTimeline {
     if (_inOutput != null) usage['outputTokens'] = _inOutput;
     if (_inCacheRead != null) usage['cacheReadTokens'] = _inCacheRead;
     if (_inCacheWrite != null) usage['cacheCreationTokens'] = _inCacheWrite;
-    return usage;
+    return TurnUsage.fromDynamic(usage);
   }
 
   void applyStreamFrame(dynamic raw) {

@@ -42,12 +42,12 @@ class TimelineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = entry;
     final toolItem = current is ItemEntry ? current.item : null;
-    final todos = toolItem?.kind == 'tool' && toolItem?.toolName == 'TodoWrite' ? parseTodos(toolItem?.input) : null;
+    final todos = toolItem?.kind == ItemKind.tool && toolItem?.toolName == 'TodoWrite' ? parseTodos(toolItem?.input) : null;
     return switch (entry) {
       UserEntry(:final text, :final attachments) => _UserBubble(text, attachments, conversationId: conversationId),
       TurnEndEntry() => const SizedBox.shrink(),
       ItemEntry(:final item) => switch (item.kind) {
-        'assistant' => _AssistantText(
+        ItemKind.assistant => _AssistantText(
           item,
           conversationRunning: conversationRunning,
           usage: usage,
@@ -55,39 +55,16 @@ class TimelineCard extends StatelessWidget {
           endedAt: endedAt,
           showActions: showActions,
         ),
-        'reasoning' => ReasoningCard(item),
-        'tool' => todos == null ? ToolCard(item) : TodoCard(todos),
-        'approval' => ApprovalCard(item, onRespond: onRespond),
-        'question' => QuestionCard(item, onRespond: onRespond),
-        'error' => _NoticeCard(item.text ?? '', error: true),
-        'notice' => _NoticeCard(item.text ?? ''),
-        _ => Card(
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.kind, style: Theme.of(context).textTheme.titleSmall),
-                JsonCard(_itemJson(item)),
-              ],
-            ),
-          ),
-        ),
+        ItemKind.reasoning => ReasoningCard(item),
+        ItemKind.tool => todos == null ? ToolCard(item) : TodoCard(todos),
+        ItemKind.approval => ApprovalCard(item, onRespond: onRespond),
+        ItemKind.question => QuestionCard(item, onRespond: onRespond),
+        ItemKind.error => _NoticeCard(item.text ?? '', error: true),
+        ItemKind.notice => _NoticeCard(item.text ?? ''),
       },
     };
   }
 }
-
-Map<String, dynamic> _itemJson(TimelineItem item) => {
-  'itemId': item.itemId,
-  'kind': item.kind,
-  'status': item.status,
-  if (item.text != null) 'text': item.text,
-  if (item.title != null) 'title': item.title,
-  if (item.input != null) 'input': item.input,
-  if (item.output != null) 'output': item.output,
-};
 
 class _UserBubble extends StatefulWidget {
   const _UserBubble(this.text, this.attachments, {required this.conversationId});
@@ -173,8 +150,8 @@ class _AssistantText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 快照 finalize 会把进行中条目标成 interrupted，运行与否以 conversation.status 为准
-    final running = item.status == 'running' || (item.status == 'interrupted' && conversationRunning);
-    final failed = !running && (item.status == 'failed' || item.status == 'error' || item.status == 'interrupted');
+    final running = item.status == ItemStatus.running || (item.status == ItemStatus.interrupted && conversationRunning);
+    final failed = !running && (item.status.isFailure || item.status == ItemStatus.interrupted);
     final text = item.text ?? '';
     final theme = Theme.of(context);
     final muted = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
@@ -214,7 +191,7 @@ class _AssistantText extends StatelessWidget {
                     ),
                     if (failed) const SizedBox(width: 8),
                   ],
-                  if (failed) StatusChip(item.status),
+                  if (failed) StatusChip.item(item.status),
                 ],
               ),
             ),

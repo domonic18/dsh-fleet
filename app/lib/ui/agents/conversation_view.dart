@@ -129,7 +129,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           : const Center(child: CircularProgressIndicator());
     }
     final entries = state.timeline!.entries;
-    final running = conversation.status == 'running';
+    final running = conversation.status == ConversationStatus.running;
     final theme = Theme.of(context);
     final appState = ref.watch(appStateProvider).value;
     final agent = appState?.catalog.where((item) => item.id == conversation.agentId).firstOrNull;

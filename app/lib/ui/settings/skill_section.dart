@@ -46,7 +46,7 @@ class _SkillSectionState extends ConsumerState<SkillSection> {
 
   @override
   Widget build(BuildContext context) {
-    final sessions = ref.watch(dshSessionsProvider).value?.sessions ?? const <SessionSummary>[];
+    final sessions = ref.watch(dshStateProvider).value?.sessions ?? const <SessionSummary>[];
     final selected = sessions.where((session) => session.sessionId == _preferred).firstOrNull ?? sessions.firstOrNull;
     return SettingsPageBody(
       title: '技能',

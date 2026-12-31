@@ -24,7 +24,7 @@ void main() {
           body: Row(
             children: [
               BotAvatar(key: ValueKey('default')),
-              BotAvatar(key: ValueKey('custom'), iconId: 'code', colorHex: '#22c55e', size: 48, status: 'running'),
+              BotAvatar(key: ValueKey('custom'), iconId: 'code', colorHex: '#22c55e', size: 48, tone: StatusTone.running),
             ],
           ),
         ),

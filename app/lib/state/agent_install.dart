@@ -19,7 +19,7 @@ class AgentInstallProgress {
 }
 
 // 安装任务跑在服务端（比页面活得久）：这里只镜像进度；关页再点「安装」会加入同一任务
-class AgentInstallsNotifier extends Notifier<Map<String, AgentInstallProgress>> {
+class AgentInstallsController extends Notifier<Map<String, AgentInstallProgress>> {
   static const _pollInterval = Duration(seconds: 1);
   static const _maxPollFailures = 10;
 
@@ -78,4 +78,4 @@ class AgentInstallsNotifier extends Notifier<Map<String, AgentInstallProgress>> 
   }
 }
 
-final agentInstallsProvider = NotifierProvider<AgentInstallsNotifier, Map<String, AgentInstallProgress>>(AgentInstallsNotifier.new);
+final agentInstallsProvider = NotifierProvider<AgentInstallsController, Map<String, AgentInstallProgress>>(AgentInstallsController.new);

@@ -26,9 +26,9 @@ class DetailPanelHeader extends ConsumerWidget {
 }
 
 class DetailPanelTab {
-  const DetailPanelTab({required this.id, required this.label, required this.icon});
+  const DetailPanelTab(this.id, {required this.label, required this.icon});
 
-  final String id;
+  final DetailTab id;
   final String label;
   final IconData icon;
 }
@@ -52,8 +52,8 @@ class DetailPanelFrame extends StatelessWidget {
   final String renameTooltip;
   final VoidCallback onRename;
   final List<DetailPanelTab> tabs;
-  final String activeTab;
-  final ValueChanged<String> onTab;
+  final DetailTab activeTab;
+  final ValueChanged<DetailTab> onTab;
   final Widget child;
 
   @override

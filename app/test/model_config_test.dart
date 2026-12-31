@@ -33,7 +33,7 @@ const _codexWithEffort = AgentEntry(
   defaultEffort: 'high',
 );
 
-class _FakeDirectory extends AgentDirectoryNotifier {
+class _FakeDirectory extends AgentDirectoryController {
   _FakeDirectory(this.data);
 
   final AgentDirectory data;
@@ -48,7 +48,7 @@ class _FakeDirectory extends AgentDirectoryNotifier {
   }
 }
 
-class _FakeDsh extends DshSessionsNotifier {
+class _FakeDsh extends DshStateController {
   @override
   Future<DshState> build() async => const DshState(
     engine: 'ready',
@@ -64,7 +64,7 @@ Widget _host() => ProviderScope(
       () => _FakeDirectory(const AgentDirectory(agents: [_builtin, _acp, _codexWithEffort], userIds: [], builtinIds: ['claude-code'])),
     ),
     agentModelsProvider.overrideWith((ref, agentId) async => const [AgentModel(id: 'opus'), AgentModel(id: 'sonnet')]),
-    dshSessionsProvider.overrideWith(_FakeDsh.new),
+    dshStateProvider.overrideWith(_FakeDsh.new),
     dshModelsProvider.overrideWith(
       (ref) async => const ModelsCatalog(
         defaultRef: DshModelRef(provider: 'gateway', model: 'DeepSeek-Flash'),

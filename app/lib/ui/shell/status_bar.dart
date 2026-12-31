@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../client/dto.dart';
 import '../../state/app_state.dart';
+import '../../state/timeline.dart';
 import '../common/widgets.dart';
 
 const double statusBarHeight = 24;
@@ -18,7 +20,7 @@ class StatusBar extends ConsumerWidget {
       final data = state.value;
       if (data == null) return (running: 0, pending: 0);
       return (
-        running: data.conversations.where((item) => item.status == 'running').length,
+        running: data.conversations.where((item) => item.status == ConversationStatus.running).length,
         pending: data.pendingRequests.values.fold(0, (sum, count) => sum + count),
       );
     }));
@@ -34,18 +36,18 @@ class StatusBar extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Row(
               children: [
-                const StatusDot('ready'),
+                const StatusDot.tone(StatusTone.ok),
                 const SizedBox(width: 6),
                 Text('本机工作台 · 监听 127.0.0.1', style: muted),
                 const Spacer(),
                 if (counts.running > 0) ...[
-                  const StatusDot('running'),
+                  StatusDot.item(ItemStatus.running),
                   const SizedBox(width: 5),
                   Text('运行中 ${counts.running}', style: muted?.copyWith(color: scheme.onSurface)),
                 ],
                 if (counts.pending > 0) ...[
                   const SizedBox(width: 12),
-                  const StatusDot('pending'),
+                  StatusDot.item(ItemStatus.pending),
                   const SizedBox(width: 5),
                   Text('待确认 ${counts.pending}', style: muted?.copyWith(color: scheme.onSurface)),
                 ],

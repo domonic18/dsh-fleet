@@ -29,20 +29,15 @@ class SettingsPage extends ConsumerWidget {
     return Row(
       children: [
         if (!sidebarCollapsed) ...[
-          SidePanel(child: _SettingsNav(index: section, onSelect: (index) => ref.read(settingsSectionProvider.notifier).select(index))),
+          SidePanel(
+            child: _SettingsNav(selected: section, onSelect: (section) => ref.read(settingsSectionProvider.notifier).select(section)),
+          ),
           const VerticalDivider(width: shellDividerWidth),
         ],
         Expanded(
           child: IndexedStack(
-            index: section,
-            children: const [
-              AgentConfigSection(),
-              ModelConfigSection(),
-              McpSection(),
-              SkillSection(),
-              AppearanceSection(),
-              _AboutSection(),
-            ],
+            index: section.index,
+            children: [for (final (_, _, _, _, child) in _sections) child],
           ),
         ),
       ],
@@ -50,11 +45,21 @@ class SettingsPage extends ConsumerWidget {
   }
 }
 
-class _SettingsNav extends StatelessWidget {
-  const _SettingsNav({required this.index, required this.onSelect});
+/// 分区清单：导航行与内容区都按它渲染（顺序即 IndexedStack 下标）
+const _sections = <(SettingsSection, String, IconData, IconData, Widget)>[
+  (SettingsSection.agents, 'Agent', Icons.smart_toy_outlined, Icons.smart_toy, AgentConfigSection()),
+  (SettingsSection.modelApi, '模型与 API', Icons.api_outlined, Icons.api, ModelConfigSection()),
+  (SettingsSection.mcp, 'MCP', Icons.hub_outlined, Icons.hub, McpSection()),
+  (SettingsSection.skills, '技能', Icons.auto_awesome_outlined, Icons.auto_awesome, SkillSection()),
+  (SettingsSection.appearance, '外观', Icons.palette_outlined, Icons.palette, AppearanceSection()),
+  (SettingsSection.about, '关于', Icons.info_outlined, Icons.info, _AboutSection()),
+];
 
-  final int index;
-  final ValueChanged<int> onSelect;
+class _SettingsNav extends StatelessWidget {
+  const _SettingsNav({required this.selected, required this.onSelect});
+
+  final SettingsSection selected;
+  final ValueChanged<SettingsSection> onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -62,48 +67,14 @@ class _SettingsNav extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionLabel('设置'),
-        SidebarNavRow(
-          icon: Icons.smart_toy_outlined,
-          selectedIcon: Icons.smart_toy,
-          label: 'Agent',
-          selected: index == settingsSectionAgents,
-          onTap: () => onSelect(settingsSectionAgents),
-        ),
-        SidebarNavRow(
-          icon: Icons.api_outlined,
-          selectedIcon: Icons.api,
-          label: '模型与 API',
-          selected: index == settingsSectionModelApi,
-          onTap: () => onSelect(settingsSectionModelApi),
-        ),
-        SidebarNavRow(
-          icon: Icons.hub_outlined,
-          selectedIcon: Icons.hub,
-          label: 'MCP',
-          selected: index == settingsSectionMcp,
-          onTap: () => onSelect(settingsSectionMcp),
-        ),
-        SidebarNavRow(
-          icon: Icons.auto_awesome_outlined,
-          selectedIcon: Icons.auto_awesome,
-          label: '技能',
-          selected: index == settingsSectionSkills,
-          onTap: () => onSelect(settingsSectionSkills),
-        ),
-        SidebarNavRow(
-          icon: Icons.palette_outlined,
-          selectedIcon: Icons.palette,
-          label: '外观',
-          selected: index == settingsSectionAppearance,
-          onTap: () => onSelect(settingsSectionAppearance),
-        ),
-        SidebarNavRow(
-          icon: Icons.info_outlined,
-          selectedIcon: Icons.info,
-          label: '关于',
-          selected: index == settingsSectionAbout,
-          onTap: () => onSelect(settingsSectionAbout),
-        ),
+        for (final (section, label, icon, selectedIcon, _) in _sections)
+          SidebarNavRow(
+            icon: icon,
+            selectedIcon: selectedIcon,
+            label: label,
+            selected: section == selected,
+            onTap: () => onSelect(section),
+          ),
       ],
     );
   }
@@ -115,7 +86,7 @@ class _AboutSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appState = ref.watch(appStateProvider).value;
-    final dsh = ref.watch(dshSessionsProvider).value;
+    final dsh = ref.watch(dshStateProvider).value;
     final valueStyle = TextStyle(fontSize: 12, height: 1.45, color: Theme.of(context).colorScheme.onSurfaceVariant);
     final version = dsh?.engineInfo?.version;
     final engineLabel = [dshEngineLabel(dsh?.engine), ?version].join(' · ');

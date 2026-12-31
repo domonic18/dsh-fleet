@@ -30,7 +30,7 @@ const conversationFilterLabels = {
 bool matchesConversationFilter(ConversationRecord conversation, ConversationFilter filter, Map<String, int> pendingRequests) {
   return switch (filter) {
     ConversationFilter.all => true,
-    ConversationFilter.running => conversation.status == 'running',
+    ConversationFilter.running => conversation.status == ConversationStatus.running,
     ConversationFilter.pending => (pendingRequests[conversation.id] ?? 0) > 0,
   };
 }

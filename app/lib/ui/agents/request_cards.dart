@@ -16,11 +16,11 @@ class ApprovalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final pending = item.status == 'pending';
+    final pending = item.status == ItemStatus.pending;
     final requestId = item.requestId;
     if (!pending || requestId == null) {
       final decision = item.decision;
-      final label = decision == null ? item.status : (decision['label'] as String? ?? item.status);
+      final label = decision == null ? itemStatusLabel(item.status) : (decision['label'] as String? ?? itemStatusLabel(item.status));
       return BannerCard(
         icon: Icons.verified_user_outlined,
         title: item.title ?? '审批',
@@ -41,7 +41,7 @@ class ApprovalCard extends StatelessWidget {
                 Icon(Icons.verified_user_outlined, size: 18, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Expanded(child: Text(item.title ?? '请求审批', style: theme.textTheme.titleSmall)),
-                StatusChip(item.status),
+                StatusChip.item(item.status),
               ],
             ),
             if (item.detail != null && item.detail!.isNotEmpty)
@@ -130,12 +130,12 @@ class _QuestionCardState extends State<QuestionCard> {
     final theme = Theme.of(context);
     final item = widget.item;
     final requestId = item.requestId;
-    if (item.status != 'pending' || requestId == null) {
+    if (item.status != ItemStatus.pending || requestId == null) {
       return BannerCard(
         icon: Icons.help_outline,
         title: item.title ?? '提问',
         body: JsonEncoder.withIndent('  ').convert(item.answers ?? {}),
-        trailing: StatusChip(item.status),
+        trailing: StatusChip.item(item.status),
       );
     }
     final questions = item.questions ?? const [];
@@ -151,7 +151,7 @@ class _QuestionCardState extends State<QuestionCard> {
                 Icon(Icons.help_outline, size: 18, color: theme.colorScheme.tertiary),
                 const SizedBox(width: 8),
                 Expanded(child: Text(item.title ?? 'Agent 提问', style: theme.textTheme.titleSmall)),
-                StatusChip(item.status),
+                StatusChip.item(item.status),
               ],
             ),
             for (final question in questions)

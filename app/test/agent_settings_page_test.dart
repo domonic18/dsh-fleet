@@ -47,7 +47,7 @@ const _codexInstallable = [CatalogItem(id: 'codex', kind: 'codex', label: 'Codex
 
 const _lonelyMissing = [CatalogItem(id: 'lonely', kind: 'claude-code', label: 'Lonely', available: false, permissionModes: [])];
 
-class _FakeDirectory extends AgentDirectoryNotifier {
+class _FakeDirectory extends AgentDirectoryController {
   _FakeDirectory(this.data);
 
   final AgentDirectory data;
@@ -68,7 +68,7 @@ class _FakeDirectory extends AgentDirectoryNotifier {
   }
 }
 
-class _FakeApp extends AppStateNotifier {
+class _FakeApp extends AppStateController {
   _FakeApp([this._items = _catalog, this._conversations = const []]);
 
   List<CatalogItem> _items;
@@ -88,7 +88,7 @@ class _FakeApp extends AppStateNotifier {
   }
 }
 
-class _FakeInstalls extends AgentInstallsNotifier {
+class _FakeInstalls extends AgentInstallsController {
   _FakeInstalls(this._app);
 
   final _FakeApp _app;
@@ -353,7 +353,7 @@ void main() {
       title: 't',
       createdAt: '2026-12-29T00:00:00Z',
       updatedAt: '2026-12-29T00:00:00Z',
-      status: 'running',
+      status: ConversationStatus.running,
     );
     final app = _FakeApp(_catalog, const [running]);
     await tester.pumpWidget(_host('claude-code', _directory(), app: app));

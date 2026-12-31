@@ -5,7 +5,7 @@ import '../client/dsh_api.dart' as dsh_api;
 import '../client/dto_mcp.dart';
 import 'session_stream.dart';
 
-class McpConfigNotifier extends AsyncNotifier<McpState> {
+class McpConfigController extends AsyncNotifier<McpState> {
   @override
   Future<McpState> build() async => dsh_api.fetchMcpState();
 
@@ -36,10 +36,10 @@ class McpConfigNotifier extends AsyncNotifier<McpState> {
   Future<void> restart(String name) => dsh_api.restartMcpServer(name);
 }
 
-final mcpConfigProvider = AsyncNotifierProvider<McpConfigNotifier, McpState>(McpConfigNotifier.new);
+final mcpConfigProvider = AsyncNotifierProvider<McpConfigController, McpState>(McpConfigController.new);
 
 // 宿主的 mcpManager/watch 帧即全量服务器状态；SSE 断线重连后首帧重建整个列表
-class McpRunningNotifier extends Notifier<List<McpRunningServer>> {
+class McpRunningController extends Notifier<List<McpRunningServer>> {
   @override
   List<McpRunningServer> build() {
     try {
@@ -60,4 +60,4 @@ class McpRunningNotifier extends Notifier<List<McpRunningServer>> {
   }
 }
 
-final mcpRunningProvider = NotifierProvider<McpRunningNotifier, List<McpRunningServer>>(McpRunningNotifier.new);
+final mcpRunningProvider = NotifierProvider<McpRunningController, List<McpRunningServer>>(McpRunningController.new);

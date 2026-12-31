@@ -87,22 +87,22 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     expect(container.read(detailPanelProvider).open, isTrue);
-    expect(container.read(detailPanelProvider).tab, detailTabInfo);
+    expect(container.read(detailPanelProvider).tab, DetailTab.info);
     container.read(detailPanelProvider.notifier).close();
     expect(container.read(detailPanelProvider).open, isFalse);
     expect(readPref('fleet.detailPanelOpen'), '0');
     container.read(detailPanelProvider.notifier).toggle();
     expect(container.read(detailPanelProvider).open, isTrue);
-    container.read(detailPanelProvider.notifier).selectTab(detailTabUsage);
-    expect(container.read(detailPanelProvider).tab, detailTabUsage);
-    expect(readPref('fleet.detailPanelTab'), detailTabUsage);
+    container.read(detailPanelProvider.notifier).selectTab(DetailTab.usage);
+    expect(container.read(detailPanelProvider).tab, DetailTab.usage);
+    expect(readPref('fleet.detailPanelTab'), DetailTab.usage.name);
 
     final again = ProviderContainer();
     addTearDown(again.dispose);
     expect(again.read(detailPanelProvider).open, isTrue);
-    expect(again.read(detailPanelProvider).tab, detailTabUsage);
+    expect(again.read(detailPanelProvider).tab, DetailTab.usage);
     again.read(detailPanelProvider.notifier).setOpen(false);
     expect(readPref('fleet.detailPanelOpen'), '0');
-    expect(again.read(detailPanelProvider).tab, detailTabUsage);
+    expect(again.read(detailPanelProvider).tab, DetailTab.usage);
   });
 }

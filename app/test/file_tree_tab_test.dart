@@ -228,9 +228,9 @@ void main() {
       title: '修一个 bug',
       createdAt: '2026-12-28T01:00:00.000Z',
       updatedAt: '2026-12-28T02:00:00.000Z',
-      status: 'idle',
+      status: ConversationStatus.idle,
     );
-    Future<void> pumpPanel(_Fake fake, {String? workspacePath, required String tab}) async {
+    Future<void> pumpPanel(_Fake fake, {String? workspacePath, required DetailTab tab}) async {
       await tester.pumpWidget(
         ProviderScope(
           key: UniqueKey(),
@@ -261,12 +261,12 @@ void main() {
     }
 
     final fake = _Fake();
-    await pumpPanel(fake, tab: detailTabInfo);
+    await pumpPanel(fake, tab: DetailTab.info);
     expect(find.text('文件'), findsNothing);
-    await pumpPanel(fake, workspacePath: '/w', tab: detailTabInfo);
+    await pumpPanel(fake, workspacePath: '/w', tab: DetailTab.info);
     expect(find.text('文件'), findsOneWidget);
     expect(find.text('a.ts'), findsNothing);
-    await pumpPanel(fake, workspacePath: '/w', tab: detailTabFiles);
+    await pumpPanel(fake, workspacePath: '/w', tab: DetailTab.files);
     expect(find.text('a.ts'), findsOneWidget);
     expect(find.text('2 处变更'), findsOneWidget);
   });

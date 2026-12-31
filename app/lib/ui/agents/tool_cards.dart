@@ -65,7 +65,7 @@ class ToolCard extends StatelessWidget {
           children: [
             Expanded(child: Text(title, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13), overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 6),
-            StatusChip(item.status),
+            StatusChip.item(item.status),
           ],
         ),
         dense: true,

@@ -162,7 +162,7 @@ void main() {
       title: '',
       createdAt: '',
       updatedAt: '',
-      status: 'idle',
+      status: ConversationStatus.idle,
       effort: 'high',
     );
     const agent = CatalogItem(
@@ -220,7 +220,7 @@ void main() {
       title: '',
       createdAt: '',
       updatedAt: '',
-      status: 'idle',
+      status: ConversationStatus.idle,
       effort: 'high',
     );
     await tester.pumpWidget(host(
@@ -242,7 +242,7 @@ void main() {
       title: '',
       createdAt: '',
       updatedAt: '',
-      status: 'idle',
+      status: ConversationStatus.idle,
     );
     const agent = CatalogItem(
       id: 'claude-code',
@@ -304,7 +304,7 @@ void main() {
       title: '',
       createdAt: '',
       updatedAt: '',
-      status: 'running',
+      status: ConversationStatus.running,
       queuedCount: 2,
     );
     await tester.pumpWidget(

@@ -11,7 +11,7 @@ import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agents_sidebar.dart';
 import 'package:fleet/ui/agents/detail_panel.dart';
 import 'package:fleet/ui/agents/detail_panel_frame.dart' show DetailPanelHeader;
-import 'package:fleet/ui/common/widgets.dart' show StatusDot;
+import 'package:fleet/ui/common/widgets.dart' show StatusDot, StatusTone;
 import 'package:fleet/ui/shell/app_rail.dart';
 import 'package:fleet/ui/agents/conversation_list_column.dart';
 import 'package:fleet/ui/shell/sidebar_frame.dart' show agentsSidebarWidth, botColumnWidth, sidebarWidth;
@@ -32,7 +32,7 @@ const _idle = ConversationRecord(
   title: '修一个 bug',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T03:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 // beta 不是选中机器人：会话列不渲染它，没有呼吸动效，可以 pumpAndSettle
 const _running = ConversationRecord(
@@ -43,7 +43,7 @@ const _running = ConversationRecord(
   title: '跑一个任务',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T02:00:00.000Z',
-  status: 'running',
+  status: ConversationStatus.running,
 );
 
 const _agent = CatalogItem(
@@ -57,7 +57,7 @@ const _agent = CatalogItem(
   defaultModel: 'sonnet',
 );
 
-class _FakeApp extends AppStateNotifier {
+class _FakeApp extends AppStateController {
   _FakeApp({this.pendingRequests = const {'c1': 2}});
 
   final Map<String, int> pendingRequests;
@@ -72,12 +72,12 @@ class _FakeApp extends AppStateNotifier {
   );
 }
 
-class _FakeDsh extends DshSessionsNotifier {
+class _FakeDsh extends DshStateController {
   @override
   Future<DshState> build() async => const DshState(engine: 'ready', sessions: [], source: 'engine');
 }
 
-class _FakeDirectory extends AgentDirectoryNotifier {
+class _FakeDirectory extends AgentDirectoryController {
   @override
   Future<AgentDirectory> build() async => const AgentDirectory(agents: [], userIds: [], builtinIds: ['claude-code']);
 }
@@ -91,7 +91,7 @@ const _liveC2 = ConversationRecord(
   title: '跑一个任务',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T02:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 const _records = {'c1': _idle, 'c2': _liveC2};
 
@@ -112,7 +112,7 @@ Future<void> _pumpShell(WidgetTester tester, {_FakeApp? app, double width = 1400
       key: UniqueKey(),
       overrides: [
         appStateProvider.overrideWith(() => app ?? _FakeApp()),
-        dshSessionsProvider.overrideWith(_FakeDsh.new),
+        dshStateProvider.overrideWith(_FakeDsh.new),
         agentDirectoryProvider.overrideWith(_FakeDirectory.new),
         conversationProvider.overrideWith2(_FakeConversation.new),
         dshModelsProvider.overrideWith((ref) async => const ModelsCatalog(defaultRef: null, routableProviders: [], groups: [])),
@@ -130,12 +130,12 @@ Finder inBarText(String text) => find.descendant(of: find.byType(TitleBar), matc
 
 Finder titleText() => find.descendant(of: find.byKey(const Key('session-title')), matching: find.byType(Text));
 
-int pageOf(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(WorkbenchShell))).read(shellPageProvider);
+ShellPage pageOf(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(WorkbenchShell))).read(shellPageProvider);
 
 void main() {
   testWidgets('图标栏「工作台」/「设置」切页：标题栏随之换胶囊，[+] 与操作菜单只在工作台', (tester) async {
     await _pumpShell(tester);
-    expect(pageOf(tester), shellPageAgents);
+    expect(pageOf(tester), ShellPage.agents);
     expect(find.byType(AppRail), findsOneWidget);
     expect(find.byType(AgentsSidebar), findsOneWidget);
     expect(tester.widget<Text>(titleText()).data, '修一个 bug');
@@ -144,7 +144,7 @@ void main() {
 
     await tester.tap(find.byTooltip('设置'));
     await tester.pumpAndSettle();
-    expect(pageOf(tester), shellPageSettings);
+    expect(pageOf(tester), ShellPage.settings);
     expect(find.text('Agent 目录'), findsOneWidget);
     expect(tester.widget<Text>(titleText()).data, '设置');
     expect(inBar('新建对话'), findsNothing);
@@ -152,7 +152,7 @@ void main() {
 
     await tester.tap(find.byTooltip('工作台'));
     await tester.pumpAndSettle();
-    expect(pageOf(tester), shellPageAgents);
+    expect(pageOf(tester), ShellPage.agents);
     expect(tester.widget<Text>(titleText()).data, '修一个 bug');
     expect(find.text('Agent 目录'), findsNothing);
   });
@@ -270,11 +270,11 @@ void main() {
   testWidgets('标题胶囊状态点以选中对话的实时状态为准（快照 running、实时 idle）', (tester) async {
     await _pumpShell(tester);
     Finder dot() => find.descendant(of: find.byKey(const Key('session-title')), matching: find.byType(StatusDot));
-    expect(tester.widget<StatusDot>(dot()).status, 'idle');
+    expect(tester.widget<StatusDot>(dot()).tone, StatusTone.muted);
     final container = ProviderScope.containerOf(tester.element(find.byType(WorkbenchShell)));
     container.read(sessionSelectionProvider.notifier).selectConversation('c2');
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(titleText()).data, '跑一个任务');
-    expect(tester.widget<StatusDot>(dot()).status, 'idle');
+    expect(tester.widget<StatusDot>(dot()).tone, StatusTone.muted);
   });
 }

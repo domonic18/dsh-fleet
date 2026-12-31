@@ -33,7 +33,7 @@ List<Widget> buildTurnRows(
     if (group.user case final user?) rows.add(card(user));
     ItemEntry? lastAssistant;
     for (final entry in group.visible.whereType<ItemEntry>()) {
-      if (entry.item.kind == 'assistant') lastAssistant = entry;
+      if (entry.item.kind == ItemKind.assistant) lastAssistant = entry;
     }
     for (final entry in group.visible) {
       final isLastAssistant = group.finished && identical(entry, lastAssistant);

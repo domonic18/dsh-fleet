@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../client/dto.dart';
 import 'app_state.dart';
 import 'conversation.dart';
 import 'timeline.dart' show finishedToolsIn;
@@ -24,7 +25,7 @@ final sessionWorkspaceProvider = Provider<SessionWorkspace?>((ref) {
       // 工具收尾才是「文件可能刚被改」的时刻（item-start 时还没落盘）：预览与文件树都按已收尾工具数重读
       final live = ref.watch(
         conversationProvider(conversationId).select(
-          (state) => (finishedTools: finishedToolsIn(state?.timeline?.entries ?? const []), running: state?.conversation?.status == 'running'),
+          (state) => (finishedTools: finishedToolsIn(state?.timeline?.entries ?? const []), running: state?.conversation?.status == ConversationStatus.running),
         ),
       );
       return path == null ? null : (path: path, finishedTools: live.finishedTools, running: live.running);

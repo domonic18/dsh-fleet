@@ -19,7 +19,7 @@ const _old = ConversationRecord(
   title: '旧对话',
   createdAt: '2026-12-28T00:00:00.000Z',
   updatedAt: '2026-12-28T01:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 const _latest = ConversationRecord(
   id: 'c-latest',
@@ -29,7 +29,7 @@ const _latest = ConversationRecord(
   title: '最近对话',
   createdAt: '2026-12-28T00:00:00.000Z',
   updatedAt: '2026-12-28T03:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 // 空草稿：比最近对话更新，但缺省选中要跳过它
 const _draft = ConversationRecord(
@@ -40,7 +40,7 @@ const _draft = ConversationRecord(
   title: '',
   createdAt: '2026-12-28T00:00:00.000Z',
   updatedAt: '2026-12-28T05:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 const _betaTalk = ConversationRecord(
   id: 'c-beta',
@@ -50,7 +50,7 @@ const _betaTalk = ConversationRecord(
   title: 'beta 对话',
   createdAt: '2026-12-28T00:00:00.000Z',
   updatedAt: '2026-12-28T02:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 
 const _agent = CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: [], efforts: []);
@@ -70,7 +70,7 @@ class _FakeConversation extends ConversationController {
   ConversationState? build() => conversationId == _draft.id ? liveDraft : null;
 }
 
-class _FakeApp extends AppStateNotifier {
+class _FakeApp extends AppStateController {
   List<ConversationRecord> conversations = _state.conversations;
   final deleted = <String>[];
 
@@ -92,7 +92,7 @@ class _FakeApp extends AppStateNotifier {
   }
 }
 
-class _FakeDsh extends DshSessionsNotifier {
+class _FakeDsh extends DshStateController {
   _FakeDsh(this.sessions);
 
   final List<SessionSummary> sessions;
@@ -184,12 +184,12 @@ void main() {
       app = _FakeApp();
       container = ProviderContainer(overrides: [
         appStateProvider.overrideWith(() => app),
-        dshSessionsProvider.overrideWith(() => _FakeDsh(const [_betaSession, _nowhereSession])),
+        dshStateProvider.overrideWith(() => _FakeDsh(const [_betaSession, _nowhereSession])),
         conversationProvider.overrideWith2(_FakeConversation.new),
       ]);
       addTearDown(container.dispose);
       await container.read(appStateProvider.future);
-      await container.read(dshSessionsProvider.future);
+      await container.read(dshStateProvider.future);
     });
 
     test('不传机器人时按会话 / DSH 会话自己的归属选（组可以只展开不选中）', () async {
@@ -227,7 +227,7 @@ void main() {
           title: '',
           createdAt: '',
           updatedAt: '',
-          status: 'running',
+          status: ConversationStatus.running,
         ),
         timeline: Timeline(),
         sseStatus: SseStatus.online,
