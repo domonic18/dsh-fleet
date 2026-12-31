@@ -15,20 +15,23 @@ Future<String?> showDirectoryPickerDialog(
   String initialPath = '',
   List<String> recentPaths = const [],
   String title = '选择工作目录',
+  String? deviceId,
 }) {
   return showDialog<String>(
     context: context,
-    builder: (context) => _DirectoryPickerDialog(home: home, initialPath: initialPath, recentPaths: recentPaths, title: title),
+    builder: (context) => _DirectoryPickerDialog(home: home, initialPath: initialPath, recentPaths: recentPaths, title: title, deviceId: deviceId),
   );
 }
 
 class _DirectoryPickerDialog extends ConsumerStatefulWidget {
-  const _DirectoryPickerDialog({required this.home, required this.initialPath, required this.recentPaths, required this.title});
+  const _DirectoryPickerDialog({required this.home, required this.initialPath, required this.recentPaths, required this.title, this.deviceId});
 
   final String home;
   final String initialPath;
   final List<String> recentPaths;
   final String title;
+  // M5：非空 = 浏览远端设备目录（home / initialPath 可以是 ~/ 前缀，由远端 runner 展开）
+  final String? deviceId;
 
   @override
   ConsumerState<_DirectoryPickerDialog> createState() => _DirectoryPickerDialogState();
@@ -46,7 +49,7 @@ class _DirectoryPickerDialogState extends ConsumerState<_DirectoryPickerDialog> 
   List<(String, String)> get _shortcuts {
     final home = normalizeDirPath(widget.home);
     final seen = <String>{home};
-    final items = <(String, String)>[('主目录', home)];
+    final items = <(String, String)>[(widget.deviceId == null ? '主目录' : '默认目录', home)];
     for (final path in widget.recentPaths.take(_maxRecentShortcuts)) {
       final normalized = normalizeDirPath(path.trim());
       if (normalized.isEmpty || !seen.add(normalized)) continue;
@@ -73,7 +76,7 @@ class _DirectoryPickerDialogState extends ConsumerState<_DirectoryPickerDialog> 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final listing = ref.watch(fsListProvider(_path));
+    final listing = ref.watch(fsListProvider((path: _path, deviceId: widget.deviceId)));
     return FleetDialog(
       title: widget.title,
       actions: [
@@ -146,7 +149,7 @@ class _DirectoryPickerDialogState extends ConsumerState<_DirectoryPickerDialog> 
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
                 ),
-                TextButton(onPressed: () => ref.invalidate(fsListProvider(_path)), child: const Text('重试')),
+                TextButton(onPressed: () => ref.invalidate(fsListProvider((path: _path, deviceId: widget.deviceId))), child: const Text('重试')),
               ],
             ),
           ),

@@ -18,10 +18,10 @@ class CreateBotRequest {
   final String? avatarColor;
 }
 
-Future<CreateBotRequest?> showCreateBotDialog(BuildContext context, String home, {List<String> recentPaths = const [], String? deviceName}) {
+Future<CreateBotRequest?> showCreateBotDialog(BuildContext context, String home, {List<String> recentPaths = const [], String? deviceId, String? deviceName}) {
   return showDialog<CreateBotRequest>(
     context: context,
-    builder: (context) => _CreateBotDialog(home: home, recentPaths: recentPaths, deviceName: deviceName),
+    builder: (context) => _CreateBotDialog(home: home, recentPaths: recentPaths, deviceId: deviceId, deviceName: deviceName),
   );
 }
 
@@ -71,11 +71,12 @@ Future<bool> confirmRemoveBot(BuildContext context, WorkspaceRecord workspace) a
 }
 
 class _CreateBotDialog extends StatefulWidget {
-  const _CreateBotDialog({required this.home, this.recentPaths = const [], this.deviceName});
+  const _CreateBotDialog({required this.home, this.recentPaths = const [], this.deviceId, this.deviceName});
 
   final String home;
   final List<String> recentPaths;
-  // M5：非空 = 在远程设备上创建（目录只能手输，远程目录浏览随 WP4b 提供）
+  // M5：非空 = 在远程设备上创建，目录选择走远端 fs/list
+  final String? deviceId;
   final String? deviceName;
 
   @override
@@ -101,6 +102,8 @@ class _CreateBotDialogState extends State<_CreateBotDialog> {
       home: widget.home,
       initialPath: _pathController.text.trim(),
       recentPaths: widget.recentPaths,
+      deviceId: widget.deviceId,
+      title: widget.deviceName == null ? '选择工作目录' : '选择工作目录 · ${widget.deviceName}',
     );
     if (picked == null || !mounted) return;
     _pathController.value = TextEditingValue(text: picked, selection: TextSelection.collapsed(offset: picked.length));
@@ -150,13 +153,11 @@ class _CreateBotDialogState extends State<_CreateBotDialog> {
                 labelText: '工作目录',
                 hintText: widget.deviceName == null ? '输入路径，或点右侧选择目录' : '输入远端工作目录（${widget.deviceName}）',
                 isDense: true,
-                suffixIcon: widget.deviceName == null
-                    ? IconButton(
-                        tooltip: '选择目录',
-                        icon: const Icon(Icons.folder_open_outlined, size: 20),
-                        onPressed: _pickDirectory,
-                      )
-                    : null,
+                suffixIcon: IconButton(
+                  tooltip: '选择目录',
+                  icon: const Icon(Icons.folder_open_outlined, size: 20),
+                  onPressed: _pickDirectory,
+                ),
               ),
             ),
           ],

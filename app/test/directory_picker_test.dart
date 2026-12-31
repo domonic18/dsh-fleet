@@ -17,7 +17,8 @@ Future<void> _openPicker(WidgetTester tester, {String initialPath = '', List<Str
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        fsListProvider.overrideWith((ref, path) async {
+        fsListProvider.overrideWith((ref, query) async {
+      final path = query.path;
           switch (path) {
             case '/Users/me':
               return const DirListing(

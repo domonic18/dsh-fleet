@@ -13,8 +13,8 @@ String fileUrl(String path) => '/api/agents/fs/file?path=${Uri.encodeQueryCompon
 Future<FileTreeListing> fetchFileTree(String path) async => FileTreeListing.fromJson(await postJson('/api/agents/fs/tree', {'path': path}));
 
 /// 目录选择用的一级目录列表；空路径 = 主目录
-Future<DirListing> fetchDirListing(String path) async {
-  final map = await postJson('/api/agents/fs/list', path.isEmpty ? <String, dynamic>{} : {'path': path});
+Future<DirListing> fetchDirListing(String path, {String? deviceId}) async {
+  final map = await postJson('/api/agents/fs/list', {if (path.isNotEmpty) 'path': path, 'deviceId': ?deviceId});
   return DirListing(
     path: map['path'] as String,
     parent: map['parent'] as String?,
