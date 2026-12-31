@@ -32,7 +32,7 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
   final _identityFile = TextEditingController();
   final _password = TextEditingController();
   final _dir = TextEditingController();
-  String _auth = 'agent';
+  String _auth = 'key';
   String? _error;
   bool _busy = false;
 
@@ -56,7 +56,6 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
       final port = int.tryParse(portText);
       if (port == null || port < 1 || port > 65535) return 'SSH 端口须为 1–65535';
     }
-    if (_auth == 'identity' && _identityFile.text.trim().isEmpty) return '请选择身份文件登录时填写身份文件路径';
     if (_auth == 'password' && _password.text.isEmpty) return '请选择密码登录时填写密码';
     return null;
   }
@@ -78,8 +77,8 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
         remoteDir: _dir.text.trim().isEmpty ? null : _dir.text.trim(),
         username: _username.text.trim().isEmpty ? null : _username.text.trim(),
         port: _port.text.trim().isEmpty ? null : int.parse(_port.text.trim()),
-        authMethod: _auth,
-        identityFile: _auth == 'identity' ? _identityFile.text.trim() : null,
+        authMethod: _auth == 'password' ? 'password' : (_identityFile.text.trim().isEmpty ? 'agent' : 'identity'),
+        identityFile: _auth == 'key' && _identityFile.text.trim().isNotEmpty ? _identityFile.text.trim() : null,
         password: _auth == 'password' ? _password.text : null,
       );
       if (mounted) Navigator.pop(context, device);
@@ -121,14 +120,18 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
           label: '认证方式',
           child: SegmentedPill<String>(
             height: 32,
-            segments: const [PillSegment('agent', 'SSH 代理'), PillSegment('identity', '身份文件'), PillSegment('password', '密码')],
+            segments: const [PillSegment('key', '密钥'), PillSegment('password', '密码')],
             selected: _auth,
             onChanged: (value) => setState(() => _auth = value),
           ),
         ),
-        if (_auth == 'identity') ...[
+        if (_auth == 'key') ...[
           const SizedBox(height: 12),
-          FieldBlock(label: '身份文件路径', child: TextField(controller: _identityFile, decoration: const InputDecoration(hintText: '~/.ssh/id_ed25519'))),
+          FieldBlock(label: '身份文件路径（可选）', child: TextField(controller: _identityFile, decoration: const InputDecoration(hintText: '~/.ssh/id_ed25519'))),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('留空走 SSH 代理与 ~/.ssh/config 既有配置', style: labelSmall),
+          ),
         ],
         if (_auth == 'password') ...[
           const SizedBox(height: 12),
