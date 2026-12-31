@@ -188,4 +188,23 @@ describe("远程聚合代理全回路", () => {
     expect(local.status).toBe(200);
     expect(local.json.path).toBe(homedir());
   });
+
+  it("文件接口显式归属：路径映射到远端时 localOnly 仍走本机，deviceId 显式走远端", async () => {
+    const shared = mkdtempSync(join(tmpdir(), "fleet-proxy-shared-"));
+    writeFileSync(join(shared, "marker.txt"), "x");
+    await post(remoteBase, "/api/agents/workspace/add", { path: shared });
+    await devices.reconnect("dev-1");
+    await getJson(localBase, "/api/agents/state"); // 刷新远端快照，路径映射才认得新机器人
+    // 未声明归属：路径映射命中远端机器人
+    expect((await post(localBase, "/api/agents/fs/tree", { path: shared })).status).toBe(200);
+
+    await devices.disconnect("dev-1");
+    expect((await post(localBase, "/api/agents/fs/tree", { path: shared })).status).toBe(409);
+    // 本机声明：跳过路径映射，直接回放本地路由
+    const local = await post(localBase, "/api/agents/fs/tree", { path: shared, localOnly: true });
+    expect(local.status).toBe(200);
+    // 显式远端：离线即 409（不回落本机）
+    expect((await post(localBase, "/api/agents/fs/tree", { path: shared, deviceId: "dev-1" })).status).toBe(409);
+    await devices.reconnect("dev-1");
+  });
 });

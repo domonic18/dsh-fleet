@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/fs_api.dart';
+import '../../state/file_tree.dart';
 import '../../client/dto_file_tree.dart';
 import '../common/code_view.dart';
 import '../common/highlight_lang.dart';
@@ -33,18 +35,18 @@ class MarkdownFileView extends StatelessWidget {
   }
 }
 
-class ImageFileView extends StatelessWidget {
+class ImageFileView extends ConsumerWidget {
   const ImageFileView({required this.path, super.key});
 
   final String path;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return InteractiveViewer(
       maxScale: 8,
       child: SizedBox.expand(
         child: Image.network(
-          fileUrl(path),
+          fileUrl(path, scope: ref.watch(fsScopeProvider)),
           fit: BoxFit.contain,
           errorBuilder: (context, error, stackTrace) => const Center(child: Text('图片无法显示')),
         ),

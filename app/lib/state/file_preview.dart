@@ -59,10 +59,12 @@ final activeFilePreviewProvider = Provider<FilePreviewState?>((ref) {
 });
 
 /// markdown 里的相对图片地址 → 工作区图片接口地址；外链与绝对地址不给（null，界面显示占位）
-String? fileImageUrl(String directory, String url) {
+String? fileImageUrl(String directory, String url, {FsScope scope = noFsScope}) {
   final path = resolveRelativePath(directory, url);
-  return path == null ? null : fileUrl(path);
+  return path == null ? null : fileUrl(path, scope: scope);
 }
 
 /// 文件内容：按路径缓存；工具收尾或手动刷新后 invalidate 重读
-final fileContentProvider = FutureProvider.autoDispose.family<FileContent, String>((ref, path) => fetchFileContent(path));
+final fileContentProvider = FutureProvider.autoDispose.family<FileContent, String>(
+  (ref, path) => fetchFileContent(path, scope: ref.watch(fsScopeProvider)),
+);

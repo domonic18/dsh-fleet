@@ -21,20 +21,20 @@ class FileOps {
   void refresh(String root) => _refresh(root);
 
   Future<String> create({required String root, required String parentPath, required String name, required bool dir}) async {
-    final path = await createEntry(_post, parentPath: parentPath, name: name, dir: dir);
+    final path = await createEntry(_post, parentPath: parentPath, name: name, dir: dir, scope: ref.read(fsScopeProvider));
     _refresh(root);
     return path;
   }
 
   Future<String> rename({required String root, required String path, required String name}) async {
-    final target = await renameEntry(_post, path: path, name: name);
+    final target = await renameEntry(_post, path: path, name: name, scope: ref.read(fsScopeProvider));
     _refresh(root);
     ref.read(filePreviewProvider.notifier).renamed(path, target);
     return target;
   }
 
   Future<TrashTicket> delete({required String root, required String path}) async {
-    final ticket = await deleteEntry(_post, path);
+    final ticket = await deleteEntry(_post, path, scope: ref.read(fsScopeProvider));
     _refresh(root);
     ref.read(filePreviewProvider.notifier).removed(path);
     return ticket;

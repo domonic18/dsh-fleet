@@ -59,7 +59,7 @@ class _FilePreviewPaneState extends ConsumerState<FilePreviewPane> {
   }
 }
 
-class FilePreviewBody extends StatelessWidget {
+class FilePreviewBody extends ConsumerWidget {
   const FilePreviewBody({required this.content, required this.source, super.key});
 
   final FileContent content;
@@ -67,7 +67,7 @@ class FilePreviewBody extends StatelessWidget {
   final bool source;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final name = baseName(content.path);
     return Column(
       children: [
@@ -75,7 +75,7 @@ class FilePreviewBody extends StatelessWidget {
         Expanded(
           child: switch (content) {
             TextFileContent(:final text) => isMarkdownFile(name) && !source
-                ? MarkdownFileView(content: text, resolveImage: (url) => fileImageUrl(content.directory, url))
+                ? MarkdownFileView(content: text, resolveImage: (url) => fileImageUrl(content.directory, url, scope: ref.watch(fsScopeProvider)))
                 : SourceFileView(content: text, name: name),
             ImageFileContent(:final path) => ImageFileView(path: path),
             final UnsupportedFileContent unsupported => UnsupportedFileView(content: unsupported),

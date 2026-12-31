@@ -2,23 +2,45 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../client/dto.dart';
 import '../client/dto_file_tree.dart';
 import '../client/fs_api.dart';
+import 'app_state.dart';
+import 'devices_state.dart';
+import 'session_selection.dart';
+
+/// 当前选中会话 / 机器人所属设备的文件归属：有远程设备时显式声明，避免服务端按路径映射把本机路径
+/// 误判给同路径的远端机器人（本机与远端同路径只会在「远端就是本机」这种拓扑下出现）
+final fsScopeProvider = Provider<FsScope>((ref) {
+  if (ref.watch(devicesProvider.select((state) => state.devices.isEmpty))) return noFsScope;
+  final workspace = ref.watch(appStateProvider).value?.workspaces.byId(ref.watch(effectiveSelectionProvider).workspaceId);
+  if (workspace == null) return noFsScope;
+  return (deviceId: workspace.deviceId, local: workspace.deviceId == null);
+});
 
 // 展开目录每进一级换一个 path 重新 watch
-final fileTreeProvider = FutureProvider.autoDispose.family<FileTreeListing, String>((ref, path) => fetchFileTree(path));
+final fileTreeProvider = FutureProvider.autoDispose.family<FileTreeListing, String>(
+  (ref, path) => fetchFileTree(path, scope: ref.watch(fsScopeProvider)),
+);
 
 // 目录选择弹窗用：空路径 = home；每进一级换一个 path 重新 watch
 /// 目录选择查询：deviceId 非空 = 走远端设备的 fs/list（M5，服务端聚合代理按 deviceId 转发）
 typedef FsListQuery = ({String path, String? deviceId});
 
-final fsListProvider = FutureProvider.autoDispose.family<DirListing, FsListQuery>((ref, query) => fetchDirListing(query.path, deviceId: query.deviceId));
+final fsListProvider = FutureProvider.autoDispose.family<DirListing, FsListQuery>((ref, query) {
+  final hasRemote = ref.watch(devicesProvider.select((state) => state.devices.isNotEmpty));
+  return fetchDirListing(query.path, deviceId: query.deviceId, localOnly: hasRemote && query.deviceId == null);
+});
 
 // 过滤定位：按 (root, 查询词) 找文件；查询词由界面防抖后再传进来
-final fileFindProvider = FutureProvider.autoDispose.family<FileFindListing, (String, String)>((ref, args) => fetchFileFind(args.$1, args.$2));
+final fileFindProvider = FutureProvider.autoDispose.family<FileFindListing, (String, String)>(
+  (ref, args) => fetchFileFind(args.$1, args.$2, scope: ref.watch(fsScopeProvider)),
+);
 
 // git 状态与目录列表分开取：展开目录不重跑 git
-final gitStatusProvider = FutureProvider.autoDispose.family<GitStatusDto, String>((ref, path) => fetchGitStatus(path));
+final gitStatusProvider = FutureProvider.autoDispose.family<GitStatusDto, String>(
+  (ref, path) => fetchGitStatus(path, scope: ref.watch(fsScopeProvider)),
+);
 
 /// 展开目录的读取状态：listing 与 error 同空 = 加载中
 class FileTreeDirState {
