@@ -35,18 +35,34 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appStateProvider.overrideWith(() => _FakeApp()), devicesProvider.overrideWith(() => _FakeDevices())],
+        overrides: [
+          appStateProvider.overrideWith(() => _FakeApp()),
+          devicesProvider.overrideWith(() => _FakeDevices()),
+          sshConfigProvider.overrideWith((ref) async => const [
+            SshConfigEntry(alias: 'nas', host: 'nas.lan', username: 'deploy', port: 2222, added: true),
+            SshConfigEntry(alias: 'gpu-box', host: 'gpu-box.lan', username: 'admin', port: 2222, identityFile: '~/.ssh/id_ed25519', added: false),
+          ]),
+        ],
         child: const MaterialApp(home: Scaffold(body: DevicesPage())),
       ),
     );
     await tester.pump();
     expect(find.text('这台电脑'), findsOneWidget);
     expect(find.text('本机 · 1 个机器人'), findsOneWidget);
-    expect(find.text('GPU 盒子 · SSH'), findsOneWidget);
-    expect(find.text('已连接 · 1 个机器人'), findsOneWidget);
+    expect(find.text('在 fleet 中添加 · 2'), findsOneWidget);
+    expect(find.text('GPU 盒子'), findsOneWidget);
+    expect(find.text('已连接'), findsOneWidget);
+    expect(find.text('断开连接'), findsOneWidget);
     expect(find.text('gpu-box · /srv'), findsOneWidget);
-    expect(find.text('旧机器 · SSH'), findsOneWidget);
+    expect(find.text('旧机器'), findsOneWidget);
     expect(find.text('SSH 连接失败'), findsOneWidget);
+    expect(find.text('连接'), findsOneWidget);
+    // ~/.ssh/config 只读组：已添加的 nas 不再出现，未添加的 gpu-box 可一键导入
+    expect(find.text('来自 ~/.ssh/config · 1（只读）'), findsOneWidget);
+    expect(find.text('gpu-box'), findsOneWidget);
+    expect(find.text('admin@gpu-box.lan:2222 · ~/.ssh/id_ed25519'), findsOneWidget);
+    expect(find.text('添加为设备'), findsOneWidget);
+    expect(find.text('nas'), findsNothing);
   });
 
   testWidgets('添加设备对话框：非法主机或别名本地校验拦截，不发请求', (tester) async {
@@ -55,12 +71,19 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appStateProvider.overrideWith(() => _FakeApp()), devicesProvider.overrideWith(() => _FakeDevices())],
+        overrides: [
+          appStateProvider.overrideWith(() => _FakeApp()),
+          devicesProvider.overrideWith(() => _FakeDevices()),
+          sshConfigProvider.overrideWith((ref) async => const [
+            SshConfigEntry(alias: 'nas', host: 'nas.lan', username: 'deploy', port: 2222, added: true),
+            SshConfigEntry(alias: 'gpu-box', host: 'gpu-box.lan', username: 'admin', port: 2222, identityFile: '~/.ssh/id_ed25519', added: false),
+          ]),
+        ],
         child: const MaterialApp(home: Scaffold(body: DevicesPage())),
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('添加设备'));
+    await tester.tap(find.text('添加主机'));
     await tester.pumpAndSettle();
     expect(find.text('添加 SSH 设备'), findsOneWidget);
 
@@ -76,12 +99,19 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appStateProvider.overrideWith(() => _FakeApp()), devicesProvider.overrideWith(() => _FakeDevices())],
+        overrides: [
+          appStateProvider.overrideWith(() => _FakeApp()),
+          devicesProvider.overrideWith(() => _FakeDevices()),
+          sshConfigProvider.overrideWith((ref) async => const [
+            SshConfigEntry(alias: 'nas', host: 'nas.lan', username: 'deploy', port: 2222, added: true),
+            SshConfigEntry(alias: 'gpu-box', host: 'gpu-box.lan', username: 'admin', port: 2222, identityFile: '~/.ssh/id_ed25519', added: false),
+          ]),
+        ],
         child: const MaterialApp(home: Scaffold(body: DevicesPage())),
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('添加设备'));
+    await tester.tap(find.text('添加主机'));
     await tester.pumpAndSettle();
     expect(find.text('登录密码'), findsNothing);
     expect(find.text('身份文件路径（可选）'), findsOneWidget);

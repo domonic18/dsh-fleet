@@ -175,6 +175,17 @@ export function createDeviceManager(options: DeviceManagerOptions) {
       runtimes.delete(id);
       await options.registry.remove(id);
     },
+    // 主动断开：停隧道、取消重连计划，设备记录与远端 runner 保留（ runner 空闲自行休眠）
+    async disconnect(id: string): Promise<void> {
+      options.registry.get(id);
+      const rt = runtime(id);
+      rt.cancelReconnect?.();
+      rt.cancelReconnect = undefined;
+      await stopTunnel(rt);
+      rt.status = "offline";
+      rt.detail = undefined;
+      rt.attempts = 0;
+    },
     async reconnect(id: string): Promise<void> {
       options.registry.get(id);
       const rt = runtime(id);

@@ -14,8 +14,12 @@ final _hostPattern = RegExp(r'^(ssh://)?([A-Za-z0-9][A-Za-z0-9_.-]{0,31}@)?[A-Za
 Future<void> showAddDeviceDialog(BuildContext context, WidgetRef ref) async {
   final added = await showDialog<DeviceView>(context: context, builder: (context) => const _AddDeviceDialog());
   if (added == null || !context.mounted) return;
-  await showDialog<void>(context: context, builder: (context) => _DeviceSetupDialog(deviceId: added.id));
+  await showDeviceSetupDialog(context, added.id);
 }
+
+/// 连接 / 自动安装进度弹窗：添加设备与从 ~/.ssh/config 导入共用
+Future<void> showDeviceSetupDialog(BuildContext context, String deviceId) =>
+    showDialog<void>(context: context, builder: (context) => _DeviceSetupDialog(deviceId: deviceId));
 
 class _AddDeviceDialog extends ConsumerStatefulWidget {
   const _AddDeviceDialog();

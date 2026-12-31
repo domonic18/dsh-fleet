@@ -34,4 +34,11 @@ Future<DeviceView> renameDevice(String id, String name) async =>
 
 Future<void> reconnectDevice(String id) => postJson('/api/devices/reconnect', {'id': id});
 
+Future<void> disconnectDevice(String id) => postJson('/api/devices/disconnect', {'id': id});
+
+Future<List<SshConfigEntry>> fetchSshConfig() async {
+  final map = await getJson('/api/devices/ssh-config');
+  return [for (final item in map['entries'] as List) SshConfigEntry.fromJson(item as Map<String, dynamic>)];
+}
+
 Future<void> removeDevice(String id) => postJson('/api/devices/remove', {'id': id});

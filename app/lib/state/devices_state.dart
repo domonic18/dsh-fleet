@@ -70,6 +70,11 @@ class DevicesController extends Notifier<DevicesState> {
     await refresh();
   }
 
+  Future<void> disconnect(String id) async {
+    await disconnectDevice(id);
+    await refresh();
+  }
+
   Future<void> reconnect(String id) async {
     await reconnectDevice(id);
     await refresh();
@@ -91,3 +96,6 @@ bool _sameDevices(List<DeviceView> a, List<DeviceView> b) {
 }
 
 final devicesProvider = NotifierProvider<DevicesController, DevicesState>(DevicesController.new);
+
+/// ~/.ssh/config 只读目录：「同步」与「添加为设备」后由页面 invalidate 重拉
+final sshConfigProvider = FutureProvider.autoDispose<List<SshConfigEntry>>((ref) => fetchSshConfig());
