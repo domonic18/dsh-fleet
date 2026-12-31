@@ -179,15 +179,14 @@ async function run(rig: Rig, workspace: WorkspaceRecord, second: WorkspaceRecord
   await step(page, "文件树过滤", async () => {
     await clickText(page, "文件", (node) => node.x > 1000 && node.h < 40 && node.text === "文件");
     const filter = page.locator('input[aria-label="过滤文件名"]');
-    let filterHandle: import("playwright").ElementHandle | undefined;
     await until(() => filter.count(), (count) => count === 1, 10_000, "过滤框出现");
-    filterHandle = (await filter.elementHandle()) ?? undefined;
+    const filterHandle = await filter.elementHandle();
     await typeIntoField(page, filter, "README");
     await until(() => nodes(page), (list) => list.some((node) => has(node, "README.md")), 10_000, "过滤结果出现");
     const matched = await nodes(page);
     report.check("过滤 README：列出根目录的 README.md，跳过 node_modules", matched.some((node) => has(node, "README.md")) && !matched.some((node) => has(node, "node_modules")), matched.filter((node) => node.x > 1000 && node.y > 100).map(words).join(" | ").slice(0, 160));
 
-    if (filterHandle === undefined) throw new Error("没有过滤框句柄");
+    if (filterHandle === null) throw new Error("没有过滤框句柄");
     await filterHandle.click();
     await sleep(300);
     await filterHandle.fill("guide");
