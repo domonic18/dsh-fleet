@@ -70,15 +70,15 @@ Color? botAvatarFill(String? hex) {
 
 /// 机器人头像：预设图标 + 颜色圆形徽标，可挂运行中/待确认状态点
 class BotAvatar extends StatelessWidget {
-  const BotAvatar({this.iconId, this.colorHex, this.size = 40, this.status, super.key});
+  const BotAvatar({this.iconId, this.colorHex, this.size = 40, this.tone, super.key});
 
-  BotAvatar.forBot(WorkspaceRecord bot, {double size = 40, String? status, Key? key})
-    : this(iconId: bot.avatarIcon, colorHex: bot.avatarColor, size: size, status: status, key: key);
+  BotAvatar.forBot(WorkspaceRecord bot, {double size = 40, StatusTone? tone, Key? key})
+    : this(iconId: bot.avatarIcon, colorHex: bot.avatarColor, size: size, tone: tone, key: key);
 
   final String? iconId;
   final String? colorHex;
   final double size;
-  final String? status;
+  final StatusTone? tone;
 
   @override
   Widget build(BuildContext context) {
@@ -90,8 +90,8 @@ class BotAvatar extends StatelessWidget {
       decoration: BoxDecoration(color: fill ?? scheme.primaryContainer, shape: BoxShape.circle),
       child: Icon(botAvatarGlyph(iconId), size: size * 0.5, color: fill == null ? scheme.onPrimaryContainer : _avatarGlyphColor),
     );
-    final live = status;
-    if (live == null) return avatar;
+    final tone = this.tone;
+    if (tone == null) return avatar;
     return SizedBox(
       width: size,
       height: size,
@@ -105,7 +105,7 @@ class BotAvatar extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(color: scheme.surfaceContainerLowest, shape: BoxShape.circle),
-              child: StatusDot(live),
+              child: StatusDot.tone(tone),
             ),
           ),
         ],

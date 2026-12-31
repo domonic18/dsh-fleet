@@ -40,6 +40,19 @@ class WorkspaceRecord {
   final String? realPath;
 }
 
+/// 对话状态（镜像服务端 ConversationStatus；线格式缺失或未知的值按 idle 兜底）
+enum ConversationStatus {
+  idle,
+  running,
+  error;
+
+  static ConversationStatus parse(dynamic raw) =>
+      raw is String ? values.firstWhere((status) => status.name == raw, orElse: () => ConversationStatus.idle) : ConversationStatus.idle;
+
+  /// 只有「是否在跑」可读的会话（DSH 会话宿主不给状态字）按运行与否折算
+  static ConversationStatus ofRunning(bool running) => running ? ConversationStatus.running : ConversationStatus.idle;
+}
+
 class ConversationRecord {
   const ConversationRecord({
     required this.id,
@@ -69,7 +82,7 @@ class ConversationRecord {
     title: json['title'] as String,
     createdAt: json['createdAt'] as String,
     updatedAt: json['updatedAt'] as String,
-    status: json['status'] as String,
+    status: ConversationStatus.parse(json['status']),
     model: json['model'] as String?,
     permissionMode: json['permissionMode'] as String?,
     effort: json['effort'] as String?,
@@ -88,7 +101,7 @@ class ConversationRecord {
   final String title;
   final String createdAt;
   final String updatedAt;
-  final String status;
+  final ConversationStatus status;
   final String? model;
   final String? permissionMode;
   final String? effort;
@@ -105,7 +118,7 @@ class ConversationRecord {
   // 未读 = 回合在没打开对话时收尾（updatedAt 领先已读标记）；运行中不算。ISO 毫秒串同格式，字典序即时间序
   bool get unread {
     final seen = lastSeenAt;
-    if (seen == null || status == 'running') return false;
+    if (seen == null || status == ConversationStatus.running) return false;
     return seen.compareTo(updatedAt) < 0;
   }
 }

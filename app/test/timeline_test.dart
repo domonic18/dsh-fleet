@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/turn_usage.dart';
 import 'package:fleet/state/timeline.dart';
 
 TimelineItem? byId(Timeline timeline, String id) => timeline.items[id];
@@ -13,7 +15,7 @@ void main() {
       timeline.apply({'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant'});
       timeline.apply({'type': 'item-delta', 'itemId': 'a1', 'field': 'text', 'delta': 'Hel'});
       timeline.apply({'type': 'item-delta', 'itemId': 'a1', 'field': 'text', 'delta': 'lo'});
-      expect(timeline.turn, 'running');
+      expect(timeline.turn, ConversationStatus.running);
       expect(timeline.entries[0], isA<UserEntry>().having((e) => e.text, 'text', 'hi'));
       expect((timeline.entries[0] as UserEntry).attachments, isEmpty);
       timeline.apply({
@@ -30,9 +32,9 @@ void main() {
       expect(withAttachments.attachments.map((a) => '${a.id}:${a.kind}:${a.isImage}'), ['a1:image:true', 'a2:file:false']);
       expect(withAttachments.attachments[1].sizeLabel, '2 B');
       final item = byId(timeline, 'a1');
-      expect(item?.kind, 'assistant');
+      expect(item?.kind, ItemKind.assistant);
       expect(item?.text, 'Hello');
-      expect(item?.status, 'running');
+      expect(item?.status, ItemStatus.running);
       expect(item?.finished, isFalse);
       timeline.apply({
         'type': 'item-final',
@@ -40,10 +42,10 @@ void main() {
         'patch': {'text': 'Hello!'},
       });
       expect(item?.text, 'Hello!');
-      expect(item?.status, 'done');
+      expect(item?.status, ItemStatus.done);
       expect(item?.finished, isTrue);
       timeline.apply({'type': 'turn-end', 'status': 'ok'});
-      expect(timeline.turn, 'idle');
+      expect(timeline.turn, ConversationStatus.idle);
     });
 
     test('item-start 拷贝元字段，item-update 打补丁', () {
@@ -67,13 +69,13 @@ void main() {
       expect(item?.title, 'ls -la');
       expect(item?.input, '{}');
       expect(item?.output, 'out');
-      expect(item?.status, 'running');
+      expect(item?.status, ItemStatus.running);
       timeline.apply({
         'type': 'item-final',
         'itemId': 't1',
         'patch': {'status': 'done', 'output': 'out2'},
       });
-      expect(item?.status, 'done');
+      expect(item?.status, ItemStatus.done);
       expect(item?.output, 'out2');
       expect(item?.finished, isTrue);
     });
@@ -100,13 +102,13 @@ void main() {
         },
       });
       final item = byId(timeline, 'p1');
-      expect(item?.kind, 'approval');
+      expect(item?.kind, ItemKind.approval);
       expect(item?.requestId, 'req-1');
       expect(item?.title, 'Run command');
       expect(item?.options, [
         {'id': 'allow', 'label': '允许'},
       ]);
-      expect(item?.status, 'resolved');
+      expect(item?.status, ItemStatus.resolved);
       expect(item?.decision, {'optionId': 'allow'});
       expect(item?.finished, isTrue);
       timeline.apply({
@@ -122,10 +124,10 @@ void main() {
       timeline.apply({'type': 'item-start', 'itemId': 'e1', 'kind': 'error', 'text': 'boom', 'status': 'failed'});
       expect(byId(timeline, 'n1')?.text, 'hello');
       expect(byId(timeline, 'n1')?.finished, isTrue);
-      expect(byId(timeline, 'n1')?.status, 'running');
+      expect(byId(timeline, 'n1')?.status, ItemStatus.running);
       expect(byId(timeline, 'e1')?.text, 'boom');
       expect(byId(timeline, 'e1')?.finished, isTrue);
-      expect(byId(timeline, 'e1')?.status, 'failed');
+      expect(byId(timeline, 'e1')?.status, ItemStatus.failed);
     });
 
     test('turn-end 生成 TurnEndEntry 并携带 usage 与落库时刻', () {
@@ -137,7 +139,7 @@ void main() {
         'usage': {'durationMs': 12000, 'inputTokens': 100, 'outputTokens': 20},
       }, at: DateTime.utc(2026, 12, 23, 12, 30));
       final entry = timeline.entries.single as TurnEndEntry;
-      expect(entry.status, 'ok');
+      expect(entry.status, TurnStatus.ok);
       expect(entry.usage?.totalTokens, 120);
       expect(entry.usage?.formatDuration(), '12 秒');
       expect(entry.endedAt, DateTime.utc(2026, 12, 23, 12, 30));
@@ -174,18 +176,18 @@ void main() {
       timeline.apply({'type': 'item-start', 'itemId': 'p1', 'kind': 'approval', 'status': 'pending'});
       timeline.apply({'type': 'item-start', 'itemId': 'q1', 'kind': 'question', 'status': 'pending'});
       timeline.finalize(turnLive: true);
-      expect(timeline.turn, 'running');
-      expect(byId(timeline, 'a1')?.status, 'running');
+      expect(timeline.turn, ConversationStatus.running);
+      expect(byId(timeline, 'a1')?.status, ItemStatus.running);
       expect(byId(timeline, 'a1')?.text, 'partial');
       expect(byId(timeline, 'a1')?.finished, isFalse);
-      expect(byId(timeline, 't1')?.status, 'running');
+      expect(byId(timeline, 't1')?.status, ItemStatus.running);
       expect(byId(timeline, 't1')?.finished, isFalse);
-      expect(byId(timeline, 'p1')?.status, 'pending');
+      expect(byId(timeline, 'p1')?.status, ItemStatus.pending);
       expect(byId(timeline, 'p1')?.finished, isFalse);
-      expect(byId(timeline, 'q1')?.status, 'pending');
+      expect(byId(timeline, 'q1')?.status, ItemStatus.pending);
       // 服务端补 item-final 后照常收敛
       timeline.apply({'type': 'item-final', 'itemId': 'p1', 'patch': {'status': 'cancelled'}});
-      expect(byId(timeline, 'p1')?.status, 'cancelled');
+      expect(byId(timeline, 'p1')?.status, ItemStatus.cancelled);
       expect(byId(timeline, 'p1')?.finished, isTrue);
     });
   });
@@ -198,15 +200,15 @@ void main() {
 
     test('turnLive：pending 审批保持可应答，回合仍在跑', () {
       final timeline = replayEvents(events, turnLive: true);
-      expect(timeline.turn, 'running');
-      expect(timeline.items['p1']?.status, 'pending');
+      expect(timeline.turn, ConversationStatus.running);
+      expect(timeline.items['p1']?.status, ItemStatus.pending);
       expect(timeline.items['p1']?.finished, isFalse);
     });
 
     test('回合已结束：pending 审批收敛成 cancelled', () {
       final timeline = replayEvents(events, turnLive: false);
-      expect(timeline.turn, 'idle');
-      expect(timeline.items['p1']?.status, 'cancelled');
+      expect(timeline.turn, ConversationStatus.idle);
+      expect(timeline.items['p1']?.status, ItemStatus.cancelled);
       expect(timeline.items['p1']?.finished, isTrue);
     });
   });
@@ -241,7 +243,7 @@ void main() {
         'junk',
         {'at': 'not-a-date', 'event': {'type': 'turn-end', 'status': 'ok'}},
       ], turnLive: false);
-      expect(timeline.turn, 'idle');
+      expect(timeline.turn, ConversationStatus.idle);
       final ends = timeline.entries.whereType<TurnEndEntry>().toList();
       expect(ends.first.endedAt, DateTime.parse('2026-12-23T12:30:00.000Z').toLocal());
       expect(ends.last.endedAt, isNull);
@@ -273,27 +275,62 @@ void main() {
           'patch': {'text': 'done'},
         },
       ]);
-      expect(result.turn, 'idle');
+      expect(result.turn, ConversationStatus.idle);
       final items = {
         for (final entry in result.entries)
           if (entry is ItemEntry) entry.item.itemId: entry.item,
       };
       expect(items['a1']?.text, 'partial');
-      expect(items['a1']?.status, 'interrupted');
+      expect(items['a1']?.status, ItemStatus.interrupted);
       expect(items['a1']?.finished, isTrue);
-      expect(items['t1']?.status, 'interrupted');
+      expect(items['t1']?.status, ItemStatus.interrupted);
       expect(items['t1']?.finished, isTrue);
-      expect(items['p1']?.status, 'cancelled');
-      expect(items['q1']?.status, 'cancelled');
+      expect(items['p1']?.status, ItemStatus.cancelled);
+      expect(items['q1']?.status, ItemStatus.cancelled);
       expect(items['d1']?.text, 'done');
-      expect(items['d1']?.status, 'done');
+      expect(items['d1']?.status, ItemStatus.done);
       expect(items['d1']?.finished, isTrue);
     });
 
     test('空输入返回空时间线', () {
       final result = projectEvents([]);
       expect(result.entries, isEmpty);
-      expect(result.turn, 'idle');
+      expect(result.turn, ConversationStatus.idle);
+    });
+  });
+
+  group('类型化入口', () {
+    test('startItem / appendDelta / finishItem / removeItem 不经线格式搭出同一条时间线', () {
+      final timeline = Timeline();
+      timeline.startTurn();
+      timeline.addUserMessage('hi');
+      timeline.startItem(itemId: 'a1', kind: ItemKind.assistant);
+      timeline.appendDelta('a1', 'Hel');
+      timeline.appendDelta('a1', 'lo');
+      timeline.startItem(itemId: 't1', kind: ItemKind.tool, toolName: 'Bash', title: 'ls', input: '{}');
+      timeline.finishItem('t1', const ItemPatch(status: ItemStatus.done, output: 'ok'));
+      timeline.startItem(itemId: 'r1', kind: ItemKind.reasoning, text: '想');
+      timeline.removeItem('r1');
+      timeline.endTurn(TurnStatus.ok, usage: const TurnUsage(durationMs: 10));
+      expect(timeline.turn, ConversationStatus.idle);
+      expect(timeline.entries.map((entry) => entry.runtimeType), [UserEntry, ItemEntry, ItemEntry, TurnEndEntry]);
+      expect(byId(timeline, 'a1')?.text, 'Hello');
+      expect(byId(timeline, 't1')?.toolName, 'Bash');
+      expect(byId(timeline, 't1')?.status, ItemStatus.done);
+      expect(byId(timeline, 't1')?.finished, isTrue);
+      expect(byId(timeline, 'r1'), isNull);
+      final end = timeline.entries.last as TurnEndEntry;
+      expect(end.status, TurnStatus.ok);
+      expect(end.usage?.durationMs, 10);
+    });
+
+    test('未知线格式值：种类按 notice、状态记 unknown，不冒充进行中', () {
+      final timeline = Timeline();
+      timeline.apply({'type': 'item-start', 'itemId': 'x1', 'kind': 'mystery', 'status': 'stuck'});
+      expect(byId(timeline, 'x1')?.kind, ItemKind.notice);
+      expect(byId(timeline, 'x1')?.status, ItemStatus.unknown);
+      timeline.apply({'type': 'item-update', 'itemId': 'x1', 'patch': {'status': 'running'}});
+      expect(byId(timeline, 'x1')?.status, ItemStatus.running);
     });
   });
 }

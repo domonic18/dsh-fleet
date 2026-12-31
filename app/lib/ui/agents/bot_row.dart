@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/widgets.dart';
 import '../shell/sidebar_frame.dart';
 import 'bot_actions.dart';
 import 'bot_avatar.dart';
@@ -45,7 +46,7 @@ class _BotRowState extends ConsumerState<BotRow> {
               padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
               child: Row(
                 children: [
-                  BotAvatar.forBot(workspace, size: 24, status: summary.running ? 'running' : (summary.pending ? 'pending' : null)),
+                  BotAvatar.forBot(workspace, size: 24, tone: summary.running ? StatusTone.running : (summary.pending ? StatusTone.pending : null)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(

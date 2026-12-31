@@ -7,7 +7,7 @@ ConversationRecord conversation(
   DateTime localUpdated, {
   bool pinned = false,
   String title = '',
-  String status = 'idle',
+  ConversationStatus status = ConversationStatus.idle,
   String? lastSeenAt,
 }) {
   return ConversationRecord(
@@ -68,7 +68,7 @@ void main() {
       expect(isEmptyDraft(conversation('a', now)), isTrue);
       expect(isEmptyDraft(conversation('b', now, title: '修 bug')), isFalse);
       expect(isEmptyDraft(conversation('c', now, pinned: true)), isFalse);
-      expect(isEmptyDraft(conversation('d', now, status: 'running')), isFalse);
+      expect(isEmptyDraft(conversation('d', now, status: ConversationStatus.running)), isFalse);
     });
   });
 
@@ -80,7 +80,7 @@ void main() {
       expect(conversation('stale', now, lastSeenAt: DateTime(2026, 12, 23, 11).toUtc().toIso8601String()).unread, isTrue);
       expect(conversation('fresh', now, lastSeenAt: updated).unread, isFalse);
       expect(conversation('ahead', now, lastSeenAt: DateTime(2026, 12, 23, 13).toUtc().toIso8601String()).unread, isFalse);
-      expect(conversation('live', now, status: 'running', lastSeenAt: DateTime(2026, 12, 23, 11).toUtc().toIso8601String()).unread, isFalse);
+      expect(conversation('live', now, status: ConversationStatus.running, lastSeenAt: DateTime(2026, 12, 23, 11).toUtc().toIso8601String()).unread, isFalse);
     });
 
     test('fromJson 读 lastSeenAt，缺省为 null', () {
@@ -115,7 +115,7 @@ void main() {
     test('全部放行；运行中看 status；待确认看 pendingRequests', () {
       const requests = {'c': 2};
       expect(matchesConversationFilter(conversation('a', now), ConversationFilter.all, requests), isTrue);
-      expect(matchesConversationFilter(conversation('b', now, status: 'running'), ConversationFilter.running, requests), isTrue);
+      expect(matchesConversationFilter(conversation('b', now, status: ConversationStatus.running), ConversationFilter.running, requests), isTrue);
       expect(matchesConversationFilter(conversation('a', now), ConversationFilter.running, requests), isFalse);
       expect(matchesConversationFilter(conversation('c', now), ConversationFilter.pending, requests), isTrue);
       expect(matchesConversationFilter(conversation('a', now), ConversationFilter.pending, requests), isFalse);

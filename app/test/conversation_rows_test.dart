@@ -17,7 +17,7 @@ const _conversation = ConversationRecord(
   title: '修一个 bug',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T02:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
 );
 
 const _running = ConversationRecord(
@@ -28,7 +28,7 @@ const _running = ConversationRecord(
   title: '跑一个任务',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T03:00:00.000Z',
-  status: 'running',
+  status: ConversationStatus.running,
 );
 
 // 覆盖 build() 不起 SSE：实时状态由测试直接给
@@ -95,7 +95,7 @@ void main() {
       title: '有新回复',
       createdAt: '2026-12-28T01:00:00.000Z',
       updatedAt: '2026-12-28T03:00:00.000Z',
-      status: 'idle',
+      status: ConversationStatus.idle,
       lastSeenAt: '2026-12-28T02:00:00.000Z',
     );
     const pinned = ConversationRecord(
@@ -106,7 +106,7 @@ void main() {
       title: '置顶对话',
       createdAt: '2026-12-28T01:00:00.000Z',
       updatedAt: '2026-12-28T03:00:00.000Z',
-      status: 'idle',
+      status: ConversationStatus.idle,
       pinned: true,
     );
     await tester.pumpWidget(ProviderScope(

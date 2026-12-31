@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'sse_fixture.dart';
 
 // 记录控制器对目录的回写（同步、标已读），不连 HTTP
-class _RecordingApp extends AppStateNotifier {
+class _RecordingApp extends AppStateController {
   int syncs = 0;
   final markedSeen = <String>[];
 
@@ -226,7 +226,7 @@ void main() {
     });
   });
 
-  test('McpRunningNotifier：snapshot 帧重建实时状态列表', () {
+  test('McpRunningController：snapshot 帧重建实时状态列表', () {
     final container = create(extra: const []);
     container.listen(mcpRunningProvider, (_, _) {});
     expect(container.read(mcpRunningProvider), isEmpty);

@@ -1,57 +1,90 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 
+import '../../client/dto.dart';
+import '../../state/timeline.dart';
 import '../theme/status_colors.dart';
 
-String statusLabel(String status) => switch (status) {
-  'running' => '运行中',
-  'pending' => '待处理',
-  'idle' => '空闲',
-  'ready' => '就绪',
-  'done' || 'resolved' || 'answered' || 'ok' => '完成',
-  'failed' || 'error' => '失败',
-  'interrupted' => '中断',
-  'cancelled' => '已取消',
-  _ => status,
+String statusLabel(ConversationStatus status) => switch (status) {
+  ConversationStatus.running => '运行中',
+  ConversationStatus.idle => '空闲',
+  ConversationStatus.error => '失败',
 };
 
-Color statusColor(BuildContext context, String status) {
+String itemStatusLabel(ItemStatus status) => switch (status) {
+  ItemStatus.running => '运行中',
+  ItemStatus.pending => '待处理',
+  ItemStatus.done || ItemStatus.resolved || ItemStatus.answered => '完成',
+  ItemStatus.failed || ItemStatus.error => '失败',
+  ItemStatus.interrupted => '中断',
+  ItemStatus.cancelled => '已取消',
+  ItemStatus.unknown => '未知',
+};
+
+/// 状态标识的色调：对话状态与条目状态各自折算成这五种之一
+enum StatusTone { running, pending, ok, failed, muted }
+
+Color _toneColor(BuildContext context, StatusTone tone) {
   final colors = AppStatusColors.of(context);
-  return switch (status) {
-    'running' => colors.running,
-    'pending' => colors.pending,
-    'done' || 'resolved' || 'answered' || 'ok' || 'ready' => colors.ok,
-    'failed' || 'error' => colors.failed,
-    _ => colors.muted,
+  return switch (tone) {
+    StatusTone.running => colors.running,
+    StatusTone.pending => colors.pending,
+    StatusTone.ok => colors.ok,
+    StatusTone.failed => colors.failed,
+    StatusTone.muted => colors.muted,
   };
 }
 
-class StatusChip extends StatelessWidget {
-  const StatusChip(this.status, {super.key});
+StatusTone _conversationTone(ConversationStatus status) => switch (status) {
+  ConversationStatus.running => StatusTone.running,
+  ConversationStatus.idle => StatusTone.muted,
+  ConversationStatus.error => StatusTone.failed,
+};
 
-  final String status;
+StatusTone _itemTone(ItemStatus status) => switch (status) {
+  ItemStatus.running => StatusTone.running,
+  ItemStatus.pending => StatusTone.pending,
+  ItemStatus.done || ItemStatus.resolved || ItemStatus.answered => StatusTone.ok,
+  ItemStatus.failed || ItemStatus.error => StatusTone.failed,
+  ItemStatus.cancelled || ItemStatus.interrupted || ItemStatus.unknown => StatusTone.muted,
+};
+
+class StatusChip extends StatelessWidget {
+  const StatusChip._(this._label, this._tone, {super.key});
+
+  factory StatusChip.item(ItemStatus status, {Key? key}) => StatusChip._(itemStatusLabel(status), _itemTone(status), key: key);
+
+  factory StatusChip.conversation(ConversationStatus status, {Key? key}) =>
+      StatusChip._(statusLabel(status), _conversationTone(status), key: key);
+
+  final String _label;
+  final StatusTone _tone;
 
   @override
   Widget build(BuildContext context) {
-    final color = statusColor(context, status);
+    final color = _toneColor(context, _tone);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(999)),
-      child: Text(statusLabel(status), style: TextStyle(color: color, fontSize: 11, height: 1.3)),
+      child: Text(_label, style: TextStyle(color: color, fontSize: 11, height: 1.3)),
     );
   }
 }
 
 class StatusDot extends StatelessWidget {
-  const StatusDot(this.status, {super.key});
+  const StatusDot.tone(StatusTone tone, {super.key}) : _tone = tone;
 
-  final String status;
+  factory StatusDot.item(ItemStatus status, {Key? key}) => StatusDot.tone(_itemTone(status), key: key);
+
+  factory StatusDot.conversation(ConversationStatus status, {Key? key}) => StatusDot.tone(_conversationTone(status), key: key);
+
+  final StatusTone _tone;
+
+  StatusTone get tone => _tone;
 
   @override
   Widget build(BuildContext context) {
-    final color = statusColor(context, status);
-    final live = status == 'running' || status == 'pending';
+    final color = _toneColor(context, _tone);
+    final live = _tone == StatusTone.running || _tone == StatusTone.pending;
     return Container(
       width: 8,
       height: 8,
@@ -59,26 +92,6 @@ class StatusDot extends StatelessWidget {
         color: color,
         shape: BoxShape.circle,
         boxShadow: live ? [BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 5)] : null,
-      ),
-    );
-  }
-}
-
-class JsonCard extends StatelessWidget {
-  const JsonCard(this.data, {super.key});
-
-  final Object? data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: SelectableText(
-          const JsonEncoder.withIndent('  ').convert(data),
-          style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
-        ),
       ),
     );
   }

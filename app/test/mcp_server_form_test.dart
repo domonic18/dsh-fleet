@@ -20,7 +20,7 @@ const _existingRecord = McpServerRecord(
   ),
 );
 
-class _FakeMcpConfig extends McpConfigNotifier {
+class _FakeMcpConfig extends McpConfigController {
   _FakeMcpConfig(this.initial);
 
   final McpState initial;
@@ -35,7 +35,7 @@ class _FakeMcpConfig extends McpConfigNotifier {
   }
 }
 
-Widget _host(McpConfigNotifier config, {McpServerRecord? server}) => ProviderScope(
+Widget _host(McpConfigController config, {McpServerRecord? server}) => ProviderScope(
   key: UniqueKey(),
   overrides: [mcpConfigProvider.overrideWith(() => config)],
   child: MaterialApp(

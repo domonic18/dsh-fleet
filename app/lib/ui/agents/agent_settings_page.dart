@@ -40,7 +40,7 @@ class AgentSettingsPage extends ConsumerWidget {
     } else {
       final state = ref.watch(appStateProvider).value;
       final item = state?.catalog.where((entry) => entry.id == agentId).firstOrNull;
-      final running = state?.conversations.any((conversation) => conversation.agentId == agentId && conversation.status == 'running') ?? false;
+      final running = state?.conversations.any((conversation) => conversation.agentId == agentId && conversation.status == ConversationStatus.running) ?? false;
       body = _SettingsBody(
         agent: agent,
         item: item,

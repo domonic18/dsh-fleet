@@ -10,7 +10,7 @@ import 'app_notifications.dart';
 // 快照里有对话在跑时轮询目录的间隔：没打开的对话回合结束没有 SSE 可听，靠轮询收敛
 const stateSyncInterval = Duration(seconds: 3);
 
-class AppStateNotifier extends AsyncNotifier<AgentsState> {
+class AppStateController extends AsyncNotifier<AgentsState> {
   Timer? _polling;
   // 上一份快照的原始 JSON 与请求序号：轮询拿回同样的内容就不换状态实例，
   // 更早发出的请求迟到也不许盖掉已应用的新快照
@@ -56,7 +56,7 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
 
   // 有回合在跑就定时重拉，全空闲即停：目录收敛是状态层的事，不挂在页面生命周期上
   void _syncPolling(AgentsState next) {
-    final running = next.conversations.any((item) => item.status == 'running');
+    final running = next.conversations.any((item) => item.status == ConversationStatus.running);
     if (running == (_polling != null)) return;
     if (!running) {
       _polling!.cancel();
@@ -165,4 +165,4 @@ class AppStateNotifier extends AsyncNotifier<AgentsState> {
   }
 }
 
-final appStateProvider = AsyncNotifierProvider<AppStateNotifier, AgentsState>(AppStateNotifier.new);
+final appStateProvider = AsyncNotifierProvider<AppStateController, AgentsState>(AppStateController.new);

@@ -17,7 +17,7 @@ const _ready = DshState(
 // PATH 上没有 dsh：服务端 engineInfo 是空对象（没有 path/version/source）
 const _idleMissing = DshState(engine: 'idle', sessions: [], source: 'registry', engineInfo: EngineInfo());
 
-class _FakeDsh extends DshSessionsNotifier {
+class _FakeDsh extends DshStateController {
   _FakeDsh(this.data);
 
   final DshState data;
@@ -26,7 +26,7 @@ class _FakeDsh extends DshSessionsNotifier {
   Future<DshState> build() async => data;
 }
 
-class _BrokenDsh extends DshSessionsNotifier {
+class _BrokenDsh extends DshStateController {
   @override
   Future<DshState> build() async => throw Exception('引擎不可用');
 }
@@ -40,10 +40,10 @@ const _models = ModelsCatalog(
 const _permissions = DshPermissionCatalog(options: [DshPermissionOption(value: 'default', name: '标准')], defaultPreset: 'default');
 
 // 同一测试里多次 pumpWidget：不带 key 会复用旧容器
-Widget _host(DshSessionsNotifier dsh, {int page = shellPageSettings}) => ProviderScope(
+Widget _host(DshStateController dsh, {ShellPage page = ShellPage.settings}) => ProviderScope(
   key: UniqueKey(),
   overrides: [
-    dshSessionsProvider.overrideWith(() => dsh),
+    dshStateProvider.overrideWith(() => dsh),
     dshModelsProvider.overrideWith((ref) async => _models),
     dshPermissionsProvider.overrideWith((ref) async => _permissions),
   ],
@@ -121,11 +121,11 @@ void main() {
 
     // 「用它聊天」：退出推入页、切回对话页、带上 DSH 预选的新建请求（监听方同步弹对话框，pop 不能被它挤掉）
     final container = ProviderScope.containerOf(tester.element(find.byType(DshSettingsPage)));
-    expect(container.read(shellPageProvider), shellPageSettings);
+    expect(container.read(shellPageProvider), ShellPage.settings);
     await tester.tap(find.text('用它聊天'));
     await tester.pumpAndSettle();
     expect(find.byType(DshSettingsPage), findsNothing);
-    expect(container.read(shellPageProvider), shellPageAgents);
+    expect(container.read(shellPageProvider), ShellPage.agents);
     expect(container.read(newChatRequestProvider), (seq: 1, dshAgent: true));
     expect(find.text('新建对话'), findsOneWidget);
     Navigator.of(tester.element(find.text('新建对话'))).pop();

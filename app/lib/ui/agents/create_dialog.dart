@@ -167,7 +167,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
 
   // 未安装但可一键安装的 Agent 以可选项出现：选中即安装，装好后自动选上
   Widget _agentField() {
-    final dshUnavailable = ref.watch(dshSessionsProvider).hasError;
+    final dshUnavailable = ref.watch(dshStateProvider).hasError;
     final installs = ref.watch(agentInstallsProvider);
     final catalog = _catalog;
     return DropdownButtonFormField<String>(
@@ -213,7 +213,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
       } else {
         // 引擎状态未决时先不定默认，等下一次 build；引擎不可用时回落首个可用 Agent
         //（Riverpod 3 构建失败后是带 error 的 loading 态，不能拿 isLoading 当「未决」）
-        final dsh = ref.watch(dshSessionsProvider);
+        final dsh = ref.watch(dshStateProvider);
         if (dsh.hasValue || dsh.hasError) _agentId = dsh.hasError ? firstAvailable : _dshAgentTag;
       }
     }

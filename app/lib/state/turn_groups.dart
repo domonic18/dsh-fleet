@@ -2,9 +2,6 @@ import '../client/turn_usage.dart';
 import 'timeline.dart';
 import 'todo_list.dart';
 
-const _processKinds = {'reasoning', 'tool', 'approval', 'question'};
-const _requestKinds = {'approval', 'question'};
-
 /// 一个回合 = 用户消息 + 其后条目直到下一条用户消息或 turn-end；首条用户消息之前的孤立条目成隐式回合（user 为 null）。
 /// 已结束回合把过程条目（推理/工具/审批/提问）折进 process，由摘要卡承载；运行中回合全部留在 visible。
 class TurnGroup {
@@ -25,26 +22,27 @@ class TurnGroup {
   // 本回合最后一次 TodoWrite 解析出的清单；新回合没有 TodoWrite 时为 null（TODO 条随之收起）
   final List<TodoItem>? todos;
 
-  int get toolCount => [...visible.whereType<ItemEntry>(), ...process].where((entry) => entry.item.kind == 'tool').length;
-  int get messageCount => visible.whereType<ItemEntry>().where((entry) => entry.item.kind == 'assistant').length;
-  int get approvalCount => process.where((entry) => entry.item.kind == 'approval').length;
+  int get toolCount => [...visible.whereType<ItemEntry>(), ...process].where((entry) => entry.item.kind == ItemKind.tool).length;
+  int get messageCount => visible.whereType<ItemEntry>().where((entry) => entry.item.kind == ItemKind.assistant).length;
+  int get approvalCount => process.where((entry) => entry.item.kind == ItemKind.approval).length;
   TurnUsage? get usage => end?.usage;
   DateTime? get endedAt => end?.endedAt;
 
   // error 条目或 failed/error 状态优先；其次非审批/提问条目的 interrupted/cancelled；再看 turn-end；否则 ok
-  String get status {
+  TurnStatus get status {
     final items = [...visible.whereType<ItemEntry>(), ...process];
     for (final entry in items) {
-      if (entry.item.kind == 'error' || entry.item.status == 'failed' || entry.item.status == 'error') return 'error';
+      if (entry.item.kind == ItemKind.error || entry.item.status.isFailure) return TurnStatus.error;
     }
-    if (end?.status == 'error') return 'error';
+    if (end?.status == TurnStatus.error) return TurnStatus.error;
     for (final entry in items) {
       final item = entry.item;
-      if (_requestKinds.contains(item.kind)) continue;
-      if (item.status == 'interrupted' || item.status == 'cancelled') return item.status;
+      if (item.kind.isRequest) continue;
+      if (item.status == ItemStatus.interrupted) return TurnStatus.interrupted;
+      if (item.status == ItemStatus.cancelled) return TurnStatus.cancelled;
     }
-    if (end?.status == 'cancelled') return 'cancelled';
-    return 'ok';
+    if (end?.status == TurnStatus.cancelled) return TurnStatus.cancelled;
+    return TurnStatus.ok;
   }
 }
 
@@ -76,18 +74,18 @@ List<TurnGroup> groupTurns(List<TimelineEntry> entries, {required bool conversat
   for (var i = 0; i < turns.length; i++) {
     final (turnUser, items) = turns[i];
     final end = items.whereType<TurnEndEntry>().lastOrNull;
-    final pendingRequest = items.whereType<ItemEntry>().any((entry) => _requestKinds.contains(entry.item.kind) && entry.item.status == 'pending');
+    final pendingRequest = items.whereType<ItemEntry>().any((entry) => entry.item.kind.isRequest && entry.item.status == ItemStatus.pending);
     final finished = end != null || i < turns.length - 1 || (!conversationRunning && !pendingRequest);
     final visible = <TimelineEntry>[];
     final process = <ItemEntry>[];
     List<TodoItem>? todos;
     for (final entry in items) {
-      if (entry is ItemEntry && entry.item.kind == 'tool' && entry.item.toolName == 'TodoWrite') {
+      if (entry is ItemEntry && entry.item.kind == ItemKind.tool && entry.item.toolName == 'TodoWrite') {
         final parsed = parseTodos(entry.item.input);
         if (parsed != null) todos = parsed;
       }
       if (entry is TurnEndEntry) continue;
-      if (finished && entry is ItemEntry && _processKinds.contains(entry.item.kind)) {
+      if (finished && entry is ItemEntry && entry.item.kind.isProcess) {
         process.add(entry);
       } else {
         visible.add(entry);
@@ -102,6 +100,6 @@ List<TurnGroup> groupTurns(List<TimelineEntry> entries, {required bool conversat
 TurnGroup? retryableGroup(List<TurnGroup> groups, {required bool conversationRunning}) {
   if (conversationRunning) return null;
   final last = groups.lastOrNull;
-  if (last == null || !last.finished || last.user == null || last.status == 'ok') return null;
+  if (last == null || !last.finished || last.user == null || last.status == TurnStatus.ok) return null;
   return last;
 }

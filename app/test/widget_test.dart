@@ -18,7 +18,7 @@ void main() {
     testWidgets('pending 时点选项回调 optionId', (tester) async {
       String? seenRequestId;
       Map<String, dynamic>? seenDecision;
-      final item = TimelineItem(itemId: 'approval-1', kind: 'approval', status: 'pending')
+      final item = TimelineItem(itemId: 'approval-1', kind: ItemKind.approval, status: ItemStatus.pending)
         ..requestId = 'approval-1'
         ..title = '执行命令'
         ..options = [
@@ -41,7 +41,7 @@ void main() {
     });
 
     testWidgets('resolved 后不渲染操作按钮，显示决定标签', (tester) async {
-      final item = TimelineItem(itemId: 'approval-1', kind: 'approval', status: 'resolved')
+      final item = TimelineItem(itemId: 'approval-1', kind: ItemKind.approval, status: ItemStatus.resolved)
         ..requestId = 'approval-1'
         ..title = '执行命令'
         ..decision = {'optionId': 'allow', 'label': '已允许'};
@@ -61,7 +61,7 @@ void main() {
     testWidgets('全部回答后才可提交，载荷带 answers 映射', (tester) async {
       String? seenRequestId;
       Map<String, dynamic>? seenDecision;
-      final item = TimelineItem(itemId: 'question-1', kind: 'question', status: 'pending')
+      final item = TimelineItem(itemId: 'question-1', kind: ItemKind.question, status: ItemStatus.pending)
         ..requestId = 'question-1'
         ..questions = [
           {'id': 'q1', 'question': '改哪个文件？'},
@@ -114,7 +114,7 @@ void main() {
     });
 
     testWidgets('工具卡带 diff 时以 diff 卡替代输入原文', (tester) async {
-      final item = TimelineItem(itemId: 't1', kind: 'tool', status: 'done')
+      final item = TimelineItem(itemId: 't1', kind: ItemKind.tool, status: ItemStatus.done)
         ..toolName = 'Edit'
         ..title = 'Edit'
         ..input = '{"file_path":"a.ts"}'
@@ -138,7 +138,7 @@ void main() {
       title: '修一个 bug',
       createdAt: '2026-12-28T01:00:00.000Z',
       updatedAt: '2026-12-28T02:00:00.000Z',
-      status: 'idle',
+      status: ConversationStatus.idle,
       resolvedModel: 'claude-opus-4-7',
     );
     const agent = CatalogItem(
@@ -221,7 +221,7 @@ void main() {
 
   group('Todo 进度卡', () {
     testWidgets('TodoWrite 渲染成进度清单，显示完成计数与逐项状态图标', (tester) async {
-      final item = TimelineItem(itemId: 't1', kind: 'tool', status: 'done')
+      final item = TimelineItem(itemId: 't1', kind: ItemKind.tool, status: ItemStatus.done)
         ..toolName = 'TodoWrite'
         ..input = '{"todos":[{"content":"读代码","status":"completed"},{"content":"改测试","status":"in_progress"},{"content":"跑 lint","status":"pending"}]}';
       await tester.pumpWidget(_host(TimelineCard(
@@ -268,7 +268,7 @@ void main() {
 
   group('回合统计', () {
     testWidgets('助手脚注右侧显示时长 · 步 · tokens', (tester) async {
-      final item = TimelineItem(itemId: 'a1', kind: 'assistant', status: 'done')..text = '好了';
+      final item = TimelineItem(itemId: 'a1', kind: ItemKind.assistant, status: ItemStatus.done)..text = '好了';
       await tester.pumpWidget(_host(TimelineCard(
         ItemEntry(item),
         conversationId: 'c1',

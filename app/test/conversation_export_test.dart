@@ -15,7 +15,7 @@ const _conversation = ConversationRecord(
   title: '修一个 bug',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T02:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
   model: 'opus',
   permissionMode: 'plan',
   resolvedModel: 'claude-opus-4-7',
@@ -134,15 +134,15 @@ void main() {
   });
 
   test('Markdown：turn-end.usage 输出回合统计（步数按该回合工具条目计）', () {
-    final tool = TimelineItem(itemId: 't', kind: 'tool', status: 'done')..toolName = 'Bash';
+    final tool = TimelineItem(itemId: 't', kind: ItemKind.tool, status: ItemStatus.done)..toolName = 'Bash';
     final markdown = exportMarkdown(
       conversation: _conversation,
       entries: [
         const UserEntry('跑一下'),
         ItemEntry(tool),
-        const TurnEndEntry('ok', usage: TurnUsage(durationMs: 12000, inputTokens: 100, outputTokens: 20)),
+        const TurnEndEntry(TurnStatus.ok, usage: TurnUsage(durationMs: 12000, inputTokens: 100, outputTokens: 20)),
         const UserEntry('再跑'),
-        const TurnEndEntry('cancelled'),
+        const TurnEndEntry(TurnStatus.cancelled),
       ],
     );
     expect(markdown, contains('> 统计：12 秒 · 1 步 · 120 tokens'));
@@ -159,11 +159,11 @@ void main() {
         title: '',
         createdAt: '',
         updatedAt: '',
-        status: 'idle',
+        status: ConversationStatus.idle,
       ),
       entries: [
         ItemEntry(
-          TimelineItem(itemId: 't', kind: 'tool', status: 'done')
+          TimelineItem(itemId: 't', kind: ItemKind.tool, status: ItemStatus.done)
             ..input = 'x\n```\ny\n````\n',
         ),
       ],
@@ -177,7 +177,7 @@ void main() {
   });
 
   test('Markdown：工具带 diff 时输出 unified 补丁块并取代原始 input', () {
-    final item = TimelineItem(itemId: 't', kind: 'tool', status: 'done')
+    final item = TimelineItem(itemId: 't', kind: ItemKind.tool, status: ItemStatus.done)
       ..toolName = 'Edit'
       ..input = '{"old_string":"world"}'
       ..diff = const DiffInfo(path: 'hello.py', oldText: "print('world')", newText: "print('fleet')");

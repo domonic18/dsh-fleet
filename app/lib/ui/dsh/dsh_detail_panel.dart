@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto_dsh.dart';
+import '../../client/dto.dart';
 import '../../state/detail_data.dart';
 import '../../state/detail_panel.dart';
 import '../../state/dsh_state.dart';
@@ -50,15 +50,15 @@ class DshDetailPanel extends ConsumerWidget {
       activeTab: active,
       onTab: (tab) => ref.read(detailPanelProvider.notifier).selectTab(tab),
       child: switch (active) {
-        detailTabDiff => DiffTab(diffs: data.diffs),
-        detailTabFiles => FileTreeTab(
+        DetailTab.diff => DiffTab(diffs: data.diffs),
+        DetailTab.files => FileTreeTab(
           rootPath: workingDirectory!,
           diffs: data.diffs,
           finishedTools: data.finishedTools,
           running: running,
         ),
-        detailTabUsage => UsageTab(groups: data.groups, total: data.totalUsage!, totalSteps: data.totalSteps),
-        detailTabTodo => TodoTab(todos: data.latestTodo!),
+        DetailTab.usage => UsageTab(groups: data.groups, total: data.totalUsage!, totalSteps: data.totalSteps),
+        DetailTab.todo => TodoTab(todos: data.latestTodo!),
         _ => SessionInfoTab(
           title: title,
           data: data,
@@ -66,7 +66,7 @@ class DshDetailPanel extends ConsumerWidget {
           model: dshModelLabel(modelCatalog, projection.modelRef),
           permissionMode: dshPermissionLabel(permissionCatalog, projection.permissionPreset),
           effortText: dshEffortLabel(modelCatalog, projection.modelRef),
-          statusText: statusLabel(running ? 'running' : 'idle'),
+          statusText: statusLabel(ConversationStatus.ofRunning(running)),
           createdAt: formatDshTime(projection.createdAtMs),
           updatedAt: formatDshTime(projection.updatedAtMs),
           sessionId: sessionId,

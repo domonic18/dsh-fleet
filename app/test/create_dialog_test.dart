@@ -35,7 +35,7 @@ const _installCatalog = [
 
 const _workspace = WorkspaceRecord(id: 'w1', path: '/Users/me/proj', name: 'myproj', addedAt: '2026-12-28T00:00:00.000Z');
 
-class _FakeApp extends AppStateNotifier {
+class _FakeApp extends AppStateController {
   _FakeApp(this._state);
 
   AgentsState _state;
@@ -61,7 +61,7 @@ class _FakeApp extends AppStateNotifier {
   }
 }
 
-class _FakeInstalls extends AgentInstallsNotifier {
+class _FakeInstalls extends AgentInstallsController {
   _FakeInstalls(this._app);
 
   final _FakeApp _app;
@@ -79,12 +79,12 @@ class _FakeInstalls extends AgentInstallsNotifier {
   }
 }
 
-class _FakeDsh extends DshSessionsNotifier {
+class _FakeDsh extends DshStateController {
   @override
   Future<DshState> build() async => const DshState(engine: 'dsh 0.3.0', sessions: [], source: 'test');
 }
 
-class _BrokenDsh extends DshSessionsNotifier {
+class _BrokenDsh extends DshStateController {
   @override
   Future<DshState> build() async => throw Exception('引擎不可用');
 }
@@ -111,18 +111,18 @@ const _models = ModelsCatalog(
 
 Widget _host(
   void Function(CreateConversationRequest?) onResult, {
-  required AppStateNotifier app,
-  AgentInstallsNotifier? installs,
+  required AppStateController app,
+  AgentInstallsController? installs,
   List<AgentModel> models = const [AgentModel(id: 'sonnet')],
   bool initialDshAgent = false,
-  DshSessionsNotifier? dsh,
+  DshStateController? dsh,
 }) => ProviderScope(
-  // 同一测试里多次 pumpWidget：不带 key 会复用旧容器，换不掉 dshSessionsProvider 的假实现
+  // 同一测试里多次 pumpWidget：不带 key 会复用旧容器，换不掉 dshStateProvider 的假实现
   key: UniqueKey(),
   overrides: [
     appStateProvider.overrideWith(() => app),
     if (installs != null) agentInstallsProvider.overrideWith(() => installs),
-    dshSessionsProvider.overrideWith(() => dsh ?? _FakeDsh()),
+    dshStateProvider.overrideWith(() => dsh ?? _FakeDsh()),
     dshModelsProvider.overrideWith((ref) async => _models),
     agentModelsProvider.overrideWith((ref, agentId) async => models),
   ],

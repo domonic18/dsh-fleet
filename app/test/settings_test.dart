@@ -38,7 +38,7 @@ const _catalog = [
 
 const _codexInstallable = [CatalogItem(id: 'codex', kind: 'codex', label: 'Codex', available: false, installable: true, permissionModes: [])];
 
-class _FakeDirectory extends AgentDirectoryNotifier {
+class _FakeDirectory extends AgentDirectoryController {
   _FakeDirectory(this.data);
 
   final AgentDirectory data;
@@ -59,7 +59,7 @@ class _FakeDirectory extends AgentDirectoryNotifier {
   }
 }
 
-class _FakeApp extends AppStateNotifier {
+class _FakeApp extends AppStateController {
   _FakeApp([this._items = _catalog]);
 
   List<CatalogItem> _items;
@@ -79,7 +79,7 @@ class _FakeApp extends AppStateNotifier {
   }
 }
 
-class _FakeInstalls extends AgentInstallsNotifier {
+class _FakeInstalls extends AgentInstallsController {
   _FakeInstalls(this._app, {this.initial = const {}});
 
   final _FakeApp _app;
@@ -101,7 +101,7 @@ class _FakeInstalls extends AgentInstallsNotifier {
   }
 }
 
-class _FakeDsh extends DshSessionsNotifier {
+class _FakeDsh extends DshStateController {
   @override
   Future<DshState> build() async => const DshState(
     engine: 'ready',
@@ -111,11 +111,11 @@ class _FakeDsh extends DshSessionsNotifier {
   );
 }
 
-Widget _host(Widget page, AgentDirectory data, {AppStateNotifier? app, AgentInstallsNotifier? installs}) => ProviderScope(
+Widget _host(Widget page, AgentDirectory data, {AppStateController? app, AgentInstallsController? installs}) => ProviderScope(
   overrides: [
     agentDirectoryProvider.overrideWith(() => _FakeDirectory(data)),
     appStateProvider.overrideWith(() => app ?? _FakeApp()),
-    dshSessionsProvider.overrideWith(_FakeDsh.new),
+    dshStateProvider.overrideWith(_FakeDsh.new),
     if (installs != null) agentInstallsProvider.overrideWith(() => installs),
   ],
   child: MaterialApp(home: Scaffold(body: page)),
@@ -309,8 +309,8 @@ void main() {
 
   testWidgets('胶囊显示 Agent 默认值，对话自身配置优先', (tester) async {
     final agent = _catalog[0];
-    const plain = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: 'idle');
-    const pinned = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: 'idle', model: 'opus', permissionMode: 'plan');
+    const plain = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: ConversationStatus.idle);
+    const pinned = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: ConversationStatus.idle, model: 'opus', permissionMode: 'plan');
     expect(effectiveModel(plain, agent), 'sonnet');
     expect(effectivePermissionMode(plain, agent), 'bypassPermissions');
     expect(effectiveModel(pinned, agent), 'opus');
@@ -324,14 +324,14 @@ void main() {
       title: '',
       createdAt: '',
       updatedAt: '',
-      status: 'idle',
+      status: ConversationStatus.idle,
       model: 'sonnet',
       resolvedModel: 'anthropic/claude-opus-4-7-20260101',
     );
     expect(effectiveModel(resolved, agent), 'claude-opus-4-7');
-    const aliasOnly = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: 'idle', model: 'default');
+    const aliasOnly = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: ConversationStatus.idle, model: 'default');
     expect(effectiveModel(aliasOnly, agent), 'sonnet');
-    const bare = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: 'idle');
+    const bare = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: ConversationStatus.idle);
     expect(effectiveModel(bare, null), '默认模型');
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(

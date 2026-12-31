@@ -24,7 +24,7 @@ class _LiveController extends ConversationController {
   ConversationState? build() => ConversationState(conversation: null, timeline: Timeline(), sseStatus: SseStatus.online);
 }
 
-class _FakeApp extends AppStateNotifier {
+class _FakeApp extends AppStateController {
   _FakeApp(this.data);
 
   final AgentsState data;
@@ -33,7 +33,7 @@ class _FakeApp extends AppStateNotifier {
   Future<AgentsState> build() async => data;
 }
 
-class _FakeDsh extends DshSessionsNotifier {
+class _FakeDsh extends DshStateController {
   _FakeDsh(this.sessions);
 
   final List<SessionSummary> sessions;
@@ -54,7 +54,7 @@ const _idle = ConversationRecord(
   preview: '已经修好了',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T02:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
   lastSeenAt: '2026-12-28T03:00:00.000Z',
 );
 
@@ -67,7 +67,7 @@ const _running = ConversationRecord(
   preview: '正在执行',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T03:00:00.000Z',
-  status: 'running',
+  status: ConversationStatus.running,
 );
 
 const _session = SessionSummary(sessionId: 's1', cwd: '/Users/me/alpha', title: 'DSH 会话');
@@ -108,7 +108,7 @@ Future<ProviderContainer> _pumpSidebar(
             ),
           ),
         ),
-        dshSessionsProvider.overrideWith(() => _FakeDsh(dshSessions)),
+        dshStateProvider.overrideWith(() => _FakeDsh(dshSessions)),
         conversationProvider.overrideWith2(_LiveController.new),
       ],
       child: MaterialApp(
@@ -125,7 +125,7 @@ Future<ProviderContainer> _pumpSidebar(
   );
   final container = ProviderScope.containerOf(tester.element(find.byType(AgentsSidebar)));
   await container.read(appStateProvider.future);
-  await container.read(dshSessionsProvider.future);
+  await container.read(dshStateProvider.future);
   final selection = container.read(sessionSelectionProvider.notifier);
   if (selectedConversationId != null) {
     selection.selectConversation(selectedConversationId, workspaceId: selectedWorkspaceId);
@@ -264,7 +264,7 @@ void main() {
       title: '',
       createdAt: '2026-12-28T06:00:00.000Z',
       updatedAt: '2026-12-28T06:00:00.000Z',
-      status: 'idle',
+      status: ConversationStatus.idle,
     );
     const pinnedConv = ConversationRecord(
       id: 'c-pin',
@@ -274,7 +274,7 @@ void main() {
       title: '置顶对话',
       createdAt: '2026-12-28T00:00:00.000Z',
       updatedAt: '2026-12-28T00:00:00.000Z',
-      status: 'idle',
+      status: ConversationStatus.idle,
       pinned: true,
     );
     const pinnedSession = SessionSummary(sessionId: 's-pin', cwd: '/Users/me/alpha', title: '置顶会话', pinned: true);
@@ -304,7 +304,7 @@ void main() {
       preview: '新回复',
       createdAt: '2026-12-28T01:00:00.000Z',
       updatedAt: '2026-12-28T05:00:00.000Z',
-      status: 'idle',
+      status: ConversationStatus.idle,
       lastSeenAt: '2026-12-28T02:00:00.000Z',
     );
     await _pumpSidebar(tester, conversations: const [_idle, unread, _running]);

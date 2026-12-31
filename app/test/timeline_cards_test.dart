@@ -163,7 +163,7 @@ void main() {
   testWidgets('展开的回合摘要里含待审批卡：滚动范围仍有限', (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);
-    final item = TimelineItem(itemId: 'p1', kind: 'approval', status: 'pending')
+    final item = TimelineItem(itemId: 'p1', kind: ItemKind.approval, status: ItemStatus.pending)
       ..requestId = 'req-1'
       ..title = 'Bash'
       ..detail = 'Show unmerged branches'
@@ -175,7 +175,7 @@ void main() {
       visible: const [],
       process: [ItemEntry(item)],
       finished: true,
-      end: const TurnEndEntry('ok'),
+      end: const TurnEndEntry(TurnStatus.ok),
     );
     await tester.pumpWidget(
       _list([

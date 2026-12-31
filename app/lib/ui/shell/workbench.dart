@@ -26,7 +26,7 @@ class WorkbenchShell extends ConsumerWidget {
                 const AppRail(),
                 const VerticalDivider(width: shellDividerWidth),
                 // IndexedStack 保住各页的选中态与滚动位置
-                Expanded(child: IndexedStack(index: page, children: const [AgentsPage(), SettingsPage()])),
+                Expanded(child: IndexedStack(index: page.index, children: const [AgentsPage(), SettingsPage()])),
               ],
             ),
           ),

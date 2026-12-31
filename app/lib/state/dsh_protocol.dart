@@ -111,12 +111,12 @@ String describeError(dynamic error) {
   return error is String ? error : jsonEncode(error);
 }
 
-String turnStatus(String kind) => switch (kind) {
-  'completed' || 'forked' => 'ok',
-  'aborted' => 'cancelled',
-  'interrupted' => 'interrupted',
-  'error' || 'blocked' || 'max-tokens' => 'error',
-  _ => 'ok',
+TurnStatus turnStatus(String kind) => switch (kind) {
+  'completed' || 'forked' => TurnStatus.ok,
+  'aborted' => TurnStatus.cancelled,
+  'interrupted' => TurnStatus.interrupted,
+  'error' || 'blocked' || 'max-tokens' => TurnStatus.error,
+  _ => TurnStatus.ok,
 };
 
 // 兼容直接 {provider,model} 与外层包 next/lastUsed/selected 两种形状

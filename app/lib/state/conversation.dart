@@ -67,7 +67,7 @@ class ConversationController extends SseSessionController<ConversationState> {
         final conversation = ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>);
         final timeline = replayRecords(
           frame['events'] as List,
-          turnLive: conversation.status == 'running',
+          turnLive: conversation.status == ConversationStatus.running,
         );
         state = ConversationState(conversation: conversation, timeline: timeline, sseStatus: SseStatus.online);
         _markSeen(conversation);

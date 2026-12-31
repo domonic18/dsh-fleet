@@ -24,7 +24,7 @@ Map<String, dynamic> _snapshot({String status = 'idle', String title = '标题'}
 };
 
 // 内存数据源：按序返回快照，用完后重复最后一份；failure 非空时抛错
-class _FakeApp extends AppStateNotifier {
+class _FakeApp extends AppStateController {
   _FakeApp(this.snapshots);
 
   List<Map<String, dynamic>> snapshots;
@@ -41,7 +41,7 @@ class _FakeApp extends AppStateNotifier {
 }
 
 // 请求挂在 Completer 上：测试决定先后返回顺序
-class _GatedApp extends AppStateNotifier {
+class _GatedApp extends AppStateController {
   final pending = <Completer<Map<String, dynamic>>>[];
 
   @override
@@ -87,7 +87,7 @@ void main() {
     expect(rig.app.fetches, 2);
     await tester.pump(const Duration(seconds: 3));
     expect(rig.app.fetches, 3);
-    expect(rig.container.read(appStateProvider).requireValue.conversations.single.status, 'idle');
+    expect(rig.container.read(appStateProvider).requireValue.conversations.single.status, ConversationStatus.idle);
     await tester.pump(const Duration(seconds: 30));
     expect(rig.app.fetches, 3);
     rig.container.dispose();

@@ -136,7 +136,7 @@ class DshSessionRow extends ConsumerWidget {
         padding: EdgeInsets.zero,
         onSelected: (action) {
           if (action == 'pin') {
-            guardApi(context, () => ref.read(dshSessionsProvider.notifier).pinSession(session.sessionId, session.pinned != true));
+            guardApi(context, () => ref.read(dshStateProvider.notifier).pinSession(session.sessionId, session.pinned != true));
           }
           if (action == 'rename') renameSessionFlow(context, ref, session);
           if (action == 'archive') archiveSessionFlow(context, ref, session);
@@ -167,7 +167,7 @@ class SessionLeadingIcon extends ConsumerWidget {
     return AgentIcon(
       agentId: conversation.agentId,
       kind: conversation.kind,
-      running: (live ?? conversation.status) == 'running',
+      running: (live ?? conversation.status) == ConversationStatus.running,
     );
   }
 }

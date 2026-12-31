@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 const _stdioEntry = McpServerEntry(transport: 'stdio', command: 'node', args: ['/tmp/s.mjs']);
 const _httpEntry = McpServerEntry(transport: 'streamable-http', url: 'https://example.test/mcp', enabled: false);
 
-class _FakeMcpConfig extends McpConfigNotifier {
+class _FakeMcpConfig extends McpConfigController {
   _FakeMcpConfig(this.initial);
 
   final McpState initial;
@@ -53,7 +53,7 @@ class _FakeMcpConfig extends McpConfigNotifier {
   }
 }
 
-class _FakeRunning extends McpRunningNotifier {
+class _FakeRunning extends McpRunningController {
   _FakeRunning(this.initial);
 
   final List<McpRunningServer> initial;
@@ -62,7 +62,7 @@ class _FakeRunning extends McpRunningNotifier {
   List<McpRunningServer> build() => initial;
 }
 
-Widget _host(McpConfigNotifier config, {List<McpRunningServer> running = const []}) => ProviderScope(
+Widget _host(McpConfigController config, {List<McpRunningServer> running = const []}) => ProviderScope(
   key: UniqueKey(),
   overrides: [
     mcpConfigProvider.overrideWith(() => config),

@@ -17,7 +17,7 @@ const _skills = [
   SkillInfo(name: 'demo-skill', description: '演示技能', whenToUse: '演示时用', path: '/skills/demo/SKILL.md', modelInvocable: true),
 ];
 
-class _FakeDsh extends DshSessionsNotifier {
+class _FakeDsh extends DshStateController {
   _FakeDsh(this.sessions);
 
   final List<SessionSummary> sessions;
@@ -29,7 +29,7 @@ class _FakeDsh extends DshSessionsNotifier {
 Widget _host({List<SessionSummary> sessions = _sessions}) => ProviderScope(
   key: UniqueKey(),
   overrides: [
-    dshSessionsProvider.overrideWith(() => _FakeDsh(sessions)),
+    dshStateProvider.overrideWith(() => _FakeDsh(sessions)),
     skillsProvider.overrideWith((ref, sessionId) async => sessionId == 's-engine-1' ? _skills : const <SkillInfo>[]),
   ],
   child: const MaterialApp(home: Scaffold(body: SkillSection())),

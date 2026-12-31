@@ -9,7 +9,7 @@ Map<String, dynamic> _event(String type, {int seq = 0, int time = 0, Map<String,
   'event': {'type': type, 'seq': seq, 'time': time, 'data': data},
 };
 
-List<TimelineItem> _items(DshTimeline timeline, String kind) =>
+List<TimelineItem> _items(DshTimeline timeline, ItemKind kind) =>
     timeline.projection.entries.whereType<ItemEntry>().map((entry) => entry.item).where((item) => item.kind == kind).toList();
 
 void main() {
@@ -146,15 +146,15 @@ void main() {
     final users = projection.entries.whereType<UserEntry>().toList();
     expect(users.map((entry) => entry.text), ['你好']);
 
-    final assistants = _items(timeline, 'assistant');
+    final assistants = _items(timeline, ItemKind.assistant);
     expect(assistants.map((item) => item.text), ['好的', '完成']);
-    expect(_items(timeline, 'reasoning').map((item) => item.text), ['想一下']);
+    expect(_items(timeline, ItemKind.reasoning).map((item) => item.text), ['想一下']);
 
-    final tools = _items(timeline, 'tool');
+    final tools = _items(timeline, ItemKind.tool);
     expect(tools.length, 1);
     expect(tools.single.toolName, 'Edit');
     expect(tools.single.title, 'a.ts');
-    expect(tools.single.status, 'done');
+    expect(tools.single.status, ItemStatus.done);
     expect(tools.single.output, '已修改');
     expect(tools.single.diff?.path, 'a.ts');
     expect(tools.single.diff?.oldText, 'a');
@@ -187,8 +187,8 @@ void main() {
       'time': 11,
       'data': {'id': 'a1', 'toolName': 'bash', 'reason': '执行命令'},
     });
-    var approvals = _items(timeline, 'approval');
-    expect(approvals.single.status, 'pending');
+    var approvals = _items(timeline, ItemKind.approval);
+    expect(approvals.single.status, ItemStatus.pending);
     expect(approvals.single.title, '工具审批：bash');
     expect(approvals.single.detail, '执行命令');
     expect(approvals.single.requestId, isNull);
@@ -199,8 +199,8 @@ void main() {
       'time': 12,
       'data': {'id': 'a1', 'outcome': 'rejected'},
     });
-    approvals = _items(timeline, 'approval');
-    expect(approvals.single.status, 'failed');
+    approvals = _items(timeline, ItemKind.approval);
+    expect(approvals.single.status, ItemStatus.failed);
     expect(approvals.single.decision?['label'], '已拒绝');
 
     final stale = DshTimeline.fromSnapshot({
@@ -210,7 +210,7 @@ void main() {
         _event('turn/end', seq: 3, time: 12, data: {'turn': 1, 'reason': {'kind': 'completed'}}),
       ],
     });
-    expect(_items(stale, 'approval').single.status, 'cancelled');
+    expect(_items(stale, ItemKind.approval).single.status, ItemStatus.cancelled);
   });
 
   test('队列拼接：inserted 插入、removedCount 移除，next-turn 排在 next-step 前', () {
@@ -284,9 +284,9 @@ void main() {
       'attemptId': 'a1',
       'chunk': {'type': 'text-delta', 'text': '好'},
     });
-    expect(_items(timeline, 'assistant').single.text, '你好');
-    expect(_items(timeline, 'assistant').single.status, 'running');
-    expect(_items(timeline, 'reasoning').single.text, '思');
+    expect(_items(timeline, ItemKind.assistant).single.text, '你好');
+    expect(_items(timeline, ItemKind.assistant).single.status, ItemStatus.running);
+    expect(_items(timeline, ItemKind.reasoning).single.text, '思');
 
     timeline.applyEvent({
       'type': 'assistant/message',
@@ -308,12 +308,12 @@ void main() {
       'attemptId': 'a1',
       'outcome': {'kind': 'committed'},
     });
-    final assistants = _items(timeline, 'assistant');
+    final assistants = _items(timeline, ItemKind.assistant);
     expect(assistants.length, 1);
     expect(assistants.single.text, '你好呀');
-    expect(assistants.single.status, 'done');
+    expect(assistants.single.status, ItemStatus.done);
     expect(assistants.single.finished, isTrue);
-    expect(_items(timeline, 'reasoning').single.text, '思考');
+    expect(_items(timeline, ItemKind.reasoning).single.text, '思考');
 
     timeline.applyStreamFrame({'type': 'start', 'attemptId': 'a2', 'turn': 2, 'step': 1});
     timeline.applyStreamFrame({
@@ -321,13 +321,13 @@ void main() {
       'attemptId': 'a2',
       'chunk': {'type': 'text-delta', 'text': '坏'},
     });
-    expect(_items(timeline, 'assistant').length, 2);
+    expect(_items(timeline, ItemKind.assistant).length, 2);
     timeline.applyStreamFrame({
       'type': 'end',
       'attemptId': 'a2',
       'outcome': {'kind': 'abandoned'},
     });
-    expect(_items(timeline, 'assistant').length, 1);
+    expect(_items(timeline, ItemKind.assistant).length, 1);
     expect(timeline.projection.entries.whereType<ItemEntry>().any((entry) => entry.item.itemId == 'stream-a-a2'), isFalse);
   });
 
@@ -364,11 +364,11 @@ void main() {
     });
     final projection = timeline.projection;
     expect(projection.running, isFalse);
-    final errors = _items(timeline, 'error');
+    final errors = _items(timeline, ItemKind.error);
     expect(errors.single.text, '凭据缺失');
-    expect(errors.single.status, 'failed');
+    expect(errors.single.status, ItemStatus.failed);
     final groups = groupTurns(projection.entries, conversationRunning: false);
-    expect(groups.single.status, 'error');
+    expect(groups.single.status, TurnStatus.error);
     expect(retryableGroup(groups, conversationRunning: false), isNotNull);
   });
 }

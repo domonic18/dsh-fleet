@@ -31,7 +31,7 @@ Map<String, dynamic> _final(String id, {String status = 'done'}) => {
 
 List<String> _kinds(List<TimelineEntry> entries) => [
       for (final entry in entries)
-        if (entry is UserEntry) 'user' else (entry as ItemEntry).item.kind,
+        if (entry is UserEntry) 'user' else (entry as ItemEntry).item.kind.name,
     ];
 
 void main() {
@@ -66,7 +66,7 @@ void main() {
       expect(turn.toolCount, 2);
       expect(turn.messageCount, 2);
       expect(turn.approvalCount, 1);
-      expect(turn.status, 'ok');
+      expect(turn.status, TurnStatus.ok);
     });
 
     test('最后回合运行中：全部留在 visible，待审批不折叠', () {
@@ -132,19 +132,19 @@ void main() {
 
       expect(
         single([{'type': 'user-message', 'text': 'x'}, _start('e1', 'error', status: 'failed'), _final('e1')]).status,
-        'error',
+        TurnStatus.error,
       );
       expect(
         single([{'type': 'user-message', 'text': 'x'}, _start('t1', 'tool', toolName: 'Bash'), _final('t1', status: 'failed')]).status,
-        'error',
+        TurnStatus.error,
       );
       expect(
         single([{'type': 'user-message', 'text': 'x'}, _start('a1', 'assistant'), _start('t1', 'tool', toolName: 'Bash')]).status,
-        'interrupted',
+        TurnStatus.interrupted,
       );
       expect(
         single([{'type': 'user-message', 'text': 'x'}, _start('p1', 'approval', status: 'pending'), _final('p1', status: 'cancelled')]).status,
-        'ok',
+        TurnStatus.ok,
       );
     });
 
@@ -165,12 +165,12 @@ void main() {
         conversationRunning: false,
       );
       expect(groups, hasLength(2));
-      expect(groups[0].end?.status, 'ok');
+      expect(groups[0].end?.status, TurnStatus.ok);
       expect(groups[0].usage?.formatSummary(groups[0].toolCount), '12 秒 · 1 步 · 120 tokens');
-      expect(groups[0].status, 'ok');
-      expect(groups[1].end?.status, 'cancelled');
+      expect(groups[0].status, TurnStatus.ok);
+      expect(groups[1].end?.status, TurnStatus.cancelled);
       expect(groups[1].usage, isNull);
-      expect(groups[1].status, 'cancelled');
+      expect(groups[1].status, TurnStatus.cancelled);
       expect(groups[1].finished, isTrue);
     });
 

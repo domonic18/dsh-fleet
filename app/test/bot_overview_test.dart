@@ -21,7 +21,7 @@ ConversationRecord _conv(
   String title = '对话',
   String? preview,
   required DateTime updatedAt,
-  String status = 'idle',
+  ConversationStatus status = ConversationStatus.idle,
   String? lastSeenAt,
 }) => ConversationRecord(
   id: id,
@@ -55,7 +55,7 @@ void main() {
         updatedAt: DateTime(2026, 12, 29, 10, 32),
         lastSeenAt: _iso(DateTime(2026, 12, 28)),
       ),
-      _conv('c3', 'w1', status: 'running', updatedAt: DateTime(2026, 12, 27, 9)),
+      _conv('c3', 'w1', status: ConversationStatus.running, updatedAt: DateTime(2026, 12, 27, 9)),
       // 空草稿（无标题、idle、未置顶）不计入
       _conv('draft', 'w1', title: '', updatedAt: DateTime(2026, 12, 29, 11, 59)),
     ];
@@ -117,7 +117,7 @@ void main() {
       _bot('w3', 'gamma', path: '/Users/me/gamma'),
     ];
     final convs = [
-      _conv('c1', 'w1', preview: '部署完成', updatedAt: DateTime(2026, 12, 29, 9), status: 'running'),
+      _conv('c1', 'w1', preview: '部署完成', updatedAt: DateTime(2026, 12, 29, 9), status: ConversationStatus.running),
       _conv('c2', 'w2', preview: '修个 bug', updatedAt: DateTime(2026, 12, 29, 10)),
       _conv('c3', 'w3', preview: '等待审批', updatedAt: DateTime(2026, 12, 29, 8)),
     ];
