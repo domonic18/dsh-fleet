@@ -12,6 +12,7 @@ import 'package:fleet/state/session_selection.dart';
 import 'package:fleet/state/shell_nav.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agents_page.dart';
+import 'package:fleet/ui/agents/new_chat_page.dart';
 import 'package:fleet/ui/agents/agents_sidebar.dart';
 import 'package:fleet/ui/agents/bot_row.dart';
 import 'package:fleet/ui/agents/conversation_list_column.dart';
@@ -266,7 +267,7 @@ void main() {
     expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c2');
   });
 
-  testWidgets('新建对话请求：按标题栏 [+] 触发，打开创建对话框，默认机器人 = 当前选中', (tester) async {
+  testWidgets('新建对话请求：按标题栏 [+] 触发，打开全页新建对话，默认机器人 = 当前选中', (tester) async {
     await _pumpPage(tester);
     final container = ProviderScope.containerOf(tester.element(find.byType(AgentsPage)));
     container.read(sessionSelectionProvider.notifier).selectWorkspace('w3');
@@ -275,12 +276,12 @@ void main() {
 
     container.read(newChatRequestProvider.notifier).request();
     await tester.pumpAndSettle();
-    // 侧栏组头 tooltip 也叫「新建对话」，对话框断言限定在 Dialog 里
-    Finder inDialog(String text) => find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
-    expect(inDialog('新建对话'), findsOneWidget);
-    await tester.tap(inDialog('取消'));
+    expect(find.byType(NewChatPage), findsOneWidget);
+    expect(find.text('今天要做什么？'), findsOneWidget);
+    expect(find.text('gamma'), findsOneWidget);
+    await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(NewChatPage), findsNothing);
   });
 
   testWidgets('侧栏收起偏好持久化：收起后侧栏不渲染，机器人名仍在标题胶囊', (tester) async {

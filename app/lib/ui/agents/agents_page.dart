@@ -21,6 +21,7 @@ import 'conversation_view.dart';
 import 'create_dialog.dart';
 import 'detail_panel.dart';
 import 'dialogs.dart';
+import 'new_chat_page.dart';
 import 'empty_chat.dart';
 import 'file_preview_pane.dart';
 
@@ -100,7 +101,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen<NewChatRequest>(newChatRequestProvider, (previous, next) {
-      if (previous?.seq != next.seq) _createConversation(ref.read(effectiveSelectionProvider).workspaceId, dshAgent: next.dshAgent);
+      if (previous?.seq != next.seq) NewChatPage.open(context, initialWorkspaceId: ref.read(effectiveSelectionProvider).workspaceId, dshAgent: next.dshAgent);
     });
     return ref.watch(appStateProvider).when(
       loading: () => const Center(child: CircularProgressIndicator()),
