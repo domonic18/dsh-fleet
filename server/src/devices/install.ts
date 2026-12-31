@@ -20,17 +20,23 @@ const NODE_CANDIDATES = ["node", "/opt/homebrew/bin/node", "/usr/local/bin/node"
 const NODE_PATH = /^[A-Za-z0-9_./~-]{1,200}$/;
 const NODE_MIN_MAJOR = 22;
 
-interface RemoteHost {
-  version: string;
+export interface RemoteRunner {
   port: number;
-  pid: number;
+  token: string;
 }
+
+interface RemoteHost extends RemoteRunner {
+  version: string;
+}
+
+const HOST_TOKEN = /^[a-f0-9]{32,128}$/;
 
 function parseHost(text: string): RemoteHost | undefined {
   try {
     const value = JSON.parse(text) as Partial<RemoteHost>;
-    if (typeof value.version !== "string" || typeof value.port !== "number" || typeof value.pid !== "number") return undefined;
-    return { version: value.version, port: value.port, pid: value.pid };
+    if (typeof value.version !== "string" || typeof value.token !== "string" || !HOST_TOKEN.test(value.token)) return undefined;
+    if (typeof value.port !== "number" || !Number.isInteger(value.port) || value.port < 1 || value.port > 65535) return undefined;
+    return { version: value.version, port: value.port, token: value.token };
   } catch {
     return undefined;
   }
@@ -59,13 +65,17 @@ export function createRunnerInstaller(options: RunnerInstallerOptions = {}) {
     return parseHost(result.stdout);
   }
 
-  async function alive(device: DeviceRecord, host: RemoteHost): Promise<boolean> {
-    const result = await exec(device, `kill -0 ${host.pid}`);
+  // 存活以远端 healthz 为准（pid 会复用、host.json 可能是崩溃残留）；期望版本经 argv 交给 node 比较，不拼进脚本
+  async function alive(device: DeviceRecord, host: RemoteHost, node: string): Promise<boolean> {
+    const probe = "fetch('http://127.0.0.1:" + host.port + "/api/healthz').then((r) => r.json()).then((b) => process.exit(b.version === process.argv[1] ? 0 : 1), () => process.exit(1))";
+    const result = await exec(device, `${node} -e "${probe}" '${version}'`);
     return result.code === 0;
   }
 
-  async function versionOk(device: DeviceRecord, node: string): Promise<{ ok: boolean; output: string; sshFailure?: string }> {
+  async function versionOk(device: DeviceRecord, node: string): Promise<{ ok: boolean; output: string; sshFailure?: string; noSsh?: boolean }> {
     const result = await exec(device, `${node} --version`);
+    // 本机连 ssh 可执行文件都没有：code 为 null（spawn 失败），别把它当成「远端没装 node」
+    if (result.code === null && result.stderr.includes("ENOENT")) return { ok: false, output: "未知", noSsh: true };
     const major = parseNodeMajor(result.stdout);
     const tail = result.stderr.trim().split("\n").pop()?.trim().slice(0, 200) ?? "";
     // ssh 自身失败退出码 255（认证被拒 / 主机指纹未接受 / 连接不通）；127 / 126 才是远端 shell 找不到命令
@@ -78,7 +88,8 @@ export function createRunnerInstaller(options: RunnerInstallerOptions = {}) {
     let lowVersion: string | undefined;
     let firstFailure: string | undefined;
     for (const candidate of NODE_CANDIDATES) {
-      const { ok, output, sshFailure } = await versionOk(device, candidate);
+      const { ok, output, sshFailure, noSsh } = await versionOk(device, candidate);
+      if (noSsh === true) throw new StatusError(500, "本机未找到 ssh 命令，无法连接远程设备");
       if (sshFailure !== undefined) {
         firstFailure = sshFailure;
         break;
@@ -101,12 +112,12 @@ export function createRunnerInstaller(options: RunnerInstallerOptions = {}) {
   }
 
   return {
-    // 返回远端 runner 实际监听端口（连接失败的排查文案不含任何秘密）
-    async ensure(device: DeviceRecord): Promise<number> {
+    // 返回远端 runner 实际监听端口与访问令牌（连接失败的排查文案不含任何秘密）
+    async ensure(device: DeviceRecord): Promise<RemoteRunner> {
       const node = await resolveNode(device);
 
       const current = await probe(device);
-      if (current?.version === version && (await alive(device, current))) return current.port;
+      if (current?.version === version && (await alive(device, current, node))) return { port: current.port, token: current.token };
 
       let bundle: Buffer;
       try {
@@ -123,7 +134,7 @@ export function createRunnerInstaller(options: RunnerInstallerOptions = {}) {
 
       for (let attempt = 0; attempt < START_POLL_TIMES; attempt += 1) {
         const host = await probe(device);
-        if (host?.version === version && (await alive(device, host))) return host.port;
+        if (host?.version === version && (await alive(device, host, node))) return { port: host.port, token: host.token };
         await sleep(500);
       }
       throw new StatusError(502, "runner 启动失败：请查看远端 ~/.dsh-fleet/runner/last-run.log");

@@ -1,3 +1,4 @@
+import 'package:fleet/client/api.dart';
 import 'package:fleet/client/dto.dart';
 import 'package:fleet/client/prefs.dart';
 import 'package:fleet/client/dto_devices.dart';
@@ -29,18 +30,23 @@ const _created = ConversationRecord(
 
 class _FakeApp extends AppStateController {
   final created = <String>[];
+  bool failCreate = false;
 
   @override
   Future<AgentsState> build() async => const AgentsState(
     workspaces: [_localBot, _remoteBot],
     conversations: [],
-    catalog: [CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: [], efforts: [])],
+    catalog: [
+      CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: [], efforts: []),
+      CatalogItem(id: 'dev1:codex', kind: 'codex', label: 'Codex 远端', available: true, permissionModes: [], efforts: [], deviceId: 'dev1'),
+    ],
     home: '/Users/me',
   );
 
   @override
   Future<ConversationRecord> createConversation({required String workspaceId, required String agentId, String? model, String? permissionMode, String? effort}) async {
     created.add('$workspaceId/$agentId');
+    if (failCreate) throw const ApiException(409, '设备不在线');
     return _created;
   }
 }
@@ -52,6 +58,7 @@ class _FakeDevices extends DevicesController {
   DevicesState build() => const DevicesState(devices: [
     DeviceView(id: 'dev1', name: 'GPU 盒子', sshHost: 'gpu-box', remoteDir: '/srv', addedAt: '2026-12-01T00:00:00.000Z', status: DeviceStatus.online),
     DeviceView(id: 'dev2', name: '旧机器', sshHost: 'old-box', remoteDir: '/srv', addedAt: '2026-12-02T00:00:00.000Z', status: DeviceStatus.offline),
+    DeviceView(id: 'dev3', name: '空机器', sshHost: 'empty-box', remoteDir: '/srv', addedAt: '2026-12-03T00:00:00.000Z', status: DeviceStatus.online),
   ], loaded: true);
 
   @override
@@ -79,12 +86,12 @@ class _FakeConversation extends ConversationController {
   }
 }
 
-Future<_FakeApp> _pump(WidgetTester tester, {String? initialWorkspaceId}) async {
+Future<_FakeApp> _pump(WidgetTester tester, {String? initialWorkspaceId, bool failCreate = false}) async {
   tester.view.physicalSize = const Size(1400, 1000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   writePref('fleet.selection', '');
-  final app = _FakeApp();
+  final app = _FakeApp()..failCreate = failCreate;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -129,6 +136,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('gamma'), findsOneWidget);
     expect(find.textContaining('对话在「GPU 盒子」上创建'), findsOneWidget);
+    // Agent 胶囊换成该主机上的 Agent：远端 Agent 不会与本机的混在一起
+    expect(find.text('Codex 远端'), findsOneWidget);
+    expect(find.text('Claude Code'), findsNothing);
 
     await tester.tap(find.text('GPU 盒子').first);
     await tester.pumpAndSettle();
@@ -137,6 +147,38 @@ void main() {
     expect(_FakeDevices.reconnected, ['dev2']);
     // 旧机器下没有机器人：发送钮禁用
     expect(tester.widget<IconButton>(find.ancestor(of: find.byTooltip('创建对话'), matching: find.byType(IconButton))).onPressed, isNull);
+  });
+
+  testWidgets('远程主机只用该主机的 Agent 建对话', (tester) async {
+    final app = await _pump(tester, initialWorkspaceId: 'w1');
+    await tester.tap(find.text('这台电脑'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('GPU 盒子'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('创建对话'));
+    await tester.pumpAndSettle();
+    expect(app.created, ['w2/dev1:codex']);
+  });
+
+  testWidgets('在线主机没有可用 Agent：说明原因并禁用发送', (tester) async {
+    await _pump(tester, initialWorkspaceId: 'w1');
+    await tester.tap(find.text('这台电脑'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('空机器'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('「空机器」上没有可用的 Agent'), findsOneWidget);
+    expect(tester.widget<IconButton>(find.ancestor(of: find.byTooltip('创建对话'), matching: find.byType(IconButton))).onPressed, isNull);
+  });
+
+  testWidgets('创建失败：留在本页、输入不丢，不选会话也不发消息', (tester) async {
+    final app = await _pump(tester, initialWorkspaceId: 'w1', failCreate: true);
+    await tester.enterText(find.byType(TextField), '修一个 bug');
+    await tester.tap(find.byTooltip('创建对话'));
+    await tester.pumpAndSettle();
+    expect(app.created, ['w1/claude-code']);
+    expect(_FakeConversation.prompts, isEmpty);
+    expect(find.text('今天要做什么？'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '修一个 bug');
   });
 
   testWidgets('创建并发送首条任务：createConversation + prompt + 选中新对话并返回', (tester) async {

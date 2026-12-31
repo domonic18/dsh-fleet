@@ -3,17 +3,26 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { createAgentsService } from "../agents/service.js";
 import type { AgentsService } from "../agents/service.js";
 import { memoryTable } from "../agents/memory-table-fixture.js";
-import { createHttpChannel } from "../devices/channel.js";
+import { ChannelError, createHttpChannel } from "../devices/channel.js";
+import type { DeviceChannel } from "../devices/channel.js";
 import { fakeTunnel } from "../devices/devices-fixture.js";
 import { createDeviceManager } from "../devices/manager.js";
 import type { DeviceManager } from "../devices/manager.js";
 import { createDeviceRegistry } from "../devices/registry.js";
+import type { RemoteState } from "../devices/remote-state.js";
 import { scopeId } from "../devices/scoped-id.js";
+import type { DeviceView } from "../devices/types.js";
+import { StatusError } from "../shared/errors.js";
 import { createFleetServer, listen } from "../server.js";
+import { createAgentsRoutes } from "./agents-routes.js";
+import { sendJson } from "./errors.js";
+import { createRemoteProxy, ENTITY_ID_ROUTES } from "./remote-proxy.js";
+import { createRouteHandler } from "./route.js";
 
 const fixture = fileURLToPath(new URL("../../../scripts/fixtures/fake-claude.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "fleet-proxy-"));
@@ -119,8 +128,8 @@ describe("远程聚合代理全回路", () => {
     expect(remote!.id).toBe(scopeId("dev-1", remote!.id.split(":")[1]!));
     expect(remote!.deviceName).toBe("家里的服务器");
     expect(workspaces.some((workspace) => workspace.deviceId === undefined)).toBe(true);
-    const catalog = state.catalog as { id: string }[];
-    expect(catalog.some((item) => item.id === "dev-1:fake-approve")).toBe(true);
+    const catalog = state.catalog as { id: string; deviceId?: string }[];
+    expect(catalog.find((item) => item.id === "dev-1:fake-approve")?.deviceId).toBe("dev-1");
     expect(catalog.some((item) => item.id === "fake-approve")).toBe(true);
   });
 
@@ -132,9 +141,14 @@ describe("远程聚合代理全回路", () => {
 
     const created = await post(localBase, "/api/agents/conversation/create", { workspaceId: workspace.id, agentId: "dev-1:fake-approve" });
     expect(created.status).toBe(200);
-    const conversation = created.json.conversation as { id: string; workspaceId: string };
+    const conversation = created.json.conversation as { id: string; workspaceId: string; agentId: string };
     expect(conversation.id.startsWith("dev-1:")).toBe(true);
     expect(conversation.workspaceId).toBe(workspace.id);
+    // agentId 也带前缀：界面按它精确查目录项，不加就会落到本机同名 Agent 上
+    expect(conversation.agentId).toBe("dev-1:fake-approve");
+    const merged = await getJson(localBase, "/api/agents/state");
+    expect((merged.conversations as { id: string; agentId: string }[]).find((item) => item.id === conversation.id)?.agentId).toBe("dev-1:fake-approve");
+    expect((merged.catalog as { id: string; deviceId?: string }[]).find((item) => item.id === "dev-1:fake-approve")?.deviceId).toBe("dev-1");
 
     expect((await post(localBase, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "审批一下" })).status).toBe(200);
     const frames = await readSseUntil(conversation.id, (frame) => frame.kind === "event" && (frame.event as { type: string }).type === "item-start");
@@ -206,5 +220,95 @@ describe("远程聚合代理全回路", () => {
     // 显式远端：离线即 409（不回落本机）
     expect((await post(localBase, "/api/agents/fs/tree", { path: shared, deviceId: "dev-1" })).status).toBe(409);
     await devices.reconnect("dev-1");
+  });
+
+  it("id 归属不一致一律 400：远端工作区配本机 Agent、两个字段指向不同设备", async () => {
+    const workspace = (await post(localBase, "/api/agents/workspace/add", { path: mkdtempSync(join(tmpdir(), "fleet-proxy-mixed-")), deviceId: "dev-1" })).json.workspace as { id: string };
+    expect((await post(localBase, "/api/agents/conversation/create", { workspaceId: workspace.id, agentId: "fake-approve" })).status).toBe(400);
+    expect((await post(localBase, "/api/agents/conversation/create", { workspaceId: workspace.id, agentId: "dev-2:fake-approve" })).status).toBe(400);
+    expect((await post(localBase, "/api/agents/conversation/prompt", { conversationId: "dev-1:c", workspaceId: "dev-2:w", text: "x" })).status).toBe(400);
+    expect((await post(localBase, "/api/agents/conversation/prompt", { conversationId: "dev-1:c", text: "x", deviceId: "dev-2" })).status).toBe(400);
+  });
+
+  it("工作区路由的 id 带前缀转发到远端；附件的局部 id 不带前缀", async () => {
+    const added = await post(localBase, "/api/agents/workspace/add", { path: mkdtempSync(join(tmpdir(), "fleet-proxy-ws-")), deviceId: "dev-1" });
+    const workspace = added.json.workspace as { id: string };
+    const updated = await post(localBase, "/api/agents/workspace/update", { id: workspace.id, name: "远端改名" });
+    expect(updated.status).toBe(200);
+    const remoteState = await getJson(remoteBase, "/api/agents/state");
+    expect((remoteState.workspaces as { id: string; name: string }[]).find((item) => item.id === workspace.id.split(":")[1])?.name).toBe("远端改名");
+    const memory = await fetch(new URL(`/api/agents/workspace/memory?id=${encodeURIComponent(workspace.id)}`, localBase));
+    expect(memory.status).toBe(200);
+    await memory.arrayBuffer();
+    // 附件 id 是设备内局部 id：带前缀的对话 + 不带前缀的附件 id 要能落到远端（本地没有这条对话）
+    const removed = await post(localBase, "/api/agents/attachment/remove", { conversationId: "dev-1:no-such-conversation", id: "att-1" });
+    expect((removed.json as { error?: string }).error).toBe("附件不存在");
+  });
+
+  it("ENTITY_ID_ROUTES 里的路由都真实存在（改路由名时这里会红）", () => {
+    const keys = createAgentsRoutes(localService).keys;
+    expect([...ENTITY_ID_ROUTES].sort()).toEqual([
+      "GET /api/agents/workspace/memory",
+      "POST /api/agents/directory/remove",
+      "POST /api/agents/directory/save",
+      "POST /api/agents/workspace/memory/write",
+      "POST /api/agents/workspace/remove",
+      "POST /api/agents/workspace/update",
+    ]);
+    for (const route of ENTITY_ID_ROUTES) expect(keys).toContain(route);
+    expect(keys).toContain("POST /api/agents/attachment/remove");
+  });
+});
+
+// 通道异常与令牌失效的映射：不经真实远端，直接给代理一个脚本化通道
+describe("代理的通道错误映射", () => {
+  async function withProxy(channel: Partial<DeviceChannel>, run: (post: (path: string, body: unknown) => Promise<{ status: number; json: Record<string, unknown> }>) => Promise<void>): Promise<string[]> {
+    const woke: string[] = [];
+    const view: DeviceView = { id: "dev-1", name: "nas", sshHost: "nas", remoteDir: "~/work", addedAt: "2026-12-31T00:00:00Z", status: "online" };
+    const devices = { get: () => view, channel: () => channel, wake: (id: string) => woke.push(id) } as unknown as DeviceManager;
+    const remoteState = { state: async () => ({}), cachedSnapshots: () => [] } as unknown as RemoteState;
+    const localRoutes = createRouteHandler([["POST /api/agents/conversation/prompt", async ({ response }) => sendJson(response, 200, { ok: true, local: true })]]);
+    const proxy = createRemoteProxy({ devices, remoteState, localRoutes });
+    const server = createServer((request, response) => {
+      const url = new URL(request.url ?? "/", "http://localhost");
+      proxy.handle(request, response, url.pathname, url.searchParams).catch((error: unknown) => {
+        const status = error instanceof StatusError ? error.status : 500;
+        response.writeHead(status, { "content-type": "application/json" });
+        response.end(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }));
+      });
+    });
+    servers.push(server);
+    const base = await listen(server);
+    await run(async (path, body) => {
+      const response = await fetch(new URL(path, base), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      return { status: response.status, json: (await response.json()) as Record<string, unknown> };
+    });
+    return woke;
+  }
+
+  it("远端 401（runner 重启后令牌已换）：503 并唤醒重连", async () => {
+    const woke = await withProxy({ request: async () => ({ status: 401, text: "{}" }) }, async (post) => {
+      expect((await post("/api/agents/conversation/prompt", { conversationId: "dev-1:c", text: "x" })).status).toBe(503);
+    });
+    expect(woke).toEqual(["dev-1"]);
+  });
+
+  it("通道连接级失败（runner 空闲退出）：503 并唤醒重连；超时报 502 不唤醒", async () => {
+    const woke = await withProxy({ request: async () => { throw new ChannelError("socket hang up", true); } }, async (post) => {
+      const result = await post("/api/agents/conversation/prompt", { conversationId: "dev-1:c", text: "x" });
+      expect(result.status).toBe(503);
+      expect(result.json.error).toContain("正在重连");
+    });
+    expect(woke).toEqual(["dev-1"]);
+    const notWoken = await withProxy({ request: async () => { throw new ChannelError("设备通道请求超时", false); } }, async (post) => {
+      expect((await post("/api/agents/conversation/prompt", { conversationId: "dev-1:c", text: "x" })).status).toBe(502);
+    });
+    expect(notWoken).toEqual([]);
+  });
+
+  it("不带前缀的请求原样回放给本地路由", async () => {
+    await withProxy({}, async (post) => {
+      expect((await post("/api/agents/conversation/prompt", { conversationId: "c", text: "x" })).json).toEqual({ ok: true, local: true });
+    });
   });
 });

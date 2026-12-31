@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
@@ -24,6 +25,8 @@ function loadAgentsConfig(): unknown {
 
 // FLEET_RUNNER=1 = 远端被管理端：不服务 UI、不预热引擎、不管设备，监听默认端口（占用顺延）并写 host.json，空闲自动休眠
 const runnerMode = process.env.FLEET_RUNNER === "1";
+// runner 的回环 API 令牌：写进远端 host.json（0600），管理端经 SSH 读取后随通道请求带上
+const runnerToken = randomBytes(32).toString("hex");
 
 const agents = createAgentsService({ configAgents: loadAgentsConfig() });
 const engine = new Engine();
@@ -35,16 +38,18 @@ const devices = runnerMode
   : (() => {
       const installer = createRunnerInstaller();
       return createDeviceManager({
-        registry: createDeviceRegistry({ table: createFsTable({ dir: resolve(agents.dataDir, "../devices"), warn: (message) => console.warn(message) }) }),
+        registry: createDeviceRegistry({ table: createFsTable({ dir: resolve(agents.dataDir, "../devices"), warn: (message) => console.warn(message) }), warn: (message) => console.warn(message) }),
         resolveRemotePort: (device) => installer.ensure(device),
       });
     })();
+// 已添加的设备随服务启动自动连接（失败只落设备状态）
+devices?.connectAll();
 let idle: { activity(): void; stop(): void } | undefined;
 const server = createFleetServer({
   agents,
   dsh,
   ...(devices === undefined ? {} : { devices }),
-  ...(runnerMode ? { onRequest: () => idle?.activity() } : { staticDir }),
+  ...(runnerMode ? { onRequest: () => idle?.activity(), token: runnerToken } : { staticDir }),
 });
 if (runnerMode) {
   idle = startIdleSupervisor({
@@ -60,7 +65,7 @@ const requested = Number(process.env.PORT ?? 0);
 const requestedPort = Number.isInteger(requested) && requested > 0 ? requested : 0;
 const url = runnerMode ? await listenWithFallback(server, requestedPort > 0 ? requestedPort : DEFAULT_RUNNER_PORT) : await listen(server, requestedPort);
 console.log(`dsh-fleet ${runnerMode ? "runner" : "server"} listening on ${url.href}`);
-if (runnerMode) await writeRunnerHostFile(Number(url.port));
+if (runnerMode) await writeRunnerHostFile(Number(url.port), runnerToken);
 
 // 引擎预热不阻塞监听：没装 dsh 的机器照常服务 agents/静态，首个 /api/dsh 请求会重试启动；runner 不预热
 if (!runnerMode) void dsh.client().catch(() => undefined);

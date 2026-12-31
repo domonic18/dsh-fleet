@@ -27,7 +27,7 @@
 | [docs/arch/02-DSH引擎与会话.md](docs/arch/02-DSH引擎与会话.md) | dsh web 客户端协议约束（共享 WS / `{request}` 包装 / cookie 生命周期）、DSH 引擎设置页、MCP 与技能管理、DSH 会话视图对齐外部 Agent |
 | [docs/arch/03-客户端UI.md](docs/arch/03-客户端UI.md) | 机器人（工作区）与会话列表、机器人记忆、文件树 / 右键菜单 / 文件预览列、列表管理（搜索 / 筛选 / 未读 / 置顶）、输入外观与桌面通知、Markdown 安全、秘钥打码与 ANSI 剥除、主题与视觉约定、布局 / 侧栏 / 标题栏 / 详情面板、回合统计、时间线滚动与无界高度坑位、语义树焦点坑位、pending 投影规则 |
 | [docs/arch/04-工程结构.md](docs/arch/04-工程结构.md) | 逐文件职责与坑位（`app/lib`、`server/src`、`scripts/` 全量注释树） |
-| [docs/arch/05-远程设备.md](docs/arch/05-远程设备.md) | M5 SSH 远程设备：注册表 / SSH 隧道 / 设备通道 / 状态机与重连、runner 自动安装（WP2 起逐批落地） |
+| [docs/arch/05-远程设备.md](docs/arch/05-远程设备.md) | M5 SSH 远程设备：注册表 / SSH 隧道 / 设备通道 / 状态机与重连、runner 自动安装与访问令牌、聚合代理与文件接口归属、收官验收 |
 
 ## 2. 工程结构
 
@@ -52,9 +52,11 @@ server/                Node + TypeScript 服务
   src/probe/           探测共享层（进程生命周期、<command> --version），agents 与 engine 共用
   src/agents/          外部 Agent 服务（三协议驱动、事件落库、目录 / 安装 / 附件 / 文件与 git、
                        排队、记忆、版本探测）；不 import dsh-client/ 与 engine/
-  src/devices/         M5 SSH 远程设备（注册表 / 隧道 / 通道 / 状态机，见 docs/arch/05）
+  src/devices/         M5 SSH 远程设备（注册表 / 隧道 / 通道 / 状态机 / runner 自动安装，见 docs/arch/05）
+  src/runner/          远端 runner 专用（host.json 回报 / 空闲休眠 / 访问令牌）
   src/shared/          跨层无依赖叶子（StatusError、版本与提交号、进程宽限常量）
-  src/http/            对 UI 的 JSON POST + SSE API（路由表 / body / sse / agents / dsh / static；
+  src/http/            对 UI 的 JSON POST + SSE API（路由表 / body / sse / agents / dsh / devices /
+                       remote-proxy 聚合代理 / static；
                        server.ts 组合根统一错误出口）
 scripts/               L2 冒烟（engine / agents / fleet + smoke/ 子段，进 CI）、
                        browser/（浏览器层 L3 走查，手动、永不进 CI）、L3 真机脚本、部署脚本

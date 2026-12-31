@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../../client/dto_devices.dart';
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
 import '../../state/devices_state.dart';
@@ -12,7 +13,7 @@ import '../common/guard.dart';
 import '../common/page_frame.dart';
 import '../devices/device_actions.dart';
 import '../devices/device_dialogs.dart';
-import 'dialogs.dart';
+import 'bot_actions.dart';
 import 'list_groups.dart';
 
 /// 全页新建对话（设计图 06，仿 orca）：首条任务输入 + Agent 胶囊 + 主机选择器 + 机器人 / 工作目录选择。
@@ -56,8 +57,9 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
     super.dispose();
   }
 
+  // 只列所选主机上可用的 Agent：远端工作区配本机 Agent 会在远端按同名 Agent 建出对话（服务端也会 400 拦下）
   List<CatalogItem> _availableAgents(AgentsState? appState) => [
-    for (final item in appState?.catalog ?? const <CatalogItem>[]) if (item.available) item,
+    for (final item in appState?.catalog ?? const <CatalogItem>[]) if (item.available && item.deviceId == _deviceId) item,
   ];
 
   // 没有选中机器人时默认落本机首个机器人（否则发送钮一直禁用）；目录快照未到时返回 null
@@ -72,6 +74,9 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
       _deviceId = deviceId;
       final bots = _botsOfHost(ref.read(appStateProvider).value);
       if (!bots.any((bot) => bot.id == _workspaceId)) _workspaceId = bots.firstOrNull?.id;
+      // 换主机后 Agent 也要跟着换（DSH 只在本机可用）
+      if (deviceId != null) _dsh = false;
+      _agentId = _availableAgents(ref.read(appStateProvider).value).firstOrNull?.id ?? '';
     });
     final device = deviceId == null ? null : ref.read(devicesProvider).byId(deviceId);
     if (device != null && !device.online) reconnectDeviceFlow(context, ref, device.id);
@@ -79,7 +84,7 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
 
   Future<void> _hostMenuAction(String action) async {
     if (action == 'add') {
-      await showAddDeviceDialog(context, ref);
+      await showAddDeviceDialog(context);
       return;
     }
     if (action == 'manage' && mounted) {
@@ -89,44 +94,45 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
   }
 
   Future<void> _newBot() async {
-    final appState = ref.read(appStateProvider).value;
+    final workspace = await createBotFlow(context, ref, deviceId: _deviceId);
+    if (workspace != null && mounted) setState(() => _workspaceId = workspace.id);
+  }
+
+  // 派生而非在 build 里改字段：DSH 引擎没就绪或选了远程主机（DSH 不走聚合代理）时回落到 Agent
+  bool _useDsh(AgentsState? appState) {
     final device = _deviceId == null ? null : ref.read(devicesProvider).byId(_deviceId!);
-    final request = await showCreateBotDialog(
-      context,
-      device?.remoteDir ?? appState?.home ?? '/',
-      recentPaths: [for (final bot in _botsOfHost(appState)) bot.path],
-      deviceId: device?.id,
-      deviceName: device?.name,
-    );
-    if (request == null || !mounted) return;
-    WorkspaceRecord? workspace;
-    final ok = await guardApi(context, () async {
-      workspace = await ref
-          .read(appStateProvider.notifier)
-          .addWorkspace(request.path, name: request.name, avatarIcon: request.avatarIcon, avatarColor: request.avatarColor, deviceId: device?.id);
-    });
-    if (ok && workspace != null && mounted) setState(() => _workspaceId = workspace!.id);
+    return _dsh && device == null && ref.read(dshStateProvider).value?.engine == 'ready';
+  }
+
+  String _agentIdOf(AgentsState? appState) {
+    final agents = _availableAgents(appState);
+    return agents.any((agent) => agent.id == _agentId) ? _agentId : (agents.firstOrNull?.id ?? '');
   }
 
   Future<void> _submit() async {
-    final workspace = ref.read(appStateProvider).value?.workspaces.byId(_resolvedWorkspaceId(ref.read(appStateProvider).value));
-    if (workspace == null || _busy) return;
+    final appState = ref.read(appStateProvider).value;
+    final workspace = appState?.workspaces.byId(_resolvedWorkspaceId(appState));
+    final device = _deviceId == null ? null : ref.read(devicesProvider).byId(_deviceId!);
+    if (workspace == null || _busy || (device != null && !device.online)) return;
     setState(() => _busy = true);
     final text = _text.text.trim();
+    final dsh = _useDsh(appState);
+    final agentId = _agentIdOf(appState);
     try {
-      await guardApi(context, () async {
-        if (_dsh) {
+      // 失败时留在本页（输入不丢），只有成功才返回工作台
+      final ok = await guardApi(context, () async {
+        if (dsh) {
           final notifier = ref.read(dshStateProvider.notifier);
           final session = await notifier.createSession(cwd: workspace.path);
           ref.read(sessionSelectionProvider.notifier).selectSession(session.sessionId, workspaceId: workspace.id);
           if (text.isNotEmpty) await ref.read(dshSessionProvider(session.sessionId).notifier).prompt(text);
         } else {
-          final conversation = await ref.read(appStateProvider.notifier).createConversation(workspaceId: workspace.id, agentId: _agentId);
+          final conversation = await ref.read(appStateProvider.notifier).createConversation(workspaceId: workspace.id, agentId: agentId);
           ref.read(sessionSelectionProvider.notifier).selectConversation(conversation.id, workspaceId: workspace.id);
           if (text.isNotEmpty) await ref.read(conversationProvider(conversation.id).notifier).prompt(text);
         }
       });
-      if (mounted) Navigator.of(context).pop();
+      if (ok && mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -139,12 +145,14 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
     final appState = ref.watch(appStateProvider).value;
     final devices = ref.watch(devicesProvider).devices;
     final agents = _availableAgents(appState);
-    if (!_dsh && !agents.any((agent) => agent.id == _agentId)) _agentId = agents.firstOrNull?.id ?? '';
     final bots = _botsOfHost(appState);
     final workspace = bots.byId(_resolvedWorkspaceId(appState));
     final device = _deviceId == null ? null : ref.watch(devicesProvider).byId(_deviceId!);
-    final dshReady = ref.watch(dshStateProvider).value?.engine == 'ready';
-    if (_dsh && !dshReady) _dsh = false;
+    final dshAvailable = device == null && ref.watch(dshStateProvider).value?.engine == 'ready';
+    final dsh = _dsh && dshAvailable;
+    final agentId = _agentIdOf(appState);
+    // 远端设备必须在线才能发（代理对离线设备一律 409）；连接中 / 离线时禁用发送
+    final hostReady = device == null || device.online;
     return PushedPage(
       child: Align(
         alignment: Alignment.topCenter,
@@ -172,20 +180,20 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
                   Row(children: [
                     const Spacer(),
                     _Capsule(
-                      label: _dsh ? 'DSH' : agents.where((agent) => agent.id == _agentId).firstOrNull?.label ?? '选择 Agent',
+                      label: dsh ? 'DSH' : agents.where((agent) => agent.id == agentId).firstOrNull?.label ?? '选择 Agent',
                       items: [
                         for (final agent in agents) PopupMenuItem(value: agent.id, child: Text(agent.label)),
-                        if (dshReady) const PopupMenuItem(value: '__dsh__', child: Text('DSH')),
+                        if (dshAvailable) const PopupMenuItem(value: '__dsh__', child: Text('DSH')),
                       ],
                       onSelected: (value) => setState(() {
                         _dsh = value == '__dsh__';
-                        if (!_dsh) _agentId = value;
+                        if (value != '__dsh__') _agentId = value;
                       }),
                     ),
                     const SizedBox(width: 10),
                     IconButton.filled(
                       tooltip: '创建对话',
-                      onPressed: workspace == null || _busy || (!_dsh && _agentId.isEmpty) ? null : _submit,
+                      onPressed: workspace == null || _busy || !hostReady || (!dsh && agentId.isEmpty) ? null : _submit,
                       icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.arrow_upward, size: 20),
                     ),
                   ]),
@@ -242,7 +250,13 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
               ]),
               const SizedBox(height: 10),
               Text(
-                device == null ? '对话在本机创建' : '对话在「${device.name}」上创建${device.online ? '' : '（先自动连接并唤醒 runner）'}；模型与权限沿用 Agent 默认，进会话后可改',
+                switch (device) {
+                  null => '对话在本机创建；模型与权限沿用 Agent 默认，进会话后可改',
+                  final item when item.online && agents.isEmpty => '「${item.name}」上没有可用的 Agent，请先在这台主机上安装',
+                  final item when item.online => '对话在「${item.name}」上创建；模型与权限沿用 Agent 默认，进会话后可改',
+                  final item when item.status == DeviceStatus.connecting => '正在连接「${item.name}」，连上后才能发送',
+                  final item => '「${item.name}」当前离线，先在设备页连接；DSH 仅本机可用',
+                },
                 style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ]),

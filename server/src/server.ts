@@ -6,12 +6,13 @@ import { createAgentsRoutes } from "./http/agents-routes.js";
 import type { DeviceManager } from "./devices/manager.js";
 import type { DshBridge } from "./http/dsh-bridge.js";
 import { toHttpError } from "./http/dsh-rpc.js";
-import { createRemoteProxy } from "./devices/remote-proxy.js";
+import { createRemoteProxy } from "./http/remote-proxy.js";
 import { createRemoteState } from "./devices/remote-state.js";
 import { createDevicesRoutes } from "./http/devices-routes.js";
 import { createDshRoutes } from "./http/dsh-routes.js";
 import { fail, sendJson } from "./http/errors.js";
 import { createStaticHandler } from "./http/static.js";
+import { RUNNER_TOKEN_HEADER, tokenMatches } from "./runner/token.js";
 import { StatusError } from "./shared/errors.js";
 import { APP_COMMIT, PACKAGE_VERSION } from "./shared/version.js";
 
@@ -25,6 +26,8 @@ export interface FleetServerOptions {
   staticDir?: string;
   // runner 的空闲休眠记账：每个请求（含 SSE 建立）都算一次活动
   onRequest?: () => void;
+  // 只在 runner 模式设置：回环端口上的所有 API（healthz 除外）都要带这个令牌
+  token?: string;
 }
 
 export function createFleetServer(options: FleetServerOptions = {}): Server {
@@ -69,6 +72,10 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
     }
     if (pathname === "/api/healthz") {
       sendJson(response, 200, { ok: true, version: PACKAGE_VERSION, ...(APP_COMMIT === undefined ? {} : { commit: APP_COMMIT }) });
+      return;
+    }
+    if (options.token !== undefined && !tokenMatches(request.headers[RUNNER_TOKEN_HEADER], options.token)) {
+      fail(response, 401, "设备令牌不符");
       return;
     }
     if (pathname === "/api/agents" || pathname.startsWith("/api/agents/")) {

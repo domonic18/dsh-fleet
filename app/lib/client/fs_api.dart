@@ -29,12 +29,8 @@ Future<FileTreeListing> fetchFileTree(String path, {FsScope scope = noFsScope}) 
     FileTreeListing.fromJson(await postJson('/api/agents/fs/tree', _scoped({'path': path}, scope)));
 
 /// 目录选择用的一级目录列表；空路径 = 主目录
-Future<DirListing> fetchDirListing(String path, {String? deviceId, bool localOnly = false}) async {
-  final map = await postJson('/api/agents/fs/list', {
-    if (path.isNotEmpty) 'path': path,
-    'deviceId': ?deviceId,
-    if (localOnly) 'localOnly': true,
-  });
+Future<DirListing> fetchDirListing(String path, {FsScope scope = noFsScope}) async {
+  final map = await postJson('/api/agents/fs/list', _scoped({if (path.isNotEmpty) 'path': path}, scope));
   return DirListing(
     path: map['path'] as String,
     parent: map['parent'] as String?,
@@ -72,4 +68,4 @@ Future<TrashTicket> deleteEntry(JsonPost post, String path, {FsScope scope = noF
   return (token: map['token'] as String, path: map['path'] as String);
 }
 
-Future<void> restoreEntry(JsonPost post, String token) => post('/api/agents/fs/restore', {'token': token});
+Future<void> restoreEntry(JsonPost post, String token, {FsScope scope = noFsScope}) => post('/api/agents/fs/restore', _scoped({'token': token}, scope));

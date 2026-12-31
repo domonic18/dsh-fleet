@@ -4,6 +4,7 @@ import 'package:fleet/client/fs_api.dart';
 import 'package:fleet/client/prefs.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/devices_state.dart';
+import 'package:fleet/state/file_ops.dart';
 import 'package:fleet/state/file_tree.dart';
 import 'package:fleet/state/session_selection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,9 +35,21 @@ class _FakeDevices extends DevicesController {
   ], loaded: true);
 }
 
-Future<ProviderContainer> _container(int devices) async {
+Future<ProviderContainer> _container(int devices, {List<(String, Map<String, dynamic>)> calls = const []}) async {
   writePref('fleet.selection', '');
-  final container = ProviderContainer(overrides: [appStateProvider.overrideWith(() => _FakeApp()), devicesProvider.overrideWith(() => _FakeDevices(devices))]);
+  final container = ProviderContainer(overrides: [
+    appStateProvider.overrideWith(() => _FakeApp()),
+    devicesProvider.overrideWith(() => _FakeDevices(devices)),
+    fileOpsProvider.overrideWith(
+      (ref) => FileOps(
+        ref,
+        post: (path, body) async {
+          calls.add((path, body));
+          return const {};
+        },
+      ),
+    ),
+  ]);
   await container.read(appStateProvider.future);
   return container;
 }
@@ -63,5 +76,23 @@ void main() {
     expect(fileUrl('/a/b.png'), '/api/agents/fs/file?path=%2Fa%2Fb.png');
     expect(fileUrl('/a/b.png', scope: (deviceId: 'dev1', local: false)), '/api/agents/fs/file?path=%2Fa%2Fb.png&deviceId=dev1');
     expect(fileUrl('/a/b.png', scope: (deviceId: null, local: true)), '/api/agents/fs/file?path=%2Fa%2Fb.png&localOnly=1');
+  });
+
+  test('文件变更动作带归属：撤销删除（restore）也按选中机器人带上', () async {
+    final calls = <(String, Map<String, dynamic>)>[];
+    final container = await _container(1, calls: calls);
+    addTearDown(container.dispose);
+    final selection = container.read(sessionSelectionProvider.notifier);
+    final ops = container.read(fileOpsProvider);
+
+    selection.selectWorkspace('w2');
+    await ops.restore(root: '/srv', ticket: (token: 'tk', path: '/srv/a.txt'));
+    expect(calls.single.$1, '/api/agents/fs/restore');
+    expect(calls.single.$2, {'token': 'tk', 'deviceId': 'dev1'});
+
+    selection.selectWorkspace('w1');
+    await ops.restore(root: '/Users/me/alpha', ticket: (token: 'tk2', path: '/Users/me/alpha/a.txt'));
+    expect(calls.last.$1, '/api/agents/fs/restore');
+    expect(calls.last.$2, {'token': 'tk2', 'localOnly': true});
   });
 }

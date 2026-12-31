@@ -29,7 +29,9 @@ typedef FsListQuery = ({String path, String? deviceId});
 
 final fsListProvider = FutureProvider.autoDispose.family<DirListing, FsListQuery>((ref, query) {
   final hasRemote = ref.watch(devicesProvider.select((state) => state.devices.isNotEmpty));
-  return fetchDirListing(query.path, deviceId: query.deviceId, localOnly: hasRemote && query.deviceId == null);
+  // 选目录弹窗：远程设备显式归属；本机弹窗在有远程设备时声明 localOnly（远端可能同路径）
+  final scope = query.deviceId != null ? (deviceId: query.deviceId, local: false) : hasRemote ? (deviceId: null, local: true) : noFsScope;
+  return fetchDirListing(query.path, scope: scope);
 });
 
 // 过滤定位：按 (root, 查询词) 找文件；查询词由界面防抖后再传进来

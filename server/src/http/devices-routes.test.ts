@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { Server } from "node:http";
-import { deviceFixture, okHealthz } from "../devices/devices-fixture.js";
+import { deviceFixture, okHealthz, waitFor } from "../devices/devices-fixture.js";
 import { createFleetServer, listen } from "../server.js";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -43,7 +43,9 @@ describe("devices 路由", () => {
     const device = added.json.device as { id: string; name: string };
     expect(device.name).toBe("家里的服务器");
 
+    // 重连立即返回（连接在后台进行），状态轮询到 online
     expect((await post(base, "/api/devices/reconnect", { id: device.id })).status).toBe(200);
+    await waitFor(() => manager.get(device.id).status === "online");
     const state = await fetch(new URL("/api/devices/state", base));
     const snapshot = (await state.json()) as { ok: boolean; devices: { id: string; status: string }[] };
     expect(snapshot.ok).toBe(true);
@@ -52,6 +54,16 @@ describe("devices 路由", () => {
 
     const renamed = await post(base, "/api/devices/rename", { id: device.id, name: "新名字" });
     expect((renamed.json.device as { name: string }).name).toBe("新名字");
+
+    const updated = await post(base, "/api/devices/update", { id: device.id, name: "新名字 2", port: 2222, username: null });
+    expect(updated.status).toBe(200);
+    expect(updated.json.device).toMatchObject({ name: "新名字 2", port: 2222 });
+    expect((updated.json.device as { username?: string }).username).toBeUndefined();
+    expect((await post(base, "/api/devices/update", { id: device.id, authMethod: "identity" })).status).toBe(400);
+    expect((await post(base, "/api/devices/update", { id: device.id, port: 1.5 })).status).toBe(400);
+    expect((await post(base, "/api/devices/update", { id: device.id, port: "22" })).status).toBe(400);
+    expect((await post(base, "/api/devices/add", { sshHost: "gpu-box", port: true })).status).toBe(400);
+    await waitFor(() => manager.get(device.id).status === "online"); // 改端口触发的重连已落地
 
     const config = await fetch(new URL("/api/devices/ssh-config", base));
     const configBody = (await config.json()) as { entries: { alias: string; added: boolean }[] };
@@ -62,6 +74,7 @@ describe("devices 路由", () => {
 
     expect((await post(base, "/api/devices/disconnect", { id: device.id })).status).toBe(200);
     expect(manager.get(device.id).status).toBe("offline");
+    expect(manager.get(device.id).paused).toBe(true);
     expect((await post(base, "/api/devices/disconnect", { id: "missing" })).status).toBe(404);
 
     expect((await post(base, "/api/devices/remove", { id: device.id })).status).toBe(200);

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto_devices.dart';
 import '../../state/devices_state.dart';
 import '../common/fleet_dialog.dart';
+import '../common/guard.dart';
 import '../common/segmented_pill.dart';
 
 // 与服务端 parseSshDestination 同款校验：alias、user@host、host:port、user@host:port、ssh://…
@@ -11,7 +12,14 @@ final _hostPattern = RegExp(r'^(ssh://)?([A-Za-z0-9][A-Za-z0-9_.-]{0,31}@)?[A-Za
 
 /// 添加 SSH 设备：表单（对齐 orca / codex 连接页：主机或别名 + 用户名 + 端口 + 认证方式）→
 /// 添加并连接 → 同一对话框转连接 / 自动安装进度（轮询设备状态直到 online / error）
-Future<void> showAddDeviceDialog(BuildContext context, WidgetRef ref) async {
+/// 编辑连接：保存后连接参数变了会自动断开重连，转进度弹窗
+Future<void> showEditDeviceDialog(BuildContext context, WidgetRef ref, DeviceView device) async {
+  final updated = await showDialog<DeviceView>(context: context, builder: (context) => _AddDeviceDialog(initial: device));
+  if (updated == null || !context.mounted) return;
+  await showDeviceSetupDialog(context, updated.id);
+}
+
+Future<void> showAddDeviceDialog(BuildContext context) async {
   final added = await showDialog<DeviceView>(context: context, builder: (context) => const _AddDeviceDialog());
   if (added == null || !context.mounted) return;
   await showDeviceSetupDialog(context, added.id);
@@ -21,8 +29,11 @@ Future<void> showAddDeviceDialog(BuildContext context, WidgetRef ref) async {
 Future<void> showDeviceSetupDialog(BuildContext context, String deviceId) =>
     showDialog<void>(context: context, builder: (context) => _DeviceSetupDialog(deviceId: deviceId));
 
+/// 编辑连接：initial 非空 = 编辑现有设备（密码留空保留原密码），否则是添加
 class _AddDeviceDialog extends ConsumerStatefulWidget {
-  const _AddDeviceDialog();
+  const _AddDeviceDialog({this.initial});
+
+  final DeviceView? initial;
 
   @override
   ConsumerState<_AddDeviceDialog> createState() => _AddDeviceDialogState();
@@ -39,6 +50,22 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
   String _auth = 'key';
   String? _error;
   bool _busy = false;
+
+  bool get _editing => widget.initial != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    if (initial == null) return;
+    _name.text = initial.name;
+    _host.text = initial.sshHost;
+    _username.text = initial.username ?? '';
+    _port.text = initial.port?.toString() ?? '';
+    _identityFile.text = initial.identityFile ?? '';
+    _dir.text = initial.remoteDir;
+    _auth = initial.authMethod == 'password' ? 'password' : 'key';
+  }
 
   @override
   void dispose() {
@@ -60,7 +87,8 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
       final port = int.tryParse(portText);
       if (port == null || port < 1 || port > 65535) return 'SSH 端口须为 1–65535';
     }
-    if (_auth == 'password' && _password.text.isEmpty) return '请选择密码登录时填写密码';
+    // 编辑时密码留空 = 保留原密码，只有新设备或从别的认证方式切过来才必填
+    if (_auth == 'password' && _password.text.isEmpty && widget.initial?.authMethod != 'password') return '请选择密码登录时填写密码';
     return null;
   }
 
@@ -75,16 +103,32 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
       _error = null;
     });
     try {
-      final device = await ref.read(devicesProvider.notifier).add(
-        sshHost: _host.text.trim(),
-        name: _name.text.trim().isEmpty ? null : _name.text.trim(),
-        remoteDir: _dir.text.trim().isEmpty ? null : _dir.text.trim(),
-        username: _username.text.trim().isEmpty ? null : _username.text.trim(),
-        port: _port.text.trim().isEmpty ? null : int.parse(_port.text.trim()),
-        authMethod: _auth == 'password' ? 'password' : (_identityFile.text.trim().isEmpty ? 'agent' : 'identity'),
-        identityFile: _auth == 'key' && _identityFile.text.trim().isNotEmpty ? _identityFile.text.trim() : null,
-        password: _auth == 'password' ? _password.text : null,
-      );
+      final authMethod = _auth == 'password' ? 'password' : (_identityFile.text.trim().isEmpty ? 'agent' : 'identity');
+      final username = _username.text.trim().isEmpty ? null : _username.text.trim();
+      final port = _port.text.trim().isEmpty ? null : int.parse(_port.text.trim());
+      final identityFile = authMethod == 'identity' ? _identityFile.text.trim() : null;
+      final notifier = ref.read(devicesProvider.notifier);
+      final device = _editing
+          ? await notifier.update(widget.initial!.id, {
+              'name': _name.text.trim(),
+              'sshHost': _host.text.trim(),
+              'remoteDir': _dir.text.trim(),
+              'username': username,
+              'port': port,
+              'authMethod': authMethod,
+              'identityFile': identityFile,
+              if (authMethod == 'password') 'password': _password.text,
+            })
+          : await notifier.add(
+              sshHost: _host.text.trim(),
+              name: _name.text.trim().isEmpty ? null : _name.text.trim(),
+              remoteDir: _dir.text.trim().isEmpty ? null : _dir.text.trim(),
+              username: username,
+              port: port,
+              authMethod: authMethod,
+              identityFile: identityFile,
+              password: authMethod == 'password' ? _password.text : null,
+            );
       if (mounted) Navigator.pop(context, device);
     } catch (error) {
       if (mounted) {
@@ -100,10 +144,10 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
   Widget build(BuildContext context) {
     final labelSmall = Theme.of(context).textTheme.labelSmall;
     return FleetDialog(
-      title: '添加 SSH 设备',
-      actions: [DialogPrimaryButton(label: '添加并连接', onPressed: _busy ? null : _submit)],
+      title: _editing ? '编辑连接' : '添加 SSH 设备',
+      actions: [DialogPrimaryButton(label: _editing ? '保存' : '添加并连接', onPressed: _busy ? null : _submit)],
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        FieldBlock(label: '设备名称（可选）', child: TextField(controller: _name, decoration: const InputDecoration(hintText: '我的服务器'))),
+        FieldBlock(label: _editing ? '设备名称' : '设备名称（可选）', child: TextField(controller: _name, decoration: const InputDecoration(hintText: '我的服务器'))),
         const SizedBox(height: 12),
         FieldBlock(
           label: '主机或别名（必填）',
@@ -142,7 +186,7 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
           FieldBlock(label: '登录密码', child: TextField(controller: _password, obscureText: true, enableSuggestions: false, autocorrect: false)),
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text('密码仅保存于本机设备记录（0600），用于自动重连；不进命令行与日志', style: labelSmall),
+            child: Text('密码仅保存于本机设备记录（0600），用于自动重连；不进命令行与日志。首次连接请先手动 ssh 一次确认主机指纹：指纹未确认前不会送出密码', style: labelSmall),
           ),
         ],
         const SizedBox(height: 12),
@@ -164,15 +208,17 @@ class _DeviceSetupDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final device = ref.watch(devicesProvider.select((state) => state.byId(deviceId)));
     final theme = Theme.of(context);
-    if (device == null) return const SizedBox.shrink();
-    final done = device.status == DeviceStatus.online;
-    final failed = device.status == DeviceStatus.error || device.status == DeviceStatus.offline;
+    final done = device?.status == DeviceStatus.online;
+    final failed = device != null && (device.status == DeviceStatus.error || device.status == DeviceStatus.offline);
     return FleetDialog(
-      title: '正在设置「${device.name}」',
+      title: device == null ? '设备已移除' : '正在设置「${device.name}」',
       actions: [
-        if (failed) DialogPrimaryButton(label: '重试', onPressed: () => ref.read(devicesProvider.notifier).reconnect(device.id)) else DialogPrimaryButton(label: done ? '完成' : '取消', onPressed: () => Navigator.pop(context)),
+        if (failed) DialogPrimaryButton(label: '重试', onPressed: () => guardApi(context, () => ref.read(devicesProvider.notifier).reconnect(device.id)))
+        else DialogPrimaryButton(label: done ? '完成' : '关闭', onPressed: () => Navigator.pop(context)),
       ],
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: device == null
+          ? const Text('这台设备已不在列表里，连接流程已中止。')
+          : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           if (done)
             Icon(Icons.check_circle_outline, color: theme.colorScheme.primary, size: 18)

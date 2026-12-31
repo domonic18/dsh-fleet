@@ -36,6 +36,8 @@ describe("SSH 隧道", () => {
     const { args } = calls[0]!;
     expect(args.slice(0, 4)).toEqual(["-N", "-T", "-L", "127.0.0.1:43210:127.0.0.1:8900"]);
     expect(args).toContain("BatchMode=yes");
+    expect(args).toContain("StrictHostKeyChecking=accept-new");
+    expect(args).toContain("ConnectTimeout=10");
     expect(args).toContain("ExitOnForwardFailure=yes");
     expect(args).toContain("ServerAliveInterval=15");
     expect(args.at(-1)).toBe("nas");
@@ -95,6 +97,9 @@ describe("SSH 隧道", () => {
     expect(args).toContain("BatchMode=no");
     expect(args).not.toContain("BatchMode=yes");
     expect(args).toContain("NumberOfPasswordPrompts=1");
+    // 密码认证不做 accept-new：指纹未确认前绝不送出密码
+    expect(args).toContain("StrictHostKeyChecking=yes");
+    expect(args).not.toContain("StrictHostKeyChecking=accept-new");
     expect(args.slice(args.indexOf("-p"), args.indexOf("-p") + 2)).toEqual(["-p", "2222"]);
     expect(args.at(-1)).toBe("deploy@builder.example");
     expect(env.FLEET_DEVICE_PASSWORD).toBe("s3cret");
@@ -115,6 +120,18 @@ describe("SSH 隧道", () => {
         return child as never;
       },
     });
+  });
+
+  it("spawn 失败（无 ssh 二进制）：原因进 tail，并触发 onExit", () => {
+    const child = fakeChild();
+    const tunnel = realCreateSshTunnel({ device: { id: "dev-1", name: "nas", sshHost: "nas", remoteDir: "~/work", addedAt: "2026-12-31T00:00:00Z" }, remotePort: 8900, localPort: 43210, spawnProcess: () => child as never });
+    let exited = false;
+    tunnel.onExit(() => {
+      exited = true;
+    });
+    child.emit("error", new Error("spawn ssh ENOENT"));
+    expect(tunnel.tail()).toEqual(["spawn ssh ENOENT"]);
+    expect(exited).toBe(true);
   });
 
   it("重连退避：1s 指数到 30s 封顶", () => {

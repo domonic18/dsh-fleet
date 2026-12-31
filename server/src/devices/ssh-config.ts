@@ -32,6 +32,8 @@ export function parseSshConfig(text: string): SshConfigEntry[] {
       }
       continue;
     }
+    // Match 块有条件语义：其后的键不能算进上一个 Host
+    if (key === "match") current = undefined;
     if (current === undefined) continue;
     // 与 ssh 一致：同一块里首次出现的值生效
     if (key === "hostname" && current.host === current.alias && value.length > 0) current.host = value;

@@ -50,6 +50,17 @@ describe("fleet server", () => {
     expect(await response.json()).toMatchObject({ ok: true, version: PACKAGE_VERSION });
   });
 
+  it("runner 模式：healthz 免令牌，其余 API 不带正确令牌一律 401", async () => {
+    const server = createFleetServer({ token: "s3cret-token" });
+    servers.push(server);
+    const base = await listen(server);
+    expect((await fetch(new URL("/api/healthz", base))).status).toBe(200);
+    expect((await fetch(new URL("/api/agents/state", base))).status).toBe(401);
+    expect((await fetch(new URL("/api/agents/state", base), { headers: { "x-fleet-token": "wrong" } })).status).toBe(401);
+    // 没启用 Agent 服务时 401 先于 503：令牌不对连「服务有没有开」都不该知道
+    expect((await fetch(new URL("/api/devices/state", base), { headers: { "x-fleet-token": "s3cret-token" } })).status).toBe(503);
+  });
+
   it("业务层抛的 StatusError 在出口按它的状态码落成响应，其它异常落成 500", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const failing = (error: Error): AgentsService =>

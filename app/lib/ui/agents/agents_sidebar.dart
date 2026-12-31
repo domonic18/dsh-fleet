@@ -101,12 +101,13 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
   Widget _buildBotList(BuildContext context, List<BotSummary> summaries, String? selectedWorkspaceId) {
     final groups = groupBotsByDevice(summaries, ref.watch(devicesProvider).devices);
     final grouped = showDeviceGroupHeaders(groups);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-      children: [
-        for (final group in groups) ...[
-          if (grouped) DeviceGroupHeader(device: group.device, name: group.name, onAddBot: widget.onAddBot),
-          // 离线设备的机器人置灰不可点（分组头菜单仍可重连 / 移除）
+    // 搜索 / 筛选时只留有机器人的分组；平时空分组也留分组头（可从分组头在该设备上添加机器人）
+    final showEmptyGroups = _query.isEmpty && _filter == ConversationFilter.all;
+    final items = <Widget>[
+      for (final group in groups) ...[
+        if (grouped && (group.bots.isNotEmpty || showEmptyGroups)) DeviceGroupHeader(device: group.device, name: group.name, onAddBot: widget.onAddBot),
+        // 离线设备的机器人置灰不可点（分组头菜单仍可重连 / 移除）
+        if (group.bots.isNotEmpty)
           Opacity(
             opacity: group.online ? 1 : 0.45,
             child: IgnorePointer(
@@ -122,8 +123,12 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
               ]),
             ),
           ),
-        ],
       ],
+    ];
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+      itemCount: items.length,
+      itemBuilder: (context, index) => items[index],
     );
   }
 
@@ -209,7 +214,8 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
           ),
         ),
         Expanded(
-          child: summaries.isEmpty
+          // 一个机器人都没有但已添加了设备：仍渲染分组头（否则新设备没有入口）
+          child: summaries.isEmpty && !(noBots && ref.watch(devicesProvider).devices.isNotEmpty)
               ? EmptyView(noBots ? '还没有机器人' : '没有匹配的机器人', icon: noBots ? Icons.smart_toy_outlined : Icons.search_off)
               : _buildBotList(context, summaries, selectedWorkspaceId),
         ),
