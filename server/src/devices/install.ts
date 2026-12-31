@@ -15,6 +15,11 @@ export function parseNodeMajor(output: string): number | undefined {
   return match === null ? undefined : Number(match[1]);
 }
 
+// 非交互 ssh 的 PATH 不含 Homebrew / nvm 等只在交互或登录 shell 里注入的目录：依次试 PATH、常见安装位置、登录 shell
+const NODE_CANDIDATES = ["node", "/opt/homebrew/bin/node", "/usr/local/bin/node", "~/.volta/bin/node", "~/.local/bin/node"];
+const NODE_PATH = /^[A-Za-z0-9_./~-]{1,200}$/;
+const NODE_MIN_MAJOR = 22;
+
 interface RemoteHost {
   version: string;
   port: number;
@@ -59,13 +64,37 @@ export function createRunnerInstaller(options: RunnerInstallerOptions = {}) {
     return result.code === 0;
   }
 
+  async function versionOk(device: DeviceRecord, node: string): Promise<{ ok: boolean; output: string }> {
+    const result = await exec(device, `${node} --version`);
+    const major = parseNodeMajor(result.stdout);
+    return { ok: result.code === 0 && major !== undefined && major >= NODE_MIN_MAJOR, output: result.stdout.trim() || "未知" };
+  }
+
+  // 返回可用的 node 启动命令（绝对路径或 node）；找不到或版本过低抛 502
+  async function resolveNode(device: DeviceRecord): Promise<string> {
+    let lowVersion: string | undefined;
+    for (const candidate of NODE_CANDIDATES) {
+      const { ok, output } = await versionOk(device, candidate);
+      if (ok) return candidate;
+      if (output !== "未知") lowVersion ??= output;
+    }
+    for (const shell of ["zsh", "bash"]) {
+      const found = await exec(device, `${shell} -lc 'command -v node'`);
+      if (found.code !== 0) continue;
+      const path = found.stdout.trim().split("\n").pop()?.trim() ?? "";
+      if (!NODE_PATH.test(path)) continue;
+      const { ok, output } = await versionOk(device, path);
+      if (ok) return path;
+      if (output !== "未知") lowVersion ??= output;
+    }
+    if (lowVersion !== undefined) throw new StatusError(502, `远端 Node.js 版本过低（需要 ≥ ${NODE_MIN_MAJOR}，当前 ${lowVersion}）`);
+    throw new StatusError(502, "远端未检测到 Node.js（需要 ≥ 22；非交互 ssh 看不到 Homebrew / nvm 装的 node，请软链到 /usr/local/bin 或确认已安装）");
+  }
+
   return {
     // 返回远端 runner 实际监听端口（连接失败的排查文案不含任何秘密）
     async ensure(device: DeviceRecord): Promise<number> {
-      const node = await exec(device, "node --version");
-      if (node.code !== 0) throw new StatusError(502, "远端未检测到 Node.js（需要 ≥ 22）");
-      const major = parseNodeMajor(node.stdout);
-      if (major === undefined || major < 22) throw new StatusError(502, `远端 Node.js 版本过低（需要 ≥ 22，当前 ${node.stdout.trim() || "未知"}）`);
+      const node = await resolveNode(device);
 
       const current = await probe(device);
       if (current?.version === version && (await alive(device, current))) return current.port;
@@ -80,7 +109,7 @@ export function createRunnerInstaller(options: RunnerInstallerOptions = {}) {
       const dir = `~/.dsh-fleet/runner/versions/${hash}`;
       const upload = await exec(device, `mkdir -p ${dir} && cat > ${dir}/fleet-runner.mjs`, { input: bundle, timeoutMs: 120_000 });
       if (upload.code !== 0) throw new StatusError(502, `runner 上传失败：${upload.stderr.trim().slice(0, 200)}`);
-      const start = await exec(device, `FLEET_RUNNER=1 nohup node ${dir}/fleet-runner.mjs > ~/.dsh-fleet/runner/last-run.log 2>&1 &`);
+      const start = await exec(device, `FLEET_RUNNER=1 nohup ${node} ${dir}/fleet-runner.mjs > ~/.dsh-fleet/runner/last-run.log 2>&1 &`);
       if (start.code !== 0) throw new StatusError(502, `runner 启动命令失败：${start.stderr.trim().slice(0, 200)}`);
 
       for (let attempt = 0; attempt < START_POLL_TIMES; attempt += 1) {
