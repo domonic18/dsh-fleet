@@ -5,6 +5,7 @@ import { has, nodes, open, clickText, clickWhere, reporter, shot, sleep, typeInt
 async function main(): Promise<number> {
   const rig = await open();
   const report = reporter("l3-devices");
+  let failed: number;
   try {
     // 图标栏「设备」（rail 40 宽内）
     await clickWhere(rig.page, (node) => has(node, "设备") && node.x < 41);
@@ -42,10 +43,10 @@ async function main(): Promise<number> {
     console.log("SCENARIO ERROR", String(error).slice(0, 400));
     report.check("场景执行无异常", false);
   } finally {
-    const failed = await report.done(rig);
+    failed = await report.done(rig);
     await rig.browser.close();
-    return failed;
   }
+  return failed;
 }
 
 process.exitCode = await main();
