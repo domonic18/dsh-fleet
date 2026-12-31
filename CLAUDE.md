@@ -11,6 +11,7 @@
   - DSH 是 MIT、开发者预览，`DeepSeek Harness` 是注册商标：不用其名称与 logo 做产品名与图标。
   - DSH 宿主 API（`v1alpha1`）是易变面：**对 dsh web API 的直接调用只允许出现在 `server/src/dsh-client/`**，业务代码不散落调用；升级宿主是单独 PR + 冒烟。
   - 外部 Agent 子进程 `spawn(command, args, { cwd, env: process.env })` **原样继承环境/HOME**，不拼 shell、不改 env、不读不写 cc-switch 与各 Agent 自身配置。
+    远端 runner 由非交互 ssh 启动，继承的 PATH 只有系统目录：启动命令在 **PATH 末尾**补 `/opt/homebrew/bin`、`/usr/local/bin`、`~/.local/bin`、`~/.volta/bin`（不覆盖已有项），否则远端 Agent CLI 探测不到。
   - 每个对话最多一个子进程，首次发消息才拉起；删除 / 配置变更 / 服务退出即杀。**已有对话记录的改动（配置 / 改名 / 置顶 / 撤销删除 / 已读 / 排队）一律经 `EventLog.enqueue` 在每对话串行链上读-改-写**；链上任务抛错时等结果的调用方拿到 reject，链本身不断。
   - **kind 表是 Agent 类型的唯一入口**（`server/src/agents/kinds.ts` `AGENT_KIND_SPECS`）：新增 Agent 类型只改这张表（加 `AgentKind` 联合成员 + 一条规格，缺项编译不过），新协议家族才需要再写一套编解码器；客户端 `dto_catalog.dart` 的 `permissionModesByKind` / `effortLevelsByKind` 是它的镜像，改档位两边同步。
   - **两侧镜像必须同步改**：时间线线格式与 META_KEYS（`server/src/agents/timeline.ts` ↔ `app/lib/state/timeline.dart`）、pending 审批/提问的 `finalize` 投影规则、回合统计与 diff 抽取的客户端投影。

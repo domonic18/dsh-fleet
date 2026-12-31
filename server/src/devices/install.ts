@@ -19,6 +19,9 @@ export function parseNodeMajor(output: string): number | undefined {
 const NODE_CANDIDATES = ["node", "/opt/homebrew/bin/node", "/usr/local/bin/node", "~/.volta/bin/node", "~/.local/bin/node"];
 const NODE_PATH = /^[A-Za-z0-9_./~-]{1,200}$/;
 const NODE_MIN_MAJOR = 22;
+// runner 里 spawn 的 Agent CLI 走继承的 PATH，而非交互 ssh 的 PATH 只有系统目录（与 resolveNode 同理）：
+// 末尾补上常见安装位置，不覆盖 ssh 环境里已有的项
+const RUNNER_PATH = "$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/.volta/bin";
 
 export interface RemoteRunner {
   port: number;
@@ -129,7 +132,7 @@ export function createRunnerInstaller(options: RunnerInstallerOptions = {}) {
       const dir = `~/.dsh-fleet/runner/versions/${hash}`;
       const upload = await exec(device, `mkdir -p ${dir} && cat > ${dir}/fleet-runner.mjs`, { input: bundle, timeoutMs: 120_000 });
       if (upload.code !== 0) throw new StatusError(502, `runner 上传失败：${upload.stderr.trim().slice(0, 200)}`);
-      const start = await exec(device, `FLEET_RUNNER=1 nohup ${node} ${dir}/fleet-runner.mjs > ~/.dsh-fleet/runner/last-run.log 2>&1 &`);
+      const start = await exec(device, `FLEET_RUNNER=1 PATH="${RUNNER_PATH}" nohup ${node} ${dir}/fleet-runner.mjs > ~/.dsh-fleet/runner/last-run.log 2>&1 &`);
       if (start.code !== 0) throw new StatusError(502, `runner 启动命令失败：${start.stderr.trim().slice(0, 200)}`);
 
       for (let attempt = 0; attempt < START_POLL_TIMES; attempt += 1) {

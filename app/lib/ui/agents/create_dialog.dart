@@ -98,8 +98,14 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
   int _agentFieldEpoch = 0;
   final _customModelController = TextEditingController();
 
-  // 目录直接 watch 工作台 state：一键安装完成后下拉即时可选
-  List<CatalogItem> get _catalog => ref.watch(appStateProvider).value?.catalog ?? const [];
+  // 只列所选机器人所在主机上的 Agent：远端工作区配本机 Agent 会被代理 400 拦下；DSH 只在本机可用
+  List<CatalogItem> get _catalog {
+    final all = ref.watch(appStateProvider).value?.catalog ?? const <CatalogItem>[];
+    final deviceId = widget.workspaces.byId(_workspaceId)?.deviceId;
+    return [for (final item in all) if (item.deviceId == deviceId) item];
+  }
+
+  bool get _remote => widget.workspaces.byId(_workspaceId)?.deviceId != null;
   // null = 目录还没就绪；用户的选择总是非 null
   String? _agentId;
 
@@ -159,9 +165,9 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
     return _model == '' ? null : _model;
   }
 
-  String _agentOptionLabel(CatalogItem item, AgentInstallProgress? progress) {
+  String _agentOptionLabel(CatalogItem item, AgentInstallProgress? progress, {required bool installable}) {
     if (item.available) return item.label;
-    if (!item.installable) return '${item.label}（未检测到 CLI）';
+    if (!installable) return '${item.label}（未检测到 CLI）';
     return progress?.running == true ? '${item.label}（安装中…）' : '${item.label}（未安装，点击安装）';
   }
 
@@ -178,14 +184,16 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
         for (final item in catalog)
           DropdownMenuItem(
             value: item.id,
-            enabled: item.available || (item.installable && installs[item.id]?.running != true),
-            child: Text(_agentOptionLabel(item, installs[item.id])),
+            // 远程 Agent 目录只读：不可用时不能一键安装
+            enabled: item.available || (item.installable && !_remote && installs[item.id]?.running != true),
+            child: Text(_agentOptionLabel(item, installs[item.id], installable: item.installable && !_remote)),
           ),
-        DropdownMenuItem(
-          value: _dshAgentTag,
-          enabled: !dshUnavailable,
-          child: Text(dshUnavailable ? '$dshAgentLabel（引擎不可用）' : dshAgentLabel),
-        ),
+        if (!_remote)
+          DropdownMenuItem(
+            value: _dshAgentTag,
+            enabled: !dshUnavailable,
+            child: Text(dshUnavailable ? '$dshAgentLabel（引擎不可用）' : dshAgentLabel),
+          ),
       ],
       onChanged: (value) {
         if (value == null) return;
@@ -208,7 +216,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
     // 首次拿到目录时才定默认选中（state 异步，首次 build 可能仍在加载）
     if (_agentId == null) {
       final firstAvailable = _catalog.where((item) => item.available).firstOrNull?.id;
-      if (!widget.initialDshAgent) {
+      if (!widget.initialDshAgent || _remote) {
         _agentId = firstAvailable;
       } else {
         // 引擎状态未决时先不定默认，等下一次 build；引擎不可用时回落首个可用 Agent
@@ -246,7 +254,20 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
                 for (final workspace in widget.workspaces)
                   DropdownMenuItem(value: workspace.id, child: Text(workspace.name, overflow: TextOverflow.ellipsis)),
               ],
-              onChanged: (value) => setState(() => _workspaceId = value),
+              onChanged: (value) => setState(() {
+                _workspaceId = value;
+                // 换主机后 Agent 跟着换：原来的选择不在新主机的目录里（DSH 只在本机）就回落首个可用
+                final agents = _catalog;
+                final keep = _dsh ? !_remote : agents.any((item) => item.id == _agentId);
+                if (!keep) {
+                  _agentId = agents.where((item) => item.available).firstOrNull?.id;
+                  _model = '';
+                  _permissionMode = '';
+                  _effort = '';
+                  _dshRequest = null;
+                  _customModelController.clear();
+                }
+              }),
             ),
             const SizedBox(height: 12),
             _agentField(),

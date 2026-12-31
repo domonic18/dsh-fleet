@@ -52,7 +52,10 @@ describe("runner 自动安装", () => {
     const installer = createRunnerInstaller({ exec, version: "0.2.0", readBundle: async () => Buffer.from("bundle-bytes"), sleep: () => Promise.resolve() });
     await expect(installer.ensure(device)).resolves.toEqual({ port: 8901, token: TOKEN });
     expect(calls.find((command) => command.includes("mkdir -p"))).toContain("cat > ");
-    expect(calls.find((command) => command.includes("nohup node"))).toContain("FLEET_RUNNER=1");
+    const startCommand = calls.find((command) => command.includes("nohup node")) ?? "";
+    expect(startCommand).toContain("FLEET_RUNNER=1");
+    // runner 的 PATH 末尾补常见安装位置：否则远端 Agent CLI（如 Homebrew 装的 claude）探测不到
+    expect(startCommand).toContain('PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/.volta/bin"');
   });
 
   it("旧版本 runner 存活（healthz 通）但版本不符：重新安装", async () => {
