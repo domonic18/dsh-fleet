@@ -20,6 +20,8 @@ export interface FleetServerOptions {
   dsh?: DshBridge;
   devices?: DeviceManager;
   staticDir?: string;
+  // runner 的空闲休眠记账：每个请求（含 SSE 建立）都算一次活动
+  onRequest?: () => void;
 }
 
 export function createFleetServer(options: FleetServerOptions = {}): Server {
@@ -52,6 +54,7 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const method = request.method ?? "GET";
     const url = new URL(request.url ?? "/", "http://localhost");
+    options.onRequest?.();
     const { pathname } = url;
     if (!HOST_PATTERN.test(String(request.headers.host ?? ""))) {
       fail(response, 403, "Host 不被允许");

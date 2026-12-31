@@ -69,6 +69,25 @@ describe("设备管理器", () => {
     expect(manager.get("dev-1").status).toBe("offline");
   });
 
+  it("自动安装：隧道打到安装器回报的端口；安装失败落 error 状态", async () => {
+    const ready = deviceFixture(okHealthz, { resolveRemotePort: async () => 8902 });
+    await ready.manager.add({ sshHost: "nas" });
+    await ready.manager.reconnect("dev-1");
+    expect(ready.tunnelPorts).toEqual([8902]);
+    expect(ready.manager.get("dev-1").status).toBe("online");
+    expect(ready.manager.get("dev-1").detail).toBeUndefined();
+
+    const failing = deviceFixture(okHealthz, {
+      resolveRemotePort: async () => {
+        throw new Error("远端未检测到 Node.js");
+      },
+    });
+    await failing.manager.add({ sshHost: "nas" });
+    await failing.manager.reconnect("dev-1");
+    expect(failing.manager.get("dev-1").status).toBe("error");
+    expect(failing.manager.get("dev-1").detail).toContain("Node.js");
+  });
+
   it("rename 走注册表并保留状态", async () => {
     const { manager } = deviceFixture(okHealthz);
     await manager.add({ sshHost: "nas" });

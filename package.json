@@ -17,11 +17,14 @@
     "engine-smoke": "tsx scripts/engine-smoke.ts",
     "agents-smoke": "tsx scripts/agents-smoke.ts",
     "fleet-smoke": "tsx scripts/fleet-smoke.ts",
-    "start": "tsx server/src/main.ts"
+    "start": "tsx server/src/main.ts",
+    "runner-build": "tsx scripts/build-runner.ts",
+    "start-runner": "FLEET_RUNNER=1 node dist/runner/fleet-runner.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.5",
+    "esbuild": "^0.28.2",
     "eslint": "10.13.0",
     "playwright": "1.58.2",
     "tsx": "4.23.15",
