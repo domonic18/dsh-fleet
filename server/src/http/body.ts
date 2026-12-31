@@ -39,15 +39,22 @@ export function requireString(record: Record<string, unknown>, key: string): str
   return value;
 }
 
-export function optionalString(record: Record<string, unknown>, key: string): string | undefined {
-  const value = record[key];
-  if (value === undefined) {
-    return undefined;
-  }
-  if (typeof value !== "string") {
-    throw new HttpError(400, `参数须为字符串：${key}`);
-  }
+export type ValueReader<T> = (value: unknown, key: string) => T | undefined;
+
+export const stringValue: ValueReader<string> = (value, key) => {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") throw new HttpError(400, `参数须为字符串：${key}`);
   return value;
+};
+
+export const boolValue: ValueReader<boolean> = (value, key) => {
+  if (value === undefined) return undefined;
+  if (typeof value !== "boolean") throw new HttpError(400, `参数须为布尔：${key}`);
+  return value;
+};
+
+export function optionalString(record: Record<string, unknown>, key: string): string | undefined {
+  return stringValue(record[key], key);
 }
 
 export function optionalStringArray(record: Record<string, unknown>, key: string): string[] | undefined {
@@ -70,12 +77,15 @@ export function requireBool(record: Record<string, unknown>, key: string): boole
 }
 
 export function optionalBool(record: Record<string, unknown>, key: string): boolean | undefined {
-  const value = record[key];
-  if (value === undefined) {
-    return undefined;
+  return boolValue(record[key], key);
+}
+
+// 可选字段收集：读不出值（undefined）的键不带，类型不对照旧 400
+export function optionalFields<T extends object>(record: Record<string, unknown>, fields: { [K in keyof T]: ValueReader<NonNullable<T[K]>> }): T {
+  const out = {} as T;
+  for (const key of Object.keys(fields) as (keyof T)[]) {
+    const value = fields[key](record[String(key)], String(key));
+    if (value !== undefined) out[key] = value;
   }
-  if (typeof value !== "boolean") {
-    throw new HttpError(400, `参数须为布尔：${key}`);
-  }
-  return value;
+  return out;
 }

@@ -2,9 +2,9 @@ import type { EngineState } from "../engine/engine.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDshBridge } from "./dsh-bridge.js";
 import type { DshBridge, EngineLike } from "./dsh-bridge.js";
-import { startFakeDsh } from "./dsh-fake-server.js";
-import type { FakeDsh } from "./dsh-fake-server.js";
-import { json, post, raw, SseReader, until } from "./testkit.js";
+import { startFakeDsh } from "./dsh-fake-server-fixture.js";
+import type { FakeDsh } from "./dsh-fake-server-fixture.js";
+import { json, post, raw, SseReader, until } from "./http-fixture.js";
 import { createFleetServer, listen } from "../server.js";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -38,6 +38,8 @@ describe("dsh routes", () => {
     expect(state.ok).toBe(true);
     expect(state.engine).toBe("ready");
     expect(state.source).toBe("registry");
+    // 没注入引擎信息探测（冒烟/领养端点）就不带 engineInfo 键
+    expect("engineInfo" in state).toBe(false);
     expect(fake.connects).toBe(0);
     const models = json((await raw(base, "GET", "/api/dsh/models")).text);
     expect((models.catalog as { default: { model: string } }).default.model).toBe("fake-1");
@@ -65,6 +67,51 @@ describe("dsh routes", () => {
     expect(fake.apiCalls.filter((call) => call.method === "session/list").length).toBe(1);
   });
 
+  it("session/list 按 _request 取 { items }：标题来自 projections，置顶/归档经 workspace/* 并进列表", async () => {
+    const { base, fake } = await startRig(adopted);
+    await post(base, "/api/dsh/session/create", { cwd: "/tmp/work" });
+    const first = json((await raw(base, "GET", "/api/dsh/sessions")).text);
+    expect(first.source).toBe("engine");
+    expect(fake.apiCalls.find((call) => call.method === "session/list")?.args).toEqual({ _request: {} });
+    expect(first.sessions).toEqual([
+      { sessionId: "s-engine-1", cwd: "/engine", title: "引擎会话" },
+      { sessionId: "s-1", cwd: "/tmp/work" },
+    ]);
+    expect(fake.workspaceStreams.length).toBe(1);
+
+    expect(json((await post(base, "/api/dsh/session/pin", { sessionId: "s-1", pinned: true })).text).ok).toBe(true);
+    expect(fake.apiCalls.at(-1)).toEqual({ method: "workspace/pinSession", args: { request: { sessionId: "s-1" } } });
+    const pinned = json((await raw(base, "GET", "/api/dsh/sessions")).text).sessions as { sessionId: string; pinned?: boolean }[];
+    expect(pinned.find((session) => session.sessionId === "s-1")?.pinned).toBe(true);
+    expect(pinned.find((session) => session.sessionId === "s-engine-1")?.pinned).toBeUndefined();
+
+    expect(json((await post(base, "/api/dsh/session/rename", { sessionId: "s-1", title: "  我的会话 " })).text).title).toBe("我的会话");
+    expect(json((await raw(base, "GET", "/api/dsh/state")).text).sessions).toContainEqual({ sessionId: "s-1", cwd: "/tmp/work", title: "我的会话", pinned: true });
+
+    expect(json((await post(base, "/api/dsh/session/archive", { sessionId: "s-engine-1" })).text).ok).toBe(true);
+    const archived = json((await raw(base, "GET", "/api/dsh/sessions")).text).sessions as { sessionId: string }[];
+    expect(archived.map((session) => session.sessionId)).toEqual(["s-1"]);
+    expect(json((await post(base, "/api/dsh/session/unarchive", { sessionId: "s-engine-1" })).text).ok).toBe(true);
+    const restored = json((await raw(base, "GET", "/api/dsh/sessions")).text).sessions as { sessionId: string }[];
+    expect(restored.map((session) => session.sessionId)).toContain("s-engine-1");
+  });
+
+  it("会话管理错误映射：不存在 404、空/超长标题 400、运行中归档 409", async () => {
+    const { base, fake } = await startRig(adopted);
+    expect((await post(base, "/api/dsh/session/archive", { sessionId: "s-nope" })).status).toBe(404);
+    expect((await post(base, "/api/dsh/session/pin", { sessionId: "s-nope", pinned: true })).status).toBe(404);
+    const blank = await post(base, "/api/dsh/session/rename", { sessionId: "s-engine-1", title: "   " });
+    expect(blank.status).toBe(400);
+    expect(json(blank.text).error).toBe("标题不能为空");
+    expect((await post(base, "/api/dsh/session/rename", { sessionId: "s-engine-1", title: "x".repeat(81) })).status).toBe(400);
+    const created = json((await post(base, "/api/dsh/session/create", {})).text);
+    const sessionId = (created.session as { sessionId: string }).sessionId;
+    fake.runningSession = sessionId;
+    const running = await post(base, "/api/dsh/session/archive", { sessionId });
+    expect(running.status).toBe(409);
+    expect(json(running.text).error).toBe("会话运行中，无法归档");
+  });
+
   it("prompt/selectModel/cancel 走信封，空文本与超长 400", async () => {
     const { base, fake } = await startRig(adopted);
     expect((await post(base, "/api/dsh/prompt", { sessionId: "s-x", text: "  " })).status).toBe(400);
@@ -76,6 +123,35 @@ describe("dsh routes", () => {
     const selected = json((await post(base, "/api/dsh/selectModel", { sessionId: "s-x", provider: "p", model: "m", reasoningEffort: "high" })).text);
     expect(selected.selection).toEqual({ provider: "p", model: "m", reasoningEffort: "high" });
     expect(json((await post(base, "/api/dsh/cancel", { sessionId: "s-x" })).text).ok).toBe(true);
+  });
+
+  it("权限目录/设置与队列撤回：参数包装正确，错误映射 400/404", async () => {
+    const { base, fake } = await startRig(adopted);
+    const permissions = json((await raw(base, "GET", "/api/dsh/permissions")).text);
+    expect(permissions.ok).toBe(true);
+    expect((permissions.catalog as { defaultPreset: string }).defaultPreset).toBe("default");
+    expect(fake.apiCalls.at(-1)).toEqual({ method: "permissionPresets/catalog", args: {} });
+
+    const set = await post(base, "/api/dsh/permission", { sessionId: "s-engine-1", preset: "danger-full-access" });
+    expect(set.status).toBe(200);
+    expect(json(set.text).currentValue).toBe("danger-full-access");
+    expect(fake.apiCalls.at(-1)).toEqual({
+      method: "permissionPresets/set",
+      args: { request: { sessionId: "s-engine-1", preset: "danger-full-access" } },
+    });
+    const bad = await post(base, "/api/dsh/permission", { sessionId: "s-engine-1", preset: "nope" });
+    expect(bad.status).toBe(400);
+    expect(json(bad.text).error).toContain("nope");
+    expect((await post(base, "/api/dsh/permission", { sessionId: "s-engine-1", preset: "  " })).status).toBe(400);
+
+    expect(json((await post(base, "/api/dsh/queue/remove", { sessionId: "s-engine-1", itemId: "q1" })).text).ok).toBe(true);
+    expect(fake.apiCalls.at(-1)).toEqual({
+      method: "session/updateQueue",
+      args: { request: { sessionId: "s-engine-1", itemId: "q1", action: { kind: "remove" } } },
+    });
+    const missing = await post(base, "/api/dsh/queue/remove", { sessionId: "s-engine-1", itemId: "missing" });
+    expect(missing.status).toBe(404);
+    expect(json(missing.text).error).toBe("排队消息不存在");
   });
 
   it("引擎不可达：unary 503，state 永不降级", async () => {
@@ -149,7 +225,10 @@ describe("dsh routes", () => {
         return fake.endpoint;
       },
     };
-    const bridge = createDshBridge({ engine });
+    const bridge = createDshBridge({
+      engine,
+      engineInfo: async () => ({ version: "0.3.0-rc.4", path: "/opt/homebrew/bin/dsh", source: "Homebrew" }),
+    });
     const server = createFleetServer({ dsh: bridge });
     cleanups.push(async () => {
       bridge.dispose();
@@ -157,7 +236,10 @@ describe("dsh routes", () => {
       await new Promise((resolve) => server.close(() => resolve(null)));
     });
     const base = await listen(server);
-    expect(json((await raw(base, "GET", "/api/dsh/state")).text).engine).toBe("idle");
+    const idleState = json((await raw(base, "GET", "/api/dsh/state")).text);
+    expect(idleState.engine).toBe("idle");
+    // 引擎未启动也带版本/路径/来源：它们只看本机 dsh 命令，与引擎状态无关
+    expect(idleState.engineInfo).toEqual({ version: "0.3.0-rc.4", path: "/opt/homebrew/bin/dsh", source: "Homebrew" });
     expect(fake.connects).toBe(0);
     expect(json((await raw(base, "GET", "/api/dsh/models")).text).ok).toBe(true);
     expect(record.starts).toBe(1);

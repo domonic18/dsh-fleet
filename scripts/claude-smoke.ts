@@ -40,9 +40,9 @@ async function main(): Promise<void> {
   const { manager } = service;
   try {
     const added = await manager.addWorkspace(process.cwd());
-    if (added.workspace === undefined) throw new Error(`工作区未创建：${added.error ?? ""}`);
+    if (!added.ok) throw new Error(`工作区未创建：${added.error}`);
     const created = await manager.createConversation({ workspaceId: added.workspace.id, agentId: "claude-code" });
-    if (created.conversation === undefined) throw new Error(`对话未创建：${created.error ?? ""}`);
+    if (!created.ok) throw new Error(`对话未创建：${created.error}`);
     const conversationId = created.conversation.id;
     console.log(`ok    数据目录 ${service.dataDir}，对话 ${conversationId}`);
 

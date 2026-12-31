@@ -1,14 +1,16 @@
 import { spawn } from "node:child_process";
+import { AGENT_KILL_GRACE_MS } from "../shared/process.js";
 import type { ChildProcess } from "node:child_process";
 import type { AgentEntry, AgentKind, ConversationRecord, DeltaField, Driver, DriverExitInfo, MetaPatch, Protocol, ProtocolHooks, ProtocolStartOptions, TranscriptEvent } from "./types.js";
 import { buildDriverArgs } from "./args.js";
+import { kindSpec } from "./kinds.js";
+import type { ProtocolFamily } from "./kinds.js";
 import { createLineBuffer } from "./line-buffer.js";
 import { createAcpProtocol } from "./protocol/acp.js";
 import { createClaudeStreamProtocol } from "./protocol/claude-stream.js";
 import { createCodexProtocol } from "./protocol/codex-app-server.js";
 
 const STDERR_TAIL = 4000;
-const KILL_GRACE_MS = 2000;
 
 export interface RuntimeHooks {
   emit(event: TranscriptEvent): void;
@@ -22,16 +24,23 @@ export interface DriverStartInput {
   cwd: string;
   hooks: RuntimeHooks;
   onExit(info: DriverExitInfo): void;
+  // 工作区之外允许 CLI 访问的目录（附件暂存目录），按 kind 取舍见 buildDriverArgs
+  extraDirs?: string[];
 }
 
+// 协议家族 → 编解码器（Record 保证每个家族都有实现；kind 与家族的映射在 kinds.ts）
+const PROTOCOLS: Record<ProtocolFamily, (hooks: ProtocolHooks) => Protocol> = {
+  "claude-stream": createClaudeStreamProtocol,
+  "codex-app-server": createCodexProtocol,
+  acp: createAcpProtocol,
+};
+
 function createProtocol(kind: AgentKind, hooks: ProtocolHooks): Protocol {
-  if (kind === "claude-code" || kind === "workbuddy") return createClaudeStreamProtocol(hooks);
-  if (kind === "codex") return createCodexProtocol(hooks);
-  return createAcpProtocol(hooks);
+  return PROTOCOLS[kindSpec(kind).protocol](hooks);
 }
 
 export function startDriver(input: DriverStartInput): Driver {
-  const { entry, conversation, cwd, hooks, onExit } = input;
+  const { entry, conversation, cwd, hooks, onExit, extraDirs } = input;
   const kind = conversation.kind;
   let child: ChildProcess | undefined;
   let finished = false;
@@ -70,7 +79,7 @@ export function startDriver(input: DriverStartInput): Driver {
 
   try {
     // 凭据与环境变量由子进程原样继承(cc-switch 经 HOME/env 生效)，不注入、不改写
-    child = spawn(entry.command, buildDriverArgs(kind, entry, conversation), {
+    child = spawn(entry.command, buildDriverArgs(kind, entry, conversation, { extraDirs: extraDirs ?? [] }), {
       cwd,
       env: process.env,
       stdio: ["pipe", "pipe", "pipe"],
@@ -117,13 +126,14 @@ export function startDriver(input: DriverStartInput): Driver {
           /* ignore */
         }
       }
-    }, KILL_GRACE_MS);
+    }, AGENT_KILL_GRACE_MS);
     timer.unref();
   };
 
   const startOptions: ProtocolStartOptions = { cwd };
   if (conversation.model !== undefined) startOptions.model = conversation.model;
   if (conversation.permissionMode !== undefined) startOptions.permissionMode = conversation.permissionMode;
+  if (conversation.effort !== undefined) startOptions.effort = conversation.effort;
   if (conversation.agentSessionRef !== undefined) startOptions.sessionRef = conversation.agentSessionRef;
   protocol.start(startOptions);
   return driver;

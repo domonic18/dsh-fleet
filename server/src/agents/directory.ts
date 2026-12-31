@@ -1,15 +1,14 @@
 import { join } from "node:path";
-import { AGENT_KINDS, PERMISSION_MODES } from "./config.js";
+import { AGENT_KINDS, EFFORT_LEVELS, PERMISSION_MODES } from "./config.js";
+import { ID_MAX_LENGTH, isSafeId } from "./ids.js";
+import { MAX_MODEL } from "./limits.js";
 import { createFsTable } from "./store-fs.js";
 import type { FsStoreOptions } from "./store-fs.js";
 import type { AgentEntry, AgentKind } from "./types.js";
 
-// id 同时是 <dataDir>/agents/<id>.json 的文件名，字符集先卡死防路径穿越
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_LABEL = 100;
 const MAX_COMMAND = 500;
 const MAX_ARG = 1000;
-const MAX_MODEL = 120;
 const MAX_LIST = 50;
 const ENTRY_KEYS = new Set([
   "id",
@@ -17,11 +16,11 @@ const ENTRY_KEYS = new Set([
   "label",
   "command",
   "args",
-  "files",
   "preset",
   "models",
   "defaultModel",
   "defaultPermissionMode",
+  "defaultEffort",
 ]);
 
 export type AgentSaveParse = { entry: AgentEntry } | { problems: string[] };
@@ -64,7 +63,7 @@ export function parseAgentSave(raw: unknown, existing?: AgentEntry): AgentSavePa
   if (!isRecord(raw)) return { problems: ["Agent 须为对象"] };
   const problems: string[] = [];
   const id = raw.id;
-  if (typeof id !== "string" || !ID_PATTERN.test(id)) problems.push("id 须为 1-64 位字母、数字、- 或 _");
+  if (!isSafeId(id)) problems.push(`id 须为 1-${ID_MAX_LENGTH} 位字母、数字、- 或 _`);
   let kind: AgentKind | undefined;
   if (existing !== undefined) {
     if (raw.kind !== undefined && raw.kind !== existing.kind) problems.push("已有 Agent 不能更改类型");
@@ -89,11 +88,17 @@ export function parseAgentSave(raw: unknown, existing?: AgentEntry): AgentSavePa
   if (kind !== undefined && defaultPermissionMode.value !== undefined && !PERMISSION_MODES[kind].includes(defaultPermissionMode.value)) {
     problems.push("defaultPermissionMode 不适用该类型");
   }
+  const defaultEffort = optionalText(raw.defaultEffort, "defaultEffort", MAX_MODEL);
+  if (defaultEffort.problem !== undefined) problems.push(defaultEffort.problem);
+  if (kind !== undefined && defaultEffort.value !== undefined && !EFFORT_LEVELS[kind].includes(defaultEffort.value)) {
+    problems.push("defaultEffort 不适用该类型");
+  }
   if (problems.length > 0 || kind === undefined || typeof id !== "string") return { problems };
-  const entry: AgentEntry = { id, kind, label, command, args: args.list ?? [], files: [], preset: false };
+  const entry: AgentEntry = { id, kind, label, command, args: args.list ?? [], preset: false };
   if (models.list !== undefined) entry.models = models.list;
   if (defaultModel.value !== undefined) entry.defaultModel = defaultModel.value;
   if (defaultPermissionMode.value !== undefined) entry.defaultPermissionMode = defaultPermissionMode.value;
+  if (defaultEffort.value !== undefined) entry.defaultEffort = defaultEffort.value;
   return { entry };
 }
 
@@ -103,9 +108,10 @@ export function agentProblems(record: unknown, key: string): string[] {
   const problems = "problems" in parsed ? [...parsed.problems] : [];
   if (record.id !== key) problems.push("id 与文件名不一致");
   if (record.preset !== false) problems.push("preset 须为 false");
-  if (!Array.isArray(record.files) || record.files.length > 0) problems.push("files 须为空数组");
+  // 旧版用户表记录带着恒空的依赖文件列表：容忍读入（内容须仍为空数组），后续写回不再带它
+  if (record.files !== undefined && (!Array.isArray(record.files) || record.files.length > 0)) problems.push("files 须为空数组");
   for (const keyName of Object.keys(record)) {
-    if (!ENTRY_KEYS.has(keyName)) problems.push(`未知字段 ${keyName}`);
+    if (!ENTRY_KEYS.has(keyName) && keyName !== "files") problems.push(`未知字段 ${keyName}`);
   }
   return problems;
 }
@@ -123,7 +129,9 @@ export function createAgentDirectory(options: FsStoreOptions): AgentDirectory {
       warn(`忽略自定义 Agent ${id}：${problems.join("；")}`);
       return undefined;
     }
-    return record as AgentEntry;
+    const clean = { ...(record as Record<string, unknown>) };
+    delete clean["files"];
+    return clean as unknown as AgentEntry;
   }
 
   function list(): AgentEntry[] {

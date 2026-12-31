@@ -1,4 +1,11 @@
 // 纯 Dart DTO：镜像 server 端 /api 响应形状，不 import Flutter
+// DSH 会话/模型目录 DTO 拆在 dto_dsh.dart、Agent 目录 DTO 拆在 dto_catalog.dart（单文件行数约束），此处 export 让既有 import 不必改
+import 'dto_catalog.dart';
+import 'text_sanitize.dart';
+
+export 'dto_catalog.dart';
+export 'dto_dsh.dart';
+
 class WorkspaceRecord {
   const WorkspaceRecord({
     required this.id,
@@ -6,7 +13,9 @@ class WorkspaceRecord {
     required this.name,
     required this.addedAt,
     this.pinned,
-    this.group,
+    this.avatarIcon,
+    this.avatarColor,
+    this.realPath,
   });
 
   factory WorkspaceRecord.fromJson(Map<String, dynamic> json) => WorkspaceRecord(
@@ -15,7 +24,9 @@ class WorkspaceRecord {
     name: json['name'] as String,
     addedAt: json['addedAt'] as String,
     pinned: json['pinned'] as bool?,
-    group: json['group'] as String?,
+    avatarIcon: json['avatarIcon'] as String?,
+    avatarColor: json['avatarColor'] as String?,
+    realPath: json['realPath'] as String?,
   );
 
   final String id;
@@ -23,7 +34,24 @@ class WorkspaceRecord {
   final String name;
   final String addedAt;
   final bool? pinned;
-  final String? group;
+  // 预设头像图标 id（缺省 smart_toy）与 #rrggbb 底色（缺省主题色）
+  final String? avatarIcon;
+  final String? avatarColor;
+  // 服务端解掉符号链接后的真实路径（目录不可达时缺省）：DSH 会话按它归到机器人
+  final String? realPath;
+}
+
+/// 对话状态（镜像服务端 ConversationStatus；线格式缺失或未知的值按 idle 兜底）
+enum ConversationStatus {
+  idle,
+  running,
+  error;
+
+  static ConversationStatus parse(dynamic raw) =>
+      raw is String ? values.firstWhere((status) => status.name == raw, orElse: () => ConversationStatus.idle) : ConversationStatus.idle;
+
+  /// 只有「是否在跑」可读的会话（DSH 会话宿主不给状态字）按运行与否折算
+  static ConversationStatus ofRunning(bool running) => running ? ConversationStatus.running : ConversationStatus.idle;
 }
 
 class ConversationRecord {
@@ -38,10 +66,14 @@ class ConversationRecord {
     required this.status,
     this.model,
     this.permissionMode,
+    this.effort,
     this.agentSessionRef,
     this.resolvedModel,
     this.pinned,
-  });
+    this.lastSeenAt,
+    String? preview,
+    this.queuedCount = 0,
+  }) : _preview = preview; // ignore: prefer_initializing_formals — 命名参数不能私有，调用方写的还是 preview:
 
   factory ConversationRecord.fromJson(Map<String, dynamic> json) => ConversationRecord(
     id: json['id'] as String,
@@ -51,12 +83,16 @@ class ConversationRecord {
     title: json['title'] as String,
     createdAt: json['createdAt'] as String,
     updatedAt: json['updatedAt'] as String,
-    status: json['status'] as String,
+    status: ConversationStatus.parse(json['status']),
     model: json['model'] as String?,
     permissionMode: json['permissionMode'] as String?,
+    effort: json['effort'] as String?,
     agentSessionRef: json['agentSessionRef'] as String?,
     resolvedModel: json['resolvedModel'] as String?,
     pinned: json['pinned'] as bool?,
+    lastSeenAt: json['lastSeenAt'] as String?,
+    preview: json['preview'] as String?,
+    queuedCount: (json['queued'] as List?)?.length ?? 0,
   );
 
   final String id;
@@ -66,59 +102,42 @@ class ConversationRecord {
   final String title;
   final String createdAt;
   final String updatedAt;
-  final String status;
+  final ConversationStatus status;
   final String? model;
   final String? permissionMode;
+  final String? effort;
   final String? agentSessionRef;
   final String? resolvedModel;
   final bool? pinned;
+  // 最近一次打开时已达的 updatedAt；缺省 = 从未标记（旧记录不算未读）
+  final String? lastSeenAt;
+  // 列表预览：最近一条消息（服务端在 user-message 与 turn-end 时写入）；读出时打码，与时间线同一套规则
+  final String? _preview;
+
+  String? get preview => _preview == null ? null : redactSecrets(_preview);
+  // 运行中排队的后续消息数（服务端 queued 长度；回合收尾自动续跑）
+  final int queuedCount;
+
+  // 未读 = 回合在没打开对话时收尾（updatedAt 领先已读标记）；运行中不算。ISO 毫秒串同格式，字典序即时间序
+  bool get unread {
+    final seen = lastSeenAt;
+    if (seen == null || status == ConversationStatus.running) return false;
+    return seen.compareTo(updatedAt) < 0;
+  }
 }
 
-class AgentModel {
-  const AgentModel({required this.id, this.label});
-
-  factory AgentModel.fromJson(Map<String, dynamic> json) =>
-      AgentModel(id: json['id'] as String, label: json['label'] as String?);
-
-  final String id;
-  final String? label;
+/// 按 id 取记录：界面与状态层统一走这里，不再各自 where(...).firstOrNull
+extension CatalogItems on List<CatalogItem> {
+  CatalogItem? byId(String? id) => id == null ? null : where((item) => item.id == id).firstOrNull;
 }
 
-class CatalogItem {
-  const CatalogItem({
-    required this.id,
-    required this.kind,
-    required this.label,
-    required this.available,
-    required this.permissionModes,
-    this.models,
-    this.defaultModel,
-    this.defaultPermissionMode,
-  });
-
-  factory CatalogItem.fromJson(Map<String, dynamic> json) => CatalogItem(
-    id: json['id'] as String,
-    kind: json['kind'] as String,
-    label: json['label'] as String,
-    available: json['available'] as bool,
-    permissionModes: (json['permissionModes'] as List).cast<String>(),
-    models: json['models'] == null ? null : (json['models'] as List).cast<String>(),
-    defaultModel: json['defaultModel'] as String?,
-    defaultPermissionMode: json['defaultPermissionMode'] as String?,
-  );
-
-  final String id;
-  final String kind;
-  final String label;
-  final bool available;
-  final List<String> permissionModes;
-  final List<String>? models;
-  final String? defaultModel;
-  final String? defaultPermissionMode;
+extension Workspaces on List<WorkspaceRecord> {
+  WorkspaceRecord? byId(String? id) => id == null ? null : where((item) => item.id == id).firstOrNull;
 }
 
-// ACP 驱动不消费 model 与权限模式，相关 UI 一律隐藏
-const acpKind = 'acp';
+extension Conversations on List<ConversationRecord> {
+  ConversationRecord? byId(String? id) => id == null ? null : where((item) => item.id == id).firstOrNull;
+}
 
 // 附件元数据：镜像 user-message.attachments 与 attachment/upload 响应（服务端不下发 path/data）
 class AttachmentMeta {
@@ -142,73 +161,6 @@ class AttachmentMeta {
   final int size;
 
   bool get isImage => kind == 'image';
-
-  String get sizeLabel {
-    if (size < 1024) return '$size B';
-    if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)} KB';
-    return '${(size / 1024 / 1024).toStringAsFixed(1)} MB';
-  }
-}
-
-// 镜像 server config.ts AGENT_KINDS / PERMISSION_MODES，设置页新建 Agent 时没有目录项可查
-const agentKindLabels = {'claude-code': 'Claude Code', 'codex': 'Codex', 'workbuddy': 'WorkBuddy', 'acp': 'ACP'};
-
-const permissionModesByKind = {
-  'claude-code': ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
-  'workbuddy': ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
-  'codex': ['read-only', 'auto', 'full-access'],
-  'acp': <String>[],
-};
-
-// 目录条目：内置 + FLEET_AGENTS_CONFIG + 设置页写入的合成结果（server normalizeAgents）
-class AgentEntry {
-  const AgentEntry({
-    required this.id,
-    required this.kind,
-    required this.label,
-    required this.command,
-    required this.args,
-    required this.preset,
-    this.models,
-    this.defaultModel,
-    this.defaultPermissionMode,
-  });
-
-  factory AgentEntry.fromJson(Map<String, dynamic> json) => AgentEntry(
-    id: json['id'] as String,
-    kind: json['kind'] as String,
-    label: json['label'] as String,
-    command: json['command'] as String,
-    args: (json['args'] as List).cast<String>(),
-    preset: json['preset'] as bool,
-    models: json['models'] == null ? null : (json['models'] as List).cast<String>(),
-    defaultModel: json['defaultModel'] as String?,
-    defaultPermissionMode: json['defaultPermissionMode'] as String?,
-  );
-
-  final String id;
-  final String kind;
-  final String label;
-  final String command;
-  final List<String> args;
-  final bool preset;
-  final List<String>? models;
-  final String? defaultModel;
-  final String? defaultPermissionMode;
-}
-
-class AgentDirectory {
-  const AgentDirectory({required this.agents, required this.userIds, required this.builtinIds});
-
-  factory AgentDirectory.fromJson(Map<String, dynamic> json) => AgentDirectory(
-    agents: (json['agents'] as List).map((item) => AgentEntry.fromJson(item as Map<String, dynamic>)).toList(),
-    userIds: (json['userIds'] as List).cast<String>(),
-    builtinIds: (json['builtinIds'] as List).cast<String>(),
-  );
-
-  final List<AgentEntry> agents;
-  final List<String> userIds;
-  final List<String> builtinIds;
 }
 
 class AgentsState {
@@ -218,6 +170,7 @@ class AgentsState {
     required this.catalog,
     required this.home,
     this.dataDir,
+    this.pendingRequests = const {},
   });
 
   factory AgentsState.fromJson(Map<String, dynamic> json) => AgentsState(
@@ -230,6 +183,7 @@ class AgentsState {
     catalog: (json['catalog'] as List).map((item) => CatalogItem.fromJson(item as Map<String, dynamic>)).toList(),
     home: json['home'] as String,
     dataDir: json['dataDir'] as String?,
+    pendingRequests: (json['pendingRequests'] as Map<String, dynamic>?)?.cast<String, int>() ?? const {},
   );
 
   final List<WorkspaceRecord> workspaces;
@@ -237,79 +191,19 @@ class AgentsState {
   final List<CatalogItem> catalog;
   final String home;
   final String? dataDir;
-}
+  // 对话 id → 待应答的审批/提问数（只有运行中的对话会有）
+  final Map<String, int> pendingRequests;
 
-class SessionSummary {
-  const SessionSummary({required this.sessionId, this.cwd});
-
-  factory SessionSummary.fromJson(Map<String, dynamic> json) => SessionSummary(
-    sessionId: json['sessionId'] as String,
-    cwd: json['cwd'] as String?,
+  // markSeen 回写用：只换一条记录，其余字段原样
+  AgentsState replaceConversation(ConversationRecord record) => AgentsState(
+    workspaces: workspaces,
+    conversations: [
+      for (final item in conversations)
+        if (item.id == record.id) record else item,
+    ],
+    catalog: catalog,
+    home: home,
+    dataDir: dataDir,
+    pendingRequests: pendingRequests,
   );
-
-  final String sessionId;
-  final String? cwd;
-}
-
-class DshState {
-  const DshState({required this.engine, required this.sessions, required this.source});
-
-  factory DshState.fromJson(Map<String, dynamic> json) => DshState(
-    engine: json['engine'] as String,
-    sessions: (json['sessions'] as List).map((item) => SessionSummary.fromJson(item as Map<String, dynamic>)).toList(),
-    source: json['source'] as String,
-  );
-
-  final String engine;
-  final List<SessionSummary> sessions;
-  final String source;
-}
-
-class DshModelRef {
-  const DshModelRef({required this.provider, required this.model});
-
-  factory DshModelRef.fromJson(Map<String, dynamic> json) =>
-      DshModelRef(provider: json['provider'] as String, model: json['model'] as String);
-
-  final String provider;
-  final String model;
-}
-
-class ModelOption {
-  const ModelOption({required this.id, required this.name});
-
-  factory ModelOption.fromJson(Map<String, dynamic> json) =>
-      ModelOption(id: json['id'] as String, name: json['name'] as String);
-
-  final String id;
-  final String name;
-}
-
-class ProviderGroup {
-  const ProviderGroup({required this.id, required this.name, required this.models});
-
-  factory ProviderGroup.fromJson(Map<String, dynamic> json) => ProviderGroup(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    models: (json['models'] as List).map((item) => ModelOption.fromJson(item as Map<String, dynamic>)).toList(),
-  );
-
-  final String id;
-  final String name;
-  final List<ModelOption> models;
-}
-
-class ModelsCatalog {
-  const ModelsCatalog({required this.defaultRef, required this.routableProviders, required this.groups});
-
-  // 引擎未配默认路由时 default 缺省
-  factory ModelsCatalog.fromJson(Map<String, dynamic> json) => ModelsCatalog(
-    defaultRef: json['default'] == null ? null : DshModelRef.fromJson(json['default'] as Map<String, dynamic>),
-    routableProviders: (json['routableProviders'] as List).cast<String>(),
-    groups: (json['groups'] as List).map((item) => ProviderGroup.fromJson(item as Map<String, dynamic>)).toList(),
-  );
-
-  final DshModelRef? defaultRef;
-  final List<String> routableProviders;
-  final List<ProviderGroup> groups;
 }

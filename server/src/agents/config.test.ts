@@ -9,7 +9,7 @@ describe("normalizeAgents", () => {
     expect(ids).toEqual(["claude-code", "codex", "acp-gemini", "acp-opencode"]);
     expect(entries.find((entry) => entry.id === "workbuddy")).toBeUndefined();
     expect(entries.find((entry) => entry.id === "acp-gemini")?.preset).toBe(true);
-    expect(entries.find((entry) => entry.id === "claude-code")?.models).toEqual(["default", "opus", "sonnet", "haiku"]);
+    expect(entries.find((entry) => entry.id === "claude-code")?.models).toEqual(["opus", "sonnet", "haiku"]);
     expect(entries.find((entry) => entry.id === "codex")?.models).toBeUndefined();
   });
 
@@ -22,13 +22,13 @@ describe("normalizeAgents", () => {
     expect(entries.find((entry) => entry.id === "my-acp")?.models).toEqual(["m1", "m2"]);
   });
 
-  it("overrides a builtin entry by id and clears preset and files", () => {
+  it("overrides a builtin entry by id and clears preset", () => {
     const entries = normalizeAgents([
       { id: "claude-code", label: "CC 自定义", command: "/opt/claude", args: ["--x"] },
       { id: "acp-gemini", command: "/opt/gemini", args: ["--experimental-acp"] },
     ]);
     const claude = entries.find((entry) => entry.id === "claude-code");
-    expect(claude).toMatchObject({ label: "CC 自定义", command: "/opt/claude", args: ["--x"], files: [], preset: false });
+    expect(claude).toMatchObject({ label: "CC 自定义", command: "/opt/claude", args: ["--x"], preset: false });
     const gemini = entries.find((entry) => entry.id === "acp-gemini");
     expect(gemini?.preset).toBe(false);
   });
@@ -36,7 +36,7 @@ describe("normalizeAgents", () => {
   it("injects workbuddy purely from config with the node command default", () => {
     const entries = normalizeAgents([{ id: "workbuddy", kind: "workbuddy", args: ["/custom/cli.mjs"] }]);
     const workbuddy = entries.find((entry) => entry.id === "workbuddy");
-    expect(workbuddy).toMatchObject({ kind: "workbuddy", command: "node", args: ["/custom/cli.mjs"], files: [], preset: false });
+    expect(workbuddy).toMatchObject({ kind: "workbuddy", command: "node", args: ["/custom/cli.mjs"], preset: false });
   });
 
   it("appends custom entries and skips invalid ones", () => {
@@ -52,10 +52,10 @@ describe("normalizeAgents", () => {
     ]);
     const custom = entries.slice(4);
     expect(custom.map((entry) => entry.id)).toEqual(["my-acp", "my-codex", "my-cc", "my-wb"]);
-    expect(custom[0]).toMatchObject({ kind: "acp", label: "My ACP", command: "my-acp", args: ["serve"], files: [], preset: false });
+    expect(custom[0]).toMatchObject({ kind: "acp", label: "My ACP", command: "my-acp", args: ["serve"], preset: false });
     expect(custom[1]?.command).toBe("codex");
     expect(custom[2]?.command).toBe("claude");
-    expect(custom[3]).toMatchObject({ command: "node", args: [], files: [] });
+    expect(custom[3]).toMatchObject({ command: "node", args: [] });
   });
 
   it("exposes kinds and permission modes for every kind", () => {
@@ -70,7 +70,6 @@ describe("normalizeAgents with user entries", () => {
     label: "我的 Agent",
     command: "claude",
     args: [],
-    files: [],
     preset: true,
     ...overrides,
   });
@@ -81,7 +80,7 @@ describe("normalizeAgents with user entries", () => {
       [userEntry({ id: "claude-code", label: "来自用户", defaultModel: "sonnet" }), userEntry({})],
     );
     const claude = entries.find((entry) => entry.id === "claude-code");
-    expect(claude).toMatchObject({ label: "来自用户", defaultModel: "sonnet", preset: false, files: [] });
+    expect(claude).toMatchObject({ label: "来自用户", defaultModel: "sonnet", preset: false });
     expect(entries.map((entry) => entry.id)).toEqual(["claude-code", "codex", "acp-gemini", "acp-opencode", "my-agent"]);
     const custom = entries.find((entry) => entry.id === "my-agent");
     expect(custom).toMatchObject({ label: "我的 Agent", preset: false });
@@ -107,7 +106,7 @@ describe("findAgent", () => {
   });
 
   it("finds user entries", () => {
-    const user: AgentEntry = { id: "mine", kind: "codex", label: "Mine", command: "codex", args: [], files: [], preset: false };
+    const user: AgentEntry = { id: "mine", kind: "codex", label: "Mine", command: "codex", args: [], preset: false };
     expect(findAgent(undefined, "mine", [user])?.label).toBe("Mine");
   });
 });

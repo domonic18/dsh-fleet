@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/turn_usage.dart';
 import 'package:fleet/state/conversation_export.dart';
 import 'package:fleet/state/timeline.dart';
 
@@ -14,7 +15,7 @@ const _conversation = ConversationRecord(
   title: '修一个 bug',
   createdAt: '2026-12-28T01:00:00.000Z',
   updatedAt: '2026-12-28T02:00:00.000Z',
-  status: 'idle',
+  status: ConversationStatus.idle,
   model: 'opus',
   permissionMode: 'plan',
   resolvedModel: 'claude-opus-4-7',
@@ -114,7 +115,7 @@ void main() {
     );
     expect(markdown, startsWith('# 修一个 bug\n'));
     expect(markdown, contains('- Agent：Claude Code（claude-code）'));
-    expect(markdown, contains('- 工作区：demo'));
+    expect(markdown, contains('- 机器人：demo'));
     expect(markdown, contains('- 模型：opus'));
     expect(markdown, contains('- 实际模型：claude-opus-4-7'));
     expect(markdown, contains('- 权限模式：plan'));
@@ -132,6 +133,22 @@ void main() {
     expect(markdown, contains('> 提示：进程已退出'));
   });
 
+  test('Markdown：turn-end.usage 输出回合统计（步数按该回合工具条目计）', () {
+    final tool = TimelineItem(itemId: 't', kind: ItemKind.tool, status: ItemStatus.done)..toolName = 'Bash';
+    final markdown = exportMarkdown(
+      conversation: _conversation,
+      entries: [
+        const UserEntry('跑一下'),
+        ItemEntry(tool),
+        const TurnEndEntry(TurnStatus.ok, usage: TurnUsage(durationMs: 12000, inputTokens: 100, outputTokens: 20)),
+        const UserEntry('再跑'),
+        const TurnEndEntry(TurnStatus.cancelled),
+      ],
+    );
+    expect(markdown, contains('> 统计：12 秒 · 1 步 · 120 tokens'));
+    expect('> 统计：'.allMatches(markdown).length, 1);
+  });
+
   test('Markdown：对话未配置时回落 Agent 默认值；围栏长于内容里的反引号串', () {
     final markdown = exportMarkdown(
       conversation: const ConversationRecord(
@@ -142,11 +159,11 @@ void main() {
         title: '',
         createdAt: '',
         updatedAt: '',
-        status: 'idle',
+        status: ConversationStatus.idle,
       ),
       entries: [
         ItemEntry(
-          TimelineItem(itemId: 't', kind: 'tool', status: 'done')
+          TimelineItem(itemId: 't', kind: ItemKind.tool, status: ItemStatus.done)
             ..input = 'x\n```\ny\n````\n',
         ),
       ],
@@ -160,7 +177,7 @@ void main() {
   });
 
   test('Markdown：工具带 diff 时输出 unified 补丁块并取代原始 input', () {
-    final item = TimelineItem(itemId: 't', kind: 'tool', status: 'done')
+    final item = TimelineItem(itemId: 't', kind: ItemKind.tool, status: ItemStatus.done)
       ..toolName = 'Edit'
       ..input = '{"old_string":"world"}'
       ..diff = const DiffInfo(path: 'hello.py', oldText: "print('world')", newText: "print('fleet')");
@@ -174,6 +191,22 @@ void main() {
     expect(decoded['conversation'], {'id': 'c1'});
     expect((decoded['events'] as List).length, _transcript.length);
     expect(decoded['exportedAt'], isA<String>());
+  });
+
+  test('JSON：导出前递归打码', () {
+    final decoded = jsonDecode(exportJson({
+      'conversation': {'id': 'c1'},
+      'events': [
+        {
+          'event': {
+            'type': 'item-final',
+            'patch': {'output': 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345', 'exitCode': 0},
+          },
+        },
+      ],
+    })) as Map<String, dynamic>;
+    final event = ((decoded['events'] as List).first as Map)['event'] as Map;
+    expect(event['patch'], {'output': 'sk-****', 'exitCode': 0});
   });
 
   test('文件名：替换非法字符、折叠空白、限制长度', () {

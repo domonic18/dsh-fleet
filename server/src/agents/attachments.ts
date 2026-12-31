@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
+import { mkdirSync, promises as fs } from "node:fs";
 import { basename, join } from "node:path";
+import { StatusError } from "../shared/errors.js";
+import { isSafeId } from "./ids.js";
 export const ATTACHMENT_LIMITS = {
   imageBytes: 5 * 1024 * 1024,
   fileBytes: 20 * 1024 * 1024,
@@ -8,7 +10,6 @@ export const ATTACHMENT_LIMITS = {
   uploadBodyBytes: 28 * 1024 * 1024,
 } as const;
 
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_NAME = 120;
 const HEADER_BYTES = 12;
 
@@ -38,15 +39,7 @@ export interface PromptRequest {
   attachmentIds?: string[];
 }
 
-// status 映射到 HTTP 状态码；attachments 不依赖 http 层，由路由转换
-export class AttachmentError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export class AttachmentError extends StatusError {}
 
 function ascii(bytes: Buffer, from: number, to: number): string {
   return bytes.subarray(from, to).toString("latin1");
@@ -97,6 +90,8 @@ export interface AttachmentStore {
   read(attachment: PromptAttachment): Promise<Buffer>;
   remove(conversationId: string, id: string): Promise<boolean>;
   clear(conversationId: string): Promise<void>;
+  // 该对话的暂存目录，不存在就建出来；会话 id 不合法时 undefined
+  ensureStagingDir(conversationId: string): string | undefined;
 }
 
 // 暂存 <dataDir>/attachments/<conversationId>/<uuid>-<安全文件名>；按 id 前缀扫目录定位，不另建索引
@@ -104,12 +99,12 @@ export function createAttachmentStore(deps: { dataDir: string; warn?(message: st
   const warn = deps.warn ?? ((): void => undefined);
 
   function dirOf(conversationId: string): string | undefined {
-    return ID_PATTERN.test(conversationId) ? join(deps.dataDir, "attachments", conversationId) : undefined;
+    return isSafeId(conversationId) ? join(deps.dataDir, "attachments", conversationId) : undefined;
   }
 
   async function locate(conversationId: string, id: string): Promise<{ path: string; name: string } | undefined> {
     const dir = dirOf(conversationId);
-    if (dir === undefined || !ID_PATTERN.test(id)) return undefined;
+    if (dir === undefined || !isSafeId(id)) return undefined;
     let names: string[];
     try {
       names = await fs.readdir(dir);
@@ -158,6 +153,11 @@ export function createAttachmentStore(deps: { dataDir: string; warn?(message: st
   return {
     save,
     resolve,
+    ensureStagingDir(conversationId) {
+      const dir = dirOf(conversationId);
+      if (dir !== undefined) mkdirSync(dir, { recursive: true });
+      return dir;
+    },
     read: (attachment) => fs.readFile(attachment.path),
     async remove(conversationId, id) {
       const found = await locate(conversationId, id);
@@ -181,7 +181,8 @@ export function createAttachmentStore(deps: { dataDir: string; warn?(message: st
   };
 }
 
-// 发消息前把 id 解析成暂存附件；图片此时才读全文转 base64，文件只带路径
+// 发消息前把 id 解析成暂存附件；图片此时才读全文转 base64，文件只带路径。
+// 读失败同样归到 { error }：暂存文件被外部删掉是用户重新上传就能解决的事，不该报成 500
 export async function resolveAttachments(
   store: AttachmentStore,
   conversationId: string,
@@ -191,7 +192,17 @@ export async function resolveAttachments(
   for (const id of new Set(ids)) {
     const attachment = await store.resolve(conversationId, id);
     if (attachment === undefined) return { error: "附件不存在或已移除" };
-    resolved.push(attachment.kind === "image" ? { ...attachment, data: (await store.read(attachment)).toString("base64") } : attachment);
+    if (attachment.kind !== "image") {
+      resolved.push(attachment);
+      continue;
+    }
+    let data: string;
+    try {
+      data = (await store.read(attachment)).toString("base64");
+    } catch {
+      return { error: "附件读取失败，请重新上传" };
+    }
+    resolved.push({ ...attachment, data });
   }
   return resolved;
 }

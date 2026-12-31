@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
-import { isAbsolute, normalize } from "node:path";
 import { AGENT_KINDS } from "./config.js";
+import { isSafeId } from "./ids.js";
+import { normalizeWorkspacePath } from "./paths.js";
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-const SAFE_CONVERSATION_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const CONVERSATION_STATUSES = new Set(["idle", "running", "error"]);
 export const EVENT_TYPES = ["user-message", "turn-start", "turn-end", "item-start", "item-update", "item-final"];
 const EVENT_TYPE_SET = new Set(EVENT_TYPES);
-const WORKSPACE_KEYS = new Set(["id", "path", "name", "addedAt", "pinned", "group"]);
+const WORKSPACE_KEYS = new Set(["id", "path", "name", "addedAt", "pinned", "group", "avatarIcon", "avatarColor"]);
 const CONVERSATION_KEYS = new Set([
   "id",
   "workspaceId",
@@ -21,8 +21,13 @@ const CONVERSATION_KEYS = new Set([
   "agentSessionRef",
   "model",
   "permissionMode",
+  "effort",
   "resolvedModel",
   "pinned",
+  "deletedAt",
+  "lastSeenAt",
+  "queued",
+  "preview",
 ]);
 const TRANSCRIPT_KEYS = new Set(["conversationId", "seq", "at", "event"]);
 
@@ -42,21 +47,13 @@ function isIsoMs(value: unknown): boolean {
   return typeof value === "string" && ISO_MS.test(value);
 }
 
-export function normalizeWorkspacePath(input: unknown): string | undefined {
-  if (typeof input !== "string" || input.length === 0 || input.includes("\0")) return undefined;
-  if (!isAbsolute(input)) return undefined;
-  const normalized = normalize(input);
-  if (normalized.length > 1 && normalized.endsWith("/")) return normalized.slice(0, -1);
-  return normalized;
-}
-
 export function workspaceId(path: string): string {
   return createHash("sha256").update(`dsh-fleet\nworkspace\n${path}`).digest("hex");
 }
 
 // key 同时是 store-fs 的相对路径，先校验字符集防路径穿越
 export function transcriptKey(conversationId: string, seq: number): string {
-  if (!SAFE_CONVERSATION_ID.test(conversationId)) throw new Error("conversationId 不合法");
+  if (!isSafeId(conversationId)) throw new Error("conversationId 不合法");
   return `${conversationId}/${String(seq).padStart(10, "0")}`;
 }
 
@@ -78,6 +75,9 @@ export function workspaceProblems(record: unknown): string[] {
   if (!isIsoMs(record.addedAt)) problems.push("addedAt 须为 ISO 毫秒时间");
   if (record.pinned !== undefined && typeof record.pinned !== "boolean") problems.push("pinned 须为布尔");
   if (record.group !== undefined && !isName(record.group)) problems.push("group 须为非空字符串");
+  for (const key of ["avatarIcon", "avatarColor"]) {
+    if (record[key] !== undefined && !isName(record[key])) problems.push(`${key} 须为非空字符串`);
+  }
   for (const key of Object.keys(record)) {
     if (!WORKSPACE_KEYS.has(key)) problems.push(`未知字段 ${key}`);
   }
@@ -95,12 +95,38 @@ export function conversationProblems(record: unknown): string[] {
   if (!isIsoMs(record.createdAt)) problems.push("createdAt 须为 ISO 毫秒时间");
   if (!isIsoMs(record.updatedAt)) problems.push("updatedAt 须为 ISO 毫秒时间");
   if (typeof record.status !== "string" || !CONVERSATION_STATUSES.has(record.status)) problems.push("status 不合法");
-  for (const key of ["agentSessionRef", "model", "permissionMode", "resolvedModel"]) {
+  for (const key of ["agentSessionRef", "model", "permissionMode", "effort", "resolvedModel"]) {
     if (record[key] !== undefined && !isName(record[key])) problems.push(`${key} 须为非空字符串`);
   }
   if (record.pinned !== undefined && typeof record.pinned !== "boolean") problems.push("pinned 须为布尔");
+  if (record.deletedAt !== undefined && !isIsoMs(record.deletedAt)) problems.push("deletedAt 须为 ISO 毫秒时间");
+  if (record.lastSeenAt !== undefined && !isIsoMs(record.lastSeenAt)) problems.push("lastSeenAt 须为 ISO 毫秒时间");
+  if (record.queued !== undefined) problems.push(...queuedProblems(record.queued));
+  if (record.preview !== undefined && typeof record.preview !== "string") problems.push("preview 须为字符串");
   for (const key of Object.keys(record)) {
     if (!CONVERSATION_KEYS.has(key)) problems.push(`未知字段 ${key}`);
+  }
+  return problems;
+}
+
+function queuedProblems(value: unknown): string[] {
+  if (!Array.isArray(value)) return ["queued 须为数组"];
+  const problems: string[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) {
+      problems.push("queued 项须为对象");
+      continue;
+    }
+    if (typeof item.text !== "string") problems.push("queued.text 须为字符串");
+    if (item.attachmentIds !== undefined) {
+      const ids = item.attachmentIds;
+      if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || id.length === 0)) {
+        problems.push("queued.attachmentIds 须为字符串数组");
+      }
+    }
+    for (const key of Object.keys(item)) {
+      if (key !== "text" && key !== "attachmentIds") problems.push(`queued 未知字段 ${key}`);
+    }
   }
   return problems;
 }

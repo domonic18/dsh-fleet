@@ -1,7 +1,8 @@
+import { PACKAGE_VERSION } from "../../shared/version.js";
 import type { ApprovalOption, Question, QuestionAnswers } from "../types.js";
 import { firstLine, summarize, truncate } from "../text.js";
-
-const MAX_OUTPUT = 8000;
+import { changedPathsTitle, toolTitle } from "../tool-title.js";
+import { MAX_OUTPUT } from "./shared.js";
 
 export const APPROVAL_METHODS = new Set([
   "item/commandExecution/requestApproval",
@@ -29,7 +30,7 @@ export function extractThreadId(result: unknown): string | undefined {
 // 协议握手与 model-probe 探测共用，防止两处 clientInfo 漂移
 export function codexInitializeParams(): Record<string, unknown> {
   return {
-    clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: "0.1.0" },
+    clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: PACKAGE_VERSION },
     capabilities: { experimentalApi: true },
   };
 }
@@ -39,9 +40,10 @@ export interface CodexThreadParams {
   model?: string;
   approvalPolicy: string;
   sandbox: string;
+  config?: Record<string, unknown>;
 }
 
-export function codexThreadParams(options: { cwd?: string; model?: string; permissionMode?: string } = {}): CodexThreadParams {
+export function codexThreadParams(options: { cwd?: string; model?: string; permissionMode?: string; effort?: string } = {}): CodexThreadParams {
   const mode = typeof options.permissionMode === "string" && options.permissionMode.length > 0 ? options.permissionMode : "auto";
   const params: CodexThreadParams =
     mode === "read-only"
@@ -51,6 +53,8 @@ export function codexThreadParams(options: { cwd?: string; model?: string; permi
         : { approvalPolicy: "on-request", sandbox: "workspace-write" };
   if (options.cwd !== undefined) params.cwd = options.cwd;
   if (typeof options.model === "string" && options.model.length > 0) params.model = options.model;
+  // 思考深度走 thread config（0.180.0 schema：thread/start|resume 的 config 为自由映射，无顶层该参数）
+  if (typeof options.effort === "string" && options.effort.length > 0) params.config = { model_reasoning_effort: options.effort };
   return params;
 }
 
@@ -134,10 +138,10 @@ export function toolStartMeta(item: Record<string, unknown>): Record<string, unk
     return { toolName: type, title, status: "running", input: summarize(item.arguments) };
   }
   if (type === "webSearch") {
-    return { toolName: type, title: type, status: "running", input: summarize(item.query) };
+    return { toolName: type, title: toolTitle("WebSearch", item), status: "running", input: summarize(item.query) };
   }
   if (type === "fileChange") {
-    return { toolName: type, title: type, status: "running", input: summarize(item.changes ?? item) };
+    return { toolName: type, title: changedPathsTitle(item.changes) ?? type, status: "running", input: summarize(item.changes ?? item) };
   }
   return { toolName: type, title: type, status: "running", input: summarize(item) };
 }

@@ -1,9 +1,8 @@
-import { accessSync, constants, readdirSync, statSync } from "node:fs";
+import { accessSync, constants, readdirSync, realpathSync, statSync } from "node:fs";
 import type { Dirent, Stats } from "node:fs";
-import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
-import type { Probe } from "./catalog.js";
-import { normalizeWorkspacePath } from "./store-records.js";
+import { normalizeWorkspacePath } from "./paths.js";
+import type { Result, WorkspaceRecord } from "./types.js";
 
 const MAX_DIRS = 500;
 
@@ -12,9 +11,7 @@ export interface DirectoryEntry {
   path: string;
 }
 
-export type DirectoryListing =
-  | { ok: false; error: string }
-  | { ok: true; path: string; parent?: string; dirs: DirectoryEntry[] };
+export type DirectoryListing = Result<{ path: string; parent?: string; dirs: DirectoryEntry[] }>;
 
 export function listDirectories(inputPath: string): DirectoryListing {
   const path = normalizeWorkspacePath(inputPath);
@@ -50,38 +47,53 @@ export function listDirectories(inputPath: string): DirectoryListing {
   return parent === undefined ? { ok: true, path, dirs } : { ok: true, path, parent, dirs };
 }
 
-export function createFsProbe(env: NodeJS.ProcessEnv = process.env): Probe {
-  function fileExists(path: string): boolean {
-    if (path.length === 0) return false;
-    try {
-      return statSync(path).isFile();
-    } catch {
-      return false;
-    }
-  }
+// 下发给界面的工作区：带真实路径（解掉符号链接）。引擎回报的会话目录是真实路径，
+// 而机器人路径可能经符号链接登记（macOS 的 /tmp → /private/tmp），界面按两者之一认领会话；目录已不可达时省略
+export type WorkspaceView = WorkspaceRecord & { realPath?: string };
 
-  function executable(path: string): boolean {
+export function withRealPaths(workspaces: readonly WorkspaceRecord[]): WorkspaceView[] {
+  return workspaces.map((workspace) => {
     try {
-      if (!statSync(path).isFile()) return false;
-      accessSync(path, constants.X_OK);
-      return true;
+      return { ...workspace, realPath: realpathSync(workspace.path) };
     } catch {
-      return false;
+      return { ...workspace };
     }
-  }
+  });
+}
 
-  function commandExists(command: string): boolean {
-    if (command.length === 0) return false;
-    if (command.includes("/")) return isAbsolute(command) ? executable(command) : false;
+export function executableFile(path: string): boolean {
+  try {
+    if (!statSync(path).isFile()) return false;
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 命令可用性探测的最小接口（catalog 只依赖这一条）
+export interface Probe {
+  commandExists(command: string): boolean;
+}
+
+export interface FsProbe extends Probe {
+  // PATH 上解析到的绝对路径（绝对命令可执行时原样返回）；找不到 undefined
+  commandPath(command: string): string | undefined;
+}
+
+export function createFsProbe(env: NodeJS.ProcessEnv = process.env): FsProbe {
+  function commandPath(command: string): string | undefined {
+    if (command.length === 0) return undefined;
+    if (command.includes("/")) return isAbsolute(command) && executableFile(command) ? command : undefined;
     const dirs = String(env.PATH ?? "")
       .split(delimiter)
       .filter((part) => part.length > 0);
-    return dirs.some((dir) => executable(join(dir, command)));
+    for (const dir of dirs) {
+      const candidate = join(dir, command);
+      if (executableFile(candidate)) return candidate;
+    }
+    return undefined;
   }
 
-  return { fileExists, commandExists };
-}
-
-export function homeDirectory(): string {
-  return homedir();
+  return { commandExists: (command) => commandPath(command) !== undefined, commandPath };
 }

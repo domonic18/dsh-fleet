@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   conversationProblems,
-  normalizeWorkspacePath,
   transcriptKey,
   transcriptProblems,
   workspaceId,
@@ -29,21 +28,6 @@ function conversation(overrides: Record<string, unknown> = {}): Record<string, u
     ...overrides,
   };
 }
-
-describe("normalizeWorkspacePath", () => {
-  it("normalizes absolute paths and strips trailing slash", () => {
-    expect(normalizeWorkspacePath("/tmp/project/")).toBe("/tmp/project");
-    expect(normalizeWorkspacePath("/tmp/a/../b")).toBe("/tmp/b");
-    expect(normalizeWorkspacePath("/")).toBe("/");
-  });
-
-  it("rejects relative paths, empty input and NUL bytes", () => {
-    expect(normalizeWorkspacePath("tmp")).toBeUndefined();
-    expect(normalizeWorkspacePath("")).toBeUndefined();
-    expect(normalizeWorkspacePath("/tmp/\0x")).toBeUndefined();
-    expect(normalizeWorkspacePath(undefined)).toBeUndefined();
-  });
-});
 
 describe("derived ids and names", () => {
   it("derives deterministic workspace ids and fs-relative transcript keys", () => {
@@ -84,15 +68,25 @@ describe("workspaceProblems", () => {
     expect(workspaceProblems(workspace({ pinned: "yes" }))).toContain("pinned 须为布尔");
     expect(workspaceProblems(workspace({ group: "" }))).toContain("group 须为非空字符串");
   });
+
+  it("accepts optional avatar icon/color and rejects empty values", () => {
+    expect(workspaceProblems(workspace({ avatarIcon: "rocket", avatarColor: "#3b82f6" }))).toEqual([]);
+    expect(workspaceProblems(workspace({ avatarIcon: "" }))).toContain("avatarIcon 须为非空字符串");
+    expect(workspaceProblems(workspace({ avatarColor: 1 }))).toContain("avatarColor 须为非空字符串");
+  });
 });
 
 describe("conversationProblems", () => {
   it("accepts a valid conversation with optional fields", () => {
     expect(conversationProblems(conversation())).toEqual([]);
-    expect(conversationProblems(conversation({ agentSessionRef: "s1", model: "m", resolvedModel: "m2", permissionMode: "plan" }))).toEqual(
+    expect(conversationProblems(conversation({ agentSessionRef: "s1", model: "m", resolvedModel: "m2", permissionMode: "plan", effort: "high" }))).toEqual(
       [],
     );
     expect(conversationProblems(conversation({ pinned: true }))).toEqual([]);
+    expect(conversationProblems(conversation({ deletedAt: AT }))).toEqual([]);
+    expect(conversationProblems(conversation({ lastSeenAt: AT }))).toEqual([]);
+    expect(conversationProblems(conversation({ queued: [{ text: "hi" }, { text: "yo", attachmentIds: ["a1"] }] }))).toEqual([]);
+    expect(conversationProblems(conversation({ preview: "最近一句" }))).toEqual([]);
   });
 
   it("reports invalid values", () => {
@@ -101,9 +95,17 @@ describe("conversationProblems", () => {
     expect(conversationProblems(conversation({ kind: "other" }))).toContain("kind 不合法");
     expect(conversationProblems(conversation({ status: "running2" }))).toContain("status 不合法");
     expect(conversationProblems(conversation({ createdAt: "x" }))).toContain("createdAt 须为 ISO 毫秒时间");
+    expect(conversationProblems(conversation({ deletedAt: "x" }))).toContain("deletedAt 须为 ISO 毫秒时间");
+    expect(conversationProblems(conversation({ lastSeenAt: "x" }))).toContain("lastSeenAt 须为 ISO 毫秒时间");
     expect(conversationProblems(conversation({ title: undefined }))).toContain("title 须为字符串");
     expect(conversationProblems(conversation({ agentSessionRef: "" }))).toContain("agentSessionRef 须为非空字符串");
     expect(conversationProblems(conversation({ pinned: 1 }))).toContain("pinned 须为布尔");
+    expect(conversationProblems(conversation({ queued: "x" }))).toContain("queued 须为数组");
+    expect(conversationProblems(conversation({ queued: [1] }))).toContain("queued 项须为对象");
+    expect(conversationProblems(conversation({ queued: [{ text: 1 }] }))).toContain("queued.text 须为字符串");
+    expect(conversationProblems(conversation({ queued: [{ text: "hi", attachmentIds: [1] }] }))).toContain("queued.attachmentIds 须为字符串数组");
+    expect(conversationProblems(conversation({ queued: [{ text: "hi", extra: true }] }))).toContain("queued 未知字段 extra");
+    expect(conversationProblems(conversation({ preview: 1 }))).toContain("preview 须为字符串");
     expect(conversationProblems({ ...conversation(), seen: true })).toContain("未知字段 seen");
   });
 });

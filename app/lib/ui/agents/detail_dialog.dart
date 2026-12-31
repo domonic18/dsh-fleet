@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/api.dart';
+import '../../client/agents_api.dart' as agents_api;
 import '../../client/dto.dart';
 import '../../client/download.dart';
 import '../../state/conversation_export.dart';
 import '../../state/timeline.dart';
+import '../common/notices.dart';
+import '../common/widgets.dart' show statusLabel;
+import 'detail_rows.dart';
+import 'list_groups.dart';
 
 // 详情与导出都走 GET 快照而非内存时间线：导出的是完整落盘转录，不受流式中间态影响
 Future<void> showConversationDetailDialog(
@@ -14,9 +18,7 @@ Future<void> showConversationDetailDialog(
   required String? workspaceName,
   Future<Map<String, dynamic>> Function()? loadSnapshot,
 }) {
-  final load =
-      loadSnapshot ??
-      () => getJson('/api/agents/conversation?conversationId=${Uri.encodeQueryComponent(conversation.id)}');
+  final load = loadSnapshot ?? (() => agents_api.fetchConversationSnapshot(conversation.id));
   return showDialog<void>(
     context: context,
     builder: (context) => _DetailDialog(conversation: conversation, agent: agent, workspaceName: workspaceName, load: load),
@@ -44,7 +46,7 @@ class _DetailDialogState extends State<_DetailDialog> {
       downloadText(exportFileName(widget.conversation.title, extension), render(await _snapshot), mime: mime);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导出失败：$error')));
+      showNotice(context, '导出失败：$error');
     }
   }
 
@@ -99,7 +101,6 @@ class _DetailDialogState extends State<_DetailDialog> {
     final conversation = widget.conversation;
     final agent = widget.agent;
     final stats = summarizeEvents(_events(snapshot));
-    final grey = TextStyle(fontSize: 12, color: Colors.grey[600]);
     final model = conversation.model ?? agent?.defaultModel ?? '默认';
     final permissionMode = conversation.permissionMode ?? agent?.defaultPermissionMode ?? '默认';
     return SingleChildScrollView(
@@ -109,39 +110,24 @@ class _DetailDialogState extends State<_DetailDialog> {
         children: [
           Text(conversation.title.isEmpty ? '新对话' : conversation.title, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          _row('Agent', agent?.label ?? conversation.agentId, '${conversation.kind} · ${conversation.agentId}', grey),
-          _row('工作区', widget.workspaceName ?? conversation.workspaceId, conversation.workspaceId, grey),
-          _row('模型', model, conversation.resolvedModel == null ? null : '实际 ${conversation.resolvedModel}', grey),
-          _row('权限模式', permissionMode, null, grey),
-          _row('状态', conversation.status, null, grey),
-          _row('创建时间', conversation.createdAt, null, grey),
-          _row('更新时间', conversation.updatedAt, null, grey),
-          _row('对话 ID', conversation.id, null, grey, selectable: true),
+          DetailRow(
+            'Agent',
+            agent?.label ?? conversation.agentId,
+            hint: conversation.kind == conversation.agentId
+                ? conversation.agentId
+                : '${conversation.kind} · ${conversation.agentId}',
+          ),
+          DetailRow('机器人', widget.workspaceName ?? conversation.workspaceId, hint: conversation.workspaceId),
+          DetailRow('模型', model, hint: conversation.resolvedModel == null ? null : '实际 ${conversation.resolvedModel}'),
+          DetailRow('权限模式', permissionMode),
+          DetailRow('状态', statusLabel(conversation.status)),
+          DetailRow('创建时间', formatIsoTime(conversation.createdAt)),
+          DetailRow('更新时间', formatIsoTime(conversation.updatedAt)),
+          DetailRow('对话 ID', conversation.id, selectable: true),
           const Divider(height: 24),
-          Text('回合 ${stats.turns} · 工具 ${stats.tools} · 审批 ${stats.approvals} · 提问 ${stats.questions}', style: const TextStyle(fontSize: 13)),
+          DetailCounts(turns: stats.turns, tools: stats.tools, approvals: stats.approvals, questions: stats.questions),
         ],
       ),
     );
   }
-
-  static Widget _row(String label, String value, String? hint, TextStyle hintStyle, {bool selectable = false}) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(width: 76, child: Text(label, style: hintStyle)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (selectable) SelectableText(value, style: const TextStyle(fontSize: 13)) else Text(value, style: const TextStyle(fontSize: 13)),
-                  if (hint != null) Text(hint, style: hintStyle),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
 }

@@ -1,190 +1,117 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
+import '../../state/app_info.dart';
 import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
-import '../../state/settings_state.dart';
-import '../common/guard.dart';
+import '../../state/prefs.dart';
+import '../../state/shell_nav.dart';
+import '../common/settings_kit.dart';
 import '../common/widgets.dart';
-import '../agents/mode_sheet.dart' show dangerousModes;
-import 'agent_edit_dialog.dart';
+import '../dsh/dsh_labels.dart';
+import '../dsh/dsh_settings_page.dart';
+import '../shell/sidebar_frame.dart';
+import 'agent_config_section.dart';
+import 'appearance_section.dart';
+import 'mcp_section.dart';
+import 'model_config_section.dart';
+import 'skill_section.dart';
 
+/// 设置页（dsh-Go 式两栏）：左侧栏放分区菜单，右侧内容区（回工作台走图标栏）；IndexedStack 保住各分区状态。
+/// 分区走 settingsSectionProvider（单 Agent 设置走 agents/agent_settings_page 独立页）；
+/// 「Agent」（Agent 实体管理）与「模型与 API」（模型/API 调用配置）分成两个设置项。
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
-  Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final payload = await showAgentEditDialog(context);
-    if (payload == null || !context.mounted) return;
-    await guardApi(context, () => ref.read(agentDirectoryProvider.notifier).saveAgent(payload));
-  }
-
-  Future<void> _edit(BuildContext context, WidgetRef ref, AgentEntry agent) async {
-    final payload = await showAgentEditDialog(context, existing: agent);
-    if (payload == null || !context.mounted) return;
-    await guardApi(context, () => ref.read(agentDirectoryProvider.notifier).saveAgent(payload));
-  }
-
-  // 内置条目的「删除」= 恢复默认；纯自定义条目直接删除。运行中的对话不受影响，空闲进程即时回收
-  Future<void> _remove(BuildContext context, WidgetRef ref, AgentEntry agent, {required bool builtin}) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(builtin ? '恢复默认？' : '删除 Agent？'),
-        content: Text(builtin ? '「${agent.label}」将恢复为内置配置。' : '「${agent.label}」将被删除，已有对话保留但不能再发消息给它。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
-          FilledButton(
-            style: builtin ? null : FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(builtin ? '恢复默认' : '删除'),
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final section = ref.watch(settingsSectionProvider);
+    final sidebarCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
+    return Row(
+      children: [
+        if (!sidebarCollapsed) ...[
+          SidePanel(
+            child: _SettingsNav(selected: section, onSelect: (section) => ref.read(settingsSectionProvider.notifier).select(section)),
           ),
+          const VerticalDivider(width: shellDividerWidth),
         ],
-      ),
+        Expanded(
+          child: IndexedStack(
+            index: section.index,
+            children: [for (final (_, _, _, _, child) in _sections) child],
+          ),
+        ),
+      ],
     );
-    if (confirmed != true || !context.mounted) return;
-    await guardApi(context, () => ref.read(agentDirectoryProvider.notifier).removeAgent(agent.id));
   }
+}
+
+/// 分区清单：导航行与内容区都按它渲染（顺序即 IndexedStack 下标）
+const _sections = <(SettingsSection, String, IconData, IconData, Widget)>[
+  (SettingsSection.agents, 'Agent', Icons.smart_toy_outlined, Icons.smart_toy, AgentConfigSection()),
+  (SettingsSection.modelApi, '模型与 API', Icons.api_outlined, Icons.api, ModelConfigSection()),
+  (SettingsSection.mcp, 'MCP', Icons.hub_outlined, Icons.hub, McpSection()),
+  (SettingsSection.skills, '技能', Icons.auto_awesome_outlined, Icons.auto_awesome, SkillSection()),
+  (SettingsSection.appearance, '外观', Icons.palette_outlined, Icons.palette, AppearanceSection()),
+  (SettingsSection.about, '关于', Icons.info_outlined, Icons.info, _AboutSection()),
+];
+
+class _SettingsNav extends StatelessWidget {
+  const _SettingsNav({required this.selected, required this.onSelect});
+
+  final SettingsSection selected;
+  final ValueChanged<SettingsSection> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionLabel('设置'),
+        for (final (section, label, icon, selectedIcon, _) in _sections)
+          SidebarNavRow(
+            icon: icon,
+            selectedIcon: selectedIcon,
+            label: label,
+            selected: section == selected,
+            onTap: () => onSelect(section),
+          ),
+      ],
+    );
+  }
+}
+
+class _AboutSection extends ConsumerWidget {
+  const _AboutSection();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final directory = ref.watch(agentDirectoryProvider);
     final appState = ref.watch(appStateProvider).value;
-    final engine = ref.watch(dshSessionsProvider).value?.engine;
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    final dsh = ref.watch(dshStateProvider).value;
+    final valueStyle = TextStyle(fontSize: 12, height: 1.45, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final version = dsh?.engineInfo?.version;
+    final appInfo = ref.watch(appInfoProvider).value;
+    final engineLabel = [dshEngineLabel(dsh?.engine), ?version].join(' · ');
+    return SettingsPageBody(
+      title: '关于',
+      children: [
+        SettingsGroupCard(
           children: [
-            _SectionHeader(label: 'Agent 目录', onAdd: () => _add(context, ref)),
-            directory.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
-              data: (data) => Column(
-                children: [
-                  for (final agent in data.agents)
-                    _AgentTile(
-                      agent: agent,
-                      item: appState?.catalog.where((item) => item.id == agent.id).firstOrNull,
-                      userManaged: data.userIds.contains(agent.id),
-                      builtin: data.builtinIds.contains(agent.id),
-                      onEdit: () => _edit(context, ref, agent),
-                      onRemove: () => _remove(context, ref, agent, builtin: data.builtinIds.contains(agent.id)),
-                    ),
-                ],
-              ),
+            SettingsRow(icon: Icons.badge_outlined, title: '应用版本', subtitle: appInfo?.label ?? '—'),
+            SettingsRow(icon: Icons.memory_outlined, title: 'DSH 引擎', subtitle: engineLabel, onTap: () => Navigator.of(context).push(DshSettingsPage.route())),
+            SettingsRow(
+              icon: Icons.folder_outlined,
+              title: 'Agent 数据目录',
+              subtitleWidget: SelectableText(appState?.dataDir ?? '—', style: valueStyle),
             ),
-            const SizedBox(height: 24),
-            const _SectionHeader(label: '关于'),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  ListTile(leading: const Icon(Icons.memory_outlined), title: const Text('DSH 引擎'), subtitle: Text(engine ?? '未连接')),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.folder_outlined),
-                    title: const Text('Agent 数据目录'),
-                    subtitle: SelectableText(appState?.dataDir ?? '—'),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.home_outlined),
-                    title: const Text('默认工作区目录'),
-                    subtitle: SelectableText(appState?.home ?? '—'),
-                  ),
-                ],
-              ),
+            SettingsRow(
+              icon: Icons.home_outlined,
+              title: '默认工作区目录',
+              subtitleWidget: SelectableText(appState?.home ?? '—', style: valueStyle),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.label, this.onAdd});
-
-  final String label;
-  final VoidCallback? onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: Theme.of(context).textTheme.titleMedium)),
-          if (onAdd != null) IconButton(tooltip: '添加 Agent', onPressed: onAdd, icon: const Icon(Icons.add)),
-        ],
-      ),
-    );
-  }
-}
-
-class _AgentTile extends StatelessWidget {
-  const _AgentTile({
-    required this.agent,
-    required this.item,
-    required this.userManaged,
-    required this.builtin,
-    required this.onEdit,
-    required this.onRemove,
-  });
-
-  final AgentEntry agent;
-  final CatalogItem? item;
-  final bool userManaged;
-  final bool builtin;
-  final VoidCallback onEdit;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final available = item?.available ?? false;
-    final grey = TextStyle(fontSize: 12, color: Colors.grey[600]);
-    final command = [agent.command, ...agent.args].join(' ');
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: Tooltip(
-          message: available ? '可用' : '未检测到 CLI',
-          child: Icon(Icons.circle, size: 12, color: available ? Colors.green : scheme.error),
-        ),
-        title: Text(agent.label),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${agent.id} · ${agentKindLabels[agent.kind] ?? agent.kind} · $command', style: grey),
-            if (agent.defaultModel != null || agent.defaultPermissionMode != null)
-              Text(
-                [
-                  if (agent.defaultModel != null) '默认模型 ${agent.defaultModel}',
-                  if (agent.defaultPermissionMode != null) '默认权限 ${agent.defaultPermissionMode}',
-                ].join(' · '),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: dangerousModes.contains(agent.defaultPermissionMode) ? scheme.error : scheme.primary,
-                ),
-              ),
-          ],
-        ),
-        trailing: PopupMenuButton<String>(
-          tooltip: 'Agent 操作',
-          onSelected: (action) => action == 'edit' ? onEdit() : onRemove(),
-          itemBuilder: (context) => [
-            const PopupMenuItem(value: 'edit', child: Text('编辑')),
-            if (userManaged) PopupMenuItem(value: 'remove', child: Text(builtin ? '恢复默认' : '删除')),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }

@@ -3,14 +3,28 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
+import '../../state/detail_panel.dart';
+import '../../state/dsh_state.dart';
+import '../../state/file_preview.dart';
+import '../../state/prefs.dart';
+import '../../state/session_selection.dart';
+import '../../state/shell_nav.dart';
 import '../common/guard.dart';
 import '../common/widgets.dart';
-import 'conversation_list.dart';
+import '../dsh/dsh_detail_panel.dart';
+import '../shell/columns.dart';
+import '../dsh/session_view.dart';
+import '../shell/sidebar_frame.dart';
+import 'agents_sidebar.dart';
 import 'conversation_view.dart';
 import 'create_dialog.dart';
+import 'detail_panel.dart';
 import 'dialogs.dart';
-import 'workspace_list.dart';
+import 'empty_chat.dart';
+import 'file_preview_pane.dart';
 
+/// 工作台：左侧机器人分组侧栏，中间会话视图（选中态在 sessionSelectionProvider），
+/// 打开文件时在它与右侧详情面板之间多一列文件预览；各列宽度由 shellColumnsLayout 统一算（标题栏同口径）
 class AgentsPage extends ConsumerStatefulWidget {
   const AgentsPage({super.key});
 
@@ -19,47 +33,70 @@ class AgentsPage extends ConsumerStatefulWidget {
 }
 
 class _AgentsPageState extends ConsumerState<AgentsPage> {
-  String? _workspaceId;
-  String? _conversationId;
-
-  Future<void> _addWorkspace() async {
-    final home = ref.read(appStateProvider).value?.home ?? '/';
-    final path = await showAddWorkspaceDialog(context, home);
-    if (path == null || path.isEmpty) return;
+  Future<void> _createBot() async {
+    final appState = ref.read(appStateProvider).value;
+    final home = appState?.home ?? '/';
+    final request = await showCreateBotDialog(
+      context,
+      home,
+      recentPaths: [for (final workspace in appState?.workspaces ?? const <WorkspaceRecord>[]) workspace.path],
+    );
+    if (request == null || request.path.isEmpty) return;
     if (!mounted) return;
-    await guardApi(context, () => ref.read(appStateProvider.notifier).addWorkspace(path));
+    await guardApi(context, () async {
+      final workspace = await ref.read(appStateProvider.notifier).addWorkspace(
+        request.path,
+        name: request.name,
+        avatarIcon: request.avatarIcon,
+        avatarColor: request.avatarColor,
+      );
+      if (!mounted) return;
+      ref.read(sessionSelectionProvider.notifier).selectWorkspace(workspace.id);
+    });
   }
 
-  Future<void> _createConversation(String? workspaceId) async {
+  Future<void> _createConversation(String? workspaceId, {bool dshAgent = false}) async {
     final appState = ref.read(appStateProvider).value;
     if (appState == null) return;
     final request = await showCreateConversationDialog(
       context,
       workspaces: appState.workspaces,
-      catalog: appState.catalog,
       initialWorkspaceId: workspaceId,
+      initialDshAgent: dshAgent,
     );
     if (request == null) return;
     if (!mounted) return;
     await guardApi(context, () async {
-      final conversation = await ref
-          .read(appStateProvider.notifier)
-          .createConversation(
-            workspaceId: request.workspaceId,
-            agentId: request.agentId,
-            model: request.model,
-            permissionMode: request.permissionMode,
-          );
-      if (!mounted) return;
-      setState(() {
-        _workspaceId = conversation.workspaceId;
-        _conversationId = conversation.id;
-      });
+      switch (request.target) {
+        case DshTarget():
+          final workspace = appState.workspaces.byId(request.workspaceId);
+          final notifier = ref.read(dshStateProvider.notifier);
+          final session = await notifier.createSession(cwd: workspace?.path);
+          final model = request.dshModel;
+          if (model != null) await notifier.selectModel(session.sessionId, model);
+          if (!mounted) return;
+          ref.read(sessionSelectionProvider.notifier).selectSession(session.sessionId, workspaceId: request.workspaceId);
+        case AgentTarget(:final agentId):
+          final conversation = await ref
+              .read(appStateProvider.notifier)
+              .createConversation(
+                workspaceId: request.workspaceId,
+                agentId: agentId,
+                model: request.model,
+                permissionMode: request.permissionMode,
+                effort: request.effort,
+              );
+          if (!mounted) return;
+          ref.read(sessionSelectionProvider.notifier).selectConversation(conversation.id, workspaceId: conversation.workspaceId);
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<NewChatRequest>(newChatRequestProvider, (previous, next) {
+      if (previous?.seq != next.seq) _createConversation(ref.read(effectiveSelectionProvider).workspaceId, dshAgent: next.dshAgent);
+    });
     return ref.watch(appStateProvider).when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => EmptyView('工作台加载失败：$error', icon: Icons.cloud_off),
@@ -67,127 +104,65 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     );
   }
 
-  // 选中项对着当前数据校验：被删的工作区/对话自动回退，不残留悬空选中
   Widget _buildPage(AgentsState appState) {
-    final workspaceId = appState.workspaces.any((item) => item.id == _workspaceId)
-        ? _workspaceId
-        : appState.workspaces.firstOrNull?.id;
-    final conversations = appState.conversations.where((item) => item.workspaceId == workspaceId).toList();
-    final conversationId = conversations.any((item) => item.id == _conversationId) ? _conversationId : null;
-    final conversationCounts = <String, int>{};
-    for (final conversation in appState.conversations) {
-      conversationCounts[conversation.workspaceId] = (conversationCounts[conversation.workspaceId] ?? 0) + 1;
-    }
-    return Row(
-      children: [
-        _Sidebar(
-          workspaces: appState.workspaces,
-          conversationCounts: conversationCounts,
-          workspaceId: workspaceId,
-          conversations: conversations,
-          conversationId: conversationId,
-          onSelectWorkspace: (id) => setState(() {
-            _workspaceId = id;
-            _conversationId = null;
-          }),
-          onSelectConversation: (id) => setState(() => _conversationId = id),
-          onConversationDeleted: (id) {
-            if (id == _conversationId) setState(() => _conversationId = null);
-          },
-          onAddWorkspace: _addWorkspace,
-          onCreateConversation: (id) => _createConversation(id),
-        ),
-        const VerticalDivider(width: 1),
-        Expanded(
-          child: conversationId == null
-              ? const EmptyView('选择或新建一个对话', icon: Icons.forum_outlined)
-              : ConversationView(
-                  key: ValueKey(conversationId),
-                  conversationId: conversationId,
-                  onDeleted: () => setState(() => _conversationId = null),
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Sidebar extends StatelessWidget {
-  const _Sidebar({
-    required this.workspaces,
-    required this.conversationCounts,
-    required this.workspaceId,
-    required this.conversations,
-    required this.conversationId,
-    required this.onSelectWorkspace,
-    required this.onSelectConversation,
-    required this.onConversationDeleted,
-    required this.onAddWorkspace,
-    required this.onCreateConversation,
-  });
-
-  final List<WorkspaceRecord> workspaces;
-  final Map<String, int> conversationCounts;
-  final String? workspaceId;
-  final List<ConversationRecord> conversations;
-  final String? conversationId;
-  final void Function(String id) onSelectWorkspace;
-  final void Function(String id) onSelectConversation;
-  final void Function(String id) onConversationDeleted;
-  final VoidCallback onAddWorkspace;
-  final void Function(String? workspaceId) onCreateConversation;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 280,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SectionHeader(label: '工作区', onAdd: onAddWorkspace),
-          // 工作区多时最多占一半，余下留给对话列表
-          Flexible(
-            child: WorkspaceList(
-              workspaces: workspaces,
-              conversationCounts: conversationCounts,
-              selectedId: workspaceId,
-              onSelect: onSelectWorkspace,
-              onCreateConversation: (id) => onCreateConversation(id),
-            ),
-          ),
-          const Divider(height: 17),
-          _SectionHeader(label: '对话', onAdd: () => onCreateConversation(workspaceId)),
-          Expanded(
-            child: ConversationList(
-              conversations: conversations,
-              selectedId: conversationId,
-              onSelect: onSelectConversation,
-              onDeleted: onConversationDeleted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.label, required this.onAdd});
-
-  final String label;
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: theme.textTheme.titleSmall)),
-          IconButton(tooltip: '添加', onPressed: onAdd, iconSize: 18, icon: const Icon(Icons.add)),
-        ],
-      ),
+    final selection = ref.watch(effectiveSelectionProvider);
+    final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
+    final sidebarCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
+    final conversationCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.conversationColumnCollapsed));
+    final previewOpen = ref.watch(activeFilePreviewProvider) != null;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = shellColumnsLayout(
+          constraints.maxWidth,
+          sidebarCollapsed: sidebarCollapsed,
+          conversationColumnCollapsed: conversationCollapsed,
+          panelOpen: panelOpen,
+          previewOpen: previewOpen,
+          hasSession: selection.isSession,
+        );
+        final workspace = appState.workspaces.byId(selection.workspaceId);
+        final Widget session = switch (selection) {
+          ConversationSelection(:final conversationId) => ConversationView(key: ValueKey(conversationId), conversationId: conversationId),
+          DshSessionSelection(:final sessionId) => DshSessionView(key: ValueKey(sessionId), sessionId: sessionId),
+          BotSelection() when workspace != null => EmptyChat(workspace: workspace, onCreate: () => _createConversation(workspace.id)),
+          // 选中的机器人已不在快照里（刚被移除）：与还没有机器人同态
+          BotSelection() || NoSelection() => const EmptyView('还没有机器人，点击左侧 + 创建', icon: Icons.smart_toy_outlined),
+        };
+        // 窗口太窄放不下两列时预览盖住对话列：对话保持挂载，输入框草稿与滚动位置不丢
+        final conversationShown = columns.previewWidth == 0 || columns.conversationWidth > 0;
+        return Row(
+          children: [
+            if (!sidebarCollapsed) ...[
+              AgentsSidebar(onAddBot: _createBot, onCreateConversation: _createConversation),
+              const VerticalDivider(width: shellDividerWidth),
+            ],
+            // 对话列吃掉余量（与算出的宽度一致）；预览列与面板按算好的宽，标题栏同口径
+            if (conversationShown) Expanded(child: session),
+            if (columns.previewWidth > 0) ...[
+              if (conversationShown) const VerticalDivider(width: shellDividerWidth),
+              SizedBox(
+                width: columns.previewWidth,
+                child: conversationShown ? const FilePreviewPane() : Stack(children: [Positioned.fill(child: session), const Positioned.fill(child: FilePreviewPane())]),
+              ),
+            ],
+            if (columns.panelDocked) ...[
+              const VerticalDivider(width: shellDividerWidth),
+              SizedBox(
+                // 预览列插在对话列与面板之间会改变 Row 的子项序：不给 key 整个面板会被当成新子树重挂，
+                // 文件树的展开态与过滤框就丢了（预览一开过滤被清空）
+                key: const ValueKey('detail-panel'),
+                width: columns.panelWidth,
+                child: switch (selection) {
+                  ConversationSelection(:final conversationId) => DetailPanel(conversationId: conversationId),
+                  DshSessionSelection(:final sessionId) => DshDetailPanel(sessionId: sessionId),
+                  // 面板只在选中会话时停靠，走不到这里
+                  NoSelection() || BotSelection() => const SizedBox.shrink(),
+                },
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

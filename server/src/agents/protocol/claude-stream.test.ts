@@ -148,7 +148,7 @@ describe("claude-stream protocol", () => {
     ctx.line({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: '{"cmd":' } } });
     ctx.line({
       type: "assistant",
-      message: { id: "msg_1", content: [{ type: "tool_use", id: "tool_1", name: "Bash", input: { cmd: "ls" } }] },
+      message: { id: "msg_1", content: [{ type: "tool_use", id: "tool_1", name: "Bash", input: { command: "ls -la\n# second" } }] },
     });
     expect(ctx.types("item-start")[0]).toEqual({
       type: "item-start",
@@ -159,7 +159,10 @@ describe("claude-stream protocol", () => {
       status: "running",
     });
     expect(ctx.deltas).toEqual([{ itemId: "tool_1", field: "input", delta: '{"cmd":' }]);
-    expect(ctx.types("item-update")).toEqual([{ type: "item-update", itemId: "tool_1", patch: { input: '{"cmd":"ls"}' } }]);
+    // 流式开始时入参未到，标题先是工具名；全量消息到了补成命令首行，界面不再显示成「Bash：Bash」
+    expect(ctx.types("item-update")).toEqual([
+      { type: "item-update", itemId: "tool_1", patch: { input: '{"command":"ls -la\\n# second"}', title: "ls -la" } },
+    ]);
     ctx.line({
       type: "user",
       message: { content: [{ type: "tool_result", tool_use_id: "tool_1", content: [{ type: "text", text: "file.txt" }] }] },
@@ -282,6 +285,29 @@ describe("claude-stream protocol", () => {
     expect(ctx.written.at(-1)).toEqual({ type: "control_request", request_id: "fleet-interrupt-1", request: { subtype: "interrupt" } });
     ctx.line({ type: "result", session_id: "s1", subtype: "success", is_error: false });
     expect(ctx.types("turn-end")[2]).toEqual({ type: "turn-end", status: "cancelled" });
+  });
+
+  it("attaches result usage to turn-end and drops invalid fields", () => {
+    const ctx = setup();
+    ctx.protocol.prompt({ text: "one" });
+    ctx.line({
+      type: "result",
+      subtype: "success",
+      duration_ms: 1500,
+      total_cost_usd: 0.012,
+      usage: { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 5, cache_creation_input_tokens: 3 },
+    });
+    expect(ctx.types("turn-end")[0]).toEqual({
+      type: "turn-end",
+      status: "ok",
+      usage: { durationMs: 1500, inputTokens: 10, outputTokens: 20, cacheReadTokens: 5, cacheCreationTokens: 3, costUsd: 0.012 },
+    });
+    ctx.protocol.prompt({ text: "two" });
+    ctx.line({ type: "result", subtype: "success", duration_ms: -1, usage: { input_tokens: "x", output_tokens: 7 } });
+    expect(ctx.types("turn-end")[1]).toEqual({ type: "turn-end", status: "ok", usage: { outputTokens: 7 } });
+    ctx.protocol.prompt({ text: "three" });
+    ctx.line({ type: "result", subtype: "success", usage: { input_tokens: Number.NaN } });
+    expect(ctx.types("turn-end")[2]).toEqual({ type: "turn-end", status: "ok" });
   });
 
   it("picks error text from result or subtype", () => {

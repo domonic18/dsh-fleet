@@ -1,13 +1,8 @@
+import { AGENT_KINDS, kindSpec } from "./kinds.js";
 import type { AgentEntry, AgentKind } from "./types.js";
 
-export const AGENT_KINDS: readonly AgentKind[] = ["claude-code", "codex", "workbuddy", "acp"];
-
-export const PERMISSION_MODES: Record<AgentKind, string[]> = {
-  "claude-code": ["default", "acceptEdits", "plan", "bypassPermissions"],
-  workbuddy: ["default", "acceptEdits", "plan", "bypassPermissions"],
-  codex: ["read-only", "auto", "full-access"],
-  acp: [],
-};
+// 权限模式 / 思考深度档位 / 类型清单的源头在 kinds.ts，这里转出供既有调用方使用
+export { AGENT_KINDS, EFFORT_LEVELS, PERMISSION_MODES } from "./kinds.js";
 
 const BUILTIN_ENTRIES: AgentEntry[] = [
   {
@@ -16,16 +11,14 @@ const BUILTIN_ENTRIES: AgentEntry[] = [
     label: "Claude Code",
     command: "claude",
     args: [],
-    files: [],
     preset: false,
-    models: ["default", "opus", "sonnet", "haiku"],
+    // 不列 "default" 别名：界面已有「默认」项（不传 --model，走 CLI 默认），并存会重复
+    models: ["opus", "sonnet", "haiku"],
   },
-  { id: "codex", kind: "codex", label: "Codex", command: "codex", args: [], files: [], preset: false },
-  { id: "acp-gemini", kind: "acp", label: "Gemini CLI (ACP)", command: "gemini", args: ["--experimental-acp"], files: [], preset: true },
-  { id: "acp-opencode", kind: "acp", label: "OpenCode (ACP)", command: "opencode", args: ["acp"], files: [], preset: true },
+  { id: "codex", kind: "codex", label: "Codex", command: "codex", args: [], preset: false },
+  { id: "acp-gemini", kind: "acp", label: "Gemini CLI (ACP)", command: "gemini", args: ["--experimental-acp"], preset: true },
+  { id: "acp-opencode", kind: "acp", label: "OpenCode (ACP)", command: "opencode", args: ["acp"], preset: true },
 ];
-
-const DEFAULT_COMMAND: Partial<Record<AgentKind, string>> = { "claude-code": "claude", codex: "codex", workbuddy: "node" };
 
 function nonEmpty(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
@@ -40,7 +33,7 @@ function isAgentKind(value: string): value is AgentKind {
 }
 
 function cloneEntry(entry: AgentEntry): AgentEntry {
-  const copy: AgentEntry = { ...entry, args: [...entry.args], files: [...entry.files] };
+  const copy: AgentEntry = { ...entry, args: [...entry.args] };
   if (entry.models !== undefined) copy.models = [...entry.models];
   return copy;
 }
@@ -63,12 +56,11 @@ export function normalizeAgents(configAgents: unknown, userAgents: readonly Agen
         const models = stringList(record.models);
         if (models !== undefined) existing.models = models;
         existing.preset = false;
-        existing.files = [];
         continue;
       }
       if (typeof record.kind !== "string" || !isAgentKind(record.kind)) continue;
       const kind = record.kind;
-      const command = nonEmpty(record.command) ? record.command : DEFAULT_COMMAND[kind];
+      const command = nonEmpty(record.command) ? record.command : kindSpec(kind).defaultCommand;
       if (command === undefined) continue;
       const entry: AgentEntry = {
         id: record.id,
@@ -76,7 +68,6 @@ export function normalizeAgents(configAgents: unknown, userAgents: readonly Agen
         label: nonEmpty(record.label) ? record.label : record.id,
         command,
         args: stringList(record.args) ?? [],
-        files: [],
         preset: false,
       };
       const models = stringList(record.models);
@@ -89,7 +80,6 @@ export function normalizeAgents(configAgents: unknown, userAgents: readonly Agen
   for (const user of userAgents) {
     const copy = cloneEntry(user);
     copy.preset = false;
-    copy.files = [];
     const existing = byId.get(copy.id);
     if (existing !== undefined) entries[entries.indexOf(existing)] = copy;
     else entries.push(copy);

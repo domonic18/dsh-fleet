@@ -1,136 +1,13 @@
 // L2 冒烟：HTTP + SSE 全回路（假 Agent approve 模式，零凭据、无需真实 CLI）。
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { request as httpRequest } from "node:http";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAgentsService } from "../server/src/agents/service.js";
-import type { ConversationRecord, TimelineItem, WorkspaceRecord } from "../server/src/agents/types.js";
+import type { ConversationRecord, WorkspaceRecord } from "../server/src/agents/types.js";
 import { createFleetServer, listen } from "../server/src/server.js";
-
-const TURN_TIMEOUT_MS = 10_000;
-
-type Frame = Record<string, unknown>;
-
-function assert(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(`断言失败：${message}`);
-  console.log(`ok    ${message}`);
-}
-
-function raw(base: URL, method: string, path: string, headers: Record<string, string> = {}, body?: string): Promise<{ status: number; text: string }> {
-  return new Promise((resolve, reject) => {
-    const request = httpRequest({ hostname: "127.0.0.1", port: base.port, method, path, headers }, (response) => {
-      let text = "";
-      response.setEncoding("utf8");
-      response.on("data", (chunk: string) => {
-        text += chunk;
-      });
-      response.on("end", () => {
-        resolve({ status: response.statusCode ?? 0, text });
-      });
-    });
-    request.on("error", reject);
-    request.end(body);
-  });
-}
-
-function post(base: URL, path: string, body: unknown, contentType = "application/json"): Promise<{ status: number; text: string }> {
-  return raw(base, "POST", path, { "content-type": contentType }, JSON.stringify(body));
-}
-
-function json(text: string): Record<string, unknown> {
-  return JSON.parse(text) as Record<string, unknown>;
-}
-
-function label(frame: Frame): string {
-  if (frame.kind === "event") {
-    const event = frame.event as Record<string, unknown>;
-    const parts = ["event", String(event.type)];
-    for (const key of ["itemId", "kind", "status"]) {
-      if (typeof event[key] === "string") parts.push(event[key]);
-    }
-    return parts.join(":");
-  }
-  if (frame.kind === "delta") return `delta:${String(frame.itemId)}`;
-  if (frame.kind === "status") return `status:${String((frame.conversation as { status: string }).status)}`;
-  if (frame.kind === "notice") return `notice:${String(frame.text)}`;
-  return String(frame.kind);
-}
-
-// 期望标签按相对顺序出现（允许中间夹无关帧，如 meta 引发的 status）
-function assertInOrder(labels: string[], expected: string[], message: string): void {
-  let cursor = 0;
-  for (const entry of labels) {
-    if (entry === expected[cursor]) cursor += 1;
-    if (cursor === expected.length) break;
-  }
-  assert(cursor === expected.length, message);
-}
-
-class SseClient {
-  private readonly frames: Frame[] = [];
-  private buffer = "";
-  private readonly decoder = new TextDecoder();
-  private readonly controller = new AbortController();
-  private reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-
-  private constructor(private readonly url: URL) {}
-
-  static async open(base: URL, conversationId: string): Promise<SseClient> {
-    const client = new SseClient(new URL(`/api/agents/events?conversationId=${encodeURIComponent(conversationId)}`, base));
-    const response = await fetch(client.url, { signal: client.controller.signal });
-    const reader = response.body?.getReader();
-    if (reader === undefined) throw new Error("SSE 无响应体");
-    client.reader = reader;
-    return client;
-  }
-
-  labels(): string[] {
-    return this.frames.map((frame) => label(frame));
-  }
-
-  stop(): void {
-    this.controller.abort();
-  }
-
-  async waitFor(predicate: (frame: Frame) => boolean, message: string): Promise<Frame> {
-    const existing = this.frames.find(predicate);
-    if (existing !== undefined) return existing;
-    const reader = this.reader;
-    if (reader === undefined) throw new Error("SSE 未连接");
-    const timer = setTimeout(() => this.controller.abort(), TURN_TIMEOUT_MS);
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done === true) throw new Error(`SSE 流提前结束：${message}`);
-        this.buffer += this.decoder.decode(value, { stream: true });
-        for (;;) {
-          const index = this.buffer.indexOf("\n\n");
-          if (index === -1) break;
-          const block = this.buffer.slice(0, index);
-          this.buffer = this.buffer.slice(index + 2);
-          const line = block.split("\n").find((candidate) => candidate.startsWith("data: "));
-          if (line === undefined) continue;
-          const frame = json(line.slice("data: ".length));
-          this.frames.push(frame);
-          if (predicate(frame)) return frame;
-        }
-      }
-    } catch (error) {
-      if (this.controller.signal.aborted && !String(error).includes("提前结束")) {
-        throw new Error(`等待 SSE 帧超时：${message}`, { cause: error });
-      }
-      throw error;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-}
-
-function timelineItems(snapshot: Record<string, unknown>): TimelineItem[] {
-  const timeline = snapshot.timeline as { entries: { type: string; item?: TimelineItem }[] };
-  return timeline.entries.filter((entry) => entry.type === "item").map((entry) => entry.item as TimelineItem);
-}
+import { fileOpsSmoke } from "./smoke/file-ops.js";
+import { SseClient, assert, assertInOrder, json, label, post, raw, timelineItems } from "./smoke/http-helpers.js";
 
 async function main(): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), "fleet-smoke-"));
@@ -177,6 +54,7 @@ async function main(): Promise<void> {
     );
     const conversationId = String((created.conversation as ConversationRecord).id);
     assert(created.ok === true, "⑧ conversation/create 建对话");
+    let state = json((await raw(base, "GET", "/api/agents/state")).text);
 
     // ⑨ SSE 首帧 snapshot
     sse = await SseClient.open(base, conversationId);
@@ -190,6 +68,11 @@ async function main(): Promise<void> {
       sse.labels(),
       ["status:running", "event:user-message", "event:turn-start", "event:item-start:approval-approval-1:approval:pending"],
       "⑩ 帧序 status(running)→user-message→turn-start→item-start(approval,pending)",
+    );
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
+    assert(
+      (state.pendingRequests as Record<string, number>)[conversationId] === 1,
+      "⑩b state.pendingRequests 计入待审批",
     );
 
     // ⑪ respond allow → item-final resolved
@@ -207,6 +90,25 @@ async function main(): Promise<void> {
     const firstDelta = labels.findIndex((entry) => entry.startsWith("delta:"));
     assert(assistantStart > 0 && firstDelta > assistantStart, "⑫ 流式 delta 晚于 assistant item-start（保序回归）");
     assertInOrder(labels, ["event:turn-end:ok", "status:idle"], "⑬ turn-end ok 后状态收尾 idle");
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
+    const afterTurn = (state.conversations as ConversationRecord[]).find((record) => record.id === conversationId);
+    assert(
+      (state.pendingRequests as Record<string, number>)[conversationId] === undefined &&
+        afterTurn?.lastSeenAt === afterTurn?.createdAt &&
+        (afterTurn?.lastSeenAt ?? "") < (afterTurn?.updatedAt ?? ""),
+      "⑬b 收尾后 pendingRequests 清零，且 lastSeenAt 落后 updatedAt（未读）",
+    );
+
+    // ⑬c markSeen：lastSeenAt 追平 updatedAt，state 反映已读
+    const seen = json((await post(base, "/api/agents/conversation/markSeen", { conversationId })).text);
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
+    const seenRecord = (state.conversations as ConversationRecord[]).find((record) => record.id === conversationId);
+    assert(
+      seen.ok === true &&
+        (seen.conversation as ConversationRecord).lastSeenAt === seenRecord?.updatedAt &&
+        seenRecord?.lastSeenAt === seenRecord?.updatedAt,
+      "⑬c markSeen 后 lastSeenAt 追平 updatedAt",
+    );
 
     // ⑭ 快照含 resolved 审批 + assistant 全文
     const snapshot = json((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversationId}`)).text);
@@ -220,15 +122,13 @@ async function main(): Promise<void> {
     // ⑮ workspace update 排序 + conversation pin + models 静态目录
     const second = json((await post(base, "/api/agents/workspace/add", { path: tmpdir() })).text);
     const secondId = String((second.workspace as { id: string }).id);
-    const grouped = json((await post(base, "/api/agents/workspace/update", { id: secondId, group: "冒烟组" })).text);
-    assert((grouped.workspace as WorkspaceRecord).group === "冒烟组", "⑮a workspace/update 设置分组");
-    let state = json((await raw(base, "GET", "/api/agents/state")).text);
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
     let order = (state.workspaces as WorkspaceRecord[]).map((record) => record.id);
-    assert(order[0] === secondId && order[1] === workspaceId, "⑮b 分组工作区排在未分组之前");
-    assert(json((await post(base, "/api/agents/workspace/update", { id: workspaceId, pinned: true })).text).ok === true, "⑮c workspace/update 置顶");
+    assert(order[0] === workspaceId && order[1] === secondId, "⑮a 工作区按添加顺序排列");
+    assert(json((await post(base, "/api/agents/workspace/update", { id: secondId, pinned: true })).text).ok === true, "⑮b workspace/update 置顶");
     state = json((await raw(base, "GET", "/api/agents/state")).text);
     order = (state.workspaces as WorkspaceRecord[]).map((record) => record.id);
-    assert(order[0] === workspaceId, "⑮d 置顶工作区排在最前");
+    assert(order[0] === secondId && order[1] === workspaceId, "⑮c 置顶工作区排在最前");
     const beforePin = (state.conversations as ConversationRecord[]).find((record) => record.id === conversationId)?.updatedAt;
     const pinned = json((await post(base, "/api/agents/conversation/pin", { conversationId, pinned: true })).text);
     const pinnedRecord = pinned.conversation as ConversationRecord;
@@ -239,12 +139,17 @@ async function main(): Promise<void> {
       "⑮f models 返回配置的静态目录",
     );
 
-    // ⑯ rename + delete → notice
+    // ⑯ rename + 软删 → notice → 快照 404 → restore 撤销
     const renamed = json((await post(base, "/api/agents/conversation/rename", { conversationId, title: "冒烟对话" })).text);
     assert((renamed.conversation as ConversationRecord).title === "冒烟对话", "⑯a rename 生效");
-    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId })).text).ok === true, "⑯b delete 受理");
+    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId })).text).ok === true, "⑯b delete 受理（软删）");
     await sse.waitFor((frame) => frame.kind === "notice" && frame.text === "对话已删除", "删除 notice");
     assert((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversationId}`)).status === 404, "⑯c 删除后快照 404");
+    state = json((await raw(base, "GET", "/api/agents/state")).text);
+    assert((state.conversations as ConversationRecord[]).every((record) => record.id !== conversationId), "⑯d 软删后 state 不含该对话");
+    const restoredConversation = json((await post(base, "/api/agents/conversation/restore", { conversationId })).text);
+    assert(restoredConversation.ok === true && (restoredConversation.conversation as ConversationRecord).title === "冒烟对话", "⑯e restore 撤销删除");
+    assert((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversationId}`)).status === 200, "⑯f 撤销后快照 200");
 
     // ⑰ healthz
     const health = json((await raw(base, "GET", "/api/healthz")).text);
@@ -291,7 +196,7 @@ async function main(): Promise<void> {
     const restoredCatalog = (state.catalog as { id: string; defaultModel?: string }[]).find((item) => item.id === "fake-approve");
     assert(restoredCatalog?.defaultModel === undefined, "⑱j 删除后目录恢复 env 配置");
 
-    // ⑲ 附件：上传 → GET 字节一致 → prompt 带 id → 驱动收到路径行 + 图片块 → 事件只落元数据 → 删除会话清目录
+    // ⑲ 附件：上传 → GET 字节一致 → prompt 带 id → 驱动收到路径行 + 图片块 → 事件只落元数据 → 软删保留目录 → 撤销恢复 → 到期清理硬删
     const attachmentConversation = String(
       (json((await post(base, "/api/agents/conversation/create", { workspaceId, agentId: "fake-approve" })).text).conversation as ConversationRecord).id,
     );
@@ -300,7 +205,8 @@ async function main(): Promise<void> {
       json((await post(base, "/api/agents/attachment/upload", { conversationId: attachmentConversation, name, mimeType, data: bytes.toString("base64") })).text).attachment as { id: string };
     const image = await upload("shot.png", "image/png", png);
     const file = await upload("notes.txt", "text/plain", Buffer.from("hi"));
-    const fetched = await fetch(new URL(`/api/agents/attachment?conversationId=${attachmentConversation}&id=${image.id}`, base));
+    const attachmentUrl = new URL(`/api/agents/attachment?conversationId=${attachmentConversation}&id=${image.id}`, base);
+    const fetched = await fetch(attachmentUrl);
     assert(fetched.status === 200 && Buffer.from(await fetched.arrayBuffer()).equals(png), "⑲a 上传后 GET 字节一致");
     sse?.stop();
     sse = await SseClient.open(base, attachmentConversation);
@@ -316,8 +222,24 @@ async function main(): Promise<void> {
     const blocks = logged.findLast((entry) => entry.content !== undefined)?.content ?? [];
     assert(blocks[0]?.text === `看看\nAttached file: ${join(root, "agents", "attachments", attachmentConversation, `${file.id}-notes.txt`)}`, "⑲e 文本块带暂存路径行");
     assert(blocks[1]?.type === "image" && blocks[1]?.source?.media_type === "image/png" && blocks[1]?.source?.data === png.toString("base64"), "⑲f 图片块 base64 内联");
-    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId: attachmentConversation })).text).ok === true, "⑲g 删除对话");
-    assert(!existsSync(join(root, "agents", "attachments", attachmentConversation)), "⑲h 删除后暂存目录已清");
+    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId: attachmentConversation })).text).ok === true, "⑲g 软删对话");
+    const attachmentDir = join(root, "agents", "attachments", attachmentConversation);
+    assert(existsSync(attachmentDir), "⑲h 软删后暂存目录保留给撤销窗");
+    assert((await fetch(attachmentUrl)).status === 404, "⑲i 软删后附件 GET 404");
+    assert(json((await post(base, "/api/agents/conversation/restore", { conversationId: attachmentConversation })).text).ok === true, "⑲j restore 撤销删除");
+    assert((await fetch(attachmentUrl)).status === 200, "⑲k 撤销后附件恢复可取");
+    assert(json((await post(base, "/api/agents/conversation/delete", { conversationId: attachmentConversation })).text).ok === true, "⑲l 再次软删");
+    const purged = await service.manager.purgeExpired(0);
+    assert(purged === 1 && !existsSync(attachmentDir), "⑲m 到期清理硬删并清暂存目录");
+    assert((await post(base, "/api/agents/conversation/restore", { conversationId: attachmentConversation })).status === 404, "⑲n 硬删后不可撤销");
+
+    // ⑳ 机器人目录内的文件读写：新建 → 读取 → 重命名 → 删除进回收站 → 撤销；目录之外 403
+    const outside = join(mkdtempSync(join(tmpdir(), "fleet-smoke-outside-")), "secret.txt");
+    writeFileSync(outside, "s");
+    // ⑮ 登记过整个临时目录：先注销它，临时目录下的 outside 才算机器人目录之外
+    assert(json((await post(base, "/api/agents/workspace/remove", { id: secondId })).text).ok === true, "⑳i 注销临时目录工作区");
+    await fileOpsSmoke((path, body) => post(base, path, body), json, assert, root, outside);
+    rmSync(dirname(outside), { recursive: true, force: true });
 
     console.log("fleet-smoke ok");
   } finally {

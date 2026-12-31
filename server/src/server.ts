@@ -1,13 +1,16 @@
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AgentsService } from "./agents/service.js";
+import { DshRpcError } from "./dsh-client/envelope.js";
 import { createAgentsRoutes } from "./http/agents-routes.js";
 import type { DshBridge } from "./http/dsh-bridge.js";
+import { toHttpError } from "./http/dsh-rpc.js";
 import { createDshRoutes } from "./http/dsh-routes.js";
-import { HttpError, fail, sendJson } from "./http/errors.js";
+import { fail, sendJson } from "./http/errors.js";
 import { createStaticHandler } from "./http/static.js";
+import { StatusError } from "./shared/errors.js";
+import { APP_COMMIT, PACKAGE_VERSION } from "./shared/version.js";
 
-const PACKAGE_VERSION = "0.1.0";
 const HOST_PATTERN = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 
 export interface FleetServerOptions {
@@ -26,8 +29,14 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
         response.destroy();
         return;
       }
-      if (error instanceof HttpError) {
+      if (error instanceof StatusError) {
         fail(response, error.status, error.message);
+        return;
+      }
+      // 宿主（dsh 引擎）错误码 → HTTP 状态与文案，映射表在 http/dsh-rpc.ts
+      if (error instanceof DshRpcError) {
+        const mapped = toHttpError(error);
+        fail(response, mapped.status, mapped.message);
         return;
       }
       console.error("未处理异常：", error);
@@ -45,7 +54,7 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
       return;
     }
     if (pathname === "/api/healthz") {
-      sendJson(response, 200, { ok: true, version: PACKAGE_VERSION });
+      sendJson(response, 200, { ok: true, version: PACKAGE_VERSION, ...(APP_COMMIT === undefined ? {} : { commit: APP_COMMIT }) });
       return;
     }
     if (pathname === "/api/agents" || pathname.startsWith("/api/agents/")) {

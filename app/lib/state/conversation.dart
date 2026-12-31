@@ -1,29 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../client/api.dart';
+import '../client/agents_api.dart' as agents_api;
 import '../client/dto.dart';
 import '../client/sse.dart';
+import 'app_state.dart';
+import 'session_stream.dart';
 import 'timeline.dart';
 
-class ConversationState {
-  ConversationState({
+class ConversationState extends SessionStreamState<ConversationState> {
+  const ConversationState({
     required this.conversation,
     required this.timeline,
-    this.sseStatus = SseStatus.connecting,
-    this.notice,
-  }) : fatal = null;
+    super.sseStatus = SseStatus.connecting,
+    super.notice,
+  });
 
-  ConversationState.unavailable(String this.fatal)
-    : conversation = null,
-      timeline = null,
-      sseStatus = SseStatus.offline,
-      notice = null;
+  const ConversationState.unavailable(super.fatal) : conversation = null, timeline = null, super.unavailable();
 
   final ConversationRecord? conversation;
   final Timeline? timeline;
-  final SseStatus sseStatus;
-  final String? notice;
-  final String? fatal;
 
   ConversationState copyWith({ConversationRecord? conversation, SseStatus? sseStatus, String? notice}) {
     return ConversationState(
@@ -33,59 +30,47 @@ class ConversationState {
       notice: notice ?? this.notice,
     );
   }
+
+  @override
+  ConversationState withStream({SseStatus? sseStatus, String? notice}) => copyWith(sseStatus: sseStatus, notice: notice);
 }
 
-class ConversationController extends Notifier<ConversationState?> {
+class ConversationController extends SseSessionController<ConversationState> {
   ConversationController(this.conversationId);
 
   final String conversationId;
-  SseClient? _sse;
 
   @override
-  ConversationState? build() {
-    final client = SseClient(
-      path: '/api/agents/events?conversationId=${Uri.encodeQueryComponent(conversationId)}',
-      onFrame: _onFrame,
-      onStatus: _onStatus,
-      onError: (error) => state = ConversationState.unavailable(error.message),
-    );
-    _sse = client;
-    client.start();
-    ref.onDispose(client.stop);
-    return null;
-  }
+  String get streamPath => agents_api.conversationStreamPath(conversationId);
 
-  void _onStatus(SseStatus status) {
-    _mutate((current) => current.copyWith(sseStatus: status));
-  }
+  @override
+  ConversationState unavailable(String message) => ConversationState.unavailable(message);
 
-  void _onFrame(Map<String, dynamic> frame) {
+  @override
+  void interpret(Map<String, dynamic> frame) {
     switch (frame['kind']) {
       case 'snapshot':
         // 快照事件重放 + finalize 与 server 投影同语义；运行徽标由 UI 按 conversation.status 修正
-        final timeline = Timeline();
-        for (final record in frame['events'] as List) {
-          timeline.apply((record as Map<String, dynamic>)['event']);
-        }
-        timeline.finalize();
-        state = ConversationState(
-          conversation: ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>),
-          timeline: timeline,
-          sseStatus: SseStatus.online,
+        final conversation = ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>);
+        final timeline = replayRecords(
+          frame['events'] as List,
+          turnLive: conversation.status == ConversationStatus.running,
         );
+        state = ConversationState(conversation: conversation, timeline: timeline, sseStatus: SseStatus.online);
+        _markSeen(conversation);
       case 'status':
-        _mutate(
-          (current) => current.copyWith(
-            conversation: ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>),
-          ),
-        );
+        final next = ConversationRecord.fromJson(frame['conversation'] as Map<String, dynamic>);
+        // 状态翻转时同步目录快照：切走对话后列表行仍按快照判断运行中
+        if (next.status != state?.conversation?.status) unawaited(ref.read(appStateProvider.notifier).sync());
+        _markSeen(next);
+        updateIfLive((current) => current.copyWith(conversation: next));
       case 'event':
-        _mutate((current) {
-          current.timeline?.apply(frame['event']);
+        updateIfLive((current) {
+          current.timeline?.apply(frame['event'], at: parseEventTime(frame['at']));
           return current.copyWith();
         });
       case 'delta':
-        _mutate((current) {
+        updateIfLive((current) {
           current.timeline?.apply({
             'type': 'item-delta',
             'itemId': frame['itemId'],
@@ -94,31 +79,24 @@ class ConversationController extends Notifier<ConversationState?> {
           });
           return current.copyWith();
         });
-      case 'notice':
-        final text = frame['text'] as String? ?? '';
-        _mutate((current) => current.copyWith(notice: text));
-        if (text == '对话已删除') _sse?.stop();
     }
   }
 
-  void _mutate(ConversationState Function(ConversationState current) update) {
-    final current = state;
-    if (current == null || current.fatal != null) return;
-    state = update(current);
+  // 打开着的对话即视为已读：回合收尾（非 running）且确实落后时才打标记，避免每个 status 帧都发一次请求
+  void _markSeen(ConversationRecord record) {
+    if (!record.unread) return;
+    unawaited(ref.read(appStateProvider.notifier).markSeen(record.id));
   }
 
-  Future<void> prompt(String text, {List<String> attachmentIds = const []}) => postJson('/api/agents/conversation/prompt', {
-    'conversationId': conversationId,
-    'text': text,
-    if (attachmentIds.isNotEmpty) 'attachmentIds': attachmentIds,
-  });
+  Future<void> prompt(String text, {List<String> attachmentIds = const []}) =>
+      agents_api.promptConversation(conversationId, text, attachmentIds: attachmentIds);
 
-  Future<void> respond(String requestId, Map<String, dynamic> decision) => postJson(
-    '/api/agents/conversation/respond',
-    {'conversationId': conversationId, 'requestId': requestId, 'decision': decision},
-  );
+  Future<void> respond(String requestId, Map<String, dynamic> decision) =>
+      agents_api.respondToRequest(conversationId, requestId, decision);
 
-  Future<void> cancel() => postJson('/api/agents/conversation/cancel', {'conversationId': conversationId});
+  Future<void> cancel() => agents_api.cancelConversation(conversationId);
+
+  Future<void> clearQueue() => agents_api.clearConversationQueue(conversationId);
 }
 
 // autoDispose：只保持当前打开对话的 SSE，切走即断，切回快照重建

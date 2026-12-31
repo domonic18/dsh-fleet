@@ -15,7 +15,7 @@ Future<List<PickedFile>> pickFiles() {
   input.addEventListener('change', (web.Event _) {
     final files = input.files;
     if (files == null) return;
-    Future.wait([for (var index = 0; index < files.length; index += 1) _read(files.item(index))])
+    Future.wait([for (var index = 0; index < files.length; index += 1) readPickedFile(files.item(index))])
         .then(completer.complete, onError: completer.completeError);
   }.toJS);
   input.addEventListener('cancel', (web.Event _) {
@@ -27,7 +27,7 @@ Future<List<PickedFile>> pickFiles() {
   });
 }
 
-Future<PickedFile> _read(web.File? file) async {
+Future<PickedFile> readPickedFile(web.File? file) async {
   if (file == null) throw const FormatException('文件不可读');
   final bytes = (await file.arrayBuffer().toDart).toDart.asUint8List();
   return PickedFile(name: file.name, mimeType: file.type, size: file.size, bytes: bytes);

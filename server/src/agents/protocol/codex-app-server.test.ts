@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PACKAGE_VERSION } from "../../shared/version.js";
 import { APPROVAL_OPTIONS, setup } from "./codex-fixture.js";
 import { codexThreadParams } from "./codex-app-server.js";
 
@@ -31,7 +32,7 @@ describe("codex app-server handshake", () => {
       jsonrpc: "2.0",
       id: 1,
       method: "initialize",
-      params: { clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: "0.1.0" }, capabilities: { experimentalApi: true } },
+      params: { clientInfo: { name: "dsh-fleet", title: "DSH Fleet", version: PACKAGE_VERSION }, capabilities: { experimentalApi: true } },
     });
     ctx.protocol.prompt({ text: "hi" });
     expect(ctx.written).toHaveLength(1);
@@ -151,7 +152,7 @@ describe("codex items and deltas", () => {
     });
 
     ctx.line({ method: "item/started", params: { item: { id: "w1", type: "webSearch", query: "q" } } });
-    expect(ctx.types("item-start")[4]).toMatchObject({ itemId: "w1", title: "webSearch", input: "q" });
+    expect(ctx.types("item-start")[4]).toMatchObject({ itemId: "w1", title: "q", input: "q" });
   });
 
   it("completes known tool items even without item/started", () => {
@@ -271,6 +272,16 @@ describe("codex turn lifecycle", () => {
     ctx.protocol.prompt({ text: "three" });
     ctx.line({ method: "turn/completed", params: { turn: { status: "failed", error: { message: "boom" } } } });
     expect(ctx.types("turn-end")[2]).toEqual({ type: "turn-end", status: "error", error: "boom" });
+  });
+
+  it("attaches turn usage to turn-end when present", () => {
+    const ctx = setup().ready({ cwd: "/w" });
+    ctx.protocol.prompt({ text: "one" });
+    ctx.line({ method: "turn/completed", params: { turn: { status: "completed", usage: { input_tokens: 12, output_tokens: 34 } } } });
+    expect(ctx.types("turn-end")).toEqual([{ type: "turn-end", status: "ok", usage: { inputTokens: 12, outputTokens: 34 } }]);
+    ctx.protocol.prompt({ text: "two" });
+    ctx.line({ method: "turn/completed", params: { turn: { status: "completed", usage: { input_tokens: -5 } } } });
+    expect(ctx.types("turn-end")[1]).toEqual({ type: "turn-end", status: "ok" });
   });
 
   it("closes open items and cancels pending approvals on turn end", () => {

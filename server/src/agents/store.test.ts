@@ -1,35 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { ConversationRecord, Table, TranscriptRecord, WorkspaceRecord } from "./types.js";
+import { memoryTable } from "./memory-table-fixture.js";
+import type { ConversationRecord, TranscriptRecord, WorkspaceRecord } from "./types.js";
 import { transcriptKey, workspaceId } from "./store-records.js";
 import { createAgentsStore } from "./store.js";
 
 const AT = "2026-12-26T00:00:00.000Z";
-
-interface MemoryTable<T> extends Table<T> {
-  map: Map<string, T>;
-  deleted: string[];
-}
-
-function memoryTable<T>(): MemoryTable<T> {
-  const map = new Map<string, T>();
-  const deleted: string[] = [];
-  return {
-    map,
-    deleted,
-    keys: () => [...map.keys()],
-    get: (key) => map.get(key),
-    put: async (key, value) => {
-      map.set(key, value);
-    },
-    delete: async (key) => {
-      map.delete(key);
-    },
-    deleteMany: async (keys) => {
-      deleted.push(...keys);
-      for (const key of keys) map.delete(key);
-    },
-  };
-}
 
 function makeStore() {
   const tables = {
@@ -94,6 +69,17 @@ describe("conversations", () => {
     await expect(store.putConversation(conversation("conv-2", { status: "stuck" as ConversationRecord["status"] }))).rejects.toThrow(
       "对话记录不合法",
     );
+  });
+
+  it("soft-deleted conversations disappear from live reads and only show up in listDeletedConversations", async () => {
+    const { store } = makeStore();
+    await store.putConversation(conversation("conv-1"));
+    await store.putConversation(conversation("conv-2", { deletedAt: AT }));
+    await expect(store.putConversation(conversation("conv-3", { deletedAt: "yesterday" }))).rejects.toThrow("对话记录不合法");
+    expect(store.listConversations().map((record) => record.id)).toEqual(["conv-1"]);
+    expect(store.listDeletedConversations().map((record) => record.id)).toEqual(["conv-2"]);
+    expect(store.getConversation("conv-1")).toBeDefined();
+    expect(store.getConversation("conv-2")).toBeUndefined();
   });
 });
 

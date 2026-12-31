@@ -1,6 +1,7 @@
 import type { DeltaField, ItemPatch, TranscriptEvent } from "../types.js";
 import { truncate } from "../text.js";
-import { extractText, MAX_TEXT, toolCallPatch, toolCallStart } from "./acp-content.js";
+import { extractText, toolCallPatch, toolCallStart } from "./acp-content.js";
+import { createItemTracker, MAX_TEXT } from "./shared.js";
 
 interface ActiveText {
   itemId: string;
@@ -18,17 +19,9 @@ export function createAcpItems(hooks: { emit(event: TranscriptEvent): void; delt
   let activeThought: ActiveText | undefined;
   let chunkCounter = 0;
   const openItems = new Map<string, OpenEntry>();
-  const startedItems = new Set<string>();
-
-  function startItem(itemId: string, kind: string, extra: Record<string, unknown> = {}): void {
-    if (startedItems.has(itemId)) return;
-    startedItems.add(itemId);
-    emit({ type: "item-start", itemId, kind, ...(extra as ItemPatch) });
-  }
-
-  function markStarted(itemId: string): void {
-    startedItems.add(itemId);
-  }
+  const startedItems = createItemTracker(emit);
+  const startItem = startedItems.startItem;
+  const markStarted = startedItems.markStarted;
 
   function finalizeActiveText(): void {
     if (activeAssistant !== undefined) {
@@ -126,7 +119,7 @@ export function createAcpItems(hooks: { emit(event: TranscriptEvent): void; delt
     activeThought = undefined;
     chunkCounter = 0;
     openItems.clear();
-    startedItems.clear();
+    startedItems.reset();
   }
 
   return { handleSessionUpdate, finalizeActiveText, interruptOpenTools, startItem, markStarted, reset };

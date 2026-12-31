@@ -1,41 +1,11 @@
-import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createAgentsService } from "../agents/service.js";
-import type { AgentsService } from "../agents/service.js";
-import { AGENTS, setup } from "../agents/manager-fixture.js";
-import type { SetupCtx } from "../agents/manager-fixture.js";
+import { AGENTS } from "../agents/manager-fixture.js";
 import type { AgentEntry, ConversationRecord, WorkspaceRecord } from "../agents/types.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { createFleetServer, listen } from "../server.js";
-import { json, post, raw, SseReader } from "./testkit.js";
+import { startAgentsServer } from "./agents-routes-fixture.js";
+import { json, post, raw, SseReader } from "./http-fixture.js";
 
 const cleanups: (() => Promise<void>)[] = [];
-
-async function startAgentsServer(): Promise<{ base: URL; ctx: SetupCtx; service: AgentsService }> {
-  const ctx = setup();
-  const root = mkdtempSync(join(tmpdir(), "fleet-routes-"));
-  const real = createAgentsService({ dataDir: root, warn: () => {} });
-  cleanups.push(async () => {
-    real.manager.dispose();
-    rmSync(root, { recursive: true, force: true });
-  });
-  const service: AgentsService = {
-    ...real,
-    manager: ctx.manager,
-    attachments: ctx.attachments,
-    catalog: () => Object.values(AGENTS).map((agent) => agent.item),
-    models: async (agentId) => {
-      const agent = AGENTS[agentId];
-      return agent === undefined ? undefined : (agent.entry.models ?? []).map((id) => ({ id }));
-    },
-    dataDir: "/tmp/fleet-agents-test",
-  };
-  const server = createFleetServer({ agents: service });
-  cleanups.push(() => new Promise((resolve) => server.close(() => resolve())));
-  const base = await listen(server);
-  return { base, ctx, service };
-}
 
 async function createConversation(base: URL): Promise<ConversationRecord> {
   const added = json((await post(base, "/api/agents/workspace/add", { path: "/tmp/work" })).text);
@@ -49,7 +19,7 @@ afterEach(async () => {
 
 describe("agents routes", () => {
   it("state 聚合工作区、会话、目录、home 与数据目录", async () => {
-    const { base } = await startAgentsServer();
+    const { base } = await startAgentsServer(cleanups);
     const body = json((await raw(base, "GET", "/api/agents/state")).text);
     expect(body.workspaces).toEqual([]);
     expect(body.conversations).toEqual([]);
@@ -59,7 +29,7 @@ describe("agents routes", () => {
   });
 
   it("directory：保存 → 目录覆盖 → 删除恢复默认，非法输入 400/404", async () => {
-    const { base } = await startAgentsServer();
+    const { base } = await startAgentsServer(cleanups);
     const before = json((await raw(base, "GET", "/api/agents/directory")).text);
     expect(before.ok).toBe(true);
     expect(before.userIds).toEqual([]);
@@ -76,8 +46,7 @@ describe("agents routes", () => {
       label: "我的 Claude",
       command: "claude",
       args: [],
-      files: [],
-      preset: false,
+        preset: false,
       defaultModel: "sonnet",
     });
     const added = json((await post(base, "/api/agents/directory/save", { id: "my-acp", kind: "acp", label: "Mine", command: "my-acp" })).text);
@@ -111,7 +80,7 @@ describe("agents routes", () => {
   });
 
   it("body 守卫：415/坏 JSON/非对象/缺参", async () => {
-    const { base } = await startAgentsServer();
+    const { base } = await startAgentsServer(cleanups);
     expect((await raw(base, "POST", "/api/agents/workspace/add", { "content-type": "text/plain" }, "x")).status).toBe(415);
     const bad = await post(base, "/api/agents/workspace/add", [1]);
     expect(bad.status).toBe(400);
@@ -124,7 +93,7 @@ describe("agents routes", () => {
   });
 
   it("workspace add 幂等、fs/list、remove 未知名 404", async () => {
-    const { base } = await startAgentsServer();
+    const { base } = await startAgentsServer(cleanups);
     const added = json((await post(base, "/api/agents/workspace/add", { path: "/tmp/work" })).text);
     expect(added.ok).toBe(true);
     expect((added.workspace as WorkspaceRecord).path).toBe("/tmp/work");
@@ -140,8 +109,8 @@ describe("agents routes", () => {
     expect(json(removed.text).error).toBe("工作区不存在");
   });
 
-  it("conversation create/configure/rename/delete 回路", async () => {
-    const { base } = await startAgentsServer();
+  it("conversation create/configure/rename/delete/restore 回路", async () => {
+    const { base } = await startAgentsServer(cleanups);
     const badCreate = await post(base, "/api/agents/conversation/create", { workspaceId: "id-none", agentId: "claude-code" });
     expect(badCreate.status).toBe(404);
     const workspace = json((await post(base, "/api/agents/workspace/add", { path: "/tmp/work" })).text).workspace as WorkspaceRecord;
@@ -156,10 +125,18 @@ describe("agents routes", () => {
     expect((renamed.conversation as ConversationRecord).title).toBe("新标题");
     expect(json((await post(base, "/api/agents/conversation/delete", { conversationId: conversation.id })).text).ok).toBe(true);
     expect((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversation.id}`)).status).toBe(404);
+    expect(json((await raw(base, "GET", "/api/agents/state")).text).conversations).toEqual([]);
+    const restored = json((await post(base, "/api/agents/conversation/restore", { conversationId: conversation.id })).text);
+    expect(restored.ok).toBe(true);
+    expect(restored.conversation).toMatchObject({ id: conversation.id, title: "新标题" });
+    expect(restored.conversation).not.toHaveProperty("deletedAt");
+    expect((await raw(base, "GET", `/api/agents/conversation?conversationId=${conversation.id}`)).status).toBe(200);
+    expect(json((await raw(base, "GET", "/api/agents/state")).text).conversations).toHaveLength(1);
+    expect((await post(base, "/api/agents/conversation/restore", { conversationId: "id-none" })).status).toBe(404);
   });
 
   it("conversation pin 与 workspace update 端点", async () => {
-    const { base } = await startAgentsServer();
+    const { base } = await startAgentsServer(cleanups);
     const conversation = await createConversation(base);
     const pinned = json((await post(base, "/api/agents/conversation/pin", { conversationId: conversation.id, pinned: true })).text);
     expect((pinned.conversation as ConversationRecord).pinned).toBe(true);
@@ -172,13 +149,22 @@ describe("agents routes", () => {
 
     const workspace = json((await post(base, "/api/agents/workspace/add", { path: "/tmp/work" })).text).workspace as WorkspaceRecord;
     const updated = json(
-      (await post(base, "/api/agents/workspace/update", { id: workspace.id, name: " 重命名 ", pinned: true, group: "fleet" })).text,
+      (await post(base, "/api/agents/workspace/update", { id: workspace.id, name: " 重命名 ", pinned: true })).text,
     );
     expect(updated.ok).toBe(true);
-    expect(updated.workspace).toMatchObject({ name: "重命名", pinned: true, group: "fleet" });
-    const cleared = json((await post(base, "/api/agents/workspace/update", { id: workspace.id, pinned: false, group: "" })).text);
+    expect(updated.workspace).toMatchObject({ name: "重命名", pinned: true });
+    const cleared = json((await post(base, "/api/agents/workspace/update", { id: workspace.id, pinned: false })).text);
     expect(cleared.workspace).not.toHaveProperty("pinned");
-    expect(cleared.workspace).not.toHaveProperty("group");
+    const avatar = json(
+      (await post(base, "/api/agents/workspace/update", { id: workspace.id, avatarIcon: "rocket", avatarColor: "#3B82F6" })).text,
+    );
+    expect(avatar.workspace).toMatchObject({ avatarIcon: "rocket", avatarColor: "#3b82f6" });
+    const clearedAvatar = json(
+      (await post(base, "/api/agents/workspace/update", { id: workspace.id, avatarIcon: "", avatarColor: "" })).text,
+    );
+    expect(clearedAvatar.workspace).not.toHaveProperty("avatarIcon");
+    expect(clearedAvatar.workspace).not.toHaveProperty("avatarColor");
+    expect((await post(base, "/api/agents/workspace/update", { id: workspace.id, avatarColor: "blue" })).status).toBe(400);
     expect((await post(base, "/api/agents/workspace/update", { id: "nope", pinned: true })).status).toBe(404);
     const badField = await post(base, "/api/agents/workspace/update", { id: workspace.id, pinned: 1 });
     expect(badField.status).toBe(400);
@@ -186,15 +172,26 @@ describe("agents routes", () => {
   });
 
   it("models 端点返回静态目录并对未知 Agent 404", async () => {
-    const { base } = await startAgentsServer();
+    const { base } = await startAgentsServer(cleanups);
     const models = json((await post(base, "/api/agents/models", { agentId: "claude-code" })).text);
     expect(models).toEqual({ ok: true, models: [] });
     expect((await post(base, "/api/agents/models", { agentId: "nope" })).status).toBe(404);
     expect((await post(base, "/api/agents/models", {})).status).toBe(400);
   });
 
+  it("install start/status 端点：可装 ok、不支持 400、缺参 400", async () => {
+    const { base } = await startAgentsServer(cleanups);
+    expect(json((await post(base, "/api/agents/install/start", { agentId: "claude-code" })).text).ok).toBe(true);
+    const unsupported = await post(base, "/api/agents/install/start", { agentId: "acp-gemini" });
+    expect(unsupported.status).toBe(400);
+    expect(json(unsupported.text).error).toBe("该 Agent 不支持在此主机一键安装");
+    expect((await post(base, "/api/agents/install/start", {})).status).toBe(400);
+    expect(json((await raw(base, "GET", "/api/agents/install/status?agentId=claude-code")).text)).toEqual({ agentId: "claude-code", running: false, stage: "idle", lines: [] });
+    expect((await raw(base, "GET", "/api/agents/install/status")).status).toBe(400);
+  });
+
   it("prompt/respond/cancel 驱动 fake driver", async () => {
-    const { base, ctx } = await startAgentsServer();
+    const { base, ctx } = await startAgentsServer(cleanups);
     const conversation = await createConversation(base);
     const empty = await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "" });
     expect(empty.status).toBe(400);
@@ -202,8 +199,11 @@ describe("agents routes", () => {
     expect(json((await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "你好" })).text).ok).toBe(true);
     expect(ctx.calls.length).toBe(1);
     expect(ctx.calls[0]?.driver.protocol.prompts).toEqual(["你好"]);
-    const conflict = await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "再来" });
-    expect(conflict.status).toBe(409);
+    const queued = await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "再来" });
+    expect(queued.status).toBe(200);
+    expect(json(queued.text)).toEqual({ ok: true, queued: true });
+    expect(json((await post(base, "/api/agents/conversation/clearQueue", { conversationId: conversation.id })).text)).toEqual({ ok: true, cleared: 1 });
+    expect((await post(base, "/api/agents/conversation/clearQueue", {})).status).toBe(400);
     const responded = json((await post(base, "/api/agents/conversation/respond", { conversationId: conversation.id, requestId: 7, decision: { optionId: "allow" } })).text);
     expect(responded.ok).toBe(true);
     expect(ctx.calls[0]?.driver.protocol.responses).toEqual([{ id: "7", decision: { optionId: "allow" } }]);
@@ -214,7 +214,7 @@ describe("agents routes", () => {
   });
 
   it("GET conversation 快照与 404/400", async () => {
-    const { base } = await startAgentsServer();
+    const { base } = await startAgentsServer(cleanups);
     const conversation = await createConversation(base);
     expect((await raw(base, "GET", "/api/agents/conversation")).status).toBe(400);
     expect((await raw(base, "GET", "/api/agents/conversation?conversationId=id-none")).status).toBe(404);
@@ -225,8 +225,8 @@ describe("agents routes", () => {
     expect((snapshot.conversation as ConversationRecord).id).toBe(conversation.id);
   });
 
-  it("attachment：上传 → GET 字节一致 → prompt 带 id 只落元数据 → remove/删会话后 404", async () => {
-    const { base, ctx } = await startAgentsServer();
+  it("attachment：上传 → GET 字节一致 → prompt 带 id 只落元数据 → remove → 软删后 404、撤销后恢复", async () => {
+    const { base, ctx } = await startAgentsServer(cleanups);
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03]);
     const missing = await post(base, "/api/agents/attachment/upload", { conversationId: "id-none", name: "a.png", mimeType: "image/png", data: png.toString("base64") });
     expect(missing.status).toBe(404);
@@ -267,10 +267,17 @@ describe("agents routes", () => {
 
     expect(json((await post(base, "/api/agents/conversation/delete", { conversationId: conversation.id })).text).ok).toBe(true);
     expect((await fetch(new URL(`/api/agents/attachment?conversationId=${conversation.id}&id=${id}`, base))).status).toBe(404);
+    expect(
+      (await post(base, "/api/agents/attachment/upload", { conversationId: conversation.id, name: "a.png", mimeType: "image/png", data: png.toString("base64") })).status,
+    ).toBe(404);
+    expect(json((await post(base, "/api/agents/conversation/restore", { conversationId: conversation.id })).text).ok).toBe(true);
+    expect((await fetch(new URL(`/api/agents/attachment?conversationId=${conversation.id}&id=${id}`, base))).status).toBe(200);
+    expect(json((await post(base, "/api/agents/conversation/delete", { conversationId: conversation.id })).text).ok).toBe(true);
+    expect((await fetch(new URL(`/api/agents/attachment?conversationId=${conversation.id}&id=${id}`, base))).status).toBe(404);
   });
 
   it("SSE 握手先发 snapshot，prompt 后帧序 status→user-message→turn-start", async () => {
-    const { base } = await startAgentsServer();
+    const { base } = await startAgentsServer(cleanups);
     expect((await raw(base, "GET", "/api/agents/events")).status).toBe(400);
     const missing = await raw(base, "GET", "/api/agents/events?conversationId=id-none");
     expect(missing.status).toBe(404);
@@ -283,7 +290,10 @@ describe("agents routes", () => {
     expect(json((await post(base, "/api/agents/conversation/prompt", { conversationId: conversation.id, text: "流式" })).text).ok).toBe(true);
     await sse.waitFor((frame) => frame.kind === "event" && (frame.event as { type: string }).type === "turn-start");
     const kinds = sse.all().map((frame) => (frame.kind === "event" ? `event:${(frame.event as { type: string }).type}` : String(frame.kind)));
-    expect(kinds).toEqual(["snapshot", "status", "event:user-message", "event:turn-start"]);
+    // user-message 落库后先广播带 preview 的 status 帧，再进 turn-start
+    expect(kinds).toEqual(["snapshot", "status", "event:user-message", "status", "event:turn-start"]);
+    const statusFrames = sse.all().filter((frame) => frame.kind === "status");
+    expect((statusFrames[statusFrames.length - 1]?.conversation as ConversationRecord).preview).toBe("流式");
     const events = sse.all().filter((frame) => frame.kind === "event");
     expect(events.map((frame) => frame.seq)).toEqual([1, 2]);
     abort.abort();

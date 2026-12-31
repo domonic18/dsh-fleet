@@ -1,13 +1,9 @@
 import '../../client/dto.dart';
+import '../../state/list_rules.dart';
+
+export '../../state/list_rules.dart';
 
 enum DaySection { today, yesterday, thisWeek, earlier }
-
-const daySectionLabels = {
-  DaySection.today: '今天',
-  DaySection.yesterday: '昨天',
-  DaySection.thisWeek: '本周',
-  DaySection.earlier: '更早',
-};
 
 // 用 UTC 日号做差，避开 DST 下 duration 跨天误差
 int _dayNumber(DateTime date) =>
@@ -22,38 +18,108 @@ DaySection daySection(DateTime localDate, DateTime now) {
   return _dayNumber(localDate) >= monday ? DaySection.thisWeek : DaySection.earlier;
 }
 
-class ConversationSection {
-  const ConversationSection({required this.label, required this.conversations});
+// 侧栏机器人消息列表的筛选；pending 看 /api/agents/state 的 pendingRequests（挂起的审批/提问）
+enum ConversationFilter { all, running, pending }
 
-  final String label;
-  final List<ConversationRecord> conversations;
+const conversationFilterLabels = {
+  ConversationFilter.all: '全部',
+  ConversationFilter.running: '运行中',
+  ConversationFilter.pending: '待确认',
+};
+
+bool matchesConversationFilter(ConversationRecord conversation, ConversationFilter filter, Map<String, int> pendingRequests) {
+  return switch (filter) {
+    ConversationFilter.all => true,
+    ConversationFilter.running => conversation.status == ConversationStatus.running,
+    ConversationFilter.pending => (pendingRequests[conversation.id] ?? 0) > 0,
+  };
 }
 
 String conversationTitle(ConversationRecord conversation) =>
     conversation.title.isEmpty ? '新对话' : conversation.title;
 
-// 置顶块最前（不进日组），其余按 updatedAt 倒序后切日组；搜索命中标题（含「新对话」占位）
-List<ConversationSection> buildSections(
-  List<ConversationRecord> conversations, {
-  String query = '',
-  DateTime? now,
-}) {
-  final trimmed = query.trim().toLowerCase();
+// 侧栏副标题用的本地时刻；非法时间串回空串
+String formatClock(String iso) {
+  final time = DateTime.tryParse(iso)?.toLocal();
+  if (time == null) return '';
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${two(time.hour)}:${two(time.minute)}';
+}
+
+// 侧栏副标题用的更新时间标签：「今天 HH:mm」「昨天 HH:mm」「MM-DD HH:mm」；非法时间串回空串
+String formatUpdatedLabel(String iso, {DateTime? now}) {
+  final time = DateTime.tryParse(iso)?.toLocal();
+  if (time == null) return '';
+  final clock = formatClock(iso);
+  final label = switch (daySection(time, now ?? DateTime.now())) {
+    DaySection.today => '今天',
+    DaySection.yesterday => '昨天',
+    _ => '${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')}',
+  };
+  return '$label $clock';
+}
+
+// 机器人消息列表的时间标签：今天 HH:mm、昨天、更早 MM-DD；非法时间串回空串
+String formatListTime(String iso, {DateTime? now}) {
+  final time = DateTime.tryParse(iso)?.toLocal();
+  if (time == null) return '';
   final today = now ?? DateTime.now();
-  final filtered =
-      conversations
-          .where((item) => trimmed.isEmpty || conversationTitle(item).toLowerCase().contains(trimmed))
-          .toList()
-        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  final sections = <ConversationSection>[];
-  final pinned = filtered.where((item) => item.pinned == true).toList();
-  if (pinned.isNotEmpty) sections.add(ConversationSection(label: '置顶', conversations: pinned));
-  final rest = filtered.where((item) => item.pinned != true).toList();
-  for (final section in DaySection.values) {
-    final members = rest
-        .where((item) => daySection(DateTime.parse(item.updatedAt).toLocal(), today) == section)
-        .toList();
-    if (members.isNotEmpty) sections.add(ConversationSection(label: daySectionLabels[section]!, conversations: members));
+  String two(int value) => value.toString().padLeft(2, '0');
+  return switch (daySection(time, today)) {
+    DaySection.today => '${two(time.hour)}:${two(time.minute)}',
+    DaySection.yesterday => '昨天',
+    _ => '${two(time.month)}-${two(time.day)}',
+  };
+}
+
+// 助手回复脚注的时间标签：「今天 HH:mm」「昨天 HH:mm」「MM-DD HH:mm」，跨年带年份
+String formatMessageTime(DateTime time, {DateTime? now}) {
+  final local = time.toLocal();
+  final today = now ?? DateTime.now();
+  String two(int value) => value.toString().padLeft(2, '0');
+  final clock = '${two(local.hour)}:${two(local.minute)}';
+  final day = switch (daySection(local, today)) {
+    DaySection.today => '今天',
+    DaySection.yesterday => '昨天',
+    _ =>
+      local.year == today.year
+          ? '${two(local.month)}-${two(local.day)}'
+          : '${local.year}-${two(local.month)}-${two(local.day)}',
+  };
+  return '$day $clock';
+}
+
+// 详情里的绝对时间（创建 / 更新）：YYYY-MM-DD HH:mm:ss，按本地时区
+String formatDateTime(DateTime time) {
+  final local = time.toLocal();
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${local.year}-${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
+}
+
+// 记录里的 ISO 时间串 → formatDateTime；解析不了（旧数据、测试缺省）原样显示
+String formatIsoTime(String iso) {
+  final time = DateTime.tryParse(iso);
+  return time == null ? iso : formatDateTime(time);
+}
+
+// 列表里压缩目录显示：home 下的路径用 ~ 代替
+String abbreviateDir(String path, String home) {
+  final normalizedPath = normalizeDirPath(path);
+  final normalizedHome = normalizeDirPath(home);
+  if (normalizedHome.isEmpty) return normalizedPath;
+  if (normalizedPath == normalizedHome) return '~';
+  if (normalizedPath.startsWith('$normalizedHome/')) return '~${normalizedPath.substring(normalizedHome.length)}';
+  return normalizedPath;
+}
+
+/// 输入区底注「本机 · 位置」：外部对话按所属机器人取名（机器人已移除回落「工作区」）；
+/// DSH 会话按工作目录认领机器人名，认领不到缩写路径，没目录则是引擎默认目录
+String captionLocation(AgentsState? appState, {String? workspaceId, String? workingDirectory}) {
+  final workspaces = appState?.workspaces ?? const <WorkspaceRecord>[];
+  if (workspaceId != null) return workspaces.byId(workspaceId)?.name ?? '工作区';
+  for (final workspace in workspaces) {
+    if (ownsDirectory(workspace, workingDirectory)) return workspace.name;
   }
-  return sections;
+  if (workingDirectory == null || workingDirectory.isEmpty) return '引擎默认目录';
+  return abbreviateDir(workingDirectory, appState?.home ?? '');
 }

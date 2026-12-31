@@ -35,7 +35,14 @@ function finishTurn(replyTail, reply) {
   emit({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: replyTail } } });
   emit({ type: "stream_event", event: { type: "content_block_stop", index: 0 } });
   emit({ type: "assistant", session_id: SESSION, message: { id: `msg_${String(turn)}`, model: "fake-claude-1", content: [{ type: "text", text: reply }] } });
-  emit({ type: "result", subtype: "success", session_id: SESSION });
+  emit({
+    type: "result",
+    subtype: "success",
+    session_id: SESSION,
+    duration_ms: 1200,
+    total_cost_usd: 0.004,
+    usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 30, cache_creation_input_tokens: 10 },
+  });
 }
 
 function startTurn() {

@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { installSource } from "./agents/catalog.js";
+import { createFsProbe } from "./agents/fs-list.js";
 import { createAgentsService } from "./agents/service.js";
 import { Engine } from "./engine/engine.js";
+import { createEngineInfo } from "./engine/info.js";
 import { createDshBridge } from "./http/dsh-bridge.js";
 import { createFleetServer, listen } from "./server.js";
 
@@ -13,7 +16,8 @@ function loadAgentsConfig(): unknown {
 
 const agents = createAgentsService({ configAgents: loadAgentsConfig() });
 const engine = new Engine();
-const dsh = createDshBridge({ engine, warn: (message) => console.warn(message) });
+const engineInfo = createEngineInfo({ commandPath: createFsProbe().commandPath, installSource: (path) => installSource(path, agents.dataDir) });
+const dsh = createDshBridge({ engine, engineInfo, warn: (message) => console.warn(message) });
 const staticDir = fileURLToPath(new URL("../../app/build/web", import.meta.url));
 const server = createFleetServer({ agents, dsh, staticDir });
 
@@ -30,7 +34,7 @@ async function shutdown(): Promise<void> {
   stopping = true;
   server.closeAllConnections();
   await new Promise((resolve) => server.close(() => resolve(null)));
-  agents.manager.dispose();
+  agents.dispose();
   dsh.dispose();
   await engine.stop();
 }

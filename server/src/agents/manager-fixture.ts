@@ -6,6 +6,7 @@ import { createAttachmentStore } from "./attachments.js";
 import type { AttachmentStore, PromptInput } from "./attachments.js";
 import type { DriverStartInput } from "./driver.js";
 import { createAgentsManager } from "./manager.js";
+import { memoryTable } from "./memory-table-fixture.js";
 import type { AgentsManager } from "./manager.js";
 import { createAgentsStore } from "./store.js";
 import type {
@@ -14,36 +15,20 @@ import type {
   CreateConversationInput,
   Protocol,
   ResolvedAgent,
+  Result,
   Table,
   TranscriptRecord,
   WorkspaceRecord,
 } from "./types.js";
 
-function memoryTable<T>(): Table<T> {
-  const map = new Map<string, T>();
-  return {
-    get: (key) => map.get(key),
-    keys: () => [...map.keys()],
-    put: async (key, value) => {
-      map.set(key, value);
-    },
-    delete: async (key) => {
-      map.delete(key);
-    },
-    deleteMany: async (keys) => {
-      for (const key of keys) map.delete(key);
-    },
-  };
-}
-
 export const AGENTS: Record<string, ResolvedAgent> = {
   "claude-code": {
-    entry: { id: "claude-code", kind: "claude-code", label: "Claude Code", command: "claude", args: [], files: [], preset: false },
-    item: { id: "claude-code", kind: "claude-code", label: "Claude Code", available: true, permissionModes: ["default", "acceptEdits", "plan"] },
+    entry: { id: "claude-code", kind: "claude-code", label: "Claude Code", command: "claude", args: [], preset: false },
+    item: { id: "claude-code", kind: "claude-code", label: "Claude Code", available: true, installable: true, permissionModes: ["default", "acceptEdits", "plan"], efforts: ["low", "medium", "high", "xhigh", "max"] },
   },
   codex: {
-    entry: { id: "codex", kind: "codex", label: "Codex", command: "codex", args: [], files: [], preset: false },
-    item: { id: "codex", kind: "codex", label: "Codex", available: false, permissionModes: ["read-only", "auto", "full-access"] },
+    entry: { id: "codex", kind: "codex", label: "Codex", command: "codex", args: [], preset: false },
+    item: { id: "codex", kind: "codex", label: "Codex", available: false, installable: true, permissionModes: ["read-only", "auto", "full-access"], efforts: ["minimal", "low", "medium", "high", "xhigh"] },
   },
 };
 
@@ -136,14 +121,18 @@ export const settle = (): Promise<void> =>
     setTimeout(() => resolve(), 0);
   });
 
+// 测试里的操作默认成功：失败直接抛，省掉每处的 undefined 判断
+export function expectOk<T extends object>(result: Result<T>): { ok: true } & T {
+  if (!result.ok) throw new Error(`期望成功，实际失败：${result.error}`);
+  return result;
+}
+
 export async function workspaceAndConversation(
   ctx: SetupCtx,
   input: Partial<CreateConversationInput> = {},
 ): Promise<{ workspace: WorkspaceRecord; conversation: ConversationRecord }> {
-  const added = await ctx.manager.addWorkspace("/tmp/work");
-  if (added.workspace === undefined) throw new Error("workspace 未创建");
-  const created = await ctx.manager.createConversation({ workspaceId: added.workspace.id, agentId: "claude-code", ...input });
-  if (created.conversation === undefined) throw new Error("conversation 未创建");
+  const added = expectOk(await ctx.manager.addWorkspace("/tmp/work"));
+  const created = expectOk(await ctx.manager.createConversation({ workspaceId: added.workspace.id, agentId: "claude-code", ...input }));
   return { workspace: added.workspace, conversation: created.conversation };
 }
 

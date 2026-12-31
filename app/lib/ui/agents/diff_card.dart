@@ -3,11 +3,23 @@ import 'package:material_ui/material_ui.dart';
 import '../../state/diff_lines.dart';
 import '../../state/timeline.dart';
 import '../common/copy_button.dart';
+import '../theme/status_colors.dart';
+
+/// 放大查看单个改动（改动 tab 与文件树共用）
+Future<void> showDiffDialog(BuildContext context, DiffInfo diff) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: Text(diff.path, style: const TextStyle(fontFamily: 'monospace', fontSize: 14)),
+    content: SizedBox(width: 640, child: SingleChildScrollView(child: DiffCard(diff, initiallyExpanded: true))),
+    actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('关闭'))],
+  ),
+);
 
 class DiffCard extends StatefulWidget {
-  const DiffCard(this.diff, {super.key});
+  const DiffCard(this.diff, {this.initiallyExpanded = false, super.key});
 
   final DiffInfo diff;
+  final bool initiallyExpanded;
 
   @override
   State<DiffCard> createState() => _DiffCardState();
@@ -34,10 +46,11 @@ class _DiffCardState extends State<DiffCard> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final removeColor = scheme.error;
-    final addColor = scheme.primary;
+    final addColor = AppStatusColors.of(context).ok;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ExpansionTile(
+        initiallyExpanded: widget.initiallyExpanded,
         leading: const Icon(Icons.difference_outlined, size: 18),
         title: Row(
           children: [
@@ -58,7 +71,7 @@ class _DiffCardState extends State<DiffCard> {
             child: Container(
               clipBehavior: Clip.antiAlias,
               padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: scheme.surfaceContainerLowest, borderRadius: BorderRadius.circular(8)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -76,7 +89,7 @@ class _DiffCardState extends State<DiffCard> {
                             width: 32,
                             child: Text(
                               line.op == DiffOp.insert ? '' : '${line.oldNo ?? ''}',
-                              style: TextStyle(fontSize: 11, color: scheme.outline, fontFamily: 'monospace'),
+                              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant, fontFamily: 'monospace'),
                               textAlign: TextAlign.right,
                             ),
                           ),
@@ -88,7 +101,7 @@ class _DiffCardState extends State<DiffCard> {
                                 DiffOp.insert => '+',
                                 DiffOp.equal => ' ',
                               }}${line.text}',
-                              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                              style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: scheme.onSurface),
                             ),
                           ),
                         ],

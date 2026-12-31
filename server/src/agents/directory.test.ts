@@ -44,8 +44,7 @@ describe("parseAgentSave", () => {
         label: "我的 Claude",
         command: "/opt/claude",
         args: ["--debug"],
-        files: [],
-        preset: false,
+            preset: false,
         models: ["opus", "sonnet"],
         defaultModel: "sonnet",
         defaultPermissionMode: "plan",
@@ -55,13 +54,29 @@ describe("parseAgentSave", () => {
 
   it("omits empty optionals so that clearing means falling back", () => {
     const parsed = parseAgentSave({ id: "x", kind: "codex", label: "X", command: "codex", defaultModel: "", defaultPermissionMode: "  " });
-    expect(parsed).toEqual({ entry: { id: "x", kind: "codex", label: "X", command: "codex", args: [], files: [], preset: false } });
+    expect(parsed).toEqual({ entry: { id: "x", kind: "codex", label: "X", command: "codex", args: [], preset: false } });
+  });
+
+  it("validates defaultEffort against the kind", () => {
+    const parsed = parseAgentSave({ id: "x", kind: "claude-code", label: "X", command: "claude", defaultEffort: "high" });
+    expect(parsed).toEqual({
+      entry: { id: "x", kind: "claude-code", label: "X", command: "claude", args: [], preset: false, defaultEffort: "high" },
+    });
+    expect(parseAgentSave({ id: "x", kind: "claude-code", label: "X", command: "claude", defaultEffort: "minimal" })).toEqual({
+      problems: ["defaultEffort 不适用该类型"],
+    });
+    expect(parseAgentSave({ id: "x", kind: "acp", label: "X", command: "a", defaultEffort: "high" })).toEqual({
+      problems: ["defaultEffort 不适用该类型"],
+    });
+    expect(parseAgentSave({ id: "x", kind: "codex", label: "X", command: "codex", defaultEffort: "minimal" })).toMatchObject({
+      entry: { defaultEffort: "minimal" },
+    });
   });
 
   it("keeps kind for existing entries and rejects kind changes", () => {
-    const existing: AgentEntry = { id: "my-claude", kind: "claude-code", label: "旧", command: "claude", args: [], files: [], preset: false };
+    const existing: AgentEntry = { id: "my-claude", kind: "claude-code", label: "旧", command: "claude", args: [], preset: false };
     expect(parseAgentSave({ id: "my-claude", label: "新", command: "claude" }, existing)).toEqual({
-      entry: { id: "my-claude", kind: "claude-code", label: "新", command: "claude", args: [], files: [], preset: false },
+      entry: { id: "my-claude", kind: "claude-code", label: "新", command: "claude", args: [], preset: false },
     });
     expect(parseAgentSave({ ...valid, kind: "codex" }, existing)).toEqual({ problems: ["已有 Agent 不能更改类型"] });
   });
@@ -104,6 +119,19 @@ describe("createAgentDirectory", () => {
     expect(await cold.remove("missing")).toBe(false);
     expect(await cold.remove("second")).toBe(true);
     expect(cold.ids()).toEqual(["my-claude"]);
+  });
+
+  it("tolerates the legacy files field on read, rejects non-empty ones, and drops it on write-back", async () => {
+    const dataDir = tmpDir();
+    const dir = directory(dataDir);
+    const base = (parseAgentSave(valid) as { entry: AgentEntry }).entry;
+    await dir.save(base);
+    writeFileSync(join(dataDir, "agents", "legacy.json"), JSON.stringify({ ...base, id: "legacy", files: [] }));
+    writeFileSync(join(dataDir, "agents", "deps.json"), JSON.stringify({ ...base, id: "deps", files: ["/opt/x"] }));
+    expect(dir.get("legacy")).toEqual({ ...base, id: "legacy" });
+    expect(dir.get("legacy")).not.toHaveProperty("files");
+    expect(dir.get("deps")).toBeUndefined();
+    expect(warnings.at(-1)).toContain("files 须为空数组");
   });
 
   it("skips invalid records with a warning but keeps them removable", async () => {

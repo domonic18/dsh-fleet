@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createFsProbe, homeDirectory, listDirectories } from "./fs-list.js";
+import { createFsProbe, listDirectories } from "./fs-list.js";
+import { homeDirectory } from "./paths.js";
 
 const roots: string[] = [];
 
@@ -52,21 +53,31 @@ describe("listDirectories", () => {
 });
 
 describe("createFsProbe", () => {
-  it("checks files and commands on PATH or by absolute path", () => {
+  it("checks commands on PATH or by absolute path", () => {
     const root = tempRoot();
     writeFileSync(join(root, "plain.txt"), "x");
     const tool = join(root, "agents-probe-tool");
     writeFileSync(tool, "#!/bin/sh\n", { mode: 0o755 });
     const probe = createFsProbe({ PATH: root });
-    expect(probe.fileExists(join(root, "plain.txt"))).toBe(true);
-    expect(probe.fileExists(join(root, "missing.txt"))).toBe(false);
-    expect(probe.fileExists("")).toBe(false);
     expect(probe.commandExists("agents-probe-tool")).toBe(true);
+    expect(probe.commandPath("agents-probe-tool")).toBe(tool);
     expect(probe.commandExists("missing-tool")).toBe(false);
+    expect(probe.commandPath("missing-tool")).toBeUndefined();
     expect(probe.commandExists(tool)).toBe(true);
+    expect(probe.commandPath(tool)).toBe(tool);
     expect(probe.commandExists(join(root, "plain.txt"))).toBe(false);
-    expect(probe.commandExists("relative/tool")).toBe(false);
+    expect(probe.commandPath("relative/tool")).toBeUndefined();
     expect(probe.commandExists("")).toBe(false);
+  });
+
+  it("resolves to the first PATH directory holding an executable", () => {
+    const first = tempRoot();
+    const second = tempRoot();
+    writeFileSync(join(second, "agents-probe-first"), "#!/bin/sh\n", { mode: 0o755 });
+    const probe = createFsProbe({ PATH: `${first}:${second}` });
+    expect(probe.commandPath("agents-probe-first")).toBe(join(second, "agents-probe-first"));
+    writeFileSync(join(first, "agents-probe-first"), "#!/bin/sh\n", { mode: 0o755 });
+    expect(probe.commandPath("agents-probe-first")).toBe(join(first, "agents-probe-first"));
   });
 
   it("handles empty or missing PATH", () => {

@@ -2,8 +2,8 @@ import type { ItemPatch, TranscriptEvent } from "../types.js";
 import { blockKey, summarizeToolResult } from "./claude-content.js";
 import { extractDiff } from "../diff.js";
 import { summarize, truncate } from "../text.js";
-
-const MAX_TEXT = 20000;
+import { toolTitle } from "../tool-title.js";
+import { MAX_TEXT } from "./shared.js";
 
 type BlockKind = "assistant" | "reasoning" | "tool";
 
@@ -156,16 +156,18 @@ export function createClaudeBlocks(hooks: ClaudeBlocksHooks) {
         const toolName = typeof block.name === "string" && block.name.length > 0 ? block.name : "tool";
         const diff = extractDiff(toolName, block.input);
         const input = summarize(block.input);
+        // 流式开始时入参还没到，标题先只能是工具名；全量消息带来入参后补成有辨识度的摘要（命令 / 路径 / 搜索词）
+        const title = toolTitle(toolName, block.input);
         if (existing !== undefined) {
           existing.toolName = toolName;
-          emit({ type: "item-update", itemId, patch: { input, ...(diff !== undefined ? { diff } : {}) } });
+          emit({ type: "item-update", itemId, patch: { input, title, ...(diff !== undefined ? { diff } : {}) } });
         } else {
           const entry: BlockEntry = { itemId, kind: "tool", toolName, text: "" };
           if (!blocks.has(blockKey(index))) blocks.set(blockKey(index), entry);
           openItems.set(itemId, entry);
           startItem(itemId, "tool", {
             toolName,
-            title: toolName,
+            title,
             status: "running",
             ...(input.length > 0 ? { input } : {}),
             ...(diff !== undefined ? { diff } : {}),
