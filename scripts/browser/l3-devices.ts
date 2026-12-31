@@ -12,7 +12,7 @@ async function main(): Promise<number> {
     report.check("设备页：本机卡与添加设备入口", (await nodes(rig.page)).some((node) => has(node, "这台电脑")));
     await shot(rig.page, "devices-page");
 
-    await clickText(rig.page, "添加设备");
+    await clickText(rig.page, "添加主机");
     let all = await nodes(rig.page);
     report.check(
       "表单字段：主机或别名 / 用户名 / SSH 端口 / 认证方式 / 远端工作目录",
