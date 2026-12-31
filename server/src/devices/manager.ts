@@ -1,3 +1,4 @@
+import { reconnectBackoffMs } from "../shared/backoff.js";
 import { StatusError } from "../shared/errors.js";
 import { PACKAGE_VERSION } from "../shared/version.js";
 import { createHttpChannel } from "./channel.js";
@@ -9,14 +10,11 @@ import type { AddDeviceInput, DeviceRegistry, UpdateDeviceInput } from "./regist
 import { DEFAULT_RUNNER_PORT } from "./types.js";
 import type { DeviceRecord, DeviceStatus, DeviceView } from "./types.js";
 
-const BACKOFF_MAX_MS = 30_000;
 const JITTER_MS = 1000;
 // 连续这么多次都没连上过就停在 error，不再无限重试（认证被拒 / 转发被禁等永久性失败要看得见）
 const MAX_TUNNEL_ATTEMPTS = 5;
 
-export function reconnectBackoffMs(attempt: number): number {
-  return Math.min(1000 * 2 ** attempt, BACKOFF_MAX_MS);
-}
+export { reconnectBackoffMs } from "../shared/backoff.js";
 
 interface DeviceRuntime {
   status: DeviceStatus;

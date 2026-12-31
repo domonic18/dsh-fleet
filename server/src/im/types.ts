@@ -6,6 +6,8 @@ export interface InboundMessage {
   senderName?: string;
   messageId: string;
   text: string;
+  // 平台消息类型（text / image / post…）；适配器只送文字时可省，非文字由引擎回「暂不支持」
+  type?: string;
 }
 
 export interface ImCapabilities {
