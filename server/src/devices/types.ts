@@ -1,5 +1,8 @@
 import { isSafeId } from "../agents/ids.js";
 
+// runner 默认端口：固定默认、被占用自动顺延，不入 UI 与设备配置（实际地址由远端 host.json 回报）
+export const DEFAULT_RUNNER_PORT = 8900;
+
 // 设备 = 一台经 SSH 管理的远程主机；记录不含端口与密钥（端口固定默认并自动顺延，密钥走 ssh agent）
 export interface DeviceRecord {
   id: string;

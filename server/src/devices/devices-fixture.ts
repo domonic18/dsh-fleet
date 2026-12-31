@@ -27,16 +27,18 @@ export type Healthz = () => Promise<{ status: number; text: string }>;
 export const okHealthz: Healthz = async () => ({ status: 200, text: JSON.stringify({ ok: true, version: "0.2.0" }) });
 
 // 设备管理器测试夹具：内存注册表 + 假隧道 + 假通道 + 手动重连计划，零真实进程与网络
-export function deviceFixture(healthz: Healthz) {
+export function deviceFixture(healthz: Healthz, extras: { resolveRemotePort?: (device: DeviceRecord) => Promise<number> } = {}) {
   const table = memoryTable<DeviceRecord>();
   const registry = createDeviceRegistry({ table, newId: () => "dev-1", now: () => new Date("2026-12-31T00:00:00Z") });
   const tunnels: ReturnType<typeof fakeTunnel>[] = [];
+  const tunnelPorts: number[] = [];
   const scheduled: { fn: () => void; ms: number }[] = [];
   const channel: DeviceChannel = { request: async () => healthz() };
   const manager = createDeviceManager({
     registry,
     version: "0.2.0",
-    startTunnel: () => {
+    startTunnel: (_device, remotePort) => {
+      tunnelPorts.push(remotePort);
       const tunnel = fakeTunnel();
       tunnels.push(tunnel);
       return tunnel;
@@ -53,6 +55,7 @@ export function deviceFixture(healthz: Healthz) {
     },
     connectTimeoutMs: 30,
     pollIntervalMs: 1,
+    ...(extras.resolveRemotePort === undefined ? {} : { resolveRemotePort: extras.resolveRemotePort }),
   });
-  return { manager, tunnels, scheduled };
+  return { manager, tunnels, scheduled, tunnelPorts };
 }

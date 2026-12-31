@@ -5,9 +5,9 @@ import type { DeviceChannel } from "./channel.js";
 import { allocateLocalPort, createSshTunnel } from "./tunnel.js";
 import type { DeviceTunnel } from "./tunnel.js";
 import type { AddDeviceInput, DeviceRegistry } from "./registry.js";
+import { DEFAULT_RUNNER_PORT } from "./types.js";
 import type { DeviceRecord, DeviceStatus, DeviceView } from "./types.js";
 
-export const DEFAULT_RUNNER_PORT = 8900;
 const BACKOFF_MAX_MS = 30_000;
 
 export function reconnectBackoffMs(attempt: number): number {
@@ -28,7 +28,9 @@ export interface DeviceManagerOptions {
   registry: DeviceRegistry;
   version?: string;
   remotePort?: number;
-  startTunnel?: (device: DeviceRecord, localPort: number) => DeviceTunnel;
+  // WP2 自动安装：每次连接前确保远端 runner 就绪并返回实际端口
+  resolveRemotePort?: (device: DeviceRecord) => Promise<number>;
+  startTunnel?: (device: DeviceRecord, remotePort: number, localPort: number) => DeviceTunnel;
   channelFor?: (localPort: number) => DeviceChannel;
   allocatePort?: () => Promise<number>;
   sleep?: (ms: number) => Promise<void>;
@@ -40,7 +42,7 @@ export interface DeviceManagerOptions {
 export function createDeviceManager(options: DeviceManagerOptions) {
   const version = options.version ?? PACKAGE_VERSION;
   const remotePort = options.remotePort ?? DEFAULT_RUNNER_PORT;
-  const startTunnel = options.startTunnel ?? ((device, localPort) => createSshTunnel({ alias: device.sshHost, remotePort, localPort }));
+  const createTunnel = options.startTunnel ?? ((device, port, localPort) => createSshTunnel({ alias: device.sshHost, remotePort: port, localPort }));
   const channelFor = options.channelFor ?? createHttpChannel;
   const allocatePort = options.allocatePort ?? allocateLocalPort;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -109,10 +111,12 @@ export function createDeviceManager(options: DeviceManagerOptions) {
     rt.cancelReconnect = undefined;
     await stopTunnel(rt);
     rt.status = "connecting";
+    rt.detail = options.resolveRemotePort === undefined ? undefined : "正在准备远端 runner…";
+    const port = options.resolveRemotePort === undefined ? remotePort : await options.resolveRemotePort(record);
     rt.detail = undefined;
     rt.localPort = await allocatePort();
     const localPort = rt.localPort;
-    const tunnel = startTunnel(record, localPort);
+    const tunnel = createTunnel(record, port, localPort);
     rt.tunnel = tunnel;
     tunnel.onExit(() => onTunnelExit(id, tunnel));
     const channel = channelFor(localPort);
