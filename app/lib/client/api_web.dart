@@ -39,3 +39,8 @@ Future<Map<String, dynamic>> _request(String method, String path, Map<String, dy
   }
   return map;
 }
+
+// 与 api_vm.dart 对齐的同名接口：Web 图片同源加载，无需绝对地址或额外 token 头
+String absoluteApiUrl(String path) => path;
+
+Map<String, String>? apiImageHeaders() => null;

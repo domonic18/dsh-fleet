@@ -31,13 +31,14 @@
 | [docs/arch/04-工程结构.md](docs/arch/04-工程结构.md) | 逐文件职责与坑位（`app/lib`、`server/src`、`scripts/` 全量注释树） |
 | [docs/arch/05-远程设备.md](docs/arch/05-远程设备.md) | M5 SSH 远程设备：注册表 / SSH 隧道 / 设备通道 / 状态机与重连、runner 自动安装与访问令牌、聚合代理与文件接口归属、收官验收 |
 | [docs/arch/06-IM通道.md](docs/arch/06-IM通道.md) | M6 IM 通道：通道无关引擎与 ImAdapter 契约、所有者准入与配对绑定、权限收紧、出处贯穿（origin / resolvedBy）、回合呈现与发件箱、飞书 lark-cli 适配器、/api/im 与设置界面 |
+| [docs/arch/07-桌面客户端.md](docs/arch/07-桌面客户端.md) | 桌面路线 B：原生 Flutter macOS 壳 + 内置 Node 跑单文件服务端、FLEET_DESKTOP token 与 host.json 0600 原子写与父进程看门狗、DesktopServerLauncher / DesktopRoot、client 原生 HTTP/SSE/prefs/平台桥、macOS 工程与后续打包签名规划 |
 
 ## 2. 工程结构
 
 **⚠️ 执行任何任务前先读本文件；动某一域的机制前再读对应主题页与逐文件结构树。**
 
 ```
-app/                   Flutter 客户端（Web 优先）
+app/                   Flutter 客户端（Web 优先；桌面端以 lib/main_desktop.dart 原生入口复用 ui/state）
   assets/brands/       Agent 品牌 SVG（Simple Icons CC0 1.0，商标归持有者）
   lib/client/          package:web 平台能力（fetch / SSE / 剪贴板 / 文件选择 / 下载等，
                        一律 conditional import facade：x.dart → x_vm.dart / x_web.dart）
@@ -45,6 +46,9 @@ app/                   Flutter 客户端（Web 优先）
   lib/state/           Riverpod 3 手写 Notifier（无 codegen）+ 纯 Dart 投影与规则
                        （timeline / turn_groups / dsh_* / file_tree / session_selection 等；
                        不得 import ui/）
+  lib/desktop/         桌面原生壳（仅 VM，禁入 Web 树）：server_launcher（拉起内置 node 服务端）、
+                       desktop_env（Contents/Resources 路径解析）、desktop_app（DesktopRoot 启动/重试根组件）
+  lib/main_desktop.dart 桌面原生入口（配 app/macos/ 脚手架；细节见 docs/arch/07）
   lib/ui/              theme/（深色 ColorScheme + AppStatusColors 扩展）、shell/（外壳：
                        标题栏 / 图标栏 / 状态栏 / 列宽计算）、agents/（工作台与右侧详情面板、
                        文件树与预览）、dsh/（DSH 会话视图与设置页）、devices/（M5 设备页 / 分组头）、settings/（设置页分区）、
