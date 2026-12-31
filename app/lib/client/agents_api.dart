@@ -29,8 +29,8 @@ Future<AgentInstallStatus> fetchAgentInstallStatus(String agentId) async =>
 
 // —— 机器人（工作区） ——
 
-Future<WorkspaceRecord> addWorkspace(String path) async =>
-    WorkspaceRecord.fromJson((await postJson('/api/agents/workspace/add', {'path': path}))['workspace'] as Map<String, dynamic>);
+Future<WorkspaceRecord> addWorkspace(String path, {String? deviceId}) async =>
+    WorkspaceRecord.fromJson((await postJson('/api/agents/workspace/add', {'path': path, 'deviceId': ?deviceId}))['workspace'] as Map<String, dynamic>);
 
 Future<WorkspaceRecord> updateWorkspace(String id, {String? name, bool? pinned, String? avatarIcon, String? avatarColor}) async {
   final map = await postJson('/api/agents/workspace/update', {

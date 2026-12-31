@@ -15,6 +15,7 @@ class InfoTab extends StatelessWidget {
     required this.conversation,
     required this.agent,
     required this.workspaceName,
+    this.deviceName,
     required this.data,
     this.actionsEnabled = true,
     this.onPickModel,
@@ -26,6 +27,8 @@ class InfoTab extends StatelessWidget {
 
   final ConversationRecord conversation;
   final CatalogItem? agent;
+  // M5：非本机对话展示所属设备
+  final String? deviceName;
   final String? workspaceName;
   final DetailData data;
   // 运行中不可改配置：行仍显示但不可点
@@ -45,6 +48,7 @@ class InfoTab extends StatelessWidget {
       title: conversation.title.isEmpty ? '新对话' : conversation.title,
       data: data,
       workspaceName: workspaceName ?? conversation.workspaceId,
+      deviceName: deviceName,
       model: model,
       permissionMode: permissionMode,
       effortText: effort == null || effort.isEmpty ? '默认' : effortLabel(effort),
@@ -69,6 +73,7 @@ class SessionInfoTab extends StatelessWidget {
     required this.title,
     required this.data,
     required this.workspaceName,
+    this.deviceName,
     required this.model,
     required this.permissionMode,
     required this.effortText,
@@ -89,6 +94,8 @@ class SessionInfoTab extends StatelessWidget {
   final String title;
   final DetailData data;
   final String workspaceName;
+  // M5：非本机对话展示所属设备
+  final String? deviceName;
   final String model;
   final String permissionMode;
   final String effortText;
@@ -127,6 +134,7 @@ class SessionInfoTab extends StatelessWidget {
           child: Column(
             children: [
               DetailActionRow(icon: Icons.folder_outlined, label: '机器人', value: workspaceName),
+              if (deviceName != null) DetailRow('设备', '$deviceName · SSH'),
               if (onPickModel != null)
                 DetailActionRow(
                   icon: Icons.memory_outlined,

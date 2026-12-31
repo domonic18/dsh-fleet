@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
+import '../../state/devices_state.dart';
 import '../../state/detail_panel.dart';
 import '../../state/dsh_state.dart';
 import '../../state/file_preview.dart';
@@ -33,13 +34,15 @@ class AgentsPage extends ConsumerStatefulWidget {
 }
 
 class _AgentsPageState extends ConsumerState<AgentsPage> {
-  Future<void> _createBot() async {
+  Future<void> _createBot([String? deviceId]) async {
     final appState = ref.read(appStateProvider).value;
-    final home = appState?.home ?? '/';
+    final device = deviceId == null ? null : ref.read(devicesProvider).byId(deviceId);
+    final home = device?.remoteDir ?? appState?.home ?? '/';
     final request = await showCreateBotDialog(
       context,
       home,
-      recentPaths: [for (final workspace in appState?.workspaces ?? const <WorkspaceRecord>[]) workspace.path],
+      recentPaths: [for (final workspace in appState?.workspaces ?? const <WorkspaceRecord>[]) if (workspace.deviceId == deviceId) workspace.path],
+      deviceName: device?.name,
     );
     if (request == null || request.path.isEmpty) return;
     if (!mounted) return;
@@ -49,6 +52,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         name: request.name,
         avatarIcon: request.avatarIcon,
         avatarColor: request.avatarColor,
+        deviceId: deviceId,
       );
       if (!mounted) return;
       ref.read(sessionSelectionProvider.notifier).selectWorkspace(workspace.id);

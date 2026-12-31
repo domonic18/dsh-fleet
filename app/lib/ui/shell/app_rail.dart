@@ -6,7 +6,7 @@ import 'sidebar_frame.dart';
 
 const double railWidth = 40;
 
-/// 左侧图标栏（orca 式）：顶部「工作台」、底部「设置」，侧栏收起时仍在
+/// 左侧图标栏（orca 式）：顶部「工作台」「设备」、底部「设置」，侧栏收起时仍在
 class AppRail extends ConsumerWidget {
   const AppRail({super.key});
 
@@ -26,6 +26,12 @@ class AppRail extends ConsumerWidget {
                 tooltip: '工作台',
                 highlighted: page == ShellPage.agents,
                 onPressed: () => ref.read(shellPageProvider.notifier).select(ShellPage.agents),
+              ),
+              SidebarIconButton(
+                icon: Icons.computer_outlined,
+                tooltip: '设备',
+                highlighted: page == ShellPage.devices,
+                onPressed: () => ref.read(shellPageProvider.notifier).select(ShellPage.devices),
               ),
               const Spacer(),
               SidebarIconButton(

@@ -18,10 +18,10 @@ class CreateBotRequest {
   final String? avatarColor;
 }
 
-Future<CreateBotRequest?> showCreateBotDialog(BuildContext context, String home, {List<String> recentPaths = const []}) {
+Future<CreateBotRequest?> showCreateBotDialog(BuildContext context, String home, {List<String> recentPaths = const [], String? deviceName}) {
   return showDialog<CreateBotRequest>(
     context: context,
-    builder: (context) => _CreateBotDialog(home: home, recentPaths: recentPaths),
+    builder: (context) => _CreateBotDialog(home: home, recentPaths: recentPaths, deviceName: deviceName),
   );
 }
 
@@ -71,10 +71,12 @@ Future<bool> confirmRemoveBot(BuildContext context, WorkspaceRecord workspace) a
 }
 
 class _CreateBotDialog extends StatefulWidget {
-  const _CreateBotDialog({required this.home, this.recentPaths = const []});
+  const _CreateBotDialog({required this.home, this.recentPaths = const [], this.deviceName});
 
   final String home;
   final List<String> recentPaths;
+  // M5：非空 = 在远程设备上创建（目录只能手输，远程目录浏览随 WP4b 提供）
+  final String? deviceName;
 
   @override
   State<_CreateBotDialog> createState() => _CreateBotDialogState();
@@ -146,13 +148,15 @@ class _CreateBotDialogState extends State<_CreateBotDialog> {
               controller: _pathController,
               decoration: InputDecoration(
                 labelText: '工作目录',
-                hintText: '输入路径，或点右侧选择目录',
+                hintText: widget.deviceName == null ? '输入路径，或点右侧选择目录' : '输入远端工作目录（${widget.deviceName}）',
                 isDense: true,
-                suffixIcon: IconButton(
-                  tooltip: '选择目录',
-                  icon: const Icon(Icons.folder_open_outlined, size: 20),
-                  onPressed: _pickDirectory,
-                ),
+                suffixIcon: widget.deviceName == null
+                    ? IconButton(
+                        tooltip: '选择目录',
+                        icon: const Icon(Icons.folder_open_outlined, size: 20),
+                        onPressed: _pickDirectory,
+                      )
+                    : null,
               ),
             ),
           ],

@@ -44,7 +44,7 @@ app/                   Flutter 客户端（Web 优先）
                        不得 import ui/）
   lib/ui/              theme/（深色 ColorScheme + AppStatusColors 扩展）、shell/（外壳：
                        标题栏 / 图标栏 / 状态栏 / 列宽计算）、agents/（工作台与右侧详情面板、
-                       文件树与预览）、dsh/（DSH 会话视图与设置页）、settings/（设置页分区）、
+                       文件树与预览）、dsh/（DSH 会话视图与设置页）、devices/（M5 设备页 / 分组头）、settings/（设置页分区）、
                        common/（共用组件；平台 guard 不得进纯 widget 文件）
 server/                Node + TypeScript 服务
   src/dsh-client/      dsh web API 客户端（唯一直接调宿主 API 的层）

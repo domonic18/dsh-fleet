@@ -20,7 +20,7 @@ const double titleBarHeight = 36;
 
 // 左段的宽 = 图标栏 + 分隔线 + 侧栏（工作台两列、会话列可收起 / 设置页单列），侧栏收起时只剩图标栏
 double _leftHeaderWidth(bool sidebarCollapsed, ShellPage page, bool conversationCollapsed) {
-  final sidebar = page == ShellPage.settings ? sidebarWidth : agentsSidebarWidth(conversationCollapsed);
+  final sidebar = switch (page) { ShellPage.settings => sidebarWidth, ShellPage.agents => agentsSidebarWidth(conversationCollapsed), ShellPage.devices => 0.0 };
   return railWidth + (sidebarCollapsed ? 0.0 : shellDividerWidth + sidebar);
 }
 
@@ -56,7 +56,7 @@ class TitleBar extends ConsumerWidget {
               width: columns.conversationWidth,
               child: _Segment(
                 padding: const EdgeInsets.only(left: 8, right: 6),
-                child: page == ShellPage.settings ? const SettingsTitleStrip() : SessionTitleStrip(panelFits: columns.panelFits),
+                child: switch (page) { ShellPage.settings => const SettingsTitleStrip(), ShellPage.devices => const DevicesTitleStrip(), ShellPage.agents => SessionTitleStrip(panelFits: columns.panelFits) },
               ),
             ),
           if (columns.previewWidth > 0)
