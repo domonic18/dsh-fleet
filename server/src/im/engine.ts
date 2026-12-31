@@ -15,7 +15,7 @@ const PAIR_RE = /^pair\s+(\d{6})$/i;
 const STOP_WORDS = new Set(["停止", "stop", "/stop"]);
 
 const TEXT = {
-  unbound: "还没有绑定对话。请在 fleet 的对话菜单里点「绑定飞书」，把配对码发到这里（pair NNNNNN）。",
+  unsupported: "暂不支持该类型消息（目前只支持文字），请在 fleet 里发送。",
   gone: "绑定的对话已不存在或已删除，请在 fleet 里重新绑定。",
   stopIdle: "当前没有运行中的回合。",
   stopped: "已请求停止。",
@@ -136,6 +136,10 @@ export function createImEngine(deps: ImEngineDeps): ImEngine {
       await reply(adapter, message.chatId, REFUSAL_TEXT);
       return;
     }
+    if (message.type !== undefined && message.type !== "text") {
+      await reply(adapter, message.chatId, TEXT.unsupported);
+      return;
+    }
     const pair = PAIR_RE.exec(text);
     if (pair?.[1] !== undefined) {
       await pairCommand(adapter, message, pair[1]);
@@ -143,7 +147,7 @@ export function createImEngine(deps: ImEngineDeps): ImEngine {
     }
     const binding = bindings.findByChat(adapter.id, message.chatId);
     if (binding === undefined) {
-      await reply(adapter, message.chatId, TEXT.unbound);
+      await reply(adapter, message.chatId, `还没有绑定对话。请在 fleet 的对话菜单里点「绑定${adapter.label}」获取配对码，然后发送 pair NNNNNN。`);
       return;
     }
     const conversation = host.conversation(binding.conversationId);

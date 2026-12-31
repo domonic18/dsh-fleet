@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+// 假 lark-cli（WP2 单测用）：真实子进程、真实 stdio，把每次调用的 argv 与 stdin 记到 LARK_FX_LOG。
+// LARK_FX_PROFILES：profile list 的输出；LARK_FX_EVENTS：event consume 原样吐出的 NDJSON；
+// LARK_FX_EXIT_FIRST=1：第一次 consume 立刻退出（验退避重连），第二次起常驻。
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import process from "node:process";
+import { setInterval } from "node:timers";
+
+const args = process.argv.slice(2);
+let stdin = "";
+process.stdin.setEncoding("utf8");
+for await (const chunk of process.stdin) stdin += chunk;
+
+const logPath = process.env.LARK_FX_LOG ?? "";
+const write = (text) => process.stdout.write(text);
+if (logPath) appendFileSync(logPath, `${JSON.stringify({ args, stdin })}\n`);
+
+function previousCalls(command) {
+  if (!logPath || !existsSync(logPath)) return 0;
+  return readFileSync(logPath, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .filter((entry) => entry.args[0] === command).length;
+}
+
+const [command, sub] = args;
+if (command === "profile" && sub === "list") {
+  write(process.env.LARK_FX_PROFILES ?? "[]");
+} else if (command === "im" && sub === "+messages-send") {
+  write(JSON.stringify({ code: 0, data: { messages_id: `om_fx${previousCalls("im")}` } }));
+} else if (command === "event" && sub === "consume") {
+  process.on("SIGTERM", () => process.exit(0));
+  write(process.env.LARK_FX_EVENTS ?? "");
+  if (process.env.LARK_FX_EXIT_FIRST === "1" && previousCalls("event") <= 1) process.exit(1);
+  setInterval(() => {}, 1000);
+} else {
+  write('{"ok":true}\n');
+}

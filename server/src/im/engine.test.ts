@@ -51,6 +51,15 @@ describe("IM 引擎入站", () => {
     expect(fx.ctx.calls).toHaveLength(0);
   });
 
+  it("非文字消息：回「暂不支持」，不产生回合", async () => {
+    const fx = await setupIm();
+    await fx.pair();
+    fx.adapter.emit("[图片]", { type: "image" });
+    await flush();
+    expect(fx.adapter.notices.at(-1)).toBe("暂不支持该类型消息（目前只支持文字），请在 fleet 里发送。");
+    expect(fx.ctx.calls).toHaveLength(0);
+  });
+
   it("错误的配对码被拒", async () => {
     const fx = await setupIm();
     fx.adapter.emit("pair 000000");
