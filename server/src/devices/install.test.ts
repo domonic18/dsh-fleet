@@ -112,4 +112,57 @@ describe("runner 自动安装", () => {
     expect(parseNodeMajor("22.1.0")).toBe(22);
     expect(parseNodeMajor("not a version")).toBeUndefined();
   });
+
+  it("PATH 里没有 node：命中 /opt/homebrew/bin/node，启动命令用绝对路径", async () => {
+    const calls: string[] = [];
+    let started = false;
+    const exec: SshExec = async (_device, command) => {
+      calls.push(command);
+      if (command === "node --version") return result(127, "", "node: command not found");
+      if (command === "/opt/homebrew/bin/node --version") return result(0, "v24.2.0\n");
+      if (command.includes("nohup")) started = true;
+      if (command.startsWith("cat ~/.dsh-fleet/runner/host.json")) return started ? result(0, hostJson("0.2.0", 8901, 888)) : result(1);
+      return result(0);
+    };
+    const installer = createRunnerInstaller({ exec, version: "0.2.0", readBundle: async () => Buffer.from("bundle"), sleep: () => Promise.resolve() });
+    await expect(installer.ensure(device)).resolves.toBe(8901);
+    expect(calls.find((command) => command.includes("nohup"))).toContain("nohup /opt/homebrew/bin/node ");
+  });
+
+  it("候选都不在：登录 shell 的 command -v node 兜底（含 nvm 等 profile 注入）", async () => {
+    const calls: string[] = [];
+    let started = false;
+    const exec: SshExec = async (_device, command) => {
+      calls.push(command);
+      if (command.endsWith("--version")) return command.startsWith("/Users/me/.nvm/") ? result(0, "v22.9.0\n") : result(127);
+      if (command === "zsh -lc 'command -v node'") return result(0, "/Users/me/.nvm/versions/node/v22.9.0/bin/node\n");
+      if (command.includes("nohup")) started = true;
+      if (command.startsWith("cat ~/.dsh-fleet/runner/host.json")) return started ? result(0, hostJson("0.2.0", 8902, 889)) : result(1);
+      return result(0);
+    };
+    const installer = createRunnerInstaller({ exec, version: "0.2.0", readBundle: async () => Buffer.from("bundle"), sleep: () => Promise.resolve() });
+    await expect(installer.ensure(device)).resolves.toBe(8902);
+    expect(calls.some((command) => command.includes("nohup /Users/me/.nvm/versions/node/v22.9.0/bin/node"))).toBe(true);
+  });
+
+  it("登录 shell 给出的路径含空格 / 特殊字符：拒绝采用", async () => {
+    const exec: SshExec = async (_device, command) => {
+      if (command.endsWith("--version")) return result(127);
+      if (command.endsWith("-lc 'command -v node'")) return result(0, "/tmp/evil node; rm -rf ~\n");
+      return result(1);
+    };
+    const installer = createRunnerInstaller({ exec, version: "0.2.0", readBundle: async () => Buffer.from("bundle") });
+    await expect(installer.ensure(device)).rejects.toMatchObject({ status: 502 });
+  });
+
+  it("版本过低报 502 并带当前版本；完全找不到报 502 并给出排查提示", async () => {
+    const low: SshExec = async () => result(0, "v18.20.0\n");
+    const lowInstaller = createRunnerInstaller({ exec: low, version: "0.2.0" });
+    await expect(lowInstaller.ensure(device)).rejects.toThrow("版本过低");
+    await expect(lowInstaller.ensure(device)).rejects.toThrow("v18.20.0");
+
+    const none: SshExec = async () => result(127);
+    const noneInstaller = createRunnerInstaller({ exec: none, version: "0.2.0" });
+    await expect(noneInstaller.ensure(device)).rejects.toThrow("未检测到 Node.js");
+  });
 });
