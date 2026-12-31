@@ -3,8 +3,10 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AgentsService } from "./agents/service.js";
 import { DshRpcError } from "./dsh-client/envelope.js";
 import { createAgentsRoutes } from "./http/agents-routes.js";
+import type { DeviceManager } from "./devices/manager.js";
 import type { DshBridge } from "./http/dsh-bridge.js";
 import { toHttpError } from "./http/dsh-rpc.js";
+import { createDevicesRoutes } from "./http/devices-routes.js";
 import { createDshRoutes } from "./http/dsh-routes.js";
 import { fail, sendJson } from "./http/errors.js";
 import { createStaticHandler } from "./http/static.js";
@@ -16,6 +18,7 @@ const HOST_PATTERN = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 export interface FleetServerOptions {
   agents?: AgentsService;
   dsh?: DshBridge;
+  devices?: DeviceManager;
   staticDir?: string;
 }
 
@@ -23,6 +26,7 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
   const staticHandler = createStaticHandler(options.staticDir);
   const agentsRoutes = options.agents === undefined ? undefined : createAgentsRoutes(options.agents);
   const dshRoutes = options.dsh === undefined ? undefined : createDshRoutes(options.dsh);
+  const devicesRoutes = options.devices === undefined ? undefined : createDevicesRoutes(options.devices);
   const server = createServer((request, response) => {
     handle(request, response).catch((error: unknown) => {
       if (response.headersSent) {
@@ -63,6 +67,14 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
         return;
       }
       await agentsRoutes.handle(request, response, pathname, url.searchParams);
+      return;
+    }
+    if (pathname === "/api/devices" || pathname.startsWith("/api/devices/")) {
+      if (devicesRoutes === undefined) {
+        fail(response, 503, "设备管理未启用");
+        return;
+      }
+      await devicesRoutes.handle(request, response, pathname, url.searchParams);
       return;
     }
     if (pathname === "/api/dsh" || pathname.startsWith("/api/dsh/")) {

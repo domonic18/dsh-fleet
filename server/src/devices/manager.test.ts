@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { deviceFixture, okHealthz } from "./devices-fixture.js";
+
+describe("设备管理器", () => {
+  it("添加并连接成功：online、healthz 版本核对通过、可取通道", async () => {
+    const { manager } = deviceFixture(okHealthz);
+    await manager.add({ sshHost: "nas" });
+    await manager.reconnect("dev-1");
+    const view = manager.get("dev-1");
+    expect(view.status).toBe("online");
+    expect(view.localPort).toBe(41000);
+    expect(manager.channel("dev-1")).toBeDefined();
+  });
+
+  it("版本不符：error 并说明两端版本，隧道被停掉", async () => {
+    const { manager, tunnels } = deviceFixture(async () => ({ status: 200, text: JSON.stringify({ ok: true, version: "0.1.0" }) }));
+    await manager.add({ sshHost: "nas" });
+    await manager.reconnect("dev-1");
+    expect(manager.get("dev-1").status).toBe("error");
+    expect(manager.get("dev-1").detail).toContain("版本不符");
+    expect(tunnels[0]?.stopped).toBe(true);
+    expect(() => manager.channel("dev-1")).toThrow("设备不在线");
+  });
+
+  it("runner 不可达：轮询到超时后 error", async () => {
+    const { manager } = deviceFixture(async () => {
+      throw new Error("connect ECONNREFUSED");
+    });
+    await manager.add({ sshHost: "nas" });
+    await manager.reconnect("dev-1");
+    expect(manager.get("dev-1").status).toBe("error");
+    expect(manager.get("dev-1").detail).toContain("不可达");
+  });
+
+  it("在线后隧道意外断开：offline + 退避重连，重连成功回 online", async () => {
+    const { manager, tunnels, scheduled } = deviceFixture(okHealthz);
+    await manager.add({ sshHost: "nas" });
+    await manager.reconnect("dev-1");
+    expect(manager.get("dev-1").status).toBe("online");
+    tunnels[0]?.emitExit();
+    expect(manager.get("dev-1").status).toBe("offline");
+    expect(manager.get("dev-1").detail).toContain("隧道断开");
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0]?.ms).toBe(1000);
+    scheduled[0]?.fn();
+    await manager.reconnect("dev-1");
+    expect(manager.get("dev-1").status).toBe("online");
+    expect(tunnels).toHaveLength(2);
+  });
+
+  it("remove：停隧道、取消重连、记录删除", async () => {
+    const { manager, tunnels, scheduled } = deviceFixture(okHealthz);
+    await manager.add({ sshHost: "nas" });
+    await manager.reconnect("dev-1");
+    tunnels[0]?.emitExit();
+    expect(scheduled).toHaveLength(1);
+    await manager.remove("dev-1");
+    expect(scheduled).toHaveLength(0);
+    expect(() => manager.get("dev-1")).toThrow();
+    expect(manager.list()).toEqual([]);
+  });
+
+  it("dispose：全部隧道停止", async () => {
+    const { manager, tunnels } = deviceFixture(okHealthz);
+    await manager.add({ sshHost: "nas" });
+    await manager.reconnect("dev-1");
+    await manager.dispose();
+    expect(tunnels.every((tunnel) => tunnel.stopped)).toBe(true);
+    expect(manager.get("dev-1").status).toBe("offline");
+  });
+
+  it("rename 走注册表并保留状态", async () => {
+    const { manager } = deviceFixture(okHealthz);
+    await manager.add({ sshHost: "nas" });
+    await manager.reconnect("dev-1");
+    const view = await manager.rename("dev-1", "家里的服务器");
+    expect(view.name).toBe("家里的服务器");
+    expect(view.status).toBe("online");
+  });
+});

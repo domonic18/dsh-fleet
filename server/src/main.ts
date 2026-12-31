@@ -1,12 +1,16 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { installSource } from "./agents/catalog.js";
 import { createFsProbe } from "./agents/fs-list.js";
 import { createAgentsService } from "./agents/service.js";
 import { Engine } from "./engine/engine.js";
 import { createEngineInfo } from "./engine/info.js";
+import { createDeviceManager } from "./devices/manager.js";
+import { createDeviceRegistry } from "./devices/registry.js";
 import { createDshBridge } from "./http/dsh-bridge.js";
 import { createFleetServer, listen } from "./server.js";
+import { createFsTable } from "./agents/store-fs.js";
 
 function loadAgentsConfig(): unknown {
   const path = process.env.FLEET_AGENTS_CONFIG ?? "";
@@ -19,7 +23,10 @@ const engine = new Engine();
 const engineInfo = createEngineInfo({ commandPath: createFsProbe().commandPath, installSource: (path) => installSource(path, agents.dataDir) });
 const dsh = createDshBridge({ engine, engineInfo, warn: (message) => console.warn(message) });
 const staticDir = fileURLToPath(new URL("../../app/build/web", import.meta.url));
-const server = createFleetServer({ agents, dsh, staticDir });
+const devices = createDeviceManager({
+  registry: createDeviceRegistry({ table: createFsTable({ dir: resolve(agents.dataDir, "../devices"), warn: (message) => console.warn(message) }) }),
+});
+const server = createFleetServer({ agents, dsh, devices, staticDir });
 
 const requested = Number(process.env.PORT ?? 0);
 const url = await listen(server, Number.isInteger(requested) && requested >= 0 ? requested : 0);
@@ -35,6 +42,7 @@ async function shutdown(): Promise<void> {
   server.closeAllConnections();
   await new Promise((resolve) => server.close(() => resolve(null)));
   agents.dispose();
+  await devices.dispose();
   dsh.dispose();
   await engine.stop();
 }
