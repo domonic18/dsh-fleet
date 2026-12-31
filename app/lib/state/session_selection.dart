@@ -18,6 +18,11 @@ sealed class SessionRef {
 
   /// 选中的是会话（外部对话或 DSH 会话），不只是机器人
   bool get isSession => this is ConversationSelection || this is DshSessionSelection;
+
+  /// 选中的是不是这个对话 / 这个 DSH 会话
+  bool selectsConversation(String id) => this is ConversationSelection && (this as ConversationSelection).conversationId == id;
+
+  bool selectsSession(String id) => this is DshSessionSelection && (this as DshSessionSelection).sessionId == id;
 }
 
 final class NoSelection extends SessionRef {

@@ -6,7 +6,6 @@ import '../../state/app_state.dart';
 import '../../state/detail_panel.dart';
 import '../../state/dsh_state.dart';
 import '../../state/file_preview.dart';
-import '../../state/list_rules.dart';
 import '../../state/prefs.dart';
 import '../../state/session_selection.dart';
 import '../../state/shell_nav.dart';
@@ -107,17 +106,10 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
 
   Widget _buildPage(AgentsState appState) {
     final selection = ref.watch(effectiveSelectionProvider);
-    final allSessions = ref.watch(dshSessionsProvider).value?.sessions ?? const <SessionSummary>[];
     final panelOpen = ref.watch(detailPanelProvider.select((panel) => panel.open));
     final sidebarCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.sidebarCollapsed));
     final conversationCollapsed = ref.watch(prefsProvider.select((prefs) => prefs.conversationColumnCollapsed));
     final previewOpen = ref.watch(activeFilePreviewProvider) != null;
-    // 选中的空草稿（列表天然不含）：在其机器人组内常显
-    final selectedDraft = switch (selection) {
-      ConversationSelection(:final conversationId) =>
-        appState.conversations.where((item) => item.id == conversationId && isEmptyDraft(item)).firstOrNull,
-      _ => null,
-    };
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = shellColumnsLayout(
@@ -128,7 +120,6 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           previewOpen: previewOpen,
           hasSession: selection.isSession,
         );
-        final selectionNotifier = ref.read(sessionSelectionProvider.notifier);
         final workspace = appState.workspaces.where((item) => item.id == selection.workspaceId).firstOrNull;
         final Widget session = switch (selection) {
           ConversationSelection(:final conversationId) => ConversationView(key: ValueKey(conversationId), conversationId: conversationId),
@@ -142,32 +133,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         return Row(
           children: [
             if (!sidebarCollapsed) ...[
-              AgentsSidebar(
-                conversationCollapsed: conversationCollapsed,
-                onToggleConversationColumn: ref.read(prefsProvider.notifier).toggleConversationColumnCollapsed,
-                workspaces: appState.workspaces,
-                conversations: appState.conversations,
-                dshSessions: allSessions,
-                pendingRequests: appState.pendingRequests,
-                selectedWorkspaceId: selection.workspaceId,
-                selectedConversationId: switch (selection) {
-                  ConversationSelection(:final conversationId) => conversationId,
-                  _ => null,
-                },
-                selectedSessionId: switch (selection) {
-                  DshSessionSelection(:final sessionId) => sessionId,
-                  _ => null,
-                },
-                selectedDraft: selectedDraft,
-                agentLabels: {for (final item in appState.catalog) item.id: item.label},
-                onSelectWorkspace: selectionNotifier.selectWorkspace,
-                onSelectConversation: selectionNotifier.selectConversation,
-                onSelectSession: selectionNotifier.selectSession,
-                onCreateConversation: _createConversation,
-                onAddBot: _createBot,
-                onConversationDeleted: selectionNotifier.forgetDeleted,
-                onConversationRestored: selectionNotifier.restoreDeleted,
-              ),
+              AgentsSidebar(onAddBot: _createBot, onCreateConversation: _createConversation),
               const VerticalDivider(width: shellDividerWidth),
             ],
             // 对话列吃掉余量（与算出的宽度一致）；预览列与面板按算好的宽，标题栏同口径

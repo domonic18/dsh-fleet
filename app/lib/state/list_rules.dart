@@ -15,3 +15,14 @@ bool ownsDirectory(WorkspaceRecord workspace, String? directory) =>
 
 List<SessionSummary> sessionsOfWorkspace(Iterable<SessionSummary> sessions, WorkspaceRecord workspace) =>
     sessions.where((session) => ownsDirectory(workspace, session.cwd)).toList();
+
+// DSH 会话列表标题：有名字用名字，否则回落短 sessionId（去 session- 前缀取 12 字符）
+String shortSessionId(String id) {
+  final trimmed = id.startsWith('session-') ? id.substring(8) : id;
+  return trimmed.length > 12 ? trimmed.substring(0, 12) : trimmed;
+}
+
+String sessionTitle(SessionSummary session) {
+  final title = session.title;
+  return title == null || title.isEmpty ? shortSessionId(session.sessionId) : title;
+}

@@ -15,6 +15,7 @@ import '../common/widgets.dart';
 import 'capsules.dart';
 import 'composer_area.dart';
 import 'effort_picker.dart';
+import 'list_groups.dart';
 import 'mode_picker.dart';
 import 'todo_bar.dart';
 import 'turn_rows.dart';
@@ -135,7 +136,6 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     final groups = groupTurns(entries, conversationRunning: running);
     final rows = _rows(groups, running);
     final todos = groups.lastOrNull?.todos;
-    final workspaceName = appState?.workspaces.where((workspace) => workspace.id == conversation.workspaceId).firstOrNull?.name;
     final attachments = ref.watch(pendingAttachmentsProvider(widget.conversationId));
     return Column(
       children: [
@@ -180,7 +180,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
             () => ref.read(conversationProvider(widget.conversationId).notifier).clearQueue(),
           ),
         ),
-        ComposerCaption('本机 · ${workspaceName ?? '工作区'}'),
+        ComposerCaption('本机 · ${captionLocation(appState, workspaceId: conversation.workspaceId)}'),
       ],
     );
   }
