@@ -7,7 +7,7 @@
 - **关键约束**（不可违反；机制细节的单一出处在下方索引的主题页，改动行为时同步那里）：
   - **dsh-Go 是 AGPL-3.0**：只取机制与协议事实，**零代码搬运**、不用其代码与素材；本仓 MIT，从第一行保持干净。
   - **仓库是公开的**：文档与示例不写真实 IP、域名、主机名、端口与密钥；密钥只走 env，不入库、不进命令行与日志。
-  - **不 fork DSH、不打包引擎**：引擎经 spawn 本机 `dsh` 起独立 profile，**独立 `DSH_HOME`（默认 `~/.dsh-fleet/dsh-home`），永不碰 `~/.dsh` 与 `desktop` profile**。
+  - **不 fork DSH、安装包不捆绑引擎本体**：客户端安装包（如 DMG）不内嵌 DSH 引擎；运行经 spawn 本机 `dsh`（桌面端首启可自动安装钉版 `dsh` 到 fleet 独立引擎目录）起独立 profile，**独立 `DSH_HOME`（默认 `~/.dsh-fleet/dsh-home`），永不碰 `~/.dsh` 与 `desktop` profile**。
   - DSH 是 MIT、开发者预览，`DeepSeek Harness` 是注册商标：不用其名称与 logo 做产品名与图标。
   - DSH 宿主 API（`v1alpha1`）是易变面：**对 dsh web API 的直接调用只允许出现在 `server/src/dsh-client/`**，业务代码不散落调用；升级宿主是单独 PR + 冒烟。
   - 外部 Agent 子进程 `spawn(command, args, { cwd, env: process.env })` **原样继承环境/HOME**，不拼 shell、不改 env、不读不写 cc-switch 与各 Agent 自身配置。
@@ -15,7 +15,7 @@
   - 每个对话最多一个子进程，首次发消息才拉起；删除 / 配置变更 / 服务退出即杀。**已有对话记录的改动（配置 / 改名 / 置顶 / 撤销删除 / 已读 / 排队）一律经 `EventLog.enqueue` 在每对话串行链上读-改-写**；链上任务抛错时等结果的调用方拿到 reject，链本身不断。
   - **kind 表是 Agent 类型的唯一入口**（`server/src/agents/kinds.ts` `AGENT_KIND_SPECS`）：新增 Agent 类型只改这张表（加 `AgentKind` 联合成员 + 一条规格，缺项编译不过），新协议家族才需要再写一套编解码器；客户端 `dto_catalog.dart` 的 `permissionModesByKind` / `effortLevelsByKind` 是它的镜像，改档位两边同步。
   - **两侧镜像必须同步改**：时间线线格式与 META_KEYS（`server/src/agents/timeline.ts` ↔ `app/lib/state/timeline.dart`）、pending 审批/提问的 `finalize` 投影规则、回合统计与 diff 抽取的客户端投影。
-  - **http/ API 层安全模型（无 token）**：只绑 `127.0.0.1` + Host 校验（只认 `127.0.0.1`/`localhost`，否则 403）+ POST 强制 `application/json`（415 挡跨域 simple request）+ 不发任何 CORS 头；命令走 JSON POST，事件走 SSE（握手时序：缓冲→快照→回放→实时）。**每条 SSE 独占一条 follow 连接**：`iterator.return()` 会卡在 transport 挂起的 `next()` 后面发不出 cancel 帧，断连只能 close 整条连接让引擎释放流。`FLEET_AGENTS_CONFIG` 可选 env 指向 Agents 目录 JSON 配置文件（缺省内置目录）。JSON 请求体默认 1MB，附件上传路由放宽到 28MB；`GET /api/agents/attachment` 是唯一二进制响应（`nosniff` + `no-store`；域内 `StatusError` 子类由 `server.ts` 出口统一落状态码，路由不 catch）。
+  - **http/ API 层安全模型**：只绑 `127.0.0.1` + Host 校验（只认 `127.0.0.1`/`localhost`，否则 403）+ POST 强制 `application/json`（415 挡跨域 simple request）+ 不发任何 CORS 头；默认无 token（靠上述同源防线）；桌面壳模式可选开启随机 token 校验（0600 `host.json` 或启动回报下发，参考 M5 runner `x-fleet-token` 机制），桌面原生模式使用 dart:io 请求（不受浏览器 CORS 限制），开启后非健康检查请求必须带 token 且服务端仍不发 CORS 头；命令走 JSON POST，事件走 SSE（握手时序：缓冲→快照→回放→实时）。**每条 SSE 独占一条 follow 连接**：`iterator.return()` 会卡在 transport 挂起的 `next()` 后面发不出 cancel 帧，断连只能 close 整条连接让引擎释放流。`FLEET_AGENTS_CONFIG` 可选 env 指向 Agents 目录 JSON 配置文件（缺省内置目录）。JSON 请求体默认 1MB，附件上传路由放宽到 28MB；`GET /api/agents/attachment` 是唯一二进制响应（`nosniff` + `no-store`；域内 `StatusError` 子类由 `server.ts` 出口统一落状态码，路由不 catch）。
   - **IM 通道（M6）不是第二条执行路径**：飞书指令仍走 `AgentsManager.prompt/respond/cancel/subscribe`，fleet 与飞书消费同一事件流；唯一直接调 `lark-cli` 的层是 `server/src/im/feishu/`；`bypassPermissions` / `full-access` 对话禁止绑定或经 IM 发指令；App Secret 只经 lark-cli stdin 过手，不落盘不进日志。
   - `make check` 是唯一质量闸门：server typecheck + lint + test + Agent 冒烟（`make agents-smoke`）+ HTTP 冒烟（`make fleet-smoke`，零凭据）+ 引擎冒烟（`make engine-smoke`，需本机 dsh `0.3.0-rc.4`，隔离 `DSH_HOME`）+ Flutter analyze + test + build web；CI 另有独立 `engine-smoke` job。三层验证体系见 `docs/arch/00` §6。
   - **远程验收不映射服务端口**：dsh web 与 fleet 服务只绑 `127.0.0.1`，宿主 Host/Origin 双校验只放行回环地址（frp 直映必 403）；换机验收走 SSH 隧道（外网经 frp 只映射 SSH 端口），M5「SSH 远程 Agent 管理」即把这条通道产品化，不做端口映射、不自建中继。
