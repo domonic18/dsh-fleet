@@ -3,6 +3,8 @@ import { HttpError } from "./errors.js";
 
 export interface RouteHandler {
   handle(request: IncomingMessage, response: ServerResponse, pathname: string, query: URLSearchParams): Promise<void>;
+  // 路由表里的「方法 + 路径」：代理层据此核对每条路由的归属字段分类
+  readonly keys: readonly string[];
 }
 
 export interface Call {
@@ -24,6 +26,7 @@ export function createRouteHandler(
   const table = new Map(routes);
   if (table.size !== routes.length) throw new Error("路由表里有重复的「方法 + 路径」");
   return {
+    keys: [...table.keys()],
     async handle(request, response, pathname, query) {
       if (delegate?.matches(pathname) === true) {
         await delegate.handler.handle(request, response, pathname, query);

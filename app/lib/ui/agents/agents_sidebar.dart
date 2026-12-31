@@ -8,6 +8,9 @@ import '../../state/prefs.dart';
 import '../../state/session_selection.dart';
 import '../common/panel_toggle.dart';
 import '../common/widgets.dart';
+import '../devices/device_group_header.dart';
+import '../devices/device_groups.dart';
+import '../../state/devices_state.dart';
 import '../shell/sidebar_frame.dart';
 import 'bot_overview.dart';
 import 'bot_row.dart';
@@ -19,7 +22,8 @@ import 'list_groups.dart';
 class AgentsSidebar extends ConsumerStatefulWidget {
   const AgentsSidebar({required this.onAddBot, required this.onCreateConversation, super.key});
 
-  final VoidCallback onAddBot;
+  // deviceId == null = 本机；非空 = 在该远程设备上创建机器人
+  final void Function(String? deviceId) onAddBot;
   final void Function(String workspaceId) onCreateConversation;
 
   @override
@@ -94,6 +98,40 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
     );
   }
 
+  Widget _buildBotList(BuildContext context, List<BotSummary> summaries, String? selectedWorkspaceId) {
+    final groups = groupBotsByDevice(summaries, ref.watch(devicesProvider).devices);
+    final grouped = showDeviceGroupHeaders(groups);
+    // 搜索 / 筛选时只留有机器人的分组；平时空分组也留分组头（可从分组头在该设备上添加机器人）
+    final showEmptyGroups = _query.isEmpty && _filter == ConversationFilter.all;
+    final items = <Widget>[
+      for (final group in groups) ...[
+        if (grouped && (group.bots.isNotEmpty || showEmptyGroups)) DeviceGroupHeader(device: group.device, name: group.name, onAddBot: widget.onAddBot),
+        // 离线设备的机器人置灰不可点（分组头菜单仍可重连 / 移除）
+        if (group.bots.isNotEmpty)
+          Opacity(
+            opacity: group.online ? 1 : 0.45,
+            child: IgnorePointer(
+              ignoring: !group.online,
+              child: Column(children: [
+                for (final summary in group.bots)
+                  BotRow(
+                    key: ValueKey('bot-${summary.workspace.id}'),
+                    summary: summary,
+                    selected: summary.workspace.id == selectedWorkspaceId,
+                    onSelect: () => ref.read(sessionSelectionProvider.notifier).selectWorkspace(summary.workspace.id),
+                  ),
+              ]),
+            ),
+          ),
+      ],
+    ];
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+      itemCount: items.length,
+      itemBuilder: (context, index) => items[index],
+    );
+  }
+
   Widget _buildBotColumn(BuildContext context, List<BotSummary> summaries, String? selectedWorkspaceId, bool conversationCollapsed) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -118,7 +156,7 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
                     ),
                   ),
                 ),
-                SidebarIconButton(icon: Icons.add_rounded, tooltip: '创建机器人', onPressed: widget.onAddBot),
+                SidebarIconButton(icon: Icons.add_rounded, tooltip: '创建机器人', onPressed: () => widget.onAddBot(null)),
                 if (conversationCollapsed)
                   PanelToggleButton(side: PanelSide.right, tooltip: '展开会话列表', onPressed: ref.read(prefsProvider.notifier).toggleConversationColumnCollapsed),
               ],
@@ -176,21 +214,10 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
           ),
         ),
         Expanded(
-          child: summaries.isEmpty
+          // 一个机器人都没有但已添加了设备：仍渲染分组头（否则新设备没有入口）
+          child: summaries.isEmpty && !(noBots && ref.watch(devicesProvider).devices.isNotEmpty)
               ? EmptyView(noBots ? '还没有机器人' : '没有匹配的机器人', icon: noBots ? Icons.smart_toy_outlined : Icons.search_off)
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-                  itemCount: summaries.length,
-                  itemBuilder: (context, index) {
-                    final summary = summaries[index];
-                    return BotRow(
-                      key: ValueKey('bot-${summary.workspace.id}'),
-                      summary: summary,
-                      selected: summary.workspace.id == selectedWorkspaceId,
-                      onSelect: () => ref.read(sessionSelectionProvider.notifier).selectWorkspace(summary.workspace.id),
-                    );
-                  },
-                ),
+              : _buildBotList(context, summaries, selectedWorkspaceId),
         ),
       ],
     );

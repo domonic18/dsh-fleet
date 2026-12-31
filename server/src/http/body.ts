@@ -1,10 +1,10 @@
 import type { IncomingMessage } from "node:http";
 import { HttpError } from "./errors.js";
 
-const BODY_LIMIT_BYTES = 1_000_000;
+export const BODY_LIMIT_BYTES = 1_000_000;
 
-// limitBytes：附件上传等大体积路由按需放宽，默认 1MB
-export async function readJsonBody(request: IncomingMessage, limitBytes: number = BODY_LIMIT_BYTES): Promise<Record<string, unknown>> {
+// limitBytes：附件上传等大体积路由按需放宽，默认 1MB。返回原文，代理层转发时不必再解析一遍
+export async function readBodyText(request: IncomingMessage, limitBytes: number = BODY_LIMIT_BYTES): Promise<string> {
   const contentType = String(request.headers["content-type"] ?? "");
   if (!contentType.toLowerCase().startsWith("application/json")) {
     throw new HttpError(415, "请求须为 application/json");
@@ -19,9 +19,13 @@ export async function readJsonBody(request: IncomingMessage, limitBytes: number 
     }
     chunks.push(buffer);
   }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+export function parseJsonObject(text: string): Record<string, unknown> {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    parsed = JSON.parse(text);
   } catch {
     throw new HttpError(400, "请求体不是合法 JSON");
   }
@@ -29,6 +33,11 @@ export async function readJsonBody(request: IncomingMessage, limitBytes: number 
     throw new HttpError(400, "请求体须为 JSON 对象");
   }
   return parsed as Record<string, unknown>;
+}
+
+// limitBytes：附件上传等大体积路由按需放宽，默认 1MB
+export async function readJsonBody(request: IncomingMessage, limitBytes: number = BODY_LIMIT_BYTES): Promise<Record<string, unknown>> {
+  return parseJsonObject(await readBodyText(request, limitBytes));
 }
 
 export function requireString(record: Record<string, unknown>, key: string): string {

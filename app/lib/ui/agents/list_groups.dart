@@ -116,7 +116,11 @@ String abbreviateDir(String path, String home) {
 /// DSH 会话按工作目录认领机器人名，认领不到缩写路径，没目录则是引擎默认目录
 String captionLocation(AgentsState? appState, {String? workspaceId, String? workingDirectory}) {
   final workspaces = appState?.workspaces ?? const <WorkspaceRecord>[];
-  if (workspaceId != null) return workspaces.byId(workspaceId)?.name ?? '工作区';
+  if (workspaceId != null) {
+    final workspace = workspaces.byId(workspaceId);
+    if (workspace == null) return '工作区';
+    return workspace.deviceName == null ? workspace.name : '${workspace.deviceName} · ${workspace.name}';
+  }
   for (final workspace in workspaces) {
     if (ownsDirectory(workspace, workingDirectory)) return workspace.name;
   }

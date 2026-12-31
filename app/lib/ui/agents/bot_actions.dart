@@ -3,10 +3,33 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
+import '../../state/devices_state.dart';
 import '../common/guard.dart';
 import 'bot_avatar_picker.dart';
 import 'bot_memory_page.dart';
 import 'dialogs.dart';
+
+/// 创建机器人共用流程（侧栏 / 设备分组头 / 新建对话页）：deviceId 非空 = 在该远程设备上创建；
+/// 成功返回新机器人，取消或失败返回 null
+Future<WorkspaceRecord?> createBotFlow(BuildContext context, WidgetRef ref, {String? deviceId}) async {
+  final appState = ref.read(appStateProvider).value;
+  final device = deviceId == null ? null : ref.read(devicesProvider).byId(deviceId);
+  final request = await showCreateBotDialog(
+    context,
+    device?.remoteDir ?? appState?.home ?? '/',
+    recentPaths: [for (final workspace in appState?.workspaces ?? const <WorkspaceRecord>[]) if (workspace.deviceId == deviceId) workspace.path],
+    deviceId: device?.id,
+    deviceName: device?.name,
+  );
+  if (request == null || request.path.isEmpty || !context.mounted) return null;
+  WorkspaceRecord? workspace;
+  await guardApi(context, () async {
+    workspace = await ref
+        .read(appStateProvider.notifier)
+        .addWorkspace(request.path, name: request.name, avatarIcon: request.avatarIcon, avatarColor: request.avatarColor, deviceId: deviceId);
+  });
+  return workspace;
+}
 
 Future<void> renameBotFlow(BuildContext context, WidgetRef ref, WorkspaceRecord bot) async {
   final name = await showRenameDialog(context, bot.name, title: '重命名机器人');

@@ -19,7 +19,8 @@ import 'agents_sidebar.dart';
 import 'conversation_view.dart';
 import 'create_dialog.dart';
 import 'detail_panel.dart';
-import 'dialogs.dart';
+import 'bot_actions.dart';
+import 'new_chat_page.dart';
 import 'empty_chat.dart';
 import 'file_preview_pane.dart';
 
@@ -33,26 +34,10 @@ class AgentsPage extends ConsumerStatefulWidget {
 }
 
 class _AgentsPageState extends ConsumerState<AgentsPage> {
-  Future<void> _createBot() async {
-    final appState = ref.read(appStateProvider).value;
-    final home = appState?.home ?? '/';
-    final request = await showCreateBotDialog(
-      context,
-      home,
-      recentPaths: [for (final workspace in appState?.workspaces ?? const <WorkspaceRecord>[]) workspace.path],
-    );
-    if (request == null || request.path.isEmpty) return;
-    if (!mounted) return;
-    await guardApi(context, () async {
-      final workspace = await ref.read(appStateProvider.notifier).addWorkspace(
-        request.path,
-        name: request.name,
-        avatarIcon: request.avatarIcon,
-        avatarColor: request.avatarColor,
-      );
-      if (!mounted) return;
-      ref.read(sessionSelectionProvider.notifier).selectWorkspace(workspace.id);
-    });
+  Future<void> _createBot([String? deviceId]) async {
+    final workspace = await createBotFlow(context, ref, deviceId: deviceId);
+    if (workspace == null || !mounted) return;
+    ref.read(sessionSelectionProvider.notifier).selectWorkspace(workspace.id);
   }
 
   Future<void> _createConversation(String? workspaceId, {bool dshAgent = false}) async {
@@ -95,7 +80,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen<NewChatRequest>(newChatRequestProvider, (previous, next) {
-      if (previous?.seq != next.seq) _createConversation(ref.read(effectiveSelectionProvider).workspaceId, dshAgent: next.dshAgent);
+      if (previous?.seq != next.seq) NewChatPage.open(context, initialWorkspaceId: ref.read(effectiveSelectionProvider).workspaceId, dshAgent: next.dshAgent);
     });
     return ref.watch(appStateProvider).when(
       loading: () => const Center(child: CircularProgressIndicator()),

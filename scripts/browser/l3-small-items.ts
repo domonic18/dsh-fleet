@@ -71,8 +71,13 @@ async function run(rig: Rig, workspace: WorkspaceRecord, second: WorkspaceRecord
 
   await step(page, "新建对话", async () => {
     await clickText(page, "新建对话", inTitleBar);
-    await sleep(700);
-    await clickText(page, "创建", (node) => node.w < 200 && node.h < 60);
+    // 标题栏 [+] 现在打开全页新建对话（M5）：确认机器人胶囊已落目标机器人，不是就手动选
+    await until(() => nodes(page), (list) => list.some((node) => has(node, "今天要做什么")), 10_000, "新建对话页");
+    if (!(await nodes(page)).some((node) => has(node, workspace.name) && node.y > 300)) {
+      await clickText(page, "机器人 / 工作目录");
+      await clickText(page, workspace.name, (node) => node.h < 40);
+    }
+    await clickText(page, "创建对话");
     const created = await until(
       () => api.state(),
       (state) => state.conversations.some((record) => record.workspaceId === workspace.id && record.title === ""),

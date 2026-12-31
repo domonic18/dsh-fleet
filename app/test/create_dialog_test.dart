@@ -287,4 +287,64 @@ void main() {
     expect(find.text('Codex'), findsOneWidget);
     expect(find.text('模型（可选）'), findsOneWidget);
   });
+
+  testWidgets('远程机器人：只列该主机的 Agent、无 DSH、不可用项不能一键安装；换机器人后 Agent 跟着换', (tester) async {
+    const remote = WorkspaceRecord(id: 'w2', path: '/srv/proj', name: 'remote', addedAt: '2026-12-28T00:00:00.000Z', deviceId: 'dev1');
+    final app = _FakeApp(
+      const AgentsState(
+        workspaces: [_workspace, remote],
+        conversations: [],
+        catalog: [
+          CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: ['default']),
+          CatalogItem(id: 'dev1:codex', kind: 'codex', label: 'Codex 远端', available: true, permissionModes: [], deviceId: 'dev1'),
+          CatalogItem(id: 'dev1:claude-code', kind: 'claude-code', label: 'Claude 远端', available: false, installable: true, permissionModes: [], deviceId: 'dev1'),
+        ],
+        home: '/Users/me',
+      ),
+    );
+    CreateConversationRequest? result;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appStateProvider.overrideWith(() => app),
+          dshStateProvider.overrideWith(() => _FakeDsh()),
+          dshModelsProvider.overrideWith((ref) async => _models),
+          agentModelsProvider.overrideWith((ref, agentId) async => const []),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showCreateConversationDialog(context, workspaces: const [_workspace, remote], initialWorkspaceId: 'w2').then((value) => result = value),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    // 远端机器人：默认选中该主机的 Agent，下拉里没有本机 Agent 与 DSH
+    expect(find.text('Codex 远端'), findsOneWidget);
+    await tester.tap(find.text('Codex 远端'));
+    await tester.pumpAndSettle();
+    expect(find.text('Claude Code'), findsNothing);
+    expect(find.text('DSH'), findsNothing);
+    expect(find.text('Claude 远端（未检测到 CLI）'), findsOneWidget);
+
+    // 关掉 Agent 下拉（点菜单外）再换到本机机器人：Agent 回落本机首个可用
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('remote'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('myproj').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Claude Code'), findsWidgets);
+
+    await tester.tap(find.text('创建'));
+    await tester.pumpAndSettle();
+    expect(result?.workspaceId, 'w1');
+    expect(result?.target, const AgentTarget('claude-code'));
+  });
 }

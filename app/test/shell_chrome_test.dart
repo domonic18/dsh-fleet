@@ -3,6 +3,7 @@ import 'package:fleet/client/prefs.dart';
 import 'package:fleet/client/sse.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/conversation.dart';
+import 'package:fleet/state/devices_state.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/session_selection.dart';
 import 'package:fleet/state/settings_state.dart';
@@ -77,6 +78,12 @@ class _FakeDsh extends DshStateController {
   Future<DshState> build() async => const DshState(engine: 'ready', sessions: [], source: 'engine');
 }
 
+// 设备目录喂空快照：真 controller 轮询失败时设备页转圈动画会让 pumpAndSettle 永不停
+class _FakeDevices extends DevicesController {
+  @override
+  DevicesState build() => const DevicesState(devices: [], loaded: true);
+}
+
 class _FakeDirectory extends AgentDirectoryController {
   @override
   Future<AgentDirectory> build() async => const AgentDirectory(agents: [], userIds: [], builtinIds: ['claude-code']);
@@ -115,6 +122,7 @@ Future<void> _pumpShell(WidgetTester tester, {_FakeApp? app, double width = 1400
       overrides: [
         appStateProvider.overrideWith(() => app ?? _FakeApp()),
         dshStateProvider.overrideWith(_FakeDsh.new),
+        devicesProvider.overrideWith(_FakeDevices.new),
         agentDirectoryProvider.overrideWith(_FakeDirectory.new),
         conversationProvider.overrideWith2(_FakeConversation.new),
         dshModelsProvider.overrideWith((ref) async => const ModelsCatalog(defaultRef: null, routableProviders: [], groups: [])),

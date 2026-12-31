@@ -86,8 +86,8 @@ class AppStateController extends AsyncNotifier<AgentsState> {
   }
 
   // 创建机器人：名称/头像按需补一次 update（name 空串用默认目录名）
-  Future<WorkspaceRecord> addWorkspace(String path, {String? name, String? avatarIcon, String? avatarColor}) async {
-    var workspace = await agents_api.addWorkspace(path);
+  Future<WorkspaceRecord> addWorkspace(String path, {String? name, String? avatarIcon, String? avatarColor, String? deviceId}) async {
+    var workspace = await agents_api.addWorkspace(path, deviceId: deviceId);
     final trimmed = name?.trim() ?? '';
     final renamed = trimmed.isNotEmpty && trimmed != workspace.name;
     if (renamed || avatarIcon != null || avatarColor != null) {

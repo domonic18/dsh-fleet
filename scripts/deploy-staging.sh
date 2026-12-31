@@ -1,6 +1,6 @@
 #!/bin/bash
 # 测试环境部署唯一入口（mini 的 self-hosted runner 在 develop 合并后调用，也可手动 `make deploy-staging`）：
-# 更新独立部署目录 → 装依赖 → 构建 Web → 重启常驻 launchd 服务（固定端口）。
+# 更新独立部署目录 → 装依赖 → 构建 Web 与 runner 包 → 重启常驻 launchd 服务（固定端口）。
 # 不碰 ~/Code/dsh-fleet 开发副本；重启会杀服务里运行中的 agent 会话。
 set -euo pipefail
 
@@ -29,6 +29,8 @@ echo "staging <- $BRANCH@$COMMIT"
 
 (cd "$STAGING_DIR" && pnpm install --frozen-lockfile --silent)
 (cd "$STAGING_DIR" && make app-build)
+# M5：设备自动安装要把单文件 runner 包上传到远端，部署目录必须有 dist/runner
+(cd "$STAGING_DIR" && pnpm run runner-build)
 echo "$COMMIT $(date -u +%FT%TZ)" > "$STAGING_DIR/.deploy-commit"
 
 mkdir -p "$LOG_DIR"

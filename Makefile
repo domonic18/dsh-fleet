@@ -4,7 +4,7 @@ PORT ?= 8899
 FLEET_SSH_HOST ?= fleet-mini
 FLEET_LOCAL_PORT ?= $(PORT)
 
-.PHONY: help install typecheck lint test agents-smoke fleet-smoke engine-smoke app-check app-build check start tunnel deploy-staging
+.PHONY: help install typecheck lint test agents-smoke fleet-smoke engine-smoke app-check app-build runner-build check start tunnel deploy-staging
 
 help: ## 列出所有可用目标
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -36,7 +36,10 @@ app-check: ## Flutter 静态检查与单测(app/;需要 Flutter SDK)
 app-build: ## 构建 Flutter Web 产物(app/build/web;server 静态下发的就是它)
 	cd app && flutter build web
 
-check: typecheck lint test agents-smoke fleet-smoke engine-smoke app-check app-build ## 质量闸门:server 类型 + lint + 测试 + Agent/HTTP/引擎冒烟,app analyze + test + build
+runner-build: ## 远端 runner 单文件打包(dist/runner/fleet-runner.mjs;esbuild,版本 define 注入)
+	pnpm run runner-build
+
+check: typecheck lint test agents-smoke fleet-smoke engine-smoke app-check app-build runner-build ## 质量闸门:server 类型 + lint + 测试 + Agent/HTTP/引擎冒烟,app analyze + test + build
 
 start: ## 起服务(固定 127.0.0.1:$(PORT),PORT= 可改)
 	FLEET_COMMIT=$$(git rev-parse --short HEAD 2>/dev/null) PORT=$(PORT) pnpm run start

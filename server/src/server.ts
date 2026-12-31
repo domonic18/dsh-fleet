@@ -3,11 +3,16 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AgentsService } from "./agents/service.js";
 import { DshRpcError } from "./dsh-client/envelope.js";
 import { createAgentsRoutes } from "./http/agents-routes.js";
+import type { DeviceManager } from "./devices/manager.js";
 import type { DshBridge } from "./http/dsh-bridge.js";
 import { toHttpError } from "./http/dsh-rpc.js";
+import { createRemoteProxy } from "./http/remote-proxy.js";
+import { createRemoteState } from "./devices/remote-state.js";
+import { createDevicesRoutes } from "./http/devices-routes.js";
 import { createDshRoutes } from "./http/dsh-routes.js";
 import { fail, sendJson } from "./http/errors.js";
 import { createStaticHandler } from "./http/static.js";
+import { RUNNER_TOKEN_HEADER, tokenMatches } from "./runner/token.js";
 import { StatusError } from "./shared/errors.js";
 import { APP_COMMIT, PACKAGE_VERSION } from "./shared/version.js";
 
@@ -16,13 +21,24 @@ const HOST_PATTERN = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 export interface FleetServerOptions {
   agents?: AgentsService;
   dsh?: DshBridge;
+  devices?: DeviceManager;
+  sshConfigReader?: () => Promise<import("./devices/ssh-config.js").SshConfigEntry[]>;
   staticDir?: string;
+  // runner 的空闲休眠记账：每个请求（含 SSE 建立）都算一次活动
+  onRequest?: () => void;
+  // 只在 runner 模式设置：回环端口上的所有 API（healthz 除外）都要带这个令牌
+  token?: string;
 }
 
 export function createFleetServer(options: FleetServerOptions = {}): Server {
   const staticHandler = createStaticHandler(options.staticDir);
   const agentsRoutes = options.agents === undefined ? undefined : createAgentsRoutes(options.agents);
   const dshRoutes = options.dsh === undefined ? undefined : createDshRoutes(options.dsh);
+  const devicesRoutes = options.devices === undefined ? undefined : createDevicesRoutes(options.devices, options.sshConfigReader);
+  const remoteProxy =
+    options.agents !== undefined && options.devices !== undefined && agentsRoutes !== undefined
+      ? createRemoteProxy({ devices: options.devices, remoteState: createRemoteState({ devices: options.devices, localState: options.agents.state }), localRoutes: agentsRoutes })
+      : undefined;
   const server = createServer((request, response) => {
     handle(request, response).catch((error: unknown) => {
       if (response.headersSent) {
@@ -48,6 +64,7 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const method = request.method ?? "GET";
     const url = new URL(request.url ?? "/", "http://localhost");
+    options.onRequest?.();
     const { pathname } = url;
     if (!HOST_PATTERN.test(String(request.headers.host ?? ""))) {
       fail(response, 403, "Host 不被允许");
@@ -57,12 +74,28 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
       sendJson(response, 200, { ok: true, version: PACKAGE_VERSION, ...(APP_COMMIT === undefined ? {} : { commit: APP_COMMIT }) });
       return;
     }
+    if (options.token !== undefined && !tokenMatches(request.headers[RUNNER_TOKEN_HEADER], options.token)) {
+      fail(response, 401, "设备令牌不符");
+      return;
+    }
     if (pathname === "/api/agents" || pathname.startsWith("/api/agents/")) {
       if (agentsRoutes === undefined) {
         fail(response, 503, "外部 Agent 服务未启用");
         return;
       }
+      if (remoteProxy !== undefined) {
+        await remoteProxy.handle(request, response, pathname, url.searchParams);
+        return;
+      }
       await agentsRoutes.handle(request, response, pathname, url.searchParams);
+      return;
+    }
+    if (pathname === "/api/devices" || pathname.startsWith("/api/devices/")) {
+      if (devicesRoutes === undefined) {
+        fail(response, 503, "设备管理未启用");
+        return;
+      }
+      await devicesRoutes.handle(request, response, pathname, url.searchParams);
       return;
     }
     if (pathname === "/api/dsh" || pathname.startsWith("/api/dsh/")) {

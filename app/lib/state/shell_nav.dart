@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// 外壳两页：工作台（对话）/ 设置
-enum ShellPage { agents, settings }
+/// 外壳三页：工作台（对话）/ 设备（M5 SSH 远程设备）/ 设置
+enum ShellPage { agents, devices, settings }
 
 /// 设置页分区：Agent 实体管理 / 模型与 API / MCP 服务器 / 技能 / 外观 / 关于
 enum SettingsSection { agents, modelApi, mcp, skills, appearance, about }

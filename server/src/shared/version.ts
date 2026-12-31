@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 
-// 版本唯一出处：仓库根 package.json（/api/healthz、协议握手 clientInfo 共用）
-export const PACKAGE_VERSION: string = (JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string }).version;
+// 单文件 runner 包没有仓库根 package.json 可读：构建时经 esbuild define 注入版本
+declare const __FLEET_BUNDLED_VERSION__: string | undefined;
+const bundledVersion = typeof __FLEET_BUNDLED_VERSION__ === "string" ? __FLEET_BUNDLED_VERSION__ : undefined;
+
+// 版本唯一出处：仓库根 package.json（/api/healthz、协议握手 clientInfo 共用；打包产物用构建注入值）
+export const PACKAGE_VERSION: string = bundledVersion ?? (JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string }).version;
 
 const COMMIT_PATTERN = /^[0-9a-f]{7,40}$/i;
 

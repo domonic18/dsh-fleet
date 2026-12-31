@@ -11,6 +11,7 @@
   - DSH 是 MIT、开发者预览，`DeepSeek Harness` 是注册商标：不用其名称与 logo 做产品名与图标。
   - DSH 宿主 API（`v1alpha1`）是易变面：**对 dsh web API 的直接调用只允许出现在 `server/src/dsh-client/`**，业务代码不散落调用；升级宿主是单独 PR + 冒烟。
   - 外部 Agent 子进程 `spawn(command, args, { cwd, env: process.env })` **原样继承环境/HOME**，不拼 shell、不改 env、不读不写 cc-switch 与各 Agent 自身配置。
+    远端 runner 由非交互 ssh 启动，继承的 PATH 只有系统目录：启动命令在 **PATH 末尾**补 `/opt/homebrew/bin`、`/usr/local/bin`、`~/.local/bin`、`~/.volta/bin`（不覆盖已有项），否则远端 Agent CLI 探测不到。
   - 每个对话最多一个子进程，首次发消息才拉起；删除 / 配置变更 / 服务退出即杀。**已有对话记录的改动（配置 / 改名 / 置顶 / 撤销删除 / 已读 / 排队）一律经 `EventLog.enqueue` 在每对话串行链上读-改-写**；链上任务抛错时等结果的调用方拿到 reject，链本身不断。
   - **kind 表是 Agent 类型的唯一入口**（`server/src/agents/kinds.ts` `AGENT_KIND_SPECS`）：新增 Agent 类型只改这张表（加 `AgentKind` 联合成员 + 一条规格，缺项编译不过），新协议家族才需要再写一套编解码器；客户端 `dto_catalog.dart` 的 `permissionModesByKind` / `effortLevelsByKind` 是它的镜像，改档位两边同步。
   - **两侧镜像必须同步改**：时间线线格式与 META_KEYS（`server/src/agents/timeline.ts` ↔ `app/lib/state/timeline.dart`）、pending 审批/提问的 `finalize` 投影规则、回合统计与 diff 抽取的客户端投影。
@@ -27,6 +28,7 @@
 | [docs/arch/02-DSH引擎与会话.md](docs/arch/02-DSH引擎与会话.md) | dsh web 客户端协议约束（共享 WS / `{request}` 包装 / cookie 生命周期）、DSH 引擎设置页、MCP 与技能管理、DSH 会话视图对齐外部 Agent |
 | [docs/arch/03-客户端UI.md](docs/arch/03-客户端UI.md) | 机器人（工作区）与会话列表、机器人记忆、文件树 / 右键菜单 / 文件预览列、列表管理（搜索 / 筛选 / 未读 / 置顶）、输入外观与桌面通知、Markdown 安全、秘钥打码与 ANSI 剥除、主题与视觉约定、布局 / 侧栏 / 标题栏 / 详情面板、回合统计、时间线滚动与无界高度坑位、语义树焦点坑位、pending 投影规则 |
 | [docs/arch/04-工程结构.md](docs/arch/04-工程结构.md) | 逐文件职责与坑位（`app/lib`、`server/src`、`scripts/` 全量注释树） |
+| [docs/arch/05-远程设备.md](docs/arch/05-远程设备.md) | M5 SSH 远程设备：注册表 / SSH 隧道 / 设备通道 / 状态机与重连、runner 自动安装与访问令牌、聚合代理与文件接口归属、收官验收 |
 
 ## 2. 工程结构
 
@@ -43,7 +45,7 @@ app/                   Flutter 客户端（Web 优先）
                        不得 import ui/）
   lib/ui/              theme/（深色 ColorScheme + AppStatusColors 扩展）、shell/（外壳：
                        标题栏 / 图标栏 / 状态栏 / 列宽计算）、agents/（工作台与右侧详情面板、
-                       文件树与预览）、dsh/（DSH 会话视图与设置页）、settings/（设置页分区）、
+                       文件树与预览）、dsh/（DSH 会话视图与设置页）、devices/（M5 设备页 / 分组头）、settings/（设置页分区）、
                        common/（共用组件；平台 guard 不得进纯 widget 文件）
 server/                Node + TypeScript 服务
   src/dsh-client/      dsh web API 客户端（唯一直接调宿主 API 的层）
@@ -51,8 +53,11 @@ server/                Node + TypeScript 服务
   src/probe/           探测共享层（进程生命周期、<command> --version），agents 与 engine 共用
   src/agents/          外部 Agent 服务（三协议驱动、事件落库、目录 / 安装 / 附件 / 文件与 git、
                        排队、记忆、版本探测）；不 import dsh-client/ 与 engine/
+  src/devices/         M5 SSH 远程设备（注册表 / 隧道 / 通道 / 状态机 / runner 自动安装，见 docs/arch/05）
+  src/runner/          远端 runner 专用（host.json 回报 / 空闲休眠 / 访问令牌）
   src/shared/          跨层无依赖叶子（StatusError、版本与提交号、进程宽限常量）
-  src/http/            对 UI 的 JSON POST + SSE API（路由表 / body / sse / agents / dsh / static；
+  src/http/            对 UI 的 JSON POST + SSE API（路由表 / body / sse / agents / dsh / devices /
+                       remote-proxy 聚合代理 / static；
                        server.ts 组合根统一错误出口）
 scripts/               L2 冒烟（engine / agents / fleet + smoke/ 子段，进 CI）、
                        browser/（浏览器层 L3 走查，手动、永不进 CI）、L3 真机脚本、部署脚本
@@ -71,7 +76,7 @@ Makefile               唯一质量闸门 make check；PORT ?= 8899；start / tu
 - 默认不写注释：只在 WHY 不显然时写一行（隐藏约束、易踩的坑、surprising 行为）。
 - 安全：外部输入边界校验；不引入命令注入、XSS 等 OWASP 风险；服务只绑 `127.0.0.1`。
 - 单元测试就近放在被测文件旁（`server/src/**/*.test.ts`、`app/test/*_test.dart`）；测试夹具统一命名 `*-fixture.ts`（`manager-fixture`、`protocol/acp-fixture`、`protocol/codex-fixture`、`http/agents-routes-fixture`），同样受 350 行约束；测试不连数据库、不依赖网络与真实引擎。集成验证分档：L2 冒烟 `scripts/engine-smoke.ts`（隔离 `DSH_HOME`，含 http 桥接段）、`scripts/agents-smoke.ts`（fixture 假 Agent，零凭据）与 `scripts/fleet-smoke.ts`（HTTP+SSE 全回路，零凭据）均进 CI；L3 真机验收手动做、永不进 CI（需真实凭据）：`scripts/chat-smoke.ts` / `scripts/claude-smoke.ts`（会写真实 `~/.dsh-fleet`，收尾恢复）与浏览器层走查 `scripts/browser/`（见下条）。
-- **浏览器层 L3 走查**（`scripts/browser/l3-{claude,dsh,workbench,small-items}.ts`，2026-12-31 真机回归时沉淀；手动、永不进 CI）：真实 Chromium 驱动 Flutter web 语义树 + 服务端 API 断言（页面异常、console.error、页面发出的 4xx/5xx 一律判失败），`make app-build` 后在**隔离实例**上跑——`HOME=/tmp/fleet-l3/home PORT=8898 pnpm start`（HOME 下放 `~/.dsh-fleet` 的副本，不复制凭据：外部 Agent 原样继承 `CLAUDE_CONFIG_DIR` 等环境），`OUT=<截图目录> pnpm exec tsx scripts/browser/<场景>.ts`，`URL` 改实例地址；改服务端代码要重启实例，改 Dart 要重新 build。Flutter web 自动化要点（实证）：先 `page.evaluate` 点 `flt-semantics-placeholder` 才有语义树；节点文本在 `textContent` / `aria-label`，下拉与菜单项文本在 `label` 且带尾随换行（用「包含」匹配，别比全等）；**输入框的 `aria-label` 就是占位提示、仅空着时存在**（外部对话空闲「给 X 发消息…」、运行中「回合运行中，发送将排队」，DSH 把 X 换成「DSH」，两种前缀都要认）——它消失 = 框架吃到了文本；`fill()` 只改 DOM 值，页面焦点不在该框时框架不认，须先点一下（语义点按有 200ms 去抖）再填、没吃到退回逐字敲键（`lib.ts` `typeIntoField`）；框架自己改的文本（如技能指令插入）不同步到 DOM `value`，只能靠提示消失或发出去验证；**输入框里的草稿 / 已输入文本在语义树里看不到**（TextField 的文本只存在于 DOM 编辑元素），断言草稿要按坐标点一下输入框让它聚焦再读 `textareaValues`；图片待发附件是缩略图没有文件名文本，按「移除附件」钮认；弹层 / 对话框开着时底下的控件不在语义树里；页面外发起的回合（API 直接发）页面要到下次动作或已知有回合在跑时才同步，走查里先 `load` 一次；`page.evaluate` 回调里不能定义内部函数（tsx 的 keepNames 会注入浏览器里不存在的 `__name`）。右键类验证另有一条不开语义树、真实鼠标坐标的路径（见「文件右键菜单与预览列」条）。
+- **浏览器层 L3 走查**（`scripts/browser/l3-{claude,dsh,workbench,small-items,devices,new-chat,remote}.ts`，2026-12-31 真机回归时沉淀；手动、永不进 CI）：真实 Chromium 驱动 Flutter web 语义树 + 服务端 API 断言（页面异常、console.error、页面发出的 4xx/5xx 一律判失败），`make app-build` 后在**隔离实例**上跑——`HOME=/tmp/fleet-l3/home PORT=8898 pnpm start`（HOME 下放 `~/.dsh-fleet` 的副本，不复制凭据：外部 Agent 原样继承 `CLAUDE_CONFIG_DIR` 等环境），`OUT=<截图目录> pnpm exec tsx scripts/browser/<场景>.ts`，`URL` 改实例地址；改服务端代码要重启实例，改 Dart 要重新 build。Flutter web 自动化要点（实证）：先 `page.evaluate` 点 `flt-semantics-placeholder` 才有语义树；节点文本在 `textContent` / `aria-label`，下拉与菜单项文本在 `label` 且带尾随换行（用「包含」匹配，别比全等）；**输入框的 `aria-label` 就是占位提示、仅空着时存在**（外部对话空闲「给 X 发消息…」、运行中「回合运行中，发送将排队」，DSH 把 X 换成「DSH」，两种前缀都要认）——它消失 = 框架吃到了文本；`fill()` 只改 DOM 值，页面焦点不在该框时框架不认，须先点一下（语义点按有 200ms 去抖）再填、没吃到退回逐字敲键（`lib.ts` `typeIntoField`）；框架自己改的文本（如技能指令插入）不同步到 DOM `value`，只能靠提示消失或发出去验证；**输入框里的草稿 / 已输入文本在语义树里看不到**（TextField 的文本只存在于 DOM 编辑元素），断言草稿要按坐标点一下输入框让它聚焦再读 `textareaValues`；图片待发附件是缩略图没有文件名文本，按「移除附件」钮认；弹层 / 对话框开着时底下的控件不在语义树里；页面外发起的回合（API 直接发）页面要到下次动作或已知有回合在跑时才同步，走查里先 `load` 一次；`page.evaluate` 回调里不能定义内部函数（tsx 的 keepNames 会注入浏览器里不存在的 `__name`）。右键类验证另有一条不开语义树、真实鼠标坐标的路径（见「文件右键菜单与预览列」条）。
 - Flutter 侧（`app/`）：学 dsh-Go 的组织机制（`ui/` 按功能域分目录、`state/` 手写 Riverpod Notifier、无 codegen），代码一行不抄。`package:web`/`dart:js_interop` 只准出现在 `lib/client/`（VM 测试平台加载不了，纯逻辑必须拆纯 Dart 文件单测）；平台能力（fetch/SSE/下载/文件选择）一律 conditional import facade：`x.dart` 只写 `export 'x_vm.dart' if (dart.library.js_interop) 'x_web.dart';`，VM stub 抛 UnsupportedError。dart2js 下 extension type interop 成员不能 tear-off（`input.remove()` 要写成闭包）；`Blob.arrayBuffer()` 返回 `JSPromise<JSArrayBuffer>`，须 `.toDart` 后再 `.toDart.asUint8List()`。Riverpod 3 family 参数经 Notifier 构造函数注入；Web 多行 TextField 不触发 onSubmitted，Enter 发送 / Shift+Enter 换行用 CallbackShortcuts。
 
 ### CodeReview（每轮迭代完成后必须执行）

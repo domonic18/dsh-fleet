@@ -12,9 +12,16 @@ void _tallViewport(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-ProviderScope _scope() => ProviderScope(
+ProviderScope _scope({String? deviceId, String? deviceName}) => ProviderScope(
   overrides: [
-    fsListProvider.overrideWith((ref, path) async {
+    fsListProvider.overrideWith((ref, query) async {
+      final path = query.path;
+      if (path == '/srv/proj') {
+        return const DirListing(path: '/srv/proj', parent: '/srv', dirs: []);
+      }
+      if (path == '/srv') {
+        return const DirListing(path: '/srv', parent: '/', dirs: [DirEntry(name: 'proj', path: '/srv/proj')]);
+      }
       if (path == '/Users/me') {
         return const DirListing(
           path: '/Users/me',
@@ -32,7 +39,7 @@ ProviderScope _scope() => ProviderScope(
     home: Builder(
       builder: (context) => TextButton(
         onPressed: () async {
-          _result = await showCreateBotDialog(context, '/Users/me', recentPaths: const ['/Users/me/other']);
+          _result = await showCreateBotDialog(context, deviceName == null ? '/Users/me' : '/srv', recentPaths: const ['/Users/me/other'], deviceId: deviceId, deviceName: deviceName);
         },
         child: const Text('open'),
       ),
@@ -121,5 +128,24 @@ void main() {
     await tester.tap(find.text('移除'));
     await tester.pumpAndSettle();
     expect(result, isTrue);
+  });
+
+  testWidgets('远程设备创建：默认目录为远端工作目录，目录选择走远端 fs/list', (tester) async {
+    _tallViewport(tester);
+    await tester.pumpWidget(_scope(deviceId: 'dev1', deviceName: 'GPU 盒子'));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField).last).controller?.text, '/srv');
+
+    await tester.tap(find.byTooltip('选择目录'));
+    await tester.pumpAndSettle();
+    expect(find.text('选择工作目录 · GPU 盒子'), findsOneWidget);
+    expect(find.text('默认目录'), findsOneWidget);
+    expect(find.text('proj'), findsOneWidget);
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('选择此目录'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField).last).controller?.text, '/srv/proj');
   });
 }

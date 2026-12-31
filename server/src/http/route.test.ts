@@ -25,7 +25,7 @@ describe("createRouteHandler", () => {
     const calls: string[] = [];
     const delegate = {
       matches: (pathname: string) => pathname.startsWith("/api/x/"),
-      handler: { handle: async (_request: IncomingMessage, _response: ServerResponse, pathname: string) => void calls.push(pathname) },
+      handler: { keys: [], handle: async (_request: IncomingMessage, _response: ServerResponse, pathname: string) => void calls.push(pathname) },
     };
     const handler = createRouteHandler([["GET /api/x", async () => void calls.push("own")]], delegate);
     await handler.handle(get, response, "/api/x/child", query);

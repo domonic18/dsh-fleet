@@ -127,6 +127,7 @@ class ConversationListColumn extends StatelessWidget {
   Widget _conversationRow(ConversationRecord item) => ConversationRow(
     conversation: item,
     agentLabel: agentLabels[item.agentId],
+    deviceName: summary?.workspace.deviceName,
     selected: selection.selectsConversation(item.id),
     onTap: () => onSelectConversation(item.id),
     onDeleted: onConversationDeleted,
