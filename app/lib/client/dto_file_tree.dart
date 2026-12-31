@@ -33,6 +33,17 @@ class FileTreeListing {
   );
 }
 
+/// `POST /api/agents/fs/find` 的结果：相对 root 的文件路径（已按命中方式排序）
+class FileFindListing {
+  const FileFindListing({required this.paths, required this.truncated});
+
+  final List<String> paths;
+  final bool truncated;
+
+  factory FileFindListing.fromJson(Map<String, dynamic> raw) =>
+      FileFindListing(paths: (raw['paths'] as List).cast<String>(), truncated: raw['truncated'] == true);
+}
+
 /// `POST /api/agents/fs/read` 的 file：文本 / 图片（字节经 fs/file 取）/ 不可预览
 sealed class FileContent {
   const FileContent({required this.path, required this.name, required this.size, required this.mtime});

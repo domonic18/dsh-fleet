@@ -11,6 +11,9 @@ final fileTreeProvider = FutureProvider.autoDispose.family<FileTreeListing, Stri
 // 目录选择弹窗用：空路径 = home；每进一级换一个 path 重新 watch
 final fsListProvider = FutureProvider.autoDispose.family<DirListing, String>((ref, path) => fetchDirListing(path));
 
+// 过滤定位：按 (root, 查询词) 找文件；查询词由界面防抖后再传进来
+final fileFindProvider = FutureProvider.autoDispose.family<FileFindListing, (String, String)>((ref, args) => fetchFileFind(args.$1, args.$2));
+
 // git 状态与目录列表分开取：展开目录不重跑 git
 final gitStatusProvider = FutureProvider.autoDispose.family<GitStatusDto, String>((ref, path) => fetchGitStatus(path));
 

@@ -1,4 +1,5 @@
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/prefs.dart';
 import 'package:fleet/client/sse.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/conversation.dart';
@@ -180,6 +181,8 @@ void main() {
     Future<void> settle() => Future<void>.delayed(Duration.zero);
 
     setUp(() async {
+      // 选中项落偏好（进程内内存表），每个用例从「没存过」开始
+      writePref('fleet.selection', '');
       liveDraft = ConversationState(conversation: _draft, timeline: Timeline(), sseStatus: SseStatus.online);
       app = _FakeApp();
       container = ProviderContainer(overrides: [
@@ -190,6 +193,35 @@ void main() {
       addTearDown(container.dispose);
       await container.read(appStateProvider.future);
       await container.read(dshStateProvider.future);
+    });
+
+    test('选中项编码 / 解码往返；认不出的内容按没存过', () {
+      for (final selection in [
+        const NoSelection(),
+        const BotSelection('w1'),
+        const ConversationSelection('w1', 'c1'),
+        const DshSessionSelection('w1', 's1'),
+      ]) {
+        expect(decodeSelection(encodeSelection(selection)), selection);
+      }
+      expect(decodeSelection(null), const NoSelection());
+      expect(decodeSelection(''), const NoSelection());
+      expect(decodeSelection('not json'), const NoSelection());
+      expect(decodeSelection('["conversation","w1"]'), const NoSelection());
+    });
+
+    test('切换选中写入偏好；新容器读回上次选中（刷新后经 resolveSelection 校验回位）', () async {
+      controller().selectConversation(_betaTalk.id);
+      expect(readPref('fleet.selection'), encodeSelection(const ConversationSelection('w2', 'c-beta')));
+      final next = ProviderContainer(overrides: [
+        appStateProvider.overrideWith(() => app),
+        dshStateProvider.overrideWith(() => _FakeDsh(const [_betaSession, _nowhereSession])),
+        conversationProvider.overrideWith2(_FakeConversation.new),
+      ]);
+      addTearDown(next.dispose);
+      final restored = next.read(sessionSelectionProvider);
+      expect(restored, const ConversationSelection('w2', 'c-beta'));
+      expect(resolveSelection(app.data, const [_betaSession, _nowhereSession], restored), restored);
     });
 
     test('不传机器人时按会话 / DSH 会话自己的归属选（组可以只展开不选中）', () async {

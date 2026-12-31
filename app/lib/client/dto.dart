@@ -1,6 +1,7 @@
 // 纯 Dart DTO：镜像 server 端 /api 响应形状，不 import Flutter
 // DSH 会话/模型目录 DTO 拆在 dto_dsh.dart、Agent 目录 DTO 拆在 dto_catalog.dart（单文件行数约束），此处 export 让既有 import 不必改
 import 'dto_catalog.dart';
+import 'text_sanitize.dart';
 
 export 'dto_catalog.dart';
 export 'dto_dsh.dart';
@@ -70,9 +71,9 @@ class ConversationRecord {
     this.resolvedModel,
     this.pinned,
     this.lastSeenAt,
-    this.preview,
+    String? preview,
     this.queuedCount = 0,
-  });
+  }) : _preview = preview; // ignore: prefer_initializing_formals — 命名参数不能私有，调用方写的还是 preview:
 
   factory ConversationRecord.fromJson(Map<String, dynamic> json) => ConversationRecord(
     id: json['id'] as String,
@@ -110,8 +111,10 @@ class ConversationRecord {
   final bool? pinned;
   // 最近一次打开时已达的 updatedAt；缺省 = 从未标记（旧记录不算未读）
   final String? lastSeenAt;
-  // 列表预览：最近一条消息（服务端在 user-message 与 turn-end 时写入）
-  final String? preview;
+  // 列表预览：最近一条消息（服务端在 user-message 与 turn-end 时写入）；读出时打码，与时间线同一套规则
+  final String? _preview;
+
+  String? get preview => _preview == null ? null : redactSecrets(_preview);
   // 运行中排队的后续消息数（服务端 queued 长度；回合收尾自动续跑）
   final int queuedCount;
 

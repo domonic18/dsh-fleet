@@ -30,6 +30,12 @@ class DshSessionView extends ConsumerStatefulWidget {
 }
 
 class _DshSessionViewState extends ConsumerState<DshSessionView> with SessionInput {
+  @override
+  void initState() {
+    super.initState();
+    bindDraft(widget.sessionId);
+  }
+
   Future<void> _send() async {
     final text = inputController.text.trim();
     if (text.isEmpty) return;

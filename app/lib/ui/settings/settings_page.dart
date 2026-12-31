@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../state/app_info.dart';
 import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
 import '../../state/prefs.dart';
@@ -89,12 +90,14 @@ class _AboutSection extends ConsumerWidget {
     final dsh = ref.watch(dshStateProvider).value;
     final valueStyle = TextStyle(fontSize: 12, height: 1.45, color: Theme.of(context).colorScheme.onSurfaceVariant);
     final version = dsh?.engineInfo?.version;
+    final appInfo = ref.watch(appInfoProvider).value;
     final engineLabel = [dshEngineLabel(dsh?.engine), ?version].join(' · ');
     return SettingsPageBody(
       title: '关于',
       children: [
         SettingsGroupCard(
           children: [
+            SettingsRow(icon: Icons.badge_outlined, title: '应用版本', subtitle: appInfo?.label ?? '—'),
             SettingsRow(icon: Icons.memory_outlined, title: 'DSH 引擎', subtitle: engineLabel, onTap: () => Navigator.of(context).push(DshSettingsPage.route())),
             SettingsRow(
               icon: Icons.folder_outlined,

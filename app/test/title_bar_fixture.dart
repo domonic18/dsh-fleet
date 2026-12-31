@@ -1,4 +1,5 @@
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/prefs.dart';
 import 'package:fleet/client/sse.dart';
 import 'package:fleet/state/agent_models.dart';
 import 'package:fleet/state/app_state.dart';
@@ -115,6 +116,8 @@ final fakeTitleBarModels = agentModelsProvider.overrideWith((ref, _) async => co
 
 // 标题栏与页面区同宽（这里直接给外壳下页面区的宽），panelFits 按它算
 Future<void> pumpTitleBar(WidgetTester tester, {required double width, FakeTitleBarApp? app, bool live = false, List<Override> overrides = const []}) async {
+  // 选中项落偏好（进程内内存表），每个用例从「没存过」开始
+  writePref('fleet.selection', '');
   tester.view.physicalSize = Size(width, 600);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);

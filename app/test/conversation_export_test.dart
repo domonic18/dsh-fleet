@@ -193,6 +193,22 @@ void main() {
     expect(decoded['exportedAt'], isA<String>());
   });
 
+  test('JSON：导出前递归打码', () {
+    final decoded = jsonDecode(exportJson({
+      'conversation': {'id': 'c1'},
+      'events': [
+        {
+          'event': {
+            'type': 'item-final',
+            'patch': {'output': 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345', 'exitCode': 0},
+          },
+        },
+      ],
+    })) as Map<String, dynamic>;
+    final event = ((decoded['events'] as List).first as Map)['event'] as Map;
+    expect(event['patch'], {'output': 'sk-****', 'exitCode': 0});
+  });
+
   test('文件名：替换非法字符、折叠空白、限制长度', () {
     expect(exportFileName('a/b:c*?"<>|x', 'md'), matches(RegExp(r'^a_b_c______x-\d{8}T\d{4}\.md$')));
     expect(exportFileName('  多  空  格  ', 'json'), matches(RegExp(r'^多 空 格-\d{8}T\d{4}\.json$')));

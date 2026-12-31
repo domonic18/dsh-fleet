@@ -137,11 +137,14 @@ Future<void> chooseMenuItem(WidgetTester tester, String item) async {
 }
 
 Future<void> typeAndSubmit(WidgetTester tester, String text) async {
-  await tester.enterText(find.byType(TextField), text);
+  await tester.enterText(inlineField, text);
   await tester.testTextInput.receiveAction(TextInputAction.done);
   await settleTree(tester);
 }
 
 Finder get inlineInput => find.byKey(const Key('file-tree-inline-input'));
+
+// 树里还有过滤框也是 TextField：行内输入按 key 找
+Finder get inlineField => find.descendant(of: inlineInput, matching: find.byType(TextField));
 
 List<Map<String, dynamic>> requestBodies(FakeFs fs, String route) => [for (final call in fs.calls) if (call.route == route) call.body];

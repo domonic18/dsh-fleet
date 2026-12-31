@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/health_api.dart';
 import 'package:fleet/client/prefs.dart';
 import 'package:fleet/state/agent_install.dart';
+import 'package:fleet/state/app_info.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/settings_state.dart';
@@ -116,6 +118,7 @@ Widget _host(Widget page, AgentDirectory data, {AppStateController? app, AgentIn
     agentDirectoryProvider.overrideWith(() => _FakeDirectory(data)),
     appStateProvider.overrideWith(() => app ?? _FakeApp()),
     dshStateProvider.overrideWith(_FakeDsh.new),
+    appInfoProvider.overrideWith((ref) async => const AppInfo(version: '0.1.0', commit: 'abc1234')),
     if (installs != null) agentInstallsProvider.overrideWith(() => installs),
   ],
   child: MaterialApp(home: Scaffold(body: page)),
@@ -170,7 +173,9 @@ void main() {
 
     await tester.tap(find.text('关于'));
     await tester.pumpAndSettle();
-    // 关于页 DSH 引擎行：中文状态 + 版本，点击推入 DSH 设置页
+    // 关于页：应用版本（版本 · 提交号）与 DSH 引擎行（中文状态 + 版本，点击推入 DSH 设置页）
+    expect(find.text('应用版本'), findsOneWidget);
+    expect(find.text('0.1.0 · abc1234'), findsOneWidget);
     expect(find.text('可用 · 0.3.0-rc.4'), findsOneWidget);
     expect(find.text('/data'), findsOneWidget);
     expect(find.text('/home'), findsOneWidget);

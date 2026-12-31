@@ -92,6 +92,8 @@ Future<ProviderContainer> _pumpSidebar(
   bool conversationCollapsed = false,
 }) async {
   writePref('fleet.conversationColumnCollapsed', conversationCollapsed ? '1' : '0');
+  // 选中项落偏好（进程内内存表），每个用例从「没存过」开始
+  writePref('fleet.selection', '');
   await tester.pumpWidget(
     ProviderScope(
       // 同一测试里二次 pumpWidget：不带 key 会复用旧容器

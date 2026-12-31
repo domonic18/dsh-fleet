@@ -91,10 +91,12 @@ class ConversationRow extends ConsumerWidget {
   }
 }
 
-Future<void> _togglePin(BuildContext context, WidgetRef ref, ConversationRecord conversation) => guardApi(
-      context,
-      () => ref.read(appStateProvider.notifier).pinConversation(conversation.id, conversation.pinned != true),
-    );
+Future<void> _togglePin(BuildContext context, WidgetRef ref, ConversationRecord conversation) async {
+  await guardApi(
+    context,
+    () => ref.read(appStateProvider.notifier).pinConversation(conversation.id, conversation.pinned != true),
+  );
+}
 
 /// 侧栏机器人分组里的 DSH 会话行：DSH 图标 + 标题（置顶）+「DSH」副标题 + 操作菜单
 class DshSessionRow extends ConsumerWidget {

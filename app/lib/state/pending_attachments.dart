@@ -21,10 +21,13 @@ class PendingAttachmentsController extends Notifier<PendingAttachments> {
   PendingAttachments build() => const PendingAttachments();
 
   // 失败抛出由调用方提示；已传上的仍留在待发区
-  Future<void> attach() async {
+  Future<void> attach() async => attachFiles(await pickFiles());
+
+  // 附件来源：选文件、粘贴剪贴板
+  Future<void> attachFiles(List<PickedFile> files) async {
     state = PendingAttachments(items: state.items, uploading: true);
     try {
-      for (final file in await pickFiles()) {
+      for (final file in files) {
         final uploaded = await uploadAttachment(conversationId, file);
         if (!ref.mounted) return;
         state = PendingAttachments(items: [...state.items, uploaded], uploading: true);
@@ -45,6 +48,7 @@ class PendingAttachmentsController extends Notifier<PendingAttachments> {
   }
 }
 
-// autoDispose：待发区只属于当前打开的对话，切走即随视图释放
-final pendingAttachmentsProvider = NotifierProvider.autoDispose
-    .family<PendingAttachmentsController, PendingAttachments, String>(PendingAttachmentsController.new);
+// 待发区按会话留着：切走再回来附件还在（文件已在服务端暂存，移除或发送才清）
+final pendingAttachmentsProvider = NotifierProvider.family<PendingAttachmentsController, PendingAttachments, String>(
+  PendingAttachmentsController.new,
+);

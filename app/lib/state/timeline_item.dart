@@ -1,5 +1,6 @@
 // 时间线的值类型：条目种类 / 状态枚举、条目与条目包装（timeline.dart 的 Timeline 消费它们）
 import '../client/dto.dart';
+import '../client/text_sanitize.dart';
 import '../client/turn_usage.dart';
 
 /// 条目种类（镜像服务端 TimelineItem.kind；线格式缺失或未知的值按 notice 兜底）
@@ -85,6 +86,8 @@ class DiffInfo {
     String text(String key) => raw[key] is String ? raw[key] as String : '';
     return DiffInfo(path: path, oldText: text('oldText'), newText: text('newText'));
   }
+
+  DiffInfo redacted() => DiffInfo(path: path, oldText: redactSecrets(oldText), newText: redactSecrets(newText));
 }
 
 class TimelineItem {
@@ -108,20 +111,21 @@ class TimelineItem {
   Map<String, dynamic>? answers;
   int? exitCode;
 
+  /// 条目元数据的唯一写入口：正文、标题、工具输入输出与 diff 在这里统一清洗（秘钥打码，输出另剥终端控制序列）
   void patch(String key, dynamic value) {
     switch (key) {
       case 'text':
-        text = value as String;
+        text = redactSecrets(value as String);
       case 'title':
-        title = value as String;
+        title = redactSecrets(value as String);
       case 'detail':
-        detail = value as String;
+        detail = redactSecrets(value as String);
       case 'toolName':
         toolName = value as String;
       case 'input':
-        input = value as String;
+        input = redactSecrets(value as String);
       case 'diff':
-        diff = DiffInfo.fromJson(value);
+        diff = DiffInfo.fromJson(value)?.redacted();
       case 'requestId':
         requestId = value as String;
       case 'options':
@@ -131,7 +135,7 @@ class TimelineItem {
       case 'status':
         status = ItemStatus.parse(value);
       case 'output':
-        output = value as String;
+        output = stripAnsi(redactSecrets(value as String));
       case 'decision':
         decision = value as Map<String, dynamic>;
       case 'answers':

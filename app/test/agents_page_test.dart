@@ -1,9 +1,12 @@
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/dto_file_tree.dart';
 import 'package:fleet/client/prefs.dart';
 import 'package:fleet/client/sse.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/conversation.dart';
 import 'package:fleet/state/dsh_projection.dart';
+import 'package:fleet/state/file_preview.dart';
+import 'package:fleet/state/file_tree.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/session_selection.dart';
 import 'package:fleet/state/shell_nav.dart';
@@ -14,6 +17,8 @@ import 'package:fleet/ui/agents/bot_row.dart';
 import 'package:fleet/ui/agents/conversation_list_column.dart';
 import 'package:fleet/ui/agents/conversation_view.dart';
 import 'package:fleet/ui/agents/empty_chat.dart';
+import 'package:fleet/ui/agents/file_preview_pane.dart';
+import 'package:fleet/ui/agents/file_tree_tab.dart';
 import 'package:fleet/ui/dsh/session_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +136,8 @@ class _FakeDshSession extends DshSessionController {
 // conversationCollapsed：null = 模拟首次打开（不设偏好，走默认值 = 收起）；默认展开便于点会话列里的行
 Future<_FakeApp> _pumpPage(WidgetTester tester, {List<SessionSummary> sessions = const [], _FakeApp? app, bool? conversationCollapsed = false}) async {
   writePref('fleet.conversationColumnCollapsed', conversationCollapsed == null ? '' : (conversationCollapsed ? '1' : '0'));
+  // 选中项落偏好（进程内内存表），每个用例从「没存过」开始
+  writePref('fleet.selection', '');
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -147,6 +154,10 @@ Future<_FakeApp> _pumpPage(WidgetTester tester, {List<SessionSummary> sessions =
         dshSessionProvider.overrideWith2(_FakeDshSession.new),
         dshModelsProvider.overrideWith((ref) async => const ModelsCatalog(defaultRef: null, routableProviders: [], groups: [])),
         dshPermissionsProvider.overrideWith((ref) async => const DshPermissionCatalog(options: [], defaultPreset: '')),
+        fileTreeProvider.overrideWith((ref, path) async => FileTreeListing(path: path, entries: const [], truncated: false)),
+        gitStatusProvider.overrideWith((ref, path) async => const GitUnavailable(reason: 'not-repository')),
+        fileFindProvider.overrideWith((ref, args) async => const FileFindListing(paths: [], truncated: false)),
+        fileContentProvider.overrideWith((ref, path) async => TextFileContent(path: path, name: 'README.md', size: 3, mtime: 0, text: '# a', truncated: false)),
       ],
       child: const MaterialApp(home: Scaffold(body: AgentsPage())),
     ),
@@ -157,7 +168,26 @@ Future<_FakeApp> _pumpPage(WidgetTester tester, {List<SessionSummary> sessions =
 
 Finder inSidebar(String text) => find.descendant(of: find.byType(AgentsSidebar), matching: find.text(text));
 
+
 void main() {
+  testWidgets('打开文件预览不重挂详情面板：文件树过滤框与展开态保留', (tester) async {
+    writePref('fleet.detailPanelTab', 'files');
+    // 预览列打开时三列并排需要页面区 ≥1102：会话列收起才留得下详情面板
+    await _pumpPage(tester, conversationCollapsed: true);
+    expect(find.byType(FileTreeTab), findsOneWidget);
+    final before = tester.state(find.byType(FileTreeTab));
+    final field = find.descendant(of: find.byType(FileTreeTab), matching: find.byType(TextField));
+    await tester.enterText(field, 'guide');
+    await tester.pump(const Duration(milliseconds: 250));
+    final container = ProviderScope.containerOf(tester.element(find.byType(FileTreeTab)));
+    container.read(filePreviewProvider.notifier).open(workspacePath: '/Users/me/alpha', path: '/Users/me/alpha/README.md');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(FilePreviewPane), findsOneWidget);
+    expect(tester.state(find.byType(FileTreeTab)), same(before));
+    expect(tester.widget<TextField>(field).controller?.text, 'guide');
+  });
+
   testWidgets('默认选中最近对话（跳过空草稿）；点组头选机器人，点行选对话', (tester) async {
     await _pumpPage(tester);
     expect(tester.widget<ConversationView>(find.byType(ConversationView)).conversationId, 'c2');

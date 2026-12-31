@@ -22,6 +22,10 @@ Future<DirListing> fetchDirListing(String path) async {
   );
 }
 
+/// 按文件名子串递归找文件（服务端跳过 node_modules / build 等目录）
+Future<FileFindListing> fetchFileFind(String path, String query) async =>
+    FileFindListing.fromJson(await postJson('/api/agents/fs/find', {'path': path, 'query': query}));
+
 Future<GitStatusDto> fetchGitStatus(String path) async =>
     GitStatusDto.fromJson((await postJson('/api/agents/git/status', {'path': path}))['status']);
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../../client/file_picker.dart';
 import '../common/composer.dart';
 import '../common/queue_chip.dart';
 import 'attachment_chips.dart';
@@ -22,6 +23,7 @@ class ComposerArea extends StatelessWidget {
     required this.onMode,
     required this.onRemovePending,
     required this.onAttach,
+    this.onPasteFiles,
     this.onEffort,
     this.onWithdrawQueue,
     super.key,
@@ -39,6 +41,8 @@ class ComposerArea extends StatelessWidget {
   final void Function(CatalogItem agent, Rect anchor) onMode;
   final ValueChanged<AttachmentMeta> onRemovePending;
   final VoidCallback? onAttach;
+  // 输入框聚焦时粘贴剪贴板里的文件；codex 不支持附件时为空
+  final void Function(List<PickedFile> files)? onPasteFiles;
   final void Function(CatalogItem agent, Rect anchor)? onEffort;
   final VoidCallback? onWithdrawQueue;
 
@@ -61,6 +65,7 @@ class ComposerArea extends StatelessWidget {
               enterSends: enterSends,
               onSend: onSend,
               onAttach: onAttach,
+              onPasteFiles: onPasteFiles,
               onCancel: onCancel,
               leading: agent != null && agent.permissionModes.isNotEmpty
                   ? PermissionCapsule(

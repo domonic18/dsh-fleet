@@ -1,5 +1,6 @@
 import { createTimeline } from "./timeline.js";
 import { latestPreview, normalizePreview } from "./preview.js";
+import { stripAnsi } from "./text.js";
 import type {
   AgentsStore,
   BroadcastListener,
@@ -30,6 +31,15 @@ export interface EventLog {
   clearListeners(): void;
 }
 
+// 工具输出里的终端控制序列入库前剥掉：落库层统一处理，三套协议与 manager 的事件都走这里
+function cleanOutput(event: TranscriptEvent): TranscriptEvent {
+  if (event.type !== "item-start" && event.type !== "item-update" && event.type !== "item-final") return event;
+  const output = event.type === "item-start" ? event.output : event.patch.output;
+  if (typeof output !== "string" || !output.includes("\x1B")) return event;
+  if (event.type === "item-start") return { ...event, output: stripAnsi(output) };
+  return { ...event, patch: { ...event.patch, output: stripAnsi(output) } };
+}
+
 export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurnEnd?(conversationId: string, status: TurnStatus): void }): EventLog {
   const { store, iso } = deps;
   const listeners = new Map<string, Set<BroadcastListener>>();
@@ -56,7 +66,7 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
   // delta 走同一条串行链，保证晚于前一条 item-start 到达订阅方（itemId 会跨回合复用）
   function delta(conversationId: string, payload: DeltaPayload): Promise<void> {
     return enqueue(conversationId, async () => {
-      broadcast(conversationId, payload);
+      broadcast(conversationId, payload.field === "output" ? { ...payload, delta: stripAnsi(payload.delta) } : payload);
     });
   }
 
@@ -130,7 +140,7 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
   async function append(conversationId: string, event: TranscriptEvent): Promise<void> {
     const seq = nextSeq(conversationId);
     const at = iso();
-    const record: TranscriptRecord = { conversationId, seq, at, event };
+    const record: TranscriptRecord = { conversationId, seq, at, event: cleanOutput(event) };
     let persisted = true;
     try {
       await store.appendEvent(record);
@@ -146,7 +156,7 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
         }
       }
     }
-    broadcast(conversationId, { kind: "event", seq, at, event });
+    broadcast(conversationId, { kind: "event", seq, at, event: record.event });
     if (!persisted) notice(conversationId, "事件写入存储失败，刷新后可能缺失该条");
   }
 

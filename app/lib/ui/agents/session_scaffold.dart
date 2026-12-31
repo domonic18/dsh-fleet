@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../state/drafts.dart';
 import '../../state/todo_list.dart';
 import '../common/composer_caption.dart';
 import '../common/guard.dart';
@@ -79,8 +80,21 @@ Widget sessionLoadingOrFatal(String? fatal, VoidCallback onRetry) =>
 mixin SessionInput<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   final inputController = TextEditingController();
   int _snap = 0;
+  String? _draftId;
 
   int get snap => _snap;
+
+  /// 草稿按会话留着：绑定会话 id 时读回上次没发完的文字，之后每次改动写回（发送清框即丢弃）
+  void bindDraft(String id) {
+    _draftId = id;
+    inputController.text = ref.read(draftsProvider)[id] ?? '';
+    inputController.addListener(_saveDraft);
+  }
+
+  void _saveDraft() {
+    final id = _draftId;
+    if (id != null) ref.read(draftsProvider.notifier).set(id, inputController.text);
+  }
 
   @override
   void dispose() {
@@ -88,10 +102,13 @@ mixin SessionInput<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     super.dispose();
   }
 
-  /// 发消息 / 重试：先清框并让时间线贴底，再执行 [action]；失败由 guardApi 提示
+  /// 发消息 / 重试：先清框并让时间线贴底，再执行 [action]；失败由 guardApi 提示，
+  /// 发送失败时把文字还回输入框（草稿不丢）
   Future<void> send(Future<void> Function() action, {bool clearInput = true}) async {
+    final text = inputController.text;
     if (clearInput) inputController.clear();
     setState(() => _snap++);
-    await guardApi(context, action);
+    final sent = await guardApi(context, action);
+    if (!sent && clearInput && mounted) inputController.text = text;
   }
 }

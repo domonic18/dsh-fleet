@@ -40,26 +40,30 @@ Future<void> saveAgentDefaults(
   String? model,
   String? effort,
   String? mode,
-}) => guardApi(
-  context,
-  () => ref.read(agentDirectoryProvider.notifier).saveAgent(
-    agentDefaultModelPayload(
-      agent,
-      model ?? agent.defaultModel ?? '',
-      defaultEffort: effort ?? agent.defaultEffort,
-      defaultPermissionMode: mode ?? agent.defaultPermissionMode,
+}) async {
+  await guardApi(
+    context,
+    () => ref.read(agentDirectoryProvider.notifier).saveAgent(
+      agentDefaultModelPayload(
+        agent,
+        model ?? agent.defaultModel ?? '',
+        defaultEffort: effort ?? agent.defaultEffort,
+        defaultPermissionMode: mode ?? agent.defaultPermissionMode,
+      ),
     ),
-  ),
-);
+  );
+}
 
 // 自定义 CLI 路径：directory/save 要全量字段，沿用默认值载荷只换 command
-Future<void> saveAgentCommand(BuildContext context, WidgetRef ref, AgentEntry agent, String command) => guardApi(
-  context,
-  () => ref.read(agentDirectoryProvider.notifier).saveAgent({
-    ...agentDefaultModelPayload(agent, agent.defaultModel ?? ''),
-    'command': command,
-  }),
-);
+Future<void> saveAgentCommand(BuildContext context, WidgetRef ref, AgentEntry agent, String command) async {
+  await guardApi(
+    context,
+    () => ref.read(agentDirectoryProvider.notifier).saveAgent({
+      ...agentDefaultModelPayload(agent, agent.defaultModel ?? ''),
+      'command': command,
+    }),
+  );
+}
 
 Future<void> editAgentFlow(BuildContext context, WidgetRef ref, AgentEntry agent) async {
   final payload = await showAgentEditDialog(context, existing: agent);

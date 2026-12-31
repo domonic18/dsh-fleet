@@ -49,6 +49,19 @@ describe("agents fs routes", () => {
     expect((await post(base, "/api/agents/fs/tree", { path: "/nonexistent/fleet-tree" })).status).toBe(400);
   });
 
+  it("fs/find：按文件名找文件，跳过 node_modules；相对路径 400", async () => {
+    const { base } = await startAgentsServer(cleanups);
+    const dir = mkdtempSync(join(tmpdir(), "fleet-find-routes-"));
+    cleanups.push(async () => rmSync(dir, { recursive: true, force: true }));
+    mkdirSync(join(dir, "src"));
+    mkdirSync(join(dir, "node_modules", "pkg"), { recursive: true });
+    writeFileSync(join(dir, "src", "app.ts"), "");
+    writeFileSync(join(dir, "node_modules", "pkg", "app.js"), "");
+    const found = json((await post(base, "/api/agents/fs/find", { path: dir, query: "app" })).text);
+    expect(found).toEqual({ ok: true, paths: ["src/app.ts"], truncated: false });
+    expect((await post(base, "/api/agents/fs/find", { path: "relative", query: "app" })).status).toBe(400);
+  });
+
   it("git/status：经 service 取状态原样下发；相对路径 400 且不调用", async () => {
     const { base, service } = await startAgentsServer(cleanups);
     const calls: string[] = [];

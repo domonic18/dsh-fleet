@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../client/dto.dart';
+import '../client/text_sanitize.dart';
 import 'diff_lines.dart';
 import 'timeline.dart';
 import 'usage_labels.dart';
@@ -128,10 +129,11 @@ String _fence(String lang, String body) {
   return '$fence$lang\n$body\n$fence';
 }
 
+// 两种导出都过一遍打码：Markdown 读的是已清洗的投影，JSON 是原始快照，这里补上
 String exportJson(Map<String, dynamic> snapshot) {
   return const JsonEncoder.withIndent('  ').convert({
-    'conversation': snapshot['conversation'],
-    'events': snapshot['events'],
+    'conversation': redactDeep(snapshot['conversation']),
+    'events': redactDeep(snapshot['events']),
     'exportedAt': DateTime.now().toIso8601String(),
   });
 }

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../client/dto.dart';
+import '../client/prefs.dart';
 import 'app_state.dart';
 import 'conversation.dart';
 import 'dsh_state.dart';
@@ -80,6 +82,32 @@ final class DshSessionSelection extends SessionRef {
   int get hashCode => Object.hash(workspaceId, sessionId);
 }
 
+const _selectionKey = 'fleet.selection';
+
+// 选中项落 localStorage：刷新后读回来再经 resolveSelection 校验（机器人 / 会话没了就回落）
+String encodeSelection(SessionRef selection) => jsonEncode(switch (selection) {
+  NoSelection() => const <String>[],
+  BotSelection(:final workspaceId) => ['bot', workspaceId],
+  ConversationSelection(:final workspaceId, :final conversationId) => ['conversation', workspaceId, conversationId],
+  DshSessionSelection(:final workspaceId, :final sessionId) => ['session', workspaceId, sessionId],
+});
+
+// 认不出的内容（键被改坏、旧格式）按没存过处理
+SessionRef decodeSelection(String? raw) {
+  if (raw == null || raw.isEmpty) return const NoSelection();
+  try {
+    final parts = (jsonDecode(raw) as List).cast<String>();
+    return switch (parts) {
+      ['bot', final workspaceId] => BotSelection(workspaceId),
+      ['conversation', final workspaceId, final conversationId] => ConversationSelection(workspaceId, conversationId),
+      ['session', final workspaceId, final sessionId] => DshSessionSelection(workspaceId, sessionId),
+      _ => const NoSelection(),
+    };
+  } catch (_) {
+    return const NoSelection();
+  }
+}
+
 // 选中项对着当前数据校验：机器人回退首个，会话缺省回落最近对话/首个 DSH 会话（显式选中的空草稿保留）
 SessionRef resolveSelection(AgentsState? appState, List<SessionSummary> sessions, SessionRef selection) {
   final workspaces = appState?.workspaces ?? const <WorkspaceRecord>[];
@@ -109,7 +137,12 @@ class SessionSelectionController extends Notifier<SessionRef> {
   @override
   SessionRef build() {
     _reopenOnRestore = null;
-    return const NoSelection();
+    return decodeSelection(readPref(_selectionKey));
+  }
+
+  void _apply(SessionRef next) {
+    state = next;
+    writePref(_selectionKey, encodeSelection(next));
   }
 
   void selectWorkspace(String id) => _switch(BotSelection(id));
@@ -138,16 +171,16 @@ class SessionSelectionController extends Notifier<SessionRef> {
     final current = state;
     if (current is! ConversationSelection || current.conversationId != id) return;
     _reopenOnRestore = id;
-    state = BotSelection(current.workspaceId);
+    _apply(BotSelection(current.workspaceId));
   }
 
   void restoreDeleted(String id) {
     if (_reopenOnRestore != id) return;
     _reopenOnRestore = null;
-    state = switch (state) {
+    _apply(switch (state) {
       BotSelection(:final workspaceId) => ConversationSelection(workspaceId, id),
       _ => state,
-    };
+    });
   }
 
   // 切换选中（机器人/对话/DSH 会话/新建）的公共收尾：丢掉空草稿、作废撤销重开，再应用变更
@@ -156,7 +189,7 @@ class SessionSelectionController extends Notifier<SessionRef> {
     final current = state;
     _discardEmptyDraft(current is ConversationSelection ? current.conversationId : null);
     _reopenOnRestore = null;
-    state = next;
+    _apply(next);
   }
 
   // 切走时丢掉没发过消息的空草稿（软删，可撤销）。目录快照可能落后于发送：

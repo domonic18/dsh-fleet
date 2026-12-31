@@ -34,6 +34,17 @@ export function createAgentsFsRoutes(service: AgentsService): RouteHandler {
       },
     ],
     [
+      "POST /api/agents/fs/find",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        const listing = await service.findFiles(optionalString(body, "path") ?? homeDirectory(), String(body["query"] ?? ""));
+        if (!listing.ok) {
+          throw new HttpError(400, listing.error);
+        }
+        sendJson(response, 200, listing);
+      },
+    ],
+    [
       "POST /api/agents/git/status",
       async ({ request, response }) => {
         const body = await readJsonBody(request);

@@ -26,10 +26,12 @@ class McpSection extends ConsumerWidget {
     }
   }
 
-  Future<void> _restart(BuildContext context, WidgetRef ref, String name) => guardApi(context, () async {
-    await ref.read(mcpConfigProvider.notifier).restart(name);
-    if (context.mounted) showNotice(context, '已请求重启「$name」');
-  });
+  Future<void> _restart(BuildContext context, WidgetRef ref, String name) async {
+    await guardApi(context, () async {
+      await ref.read(mcpConfigProvider.notifier).restart(name);
+      if (context.mounted) showNotice(context, '已请求重启「$name」');
+    });
+  }
 
   Future<void> _delete(BuildContext context, WidgetRef ref, String name) async {
     final confirmed = await showDialog<bool>(

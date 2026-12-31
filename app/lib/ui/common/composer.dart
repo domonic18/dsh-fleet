@@ -2,6 +2,8 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/browser_text_focus.dart' show consumeFieldRefocus;
+import '../../client/clipboard_files.dart';
+import '../../client/file_picker.dart';
 import 'field_focus.dart';
 import 'widgets.dart';
 
@@ -43,6 +45,7 @@ class PromptComposer extends StatelessWidget {
     this.enterSends = true,
     this.queueOnRunning = true,
     this.onAttach,
+    this.onPasteFiles,
     this.leading,
     this.trailing,
     this.hint = '输入消息，Shift+Enter 换行',
@@ -60,6 +63,8 @@ class PromptComposer extends StatelessWidget {
 
   // 为空即不显示附件按钮（codex 不支持附件）
   final VoidCallback? onAttach;
+  // 输入框聚焦时粘贴剪贴板里的文件；为空则粘贴原样放行（DSH 会话、codex）
+  final void Function(List<PickedFile> files)? onPasteFiles;
   // 输入框底行左侧附加控件（如权限模式胶囊），贴附件按钮右
   final Widget? leading;
   // 输入框底行右侧附加控件（如思考深度胶囊），贴发送按钮左
@@ -104,6 +109,7 @@ class PromptComposer extends StatelessWidget {
             },
             child: _ComposerField(
               controller: controller,
+              onPasteFiles: onPasteFiles,
               style: TextStyle(fontSize: 14, height: 1.5, color: scheme.onSurface),
               decoration: InputDecoration(
                 hintText: running ? (queueOnRunning ? '回合运行中，发送将排队' : '回合运行中…') : hint,
@@ -163,11 +169,12 @@ class PromptComposer extends StatelessWidget {
 
 // 自持 FocusNode：点按后可能要重走一遍失焦 → 聚焦（见 field_focus.dart）
 class _ComposerField extends StatefulWidget {
-  const _ComposerField({required this.controller, required this.style, required this.decoration});
+  const _ComposerField({required this.controller, required this.style, required this.decoration, this.onPasteFiles});
 
   final TextEditingController controller;
   final TextStyle style;
   final InputDecoration decoration;
+  final void Function(List<PickedFile> files)? onPasteFiles;
 
   @override
   State<_ComposerField> createState() => _ComposerFieldState();
@@ -175,9 +182,22 @@ class _ComposerField extends StatefulWidget {
 
 class _ComposerFieldState extends State<_ComposerField> {
   final _focus = FocusNode();
+  void Function()? _stopPaste;
+
+  @override
+  void initState() {
+    super.initState();
+    _stopPaste = onClipboardPaste(
+      canHandle: () => _focus.hasFocus && widget.onPasteFiles != null,
+      onFiles: (files) {
+        if (mounted) widget.onPasteFiles?.call(files);
+      },
+    );
+  }
 
   @override
   void dispose() {
+    _stopPaste?.call();
     _focus.dispose();
     super.dispose();
   }
