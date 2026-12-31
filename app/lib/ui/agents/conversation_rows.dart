@@ -17,6 +17,7 @@ class ConversationRow extends ConsumerWidget {
   const ConversationRow({
     required this.conversation,
     required this.agentLabel,
+    this.deviceName,
     required this.selected,
     required this.onTap,
     required this.onDeleted,
@@ -27,6 +28,8 @@ class ConversationRow extends ConsumerWidget {
   final ConversationRecord conversation;
   // 目录里查不到 Agent（已删条目）为 null，副标题只显示时间
   final String? agentLabel;
+  // M5：非本机对话副标题追加设备名
+  final String? deviceName;
   final bool selected;
   final VoidCallback onTap;
   final void Function(String id) onDeleted;
@@ -39,7 +42,7 @@ class ConversationRow extends ConsumerWidget {
     final muted = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     final when = formatUpdatedLabel(conversation.updatedAt);
     final agent = agentLabel;
-    final subtitle = [if (when.isNotEmpty) when, if (agent != null && agent.isNotEmpty) agent].join(' · ');
+    final subtitle = [if (when.isNotEmpty) when, if (agent != null && agent.isNotEmpty) agent, ?deviceName].join(' · ');
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 6),

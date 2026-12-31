@@ -12,7 +12,7 @@ void _tallViewport(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-ProviderScope _scope() => ProviderScope(
+ProviderScope _scope({String? deviceName}) => ProviderScope(
   overrides: [
     fsListProvider.overrideWith((ref, path) async {
       if (path == '/Users/me') {
@@ -32,7 +32,7 @@ ProviderScope _scope() => ProviderScope(
     home: Builder(
       builder: (context) => TextButton(
         onPressed: () async {
-          _result = await showCreateBotDialog(context, '/Users/me', recentPaths: const ['/Users/me/other']);
+          _result = await showCreateBotDialog(context, deviceName == null ? '/Users/me' : '/srv', recentPaths: const ['/Users/me/other'], deviceName: deviceName);
         },
         child: const Text('open'),
       ),
@@ -121,5 +121,15 @@ void main() {
     await tester.tap(find.text('移除'));
     await tester.pumpAndSettle();
     expect(result, isTrue);
+  });
+
+  testWidgets('远程设备创建：隐藏本机目录选择钮，默认目录为远端工作目录', (tester) async {
+    _tallViewport(tester);
+    await tester.pumpWidget(_scope(deviceName: 'GPU 盒子'));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('选择目录'), findsNothing);
+    expect(find.textContaining('输入远端工作目录'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField).last).controller?.text, '/srv');
   });
 }

@@ -39,6 +39,7 @@ class DetailPanel extends ConsumerWidget {
       conversation: conversation,
       agent: agent,
       workspaceName: workspace?.name,
+      deviceName: workspace?.deviceName,
       workspacePath: workspace?.path,
       entries: timeline.entries,
       conversationRunning: conversation.status == ConversationStatus.running,
@@ -65,6 +66,7 @@ class DetailPanelBody extends StatelessWidget {
     required this.conversation,
     required this.agent,
     required this.workspaceName,
+    this.deviceName,
     this.workspacePath,
     required this.entries,
     required this.conversationRunning,
@@ -81,6 +83,7 @@ class DetailPanelBody extends StatelessWidget {
   final ConversationRecord conversation;
   final CatalogItem? agent;
   final String? workspaceName;
+  final String? deviceName;
   // 工作目录：有才给文件树 tab
   final String? workspacePath;
   final List<TimelineEntry> entries;
@@ -120,6 +123,7 @@ class DetailPanelBody extends StatelessWidget {
           conversation: conversation,
           agent: agent,
           workspaceName: workspaceName,
+          deviceName: deviceName,
           data: data,
           onPickModel: onPickModel,
           onPickMode: onPickMode,

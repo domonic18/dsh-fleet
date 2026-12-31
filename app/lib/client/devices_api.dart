@@ -1,0 +1,23 @@
+import 'api.dart';
+import 'dto_devices.dart';
+
+Future<List<DeviceView>> fetchDevices() async {
+  final map = await getJson('/api/devices/state');
+  return [for (final item in map['devices'] as List) DeviceView.fromJson(item as Map<String, dynamic>)];
+}
+
+Future<DeviceView> addDevice({required String sshHost, String? name, String? remoteDir}) async {
+  final map = await postJson('/api/devices/add', {
+    'sshHost': sshHost,
+    'name': ?name,
+    'remoteDir': ?remoteDir,
+  });
+  return DeviceView.fromJson(map['device'] as Map<String, dynamic>);
+}
+
+Future<DeviceView> renameDevice(String id, String name) async =>
+    DeviceView.fromJson((await postJson('/api/devices/rename', {'id': id, 'name': name}))['device'] as Map<String, dynamic>);
+
+Future<void> reconnectDevice(String id) => postJson('/api/devices/reconnect', {'id': id});
+
+Future<void> removeDevice(String id) => postJson('/api/devices/remove', {'id': id});

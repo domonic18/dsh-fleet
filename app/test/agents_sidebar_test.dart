@@ -1,8 +1,10 @@
 import 'package:fleet/client/dto.dart';
+import 'package:fleet/client/dto_devices.dart';
 import 'package:fleet/client/prefs.dart';
 import 'package:fleet/client/sse.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/conversation.dart';
+import 'package:fleet/state/devices_state.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/session_selection.dart';
 import 'package:fleet/state/timeline.dart';
@@ -73,6 +75,23 @@ const _running = ConversationRecord(
 const _session = SessionSummary(sessionId: 's1', cwd: '/Users/me/alpha', title: 'DSH 会话');
 const _session2 = SessionSummary(sessionId: 's2', cwd: '/Users/me/alpha', title: '另一个会话');
 
+class _FakeDevices extends DevicesController {
+  _FakeDevices(this.devices);
+
+  final List<DeviceView> devices;
+
+  @override
+  DevicesState build() => DevicesState(devices: devices, loaded: true);
+}
+
+const _remoteBot = WorkspaceRecord(id: 'w3', path: '/srv/gamma', name: 'gamma', addedAt: '2026-12-03T00:00:00.000Z', deviceId: 'dev1', deviceName: 'GPU 盒子');
+const _offlineBot = WorkspaceRecord(id: 'w4', path: '/srv/delta', name: 'delta', addedAt: '2026-12-04T00:00:00.000Z', deviceId: 'dev2', deviceName: '旧机器');
+
+const _devices = [
+  DeviceView(id: 'dev1', name: 'GPU 盒子', sshHost: 'gpu-box', remoteDir: '/srv', addedAt: '2026-12-03T00:00:00.000Z', status: DeviceStatus.online),
+  DeviceView(id: 'dev2', name: '旧机器', sshHost: 'old-box', remoteDir: '/srv', addedAt: '2026-12-04T00:00:00.000Z', status: DeviceStatus.offline),
+];
+
 const _catalog = [
   CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: [], efforts: []),
   CatalogItem(id: 'codex', kind: 'codex', label: 'Codex', available: true, permissionModes: [], efforts: []),
@@ -89,6 +108,8 @@ Future<ProviderContainer> _pumpSidebar(
   String? selectedConversationId,
   String? selectedSessionId,
   void Function(String workspaceId)? onCreateConversation,
+  void Function(String? deviceId)? onAddBot,
+  List<DeviceView> devices = const [],
   bool conversationCollapsed = false,
 }) async {
   writePref('fleet.conversationColumnCollapsed', conversationCollapsed ? '1' : '0');
@@ -112,6 +133,7 @@ Future<ProviderContainer> _pumpSidebar(
         ),
         dshStateProvider.overrideWith(() => _FakeDsh(dshSessions)),
         conversationProvider.overrideWith2(_LiveController.new),
+        devicesProvider.overrideWith(() => _FakeDevices(devices)),
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -119,7 +141,7 @@ Future<ProviderContainer> _pumpSidebar(
             // 固定给展开态的宽：收起 / 展开都只是这一列里的事，外层不跟着变
             width: agentsSidebarWidth(false),
             height: 600,
-            child: AgentsSidebar(onAddBot: () {}, onCreateConversation: onCreateConversation ?? (_) {}),
+            child: AgentsSidebar(onAddBot: onAddBot ?? (_) {}, onCreateConversation: onCreateConversation ?? (_) {}),
           ),
         ),
       ),
@@ -338,5 +360,53 @@ void main() {
     await tester.pump();
     expect(readPref('fleet.conversationColumnCollapsed'), '1');
     expect(find.byType(ConversationListColumn), findsNothing);
+  });
+
+  testWidgets('设备分组：有远程设备时渲染分组头，离线组置灰不可点，顶部添加钮回传 null', (tester) async {
+    final added = <String?>[];
+    final container = await _pumpSidebar(
+      tester,
+      workspaces: const [_bot, _remoteBot, _offlineBot],
+      conversations: const [],
+      dshSessions: const [],
+      devices: _devices,
+      onAddBot: added.add,
+    );
+    expect(find.text('这台电脑'), findsOneWidget);
+    expect(find.text('GPU 盒子 · SSH'), findsOneWidget);
+    expect(find.text('旧机器 · SSH'), findsOneWidget);
+    expect(inBots('gamma'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('创建机器人'));
+    expect(added, [null]);
+
+    // 离线设备机器人置灰不可选；在线的照常
+    final offlineRow = tester.widget<BotRow>(find.ancestor(of: inBots('delta'), matching: find.byType(BotRow)));
+    expect(tester.widget<Opacity>(find.ancestor(of: find.byWidget(offlineRow), matching: find.byType(Opacity)).first).opacity, 0.45);
+    await tester.tap(inBots('delta'), warnIfMissed: false);
+    expect(container.read(sessionSelectionProvider), isNot(const BotSelection('w4')));
+    await tester.tap(inBots('gamma'));
+    expect(container.read(sessionSelectionProvider), const BotSelection('w3'));
+  });
+
+  testWidgets('设备分组菜单：「在此设备添加机器人」回传 deviceId；离线设备该项禁用', (tester) async {
+    final added = <String?>[];
+    await _pumpSidebar(
+      tester,
+      workspaces: const [_bot, _remoteBot, _offlineBot],
+      conversations: const [],
+      dshSessions: const [],
+      devices: _devices,
+      onAddBot: added.add,
+    );
+    await tester.tap(find.descendant(of: find.ancestor(of: find.text('GPU 盒子 · SSH'), matching: find.byType(Row)).first, matching: find.byTooltip('设备操作')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('在此设备添加机器人'));
+    await tester.pumpAndSettle();
+    expect(added, ['dev1']);
+
+    await tester.tap(find.descendant(of: find.ancestor(of: find.text('旧机器 · SSH'), matching: find.byType(Row)).first, matching: find.byTooltip('设备操作')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<PopupMenuItem<String>>(find.widgetWithText(PopupMenuItem<String>, '在此设备添加机器人')).enabled, isFalse);
   });
 }

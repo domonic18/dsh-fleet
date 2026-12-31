@@ -16,6 +16,8 @@ class WorkspaceRecord {
     this.avatarIcon,
     this.avatarColor,
     this.realPath,
+    this.deviceId,
+    this.deviceName,
   });
 
   factory WorkspaceRecord.fromJson(Map<String, dynamic> json) => WorkspaceRecord(
@@ -27,6 +29,8 @@ class WorkspaceRecord {
     avatarIcon: json['avatarIcon'] as String?,
     avatarColor: json['avatarColor'] as String?,
     realPath: json['realPath'] as String?,
+    deviceId: json['deviceId'] as String?,
+    deviceName: json['deviceName'] as String?,
   );
 
   final String id;
@@ -37,6 +41,9 @@ class WorkspaceRecord {
   // 预设头像图标 id（缺省 smart_toy）与 #rrggbb 底色（缺省主题色）
   final String? avatarIcon;
   final String? avatarColor;
+  // M5 远程设备：带这两个字段 = 该机器人属于远端设备（id 已含 <deviceId>: 前缀），缺省 = 本机
+  final String? deviceId;
+  final String? deviceName;
   // 服务端解掉符号链接后的真实路径（目录不可达时缺省）：DSH 会话按它归到机器人
   final String? realPath;
 }

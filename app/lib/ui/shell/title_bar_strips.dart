@@ -22,6 +22,15 @@ class SessionTitleStrip extends ConsumerWidget {
   }
 }
 
+class DevicesTitleStrip extends StatelessWidget {
+  const DevicesTitleStrip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Align(alignment: Alignment.centerLeft, child: SessionTitleTab(title: '设备'));
+  }
+}
+
 class SettingsTitleStrip extends StatelessWidget {
   const SettingsTitleStrip({super.key});
 
