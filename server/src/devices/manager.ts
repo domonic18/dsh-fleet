@@ -42,7 +42,7 @@ export interface DeviceManagerOptions {
 export function createDeviceManager(options: DeviceManagerOptions) {
   const version = options.version ?? PACKAGE_VERSION;
   const remotePort = options.remotePort ?? DEFAULT_RUNNER_PORT;
-  const createTunnel = options.startTunnel ?? ((device, port, localPort) => createSshTunnel({ alias: device.sshHost, remotePort: port, localPort }));
+  const createTunnel = options.startTunnel ?? ((device, port, localPort) => createSshTunnel({ device, remotePort: port, localPort }));
   const channelFor = options.channelFor ?? createHttpChannel;
   const allocatePort = options.allocatePort ?? allocateLocalPort;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -66,7 +66,10 @@ export function createDeviceManager(options: DeviceManagerOptions) {
 
   function view(record: DeviceRecord): DeviceView {
     const rt = runtime(record.id);
-    return { ...record, status: rt.status, ...(rt.detail === undefined ? {} : { detail: rt.detail }), ...(rt.localPort === undefined ? {} : { localPort: rt.localPort }) };
+    // 密码绝不下发（UI 与日志都只能见 DeviceView）
+    const { password: _password, ...safe } = record;
+    void _password;
+    return { ...safe, status: rt.status, ...(rt.detail === undefined ? {} : { detail: rt.detail }), ...(rt.localPort === undefined ? {} : { localPort: rt.localPort }) };
   }
 
   async function stopTunnel(rt: DeviceRuntime): Promise<void> {

@@ -50,8 +50,17 @@ class DevicesController extends Notifier<DevicesState> {
     }
   }
 
-  Future<DeviceView> add({required String sshHost, String? name, String? remoteDir}) async {
-    final device = await addDevice(sshHost: sshHost, name: name, remoteDir: remoteDir);
+  Future<DeviceView> add({
+    required String sshHost,
+    String? name,
+    String? remoteDir,
+    String? username,
+    int? port,
+    String? authMethod,
+    String? identityFile,
+    String? password,
+  }) async {
+    final device = await addDevice(sshHost: sshHost, name: name, remoteDir: remoteDir, username: username, port: port, authMethod: authMethod, identityFile: identityFile, password: password);
     await refresh();
     return device;
   }

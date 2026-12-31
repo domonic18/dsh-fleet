@@ -76,7 +76,7 @@ class _SshDeviceCard extends ConsumerWidget {
     return _DeviceCard(
       icon: Icons.dns_outlined,
       title: '${device.name} · SSH',
-      subtitle: '${device.sshHost} · ${device.remoteDir}',
+      subtitle: '${device.sshTargetLabel} · ${device.remoteDir}',
       statusLabel: label,
       statusColor: color,
       busy: device.status == DeviceStatus.connecting,

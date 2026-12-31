@@ -1,13 +1,19 @@
 import { randomUUID } from "node:crypto";
 import type { Table } from "../agents/types.js";
 import { StatusError } from "../shared/errors.js";
-import { deviceProblems, validSshAlias } from "./types.js";
-import type { DeviceRecord } from "./types.js";
+import { deviceProblems, parseSshDestination } from "./types.js";
+import type { DeviceAuthMethod, DeviceRecord } from "./types.js";
 
 export interface AddDeviceInput {
   name?: string;
+  // alias / user@host / host:port / user@host:port / ssh://user@host:port；显式 username / port 字段优先于解析结果
   sshHost: string;
   remoteDir?: string;
+  username?: string;
+  port?: number;
+  authMethod?: DeviceAuthMethod;
+  identityFile?: string;
+  password?: string;
 }
 
 export interface DeviceRegistry {
@@ -32,20 +38,29 @@ export function createDeviceRegistry(options: { table: Table<DeviceRecord>; newI
     list: () => options.table.list(""),
     get,
     async add(input) {
-      if (!validSshAlias(input.sshHost)) throw new StatusError(400, "SSH 别名须为 ~/.ssh/config 的 Host 名（字母数字开头，可含 . _ -）");
-      if (options.table.list("").some((record) => record.sshHost === input.sshHost)) {
-        throw new StatusError(409, "该 SSH 别名已添加过设备");
+      const parsed = parseSshDestination(input.sshHost);
+      if (parsed === undefined) throw new StatusError(400, "主机或别名格式不正确：支持 alias、user@host、host:port、user@host:port、ssh://user@host:port");
+      const username = input.username?.trim() || parsed.username;
+      const port = input.port ?? parsed.port;
+      if (options.table.list("").some((record) => record.sshHost === parsed.host && record.username === username && record.port === port)) {
+        throw new StatusError(409, "该主机已添加过设备");
       }
       const name = input.name?.trim() ?? "";
       if (name.length > 64) throw new StatusError(400, "设备名称最长 64 字符");
       const remoteDir = input.remoteDir?.trim() ?? "";
       if (remoteDir.length > 200) throw new StatusError(400, "远端工作目录最长 200 字符");
+      const identityFile = input.identityFile?.trim() ?? "";
       const record: DeviceRecord = {
         id: newId(),
-        name: name.length > 0 ? name : input.sshHost,
-        sshHost: input.sshHost,
+        name: name.length > 0 ? name : username === undefined ? parsed.host : `${username}@${parsed.host}`,
+        sshHost: parsed.host,
         remoteDir: remoteDir.length > 0 ? remoteDir : "~/work",
         addedAt: now().toISOString(),
+        ...(username === undefined ? {} : { username }),
+        ...(port === undefined ? {} : { port }),
+        authMethod: input.authMethod ?? "agent",
+        ...(identityFile.length === 0 ? {} : { identityFile }),
+        ...(input.password === undefined || input.password.length === 0 ? {} : { password: input.password }),
       };
       const problems = deviceProblems(record);
       if (problems.length > 0) throw new StatusError(400, problems.join("；"));

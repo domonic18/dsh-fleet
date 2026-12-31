@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
 import { SHORT_KILL_GRACE_MS } from "../shared/process.js";
+import { sshConnectionArgs, sshConnectionEnv } from "./ssh-target.js";
+import type { DeviceRecord } from "./types.js";
 
 export interface SshExecResult {
   code: number | null;
@@ -7,15 +9,16 @@ export interface SshExecResult {
   stderr: string;
 }
 
-export type SshExec = (alias: string, remoteCommand: string, options?: { input?: Buffer; timeoutMs?: number }) => Promise<SshExecResult>;
+export type SshExec = (device: DeviceRecord, remoteCommand: string, options?: { input?: Buffer; timeoutMs?: number }) => Promise<SshExecResult>;
 
 const OUTPUT_LIMIT = 64 * 1024;
 
-// 远端命令以单个 argv 传给 ssh；调用方只拼固定常量与内容 hash（别名已过 validSshAlias），不接受用户自由输入
-export const sshExec: SshExec = (alias, remoteCommand, options = {}) =>
+// 远端命令以单个 argv 传给 ssh；调用方只拼固定常量与内容 hash（目标已过 deviceProblems 校验），不接受用户自由输入
+export const sshExec: SshExec = (device, remoteCommand, options = {}) =>
   new Promise((resolve) => {
-    const child = spawn("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", alias, remoteCommand], {
+    const child = spawn("ssh", ["-o", "ConnectTimeout=10", ...sshConnectionArgs(device), remoteCommand], {
       stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+      env: { ...process.env, ...sshConnectionEnv(device) },
     });
     let stdout = "";
     let stderr = "";

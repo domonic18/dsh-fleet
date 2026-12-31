@@ -104,7 +104,8 @@ export function createFsTable<T>(options: FsTableOptions): Table<T> {
     await mkdir(dirname(target), { recursive: true });
     // 同目录临时文件 + rename，读者永远看不到半截 JSON
     const tmp = `${target}.tmp-${process.pid}-${(tmpCounter += 1)}`;
-    await writeFile(tmp, JSON.stringify(value), "utf8");
+    // 0600：设备表可能含 SSH 密码等敏感字段，记录文件一律仅属主可读写
+    await writeFile(tmp, JSON.stringify(value), { encoding: "utf8", mode: 0o600 });
     await rename(tmp, target);
   }
 

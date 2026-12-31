@@ -21,6 +21,10 @@ class DeviceView {
     required this.status,
     this.detail,
     this.localPort,
+    this.username,
+    this.port,
+    this.authMethod,
+    this.identityFile,
   });
 
   factory DeviceView.fromJson(Map<String, dynamic> json) => DeviceView(
@@ -32,6 +36,10 @@ class DeviceView {
     status: deviceStatusOf(json['status'] as String?),
     detail: json['detail'] as String?,
     localPort: json['localPort'] as int?,
+    username: json['username'] as String?,
+    port: json['port'] as int?,
+    authMethod: json['authMethod'] as String?,
+    identityFile: json['identityFile'] as String?,
   );
 
   final String id;
@@ -42,6 +50,14 @@ class DeviceView {
   final DeviceStatus status;
   final String? detail;
   final int? localPort;
+  final String? username;
+  final int? port;
+  // agent / identity / password；密码从不下发（DeviceView 无 password 字段）
+  final String? authMethod;
+  final String? identityFile;
 
   bool get online => status == DeviceStatus.online;
+
+  /// [user@]host[:port] 展示用连接目标
+  String get sshTargetLabel => '${username == null ? '' : '$username@'}$sshHost${port == null ? '' : ':$port'}';
 }

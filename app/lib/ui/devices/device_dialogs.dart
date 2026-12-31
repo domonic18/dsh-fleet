@@ -4,10 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto_devices.dart';
 import '../../state/devices_state.dart';
 import '../common/fleet_dialog.dart';
+import '../common/segmented_pill.dart';
 
-final _aliasPattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$');
+// 与服务端 parseSshDestination 同款校验：alias、user@host、host:port、user@host:port、ssh://…
+final _hostPattern = RegExp(r'^(ssh://)?([A-Za-z0-9][A-Za-z0-9_.-]{0,31}@)?[A-Za-z0-9][A-Za-z0-9_.-]{0,253}(:\d{1,5})?$');
 
-/// 添加 SSH 设备：表单 → 添加并连接 → 同一对话框转连接 / 自动安装进度（轮询设备状态直到 online / error）
+/// 添加 SSH 设备：表单（对齐 orca / codex 连接页：主机或别名 + 用户名 + 端口 + 认证方式）→
+/// 添加并连接 → 同一对话框转连接 / 自动安装进度（轮询设备状态直到 online / error）
 Future<void> showAddDeviceDialog(BuildContext context, WidgetRef ref) async {
   final added = await showDialog<DeviceView>(context: context, builder: (context) => const _AddDeviceDialog());
   if (added == null || !context.mounted) return;
@@ -24,7 +27,12 @@ class _AddDeviceDialog extends ConsumerStatefulWidget {
 class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
   final _name = TextEditingController();
   final _host = TextEditingController();
+  final _username = TextEditingController();
+  final _port = TextEditingController();
+  final _identityFile = TextEditingController();
+  final _password = TextEditingController();
   final _dir = TextEditingController();
+  String _auth = 'agent';
   String? _error;
   bool _busy = false;
 
@@ -32,14 +40,31 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
   void dispose() {
     _name.dispose();
     _host.dispose();
+    _username.dispose();
+    _port.dispose();
+    _identityFile.dispose();
+    _password.dispose();
     _dir.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  String? _validate() {
     final host = _host.text.trim();
-    if (!_aliasPattern.hasMatch(host)) {
-      setState(() => _error = 'SSH 别名须为 ~/.ssh/config 的 Host 名（字母数字开头，可含 . _ -）');
+    if (!_hostPattern.hasMatch(host)) return '主机或别名格式不正确：支持 alias、user@host、host:port、ssh://user@host:port';
+    final portText = _port.text.trim();
+    if (portText.isNotEmpty) {
+      final port = int.tryParse(portText);
+      if (port == null || port < 1 || port > 65535) return 'SSH 端口须为 1–65535';
+    }
+    if (_auth == 'identity' && _identityFile.text.trim().isEmpty) return '请选择身份文件登录时填写身份文件路径';
+    if (_auth == 'password' && _password.text.isEmpty) return '请选择密码登录时填写密码';
+    return null;
+  }
+
+  Future<void> _submit() async {
+    final error = _validate();
+    if (error != null) {
+      setState(() => _error = error);
       return;
     }
     setState(() {
@@ -48,9 +73,14 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
     });
     try {
       final device = await ref.read(devicesProvider.notifier).add(
-        sshHost: host,
+        sshHost: _host.text.trim(),
         name: _name.text.trim().isEmpty ? null : _name.text.trim(),
         remoteDir: _dir.text.trim().isEmpty ? null : _dir.text.trim(),
+        username: _username.text.trim().isEmpty ? null : _username.text.trim(),
+        port: _port.text.trim().isEmpty ? null : int.parse(_port.text.trim()),
+        authMethod: _auth,
+        identityFile: _auth == 'identity' ? _identityFile.text.trim() : null,
+        password: _auth == 'password' ? _password.text : null,
       );
       if (mounted) Navigator.pop(context, device);
     } catch (error) {
@@ -65,21 +95,53 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final labelSmall = Theme.of(context).textTheme.labelSmall;
     return FleetDialog(
       title: '添加 SSH 设备',
       actions: [DialogPrimaryButton(label: '添加并连接', onPressed: _busy ? null : _submit)],
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        FieldBlock(label: '设备名称（可选）', child: TextField(controller: _name, decoration: const InputDecoration(hintText: '家里的服务器'))),
+        FieldBlock(label: '设备名称（可选）', child: TextField(controller: _name, decoration: const InputDecoration(hintText: '我的服务器'))),
         const SizedBox(height: 12),
-        FieldBlock(label: 'SSH 别名（必填）', child: TextField(controller: _host, autofocus: true, decoration: const InputDecoration(hintText: 'nas'))),
+        FieldBlock(
+          label: '主机或别名（必填）',
+          child: TextField(controller: _host, autofocus: true, decoration: const InputDecoration(hintText: 'server、deploy@server:2222、ssh://…')),
+        ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text('~/.ssh/config 里的 Host 名；密钥走 ssh agent，不填密码、不入库', style: Theme.of(context).textTheme.labelSmall),
+          child: Text('~/.ssh/config 的 Host 别名，或 user@host:port；别名沿用 ssh 既有配置', style: labelSmall),
         ),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: FieldBlock(label: '用户名（可选）', child: TextField(controller: _username, decoration: const InputDecoration(hintText: 'deploy')))),
+          const SizedBox(width: 12),
+          Expanded(child: FieldBlock(label: 'SSH 端口（可选）', child: TextField(controller: _port, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: '22')))),
+        ]),
+        const SizedBox(height: 12),
+        FieldBlock(
+          label: '认证方式',
+          child: SegmentedPill<String>(
+            height: 32,
+            segments: const [PillSegment('agent', 'SSH 代理'), PillSegment('identity', '身份文件'), PillSegment('password', '密码')],
+            selected: _auth,
+            onChanged: (value) => setState(() => _auth = value),
+          ),
+        ),
+        if (_auth == 'identity') ...[
+          const SizedBox(height: 12),
+          FieldBlock(label: '身份文件路径', child: TextField(controller: _identityFile, decoration: const InputDecoration(hintText: '~/.ssh/id_ed25519'))),
+        ],
+        if (_auth == 'password') ...[
+          const SizedBox(height: 12),
+          FieldBlock(label: '登录密码', child: TextField(controller: _password, obscureText: true, enableSuggestions: false, autocorrect: false)),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('密码仅保存于本机设备记录（0600），用于自动重连；不进命令行与日志', style: labelSmall),
+          ),
+        ],
         const SizedBox(height: 12),
         FieldBlock(label: '远端工作目录', child: TextField(controller: _dir, decoration: const InputDecoration(hintText: '~/work（添加机器人时的默认目录）'))),
         const SizedBox(height: 12),
-        Text('添加后自动在远端安装 runner（~/.dsh-fleet/runner/），无需手动部署；空闲自动休眠，连接时自动唤醒，无需开机自启。', style: Theme.of(context).textTheme.labelSmall),
+        Text('添加后自动在远端安装 runner（~/.dsh-fleet/runner/），无需手动部署；空闲自动休眠，连接时自动唤醒，无需开机自启。', style: labelSmall),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12))),
       ]),
     );

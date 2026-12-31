@@ -12,6 +12,20 @@ describe("设备管理器", () => {
     expect(manager.channel("dev-1")).toBeDefined();
   });
 
+  it("密码认证：密码只落注册表，DeviceView 与 list 一律剥离", async () => {
+    const { manager } = deviceFixture(okHealthz);
+    await manager.add({ sshHost: "deploy@builder.example:2222", authMethod: "password", password: "s3cret" });
+    await manager.reconnect("dev-1");
+    const view = manager.get("dev-1");
+    expect(view.status).toBe("online");
+    expect(view.username).toBe("deploy");
+    expect(view.port).toBe(2222);
+    expect("password" in view).toBe(false);
+    expect(JSON.stringify(manager.list())).not.toContain("s3cret");
+    // 注册表内部仍持有密码供隧道使用
+    expect(JSON.stringify(view)).not.toContain("s3cret");
+  });
+
   it("版本不符：error 并说明两端版本，隧道被停掉", async () => {
     const { manager, tunnels } = deviceFixture(async () => ({ status: 200, text: JSON.stringify({ ok: true, version: "0.1.0" }) }));
     await manager.add({ sshHost: "nas" });
