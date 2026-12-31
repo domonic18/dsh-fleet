@@ -131,6 +131,8 @@ class _FakeDshSession extends DshSessionController {
 // conversationCollapsed：null = 模拟首次打开（不设偏好，走默认值 = 收起）；默认展开便于点会话列里的行
 Future<_FakeApp> _pumpPage(WidgetTester tester, {List<SessionSummary> sessions = const [], _FakeApp? app, bool? conversationCollapsed = false}) async {
   writePref('fleet.conversationColumnCollapsed', conversationCollapsed == null ? '' : (conversationCollapsed ? '1' : '0'));
+  // 选中项落偏好（进程内内存表），每个用例从「没存过」开始
+  writePref('fleet.selection', '');
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);

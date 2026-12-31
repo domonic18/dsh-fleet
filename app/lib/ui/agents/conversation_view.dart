@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
+import '../../client/file_picker.dart';
 import '../../client/sse.dart' show SseStatus;
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
@@ -26,6 +27,12 @@ class ConversationView extends ConsumerStatefulWidget {
 }
 
 class _ConversationViewState extends ConsumerState<ConversationView> with SessionInput {
+  @override
+  void initState() {
+    super.initState();
+    bindDraft(widget.conversationId);
+  }
+
   // 发送成功才清待发区：失败时附件仍在暂存，用户可直接重试
   Future<void> _send() async {
     final attachments = ref.read(pendingAttachmentsProvider(widget.conversationId).notifier);
@@ -40,7 +47,13 @@ class _ConversationViewState extends ConsumerState<ConversationView> with Sessio
   }
 
   // 选中即上传暂存；移除即删服务端文件。失败走 guardApi 的 SnackBar
-  Future<void> _attach() => guardApi(context, () => ref.read(pendingAttachmentsProvider(widget.conversationId).notifier).attach());
+  Future<void> _attach() async {
+    await guardApi(context, () => ref.read(pendingAttachmentsProvider(widget.conversationId).notifier).attach());
+  }
+
+  // 输入框聚焦时粘贴剪贴板里的图片 / 文件：与选文件同一条附件链路
+  Future<void> _pasteFiles(List<PickedFile> files) =>
+      guardApi(context, () => ref.read(pendingAttachmentsProvider(widget.conversationId).notifier).attachFiles(files));
 
   Future<void> _removePending(AttachmentMeta attachment) =>
       guardApi(context, () => ref.read(pendingAttachmentsProvider(widget.conversationId).notifier).remove(attachment));
@@ -108,6 +121,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> with Sessio
         onEffort: (agent, anchor) => pickConversationEffort(context, ref, conversation, agent, anchor),
         onRemovePending: _removePending,
         onAttach: agent?.kind == 'codex' ? null : _attach,
+        onPasteFiles: agent?.kind == 'codex' ? null : _pasteFiles,
         onWithdrawQueue: () => guardApi(
           context,
           () => ref.read(conversationProvider(widget.conversationId).notifier).clearQueue(),

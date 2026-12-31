@@ -103,6 +103,8 @@ class _FakeConversation extends ConversationController {
 }
 
 Future<void> _pumpShell(WidgetTester tester, {_FakeApp? app, double width = 1400}) async {
+  // 选中项落偏好（进程内内存表），每个用例从「没存过」开始
+  writePref('fleet.selection', '');
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);

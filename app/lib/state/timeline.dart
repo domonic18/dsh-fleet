@@ -1,6 +1,7 @@
 // server/src/agents/conversation.ts 的 Dart 镜像：客户端用 snapshot+实时帧增量重建时间线
 // 改动须与 server 侧同步（META_KEYS、switch 分支、finalize 语义）
 import '../client/dto.dart';
+import '../client/text_sanitize.dart';
 import '../client/turn_usage.dart';
 import 'timeline_item.dart';
 
@@ -68,20 +69,22 @@ class Timeline {
     final item = items[itemId];
     if (item == null) return;
     if (patch.status != null) item.status = patch.status!;
-    if (patch.text != null) item.text = patch.text;
-    if (patch.output != null) item.output = patch.output;
-    if (patch.diff != null) item.diff = patch.diff;
+    if (patch.text != null) item.patch('text', patch.text);
+    if (patch.output != null) item.patch('output', patch.output);
+    if (patch.diff != null) item.diff = patch.diff!.redacted();
     if (patch.decisionLabel != null) item.decision = {'label': patch.decisionLabel};
     item.finished = true;
   }
 
-  void appendDelta(String itemId, String delta, {bool input = false}) {
+  // 增量按块清洗：跨块边界被切断的凭据认不出，回合收尾的全文补丁会再过一遍
+  void appendDelta(String itemId, String delta, {bool input = false, bool output = false}) {
     final item = items[itemId];
     if (item == null) return;
+    final chunk = output ? stripAnsi(redactSecrets(delta)) : redactSecrets(delta);
     if (input) {
-      item.input = '${item.input ?? ''}$delta';
+      item.input = '${item.input ?? ''}$chunk';
     } else {
-      item.text = '${item.text ?? ''}$delta';
+      item.text = '${item.text ?? ''}$chunk';
     }
   }
 
@@ -157,7 +160,12 @@ class Timeline {
   void _applyDelta(Map<String, dynamic> event) {
     final itemId = event['itemId'];
     if (itemId is! String) return;
-    appendDelta(itemId, event['delta'] is String ? event['delta'] as String : '', input: event['field'] == 'input');
+    appendDelta(
+      itemId,
+      event['delta'] is String ? event['delta'] as String : '',
+      input: event['field'] == 'input',
+      output: event['field'] == 'output',
+    );
   }
 
   // 未 final 的条目视为中断：approval/question 记 cancelled，其余记 interrupted

@@ -163,3 +163,54 @@ class FileTreeMessageRow extends StatelessWidget {
     );
   }
 }
+
+/// 树头：根目录名 + git 提示 + 刷新
+class FileTreeToolbar extends StatelessWidget {
+  const FileTreeToolbar({required this.root, required this.hint, required this.onRefresh, this.hintDetail, super.key});
+
+  final String root;
+  final String? hint;
+  final String? hintDetail;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final parts = root.split('/').where((part) => part.isNotEmpty);
+    final hint = this.hint;
+    final hintDetail = this.hintDetail;
+    final hintStyle = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return SizedBox(
+      height: 32,
+      child: Row(
+        children: [
+          const SizedBox(width: 10),
+          Icon(Icons.snippet_folder_outlined, size: 14, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Tooltip(
+              message: root,
+              child: Text(
+                parts.isEmpty ? '/' : parts.last,
+                style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600, fontFamily: 'monospace'),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          if (hint != null)
+            hintDetail == null
+                ? Text(hint, style: hintStyle)
+                : Tooltip(message: hintDetail, child: Text(hint, style: hintStyle)),
+          IconButton(
+            onPressed: onRefresh,
+            icon: const Icon(Icons.refresh, size: 16),
+            tooltip: '刷新',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+          ),
+        ],
+      ),
+    );
+  }
+}

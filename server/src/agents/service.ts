@@ -7,8 +7,8 @@ import { startDriver } from "./driver.js";
 import { createFsProbe, listDirectories, withRealPaths } from "./fs-list.js";
 import type { DirectoryListing, WorkspaceView } from "./fs-list.js";
 import { homeDirectory } from "./paths.js";
-import type { FileTreeListing } from "./fs-tree.js";
-import { listEntries } from "./fs-tree.js";
+import type { FileFindListing, FileTreeListing } from "./fs-tree.js";
+import { findEntries, listEntries } from "./fs-tree.js";
 import { createGitStatus } from "./git-status.js";
 import type { GitStatusResult } from "./git-status.js";
 import { createInstaller, isInstallable } from "./install.js";
@@ -73,6 +73,7 @@ export interface AgentsService {
   startInstall(agentId: string): AgentResult;
   installStatus(agentId: string): InstallStatus;
   fileTree(path: string): FileTreeListing;
+  findFiles(path: string, query: string): Promise<FileFindListing>;
   listDirectories(path: string): DirectoryListing;
   gitStatus(path: string): Promise<GitStatusResult>;
   // 机器人目录内的文件读取与增删改（路径限定在已登记机器人目录内）
@@ -223,6 +224,7 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
     startInstall,
     installStatus: installer.status,
     fileTree: listEntries,
+    findFiles: findEntries,
     listDirectories,
     gitStatus,
     files,

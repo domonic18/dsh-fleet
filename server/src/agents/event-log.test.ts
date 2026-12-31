@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createEventLog } from "./event-log.js";
 import { createAgentsStore } from "./store.js";
 import { memoryTable } from "./memory-table-fixture.js";
-import type { ConversationRecord, TranscriptRecord, WorkspaceRecord } from "./types.js";
+import type { BroadcastPayload, ConversationRecord, TranscriptRecord, WorkspaceRecord } from "./types.js";
 
 function makeLog() {
   return createEventLog({
@@ -84,5 +84,45 @@ describe("event-log 事件链", () => {
       process.off("unhandledRejection", onUnhandled);
     }
     expect(unhandled).toEqual([]);
+  });
+});
+
+describe("event-log 工具输出清洗", () => {
+  function makeLogWithTranscript() {
+    const transcript = memoryTable<TranscriptRecord>();
+    const log = createEventLog({
+      store: createAgentsStore({
+        workspaces: memoryTable<WorkspaceRecord>(),
+        conversations: memoryTable<ConversationRecord>(),
+        transcript,
+      }),
+      iso: () => "2026-12-31T00:00:00.000Z",
+    });
+    const payloads: BroadcastPayload[] = [];
+    log.subscribe("c1", (payload) => payloads.push(payload));
+    return { log, transcript, payloads };
+  }
+
+  it("落库与广播的工具输出剥掉 ANSI 转义，其余字段与事件不动", async () => {
+    const { log, transcript, payloads } = makeLogWithTranscript();
+    await log.emitEvent("c1", { type: "item-start", itemId: "t1", kind: "tool", toolName: "Bash" });
+    await log.emitEvent("c1", {
+      type: "item-final",
+      itemId: "t1",
+      patch: { status: "done", output: "\u001B[32mok\u001B[0m\r\n\u001B]0;title\u0007done", text: "\u001B[1m正文\u001B[0m" },
+    });
+    const expected = { type: "item-final", itemId: "t1", patch: { status: "done", output: "ok\r\ndone", text: "\u001B[1m正文\u001B[0m" } };
+    expect(transcript.list("c1/").at(-1)?.event).toEqual(expected);
+    expect(payloads.at(-1)).toMatchObject({ kind: "event", event: expected });
+  });
+
+  it("output 增量帧剥掉转义，text 增量原样", async () => {
+    const { log, payloads } = makeLogWithTranscript();
+    await log.delta("c1", { kind: "delta", itemId: "t1", field: "output", delta: "\u001B[31mred\u001B[0m" });
+    await log.delta("c1", { kind: "delta", itemId: "t1", field: "text", delta: "\u001B[31mred\u001B[0m" });
+    expect(payloads).toEqual([
+      { kind: "delta", itemId: "t1", field: "output", delta: "red" },
+      { kind: "delta", itemId: "t1", field: "text", delta: "\u001B[31mred\u001B[0m" },
+    ]);
   });
 });

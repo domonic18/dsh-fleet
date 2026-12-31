@@ -9,7 +9,7 @@ import { createDshRoutes } from "./http/dsh-routes.js";
 import { fail, sendJson } from "./http/errors.js";
 import { createStaticHandler } from "./http/static.js";
 import { StatusError } from "./shared/errors.js";
-import { PACKAGE_VERSION } from "./shared/version.js";
+import { APP_COMMIT, PACKAGE_VERSION } from "./shared/version.js";
 
 const HOST_PATTERN = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 
@@ -54,7 +54,7 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
       return;
     }
     if (pathname === "/api/healthz") {
-      sendJson(response, 200, { ok: true, version: PACKAGE_VERSION });
+      sendJson(response, 200, { ok: true, version: PACKAGE_VERSION, ...(APP_COMMIT === undefined ? {} : { commit: APP_COMMIT }) });
       return;
     }
     if (pathname === "/api/agents" || pathname.startsWith("/api/agents/")) {

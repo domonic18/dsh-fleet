@@ -13,6 +13,7 @@ import '../../state/timeline.dart';
 import '../common/context_menu_region.dart';
 import '../common/notices.dart';
 import 'diff_card.dart';
+import 'file_tree_filter.dart';
 import 'file_tree_inline_input.dart';
 import 'file_tree_menu.dart';
 import 'file_tree_row.dart';
@@ -35,7 +36,10 @@ class FileTreeTab extends ConsumerStatefulWidget {
 
 class _FileTreeTabState extends ConsumerState<FileTreeTab> {
   final _expanded = <String>{};
+  final _filter = TextEditingController();
+  Timer? _filterTimer;
   Timer? _refreshTimer;
+  String _query = '';
   FileTreeInput? _input;
   // 失焦提交失败还回的输入框不抢焦点（用户已经点到别处去了）
   bool _inputAutofocus = true;
@@ -47,8 +51,11 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.rootPath != widget.rootPath) {
       _refreshTimer?.cancel();
+      _filterTimer?.cancel();
+      _filter.clear();
       _expanded.clear();
       _input = null;
+      _query = '';
       return;
     }
     // 新落地的改动：展开所在目录让标记可见
@@ -66,7 +73,31 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _filterTimer?.cancel();
+    _filter.dispose();
     super.dispose();
+  }
+
+  // 过滤词防抖后生效；清空立即恢复树
+  void _onFilterChanged(String value) {
+    _filterTimer?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) return setState(() => _query = '');
+    _filterTimer = Timer(_refreshDebounce, () {
+      if (mounted) setState(() => _query = query);
+    });
+  }
+
+  // 命中项：展开所在目录（清掉过滤后树里就在眼前），并在预览列打开
+  void _openMatch(String relative) {
+    final path = _root == '/' ? '/$relative' : '$_root/$relative';
+    setState(() => _expanded.addAll(ancestorDirs(widget.rootPath, path)));
+    ref.read(filePreviewProvider.notifier).open(workspacePath: widget.rootPath, path: path);
+  }
+
+  void _openFirstMatch() {
+    final first = ref.read(fileFindProvider((_root, _query))).value?.paths.firstOrNull;
+    if (first != null) _openMatch(first);
   }
 
   void _refresh() {
@@ -204,36 +235,56 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
     final gitError = gitAsync.error;
     return Column(
       children: [
-        _TreeToolbar(
+        FileTreeToolbar(
           root: widget.rootPath,
           hint: gitAsync.hasError ? 'git 状态不可用' : gitHintLabel(git, changed: gitCodes.changed),
           hintDetail: git is GitUnavailable ? git.detail : (gitError is ApiException ? gitError.message : null),
           onRefresh: _refresh,
         ),
+        FileTreeFilterField(controller: _filter, onChanged: _onFilterChanged, onSubmitted: _openFirstMatch),
         Expanded(
-          child: ContextMenuRegion(
-            behavior: HitTestBehavior.translucent,
-            onContextMenu: _backgroundMenu,
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-              itemCount: lines.length + (insertIndex == null ? 0 : 1),
-              itemBuilder: (context, index) {
-                if (insertIndex != null && index == insertIndex) return _inputRow(input, _inputAutofocus);
-                final lineIndex = insertIndex != null && index > insertIndex ? index - 1 : index;
-                final FileTreeLine line = lines[lineIndex];
-                if (line is FileTreeEntryLine && line.entry.path == renamePath) return _inputRow(input, _inputAutofocus);
-                return switch (line) {
-                  FileTreeEntryLine() => _entryRow(line, latestDiff, selectedPath),
-                  final FileTreeMessageLine message => FileTreeMessageRow(
-                    line: message,
-                    onRetry: message.kind == FileTreeMessageKind.failed ? () => ref.invalidate(fileTreeProvider(message.path)) : null,
-                  ),
-                };
-              },
-            ),
-          ),
+          child: _query.isEmpty
+              ? _tree(lines, insertIndex: insertIndex, renamePath: renamePath, latestDiff: latestDiff, selectedPath: selectedPath)
+              : FileTreeMatchList(
+                  root: _root,
+                  query: _query,
+                  gitCodes: gitCodes.codes,
+                  selectedPath: selectedPath,
+                  onOpen: _openMatch,
+                ),
         ),
       ],
+    );
+  }
+
+  Widget _tree(
+    List<FileTreeLine> lines, {
+    required int? insertIndex,
+    required String? renamePath,
+    required Map<String, DiffInfo> latestDiff,
+    required String? selectedPath,
+  }) {
+    final input = _input;
+    return ContextMenuRegion(
+      behavior: HitTestBehavior.translucent,
+      onContextMenu: _backgroundMenu,
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+        itemCount: lines.length + (insertIndex == null ? 0 : 1),
+        itemBuilder: (context, index) {
+          if (insertIndex != null && index == insertIndex) return _inputRow(input, _inputAutofocus);
+          final lineIndex = insertIndex != null && index > insertIndex ? index - 1 : index;
+          final FileTreeLine line = lines[lineIndex];
+          if (line is FileTreeEntryLine && line.entry.path == renamePath) return _inputRow(input, _inputAutofocus);
+          return switch (line) {
+            FileTreeEntryLine() => _entryRow(line, latestDiff, selectedPath),
+            final FileTreeMessageLine message => FileTreeMessageRow(
+              line: message,
+              onRetry: message.kind == FileTreeMessageKind.failed ? () => ref.invalidate(fileTreeProvider(message.path)) : null,
+            ),
+          };
+        },
+      ),
     );
   }
 
@@ -260,56 +311,6 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
       // git 记为删除且磁盘上已没有的文件没内容可看
       onOpen: entry.isDir || line.absent ? null : () => _open(entry),
       onSecondaryTap: (position) => _rowMenu(position, line, latestDiff[entry.path]),
-    );
-  }
-}
-
-class _TreeToolbar extends StatelessWidget {
-  const _TreeToolbar({required this.root, required this.hint, required this.onRefresh, this.hintDetail});
-
-  final String root;
-  final String? hint;
-  final String? hintDetail;
-  final VoidCallback onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final parts = root.split('/').where((part) => part.isNotEmpty);
-    final hint = this.hint;
-    final hintDetail = this.hintDetail;
-    final hintStyle = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    return SizedBox(
-      height: 32,
-      child: Row(
-        children: [
-          const SizedBox(width: 10),
-          Icon(Icons.snippet_folder_outlined, size: 14, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Tooltip(
-              message: root,
-              child: Text(
-                parts.isEmpty ? '/' : parts.last,
-                style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600, fontFamily: 'monospace'),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-          if (hint != null)
-            hintDetail == null
-                ? Text(hint, style: hintStyle)
-                : Tooltip(message: hintDetail, child: Text(hint, style: hintStyle)),
-          IconButton(
-            onPressed: onRefresh,
-            icon: const Icon(Icons.refresh, size: 16),
-            tooltip: '刷新',
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-          ),
-        ],
-      ),
     );
   }
 }

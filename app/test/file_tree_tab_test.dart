@@ -35,6 +35,15 @@ class _Fake {
   );
   int treeBuilds = 0;
   int gitBuilds = 0;
+  FileFindListing? findResult;
+  final findCalls = <String>[];
+
+  Future<FileFindListing> find(String root, String query) async {
+    findCalls.add(query);
+    final result = findResult;
+    if (result == null) throw const ApiException(500, '搜索失败');
+    return result;
+  }
 
   Future<FileTreeListing> tree(String path) async {
     treeBuilds += 1;
@@ -55,7 +64,11 @@ Future<ValueNotifier<_Props>> _mount(WidgetTester tester, _Fake fake, {_Props? i
     ProviderScope(
       // 同一测试里二次挂载换 overrides 须换 key，否则容器复用旧 overrides
       key: UniqueKey(),
-      overrides: [fileTreeProvider.overrideWith((ref, path) => fake.tree(path)), gitStatusProvider.overrideWith((ref, path) => fake.status(path))],
+      overrides: [
+        fileTreeProvider.overrideWith((ref, path) => fake.tree(path)),
+        gitStatusProvider.overrideWith((ref, path) => fake.status(path)),
+        fileFindProvider.overrideWith((ref, args) => fake.find(args.$1, args.$2)),
+      ],
       child: MaterialApp(
         theme: fleetTheme(),
         home: Scaffold(
@@ -166,6 +179,54 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('过滤：输入文件名后平铺命中，点按开预览并展开所在目录；清空恢复树', (tester) async {
+    final fake = _Fake()..findResult = const FileFindListing(paths: ['src/b.ts', 'a.ts'], truncated: false);
+    await _mount(tester, fake);
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField), ' b.ts ');
+    await tester.pump(const Duration(milliseconds: 200));
+    await _settle(tester);
+    expect(fake.findCalls, ['b.ts']);
+    expect(find.text('src/b.ts', findRichText: true), findsOneWidget);
+    expect(find.text('a.ts', findRichText: true), findsOneWidget);
+    // 树收起时过滤结果照样列出（不依赖逐级展开）
+    expect(find.text('src'), findsNothing);
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(FileTreeTab)));
+    await tester.tap(find.text('src/b.ts', findRichText: true));
+    await tester.pump();
+    expect(container.read(filePreviewProvider).path, '/w/src/b.ts');
+
+    await tester.tap(find.byTooltip('清除过滤'));
+    await tester.pump();
+    await _settle(tester);
+    expect(find.text('src'), findsOneWidget);
+    expect(find.text('b.ts'), findsOneWidget);
+  });
+
+  testWidgets('过滤：回车打开第一个命中；失败给原因与重试；没有匹配给空态', (tester) async {
+    final fake = _Fake()..findResult = const FileFindListing(paths: ['src/b.ts'], truncated: false);
+    await _mount(tester, fake);
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField), 'b');
+    await tester.pump(const Duration(milliseconds: 200));
+    await _settle(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(FileTreeTab)));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(container.read(filePreviewProvider).path, '/w/src/b.ts');
+
+    fake.findResult = null;
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pump(const Duration(milliseconds: 200));
+    await _settle(tester);
+    expect(find.text('搜索失败'), findsOneWidget);
+    fake.findResult = const FileFindListing(paths: [], truncated: false);
+    await tester.tap(find.text('重试'));
+    await _settle(tester);
+    expect(find.text('空目录'), findsOneWidget);
+  });
+
   testWidgets('新改动落地自动展开所在目录；工具收尾防抖刷新目录与 git 状态', (tester) async {
     final fake = _Fake();
     final props = await _mount(tester, fake);
@@ -234,7 +295,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           key: UniqueKey(),
-          overrides: [fileTreeProvider.overrideWith((ref, path) => fake.tree(path)), gitStatusProvider.overrideWith((ref, path) => fake.status(path))],
+          overrides: [
+        fileTreeProvider.overrideWith((ref, path) => fake.tree(path)),
+        gitStatusProvider.overrideWith((ref, path) => fake.status(path)),
+        fileFindProvider.overrideWith((ref, args) => fake.find(args.$1, args.$2)),
+      ],
           child: MaterialApp(
             theme: fleetTheme(),
             home: Scaffold(

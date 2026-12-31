@@ -26,7 +26,7 @@ void main() {
     final inputTop = tester.getTopLeft(inlineInput).dy;
     expect(inputTop, greaterThan(tester.getTopLeft(find.text('b.ts')).dy));
     expect(inputTop, lessThan(tester.getTopLeft(find.text('README.md')).dy));
-    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+    expect(tester.widget<TextField>(inlineField).focusNode!.hasFocus, isTrue);
 
     await typeAndSubmit(tester, 'hello.md');
     expect(requestBodies(fs, '/api/agents/fs/create'), [
@@ -98,16 +98,16 @@ void main() {
     expect(find.text('名称不能包含 / 或控制字符'), findsOneWidget);
     expect(requestBodies(fs, '/api/agents/fs/create'), isEmpty);
     expect(inlineInput, findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'bad/name');
+    expect(tester.widget<TextField>(inlineField).controller!.text, 'bad/name');
 
     fs.failNext = '已存在同名文件或文件夹';
-    await tester.enterText(find.byType(TextField), 'ok.md');
+    await tester.enterText(inlineField, 'ok.md');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settleTree(tester);
     expect(find.text('已存在同名文件或文件夹'), findsOneWidget);
     expect(inlineInput, findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'ok.md');
-    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+    expect(tester.widget<TextField>(inlineField).controller!.text, 'ok.md');
+    expect(tester.widget<TextField>(inlineField).focusNode!.hasFocus, isTrue);
 
     await typeAndSubmit(tester, 'ok.md');
     expect(find.text('ok.md'), findsOneWidget);
@@ -119,7 +119,7 @@ void main() {
     await mountFileTreeActions(tester, fs);
     await openRowMenu(tester, 'src');
     await chooseMenuItem(tester, '新文件');
-    await tester.enterText(find.byType(TextField), 'blur.md');
+    await tester.enterText(inlineField, 'blur.md');
     tester.binding.focusManager.primaryFocus?.unfocus();
     await settleTree(tester);
     expect(requestBodies(fs, '/api/agents/fs/create'), [
@@ -140,7 +140,7 @@ void main() {
     await mountFileTreeActions(tester, fs);
     await openRowMenu(tester, 'src');
     await chooseMenuItem(tester, '新文件');
-    await tester.enterText(find.byType(TextField), 'nope.md');
+    await tester.enterText(inlineField, 'nope.md');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settleTree(tester);
     expect(inlineInput, findsNothing);
@@ -155,9 +155,9 @@ void main() {
     await chooseMenuItem(tester, '重命名');
     // 行被输入框顶替（输入框里的文本不算行文本）
     expect(find.widgetWithText(FileTreeRow, 'README.md'), findsNothing);
-    // 第二行（src 之后）：工具栏 32 + 一行 26
-    expect(tester.getTopLeft(inlineInput).dy, closeTo(58, 0.01));
-    final controller = tester.widget<TextField>(find.byType(TextField)).controller!;
+    // 第二行（src 之后）：紧贴 src 行下沿（一行 26）
+    expect(tester.getTopLeft(inlineInput).dy, closeTo(tester.getTopLeft(find.widgetWithText(FileTreeRow, 'src')).dy + 26, 0.01));
+    final controller = tester.widget<TextField>(inlineField).controller!;
     expect(controller.text, 'README.md');
     expect(controller.selection.baseOffset, 0);
     expect(controller.selection.extentOffset, 6);
