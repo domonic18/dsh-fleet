@@ -47,6 +47,13 @@ function isIsoMs(value: unknown): boolean {
   return typeof value === "string" && ISO_MS.test(value);
 }
 
+// 出处对象：四个必填字段（senderName 可缺省）都须是字符串，混进别的类型就不认
+function isOriginDetail(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (!["channel", "senderId", "chatId", "messageId"].every((key) => typeof value[key] === "string")) return false;
+  return Object.values(value).every((field) => typeof field === "string");
+}
+
 export function workspaceId(path: string): string {
   return createHash("sha256").update(`dsh-fleet\nworkspace\n${path}`).digest("hex");
 }
@@ -124,8 +131,10 @@ function queuedProblems(value: unknown): string[] {
         problems.push("queued.attachmentIds 须为字符串数组");
       }
     }
+    if (item.origin !== undefined && typeof item.origin !== "string") problems.push("queued.origin 须为字符串");
+    if (item.originDetail !== undefined && !isOriginDetail(item.originDetail)) problems.push("queued.originDetail 字段须为字符串");
     for (const key of Object.keys(item)) {
-      if (key !== "text" && key !== "attachmentIds") problems.push(`queued 未知字段 ${key}`);
+      if (key !== "text" && key !== "attachmentIds" && key !== "origin" && key !== "originDetail") problems.push(`queued 未知字段 ${key}`);
     }
   }
   return problems;

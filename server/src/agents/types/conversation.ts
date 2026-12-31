@@ -1,11 +1,14 @@
 import type { AgentKind } from "./agent.js";
 import type { Result } from "./result.js";
+import type { UserMessageOrigin, UserMessageOriginDetail } from "./transcript.js";
 
 export type ConversationStatus = "idle" | "running" | "error";
 
 export interface QueuedPrompt {
   text: string;
   attachmentIds?: string[];
+  origin?: UserMessageOrigin;
+  originDetail?: UserMessageOriginDetail;
 }
 
 export interface ConversationRecord {

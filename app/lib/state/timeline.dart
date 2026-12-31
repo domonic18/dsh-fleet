@@ -21,6 +21,7 @@ const metaKeys = [
   'output',
   'decision',
   'answers',
+  'resolvedBy',
   'exitCode',
 ];
 
@@ -51,8 +52,8 @@ class Timeline {
     entries.add(TurnEndEntry(status, usage: usage, endedAt: at));
   }
 
-  void addUserMessage(String text, {List<AttachmentMeta> attachments = const []}) =>
-      entries.add(UserEntry(text, attachments: attachments));
+  void addUserMessage(String text, {List<AttachmentMeta> attachments = const [], String? origin, MessageOrigin? originDetail}) =>
+      entries.add(UserEntry(text, attachments: attachments, origin: origin, originDetail: originDetail));
 
   void startItem({
     required String itemId,
@@ -101,9 +102,12 @@ class Timeline {
     if (type is! String) return;
     switch (type) {
       case 'user-message':
+        final origin = raw['origin'];
         addUserMessage(
           raw['text'] is String ? raw['text'] as String : '',
           attachments: AttachmentMeta.listFrom(raw['attachments']),
+          origin: origin is String ? origin : null,
+          originDetail: MessageOrigin.fromJson(raw['originDetail']),
         );
       case 'turn-start':
         startTurn();

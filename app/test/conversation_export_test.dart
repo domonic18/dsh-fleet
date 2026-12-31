@@ -133,6 +133,22 @@ void main() {
     expect(markdown, contains('> 提示：进程已退出'));
   });
 
+  test('Markdown：IM 来源的用户消息标出来自哪个通道', () {
+    final markdown = exportMarkdown(
+      conversation: _conversation,
+      entries: [
+        const UserEntry(
+          '修一下',
+          origin: 'im',
+          originDetail: MessageOrigin(channel: 'feishu', senderId: 'ou_1', chatId: 'oc_1', messageId: 'om_1'),
+        ),
+        const UserEntry('web 消息', origin: 'web'),
+      ],
+    );
+    expect(markdown, contains('## 用户 · 来自飞书\n\n修一下'));
+    expect(markdown, contains('## 用户\n\nweb 消息'));
+  });
+
   test('Markdown：turn-end.usage 输出回合统计（步数按该回合工具条目计）', () {
     final tool = TimelineItem(itemId: 't', kind: ItemKind.tool, status: ItemStatus.done)..toolName = 'Bash';
     final markdown = exportMarkdown(

@@ -7,6 +7,17 @@ import '../common/widgets.dart';
 
 typedef RespondCallback = void Function(String requestId, Map<String, dynamic> decision);
 
+/// 应答出处：谁在哪个通道处理了这条请求（IM 通道文字应答后由服务端标注）
+String? _resolvedNote(TimelineItem item) {
+  final resolvedBy = item.resolvedBy;
+  if (resolvedBy == null) return null;
+  final channel = resolvedBy['channel'];
+  if (channel is! String || channel.isEmpty) return null;
+  final sender = resolvedBy['senderName'] ?? resolvedBy['senderId'];
+  final who = sender is String && sender.isNotEmpty ? sender : 'IM';
+  return '由 $who 在${imChannelLabel(channel)}里应答';
+}
+
 class ApprovalCard extends StatelessWidget {
   const ApprovalCard(this.item, {required this.onRespond, super.key});
 
@@ -21,11 +32,12 @@ class ApprovalCard extends StatelessWidget {
     if (!pending || requestId == null) {
       final decision = item.decision;
       final label = decision == null ? itemStatusLabel(item.status) : (decision['label'] as String? ?? itemStatusLabel(item.status));
+      final note = _resolvedNote(item);
       return BannerCard(
         icon: Icons.verified_user_outlined,
         title: item.title ?? '审批',
         body: item.detail,
-        trailing: Text(label, style: theme.textTheme.labelSmall),
+        trailing: Text(note == null ? label : '$label · $note', style: theme.textTheme.labelSmall),
       );
     }
     final options = item.options ?? const [];
@@ -131,10 +143,12 @@ class _QuestionCardState extends State<QuestionCard> {
     final item = widget.item;
     final requestId = item.requestId;
     if (item.status != ItemStatus.pending || requestId == null) {
+      final answers = JsonEncoder.withIndent('  ').convert(item.answers ?? {});
+      final note = _resolvedNote(item);
       return BannerCard(
         icon: Icons.help_outline,
         title: item.title ?? '提问',
-        body: JsonEncoder.withIndent('  ').convert(item.answers ?? {}),
+        body: note == null ? answers : '$answers\n$note',
         trailing: StatusChip.item(item.status),
       );
     }

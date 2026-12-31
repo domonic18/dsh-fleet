@@ -86,6 +86,8 @@ describe("conversationProblems", () => {
     expect(conversationProblems(conversation({ deletedAt: AT }))).toEqual([]);
     expect(conversationProblems(conversation({ lastSeenAt: AT }))).toEqual([]);
     expect(conversationProblems(conversation({ queued: [{ text: "hi" }, { text: "yo", attachmentIds: ["a1"] }] }))).toEqual([]);
+    const originDetail = { channel: "feishu", senderId: "ou_1", chatId: "oc_1", messageId: "om_1" };
+    expect(conversationProblems(conversation({ queued: [{ text: "hi", origin: "im", originDetail }] }))).toEqual([]);
     expect(conversationProblems(conversation({ preview: "最近一句" }))).toEqual([]);
   });
 
@@ -105,6 +107,12 @@ describe("conversationProblems", () => {
     expect(conversationProblems(conversation({ queued: [{ text: 1 }] }))).toContain("queued.text 须为字符串");
     expect(conversationProblems(conversation({ queued: [{ text: "hi", attachmentIds: [1] }] }))).toContain("queued.attachmentIds 须为字符串数组");
     expect(conversationProblems(conversation({ queued: [{ text: "hi", extra: true }] }))).toContain("queued 未知字段 extra");
+    expect(conversationProblems(conversation({ queued: [{ text: "hi", origin: 1 }] }))).toContain("queued.origin 须为字符串");
+    expect(conversationProblems(conversation({ queued: [{ text: "hi", originDetail: "feishu" }] }))).toContain("queued.originDetail 字段须为字符串");
+    expect(conversationProblems(conversation({ queued: [{ text: "hi", originDetail: { channel: "feishu" } }] }))).toContain("queued.originDetail 字段须为字符串");
+    expect(conversationProblems(conversation({ queued: [{ text: "hi", originDetail: { channel: "feishu", senderId: 1, chatId: "oc_1", messageId: "om_1" } }] }))).toContain(
+      "queued.originDetail 字段须为字符串",
+    );
     expect(conversationProblems(conversation({ preview: 1 }))).toContain("preview 须为字符串");
     expect(conversationProblems({ ...conversation(), seen: true })).toContain("未知字段 seen");
   });

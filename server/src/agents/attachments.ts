@@ -3,6 +3,7 @@ import { mkdirSync, promises as fs } from "node:fs";
 import { basename, join } from "node:path";
 import { StatusError } from "../shared/errors.js";
 import { isSafeId } from "./ids.js";
+import type { UserMessageOrigin, UserMessageOriginDetail } from "./types/transcript.js";
 export const ATTACHMENT_LIMITS = {
   imageBytes: 5 * 1024 * 1024,
   fileBytes: 20 * 1024 * 1024,
@@ -33,10 +34,12 @@ export interface PromptInput {
   attachments?: PromptAttachment[];
 }
 
-// 路由入口：只收附件 id，内容由服务端从暂存读取
+// 路由入口：只收附件 id，内容由服务端从暂存读取；origin 由入口决定（HTTP 恒为 web，IM 通道传 im）
 export interface PromptRequest {
   text: string;
   attachmentIds?: string[];
+  origin?: UserMessageOrigin;
+  originDetail?: UserMessageOriginDetail;
 }
 
 export class AttachmentError extends StatusError {}
