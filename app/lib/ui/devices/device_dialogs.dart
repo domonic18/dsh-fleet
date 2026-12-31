@@ -134,7 +134,7 @@ class _AddDeviceDialogState extends ConsumerState<_AddDeviceDialog> {
           FieldBlock(label: '身份文件路径（可选）', child: TextField(controller: _identityFile, decoration: const InputDecoration(hintText: '~/.ssh/id_ed25519'))),
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text('留空走 SSH 代理与 ~/.ssh/config 既有配置', style: labelSmall),
+            child: Text('留空走 SSH 代理与 ~/.ssh/config 既有配置；密钥须在服务所在机器上可读', style: labelSmall),
           ),
         ],
         if (_auth == 'password') ...[

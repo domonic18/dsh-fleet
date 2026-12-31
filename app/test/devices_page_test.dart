@@ -115,7 +115,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('登录密码'), findsNothing);
     expect(find.text('身份文件路径（可选）'), findsOneWidget);
-    expect(find.text('留空走 SSH 代理与 ~/.ssh/config 既有配置'), findsOneWidget);
+    expect(find.text('留空走 SSH 代理与 ~/.ssh/config 既有配置；密钥须在服务所在机器上可读'), findsOneWidget);
 
     await tester.tap(find.text('密码'));
     await tester.pumpAndSettle();

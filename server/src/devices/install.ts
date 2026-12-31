@@ -64,20 +64,29 @@ export function createRunnerInstaller(options: RunnerInstallerOptions = {}) {
     return result.code === 0;
   }
 
-  async function versionOk(device: DeviceRecord, node: string): Promise<{ ok: boolean; output: string }> {
+  async function versionOk(device: DeviceRecord, node: string): Promise<{ ok: boolean; output: string; sshFailure?: string }> {
     const result = await exec(device, `${node} --version`);
     const major = parseNodeMajor(result.stdout);
-    return { ok: result.code === 0 && major !== undefined && major >= NODE_MIN_MAJOR, output: result.stdout.trim() || "未知" };
+    const tail = result.stderr.trim().split("\n").pop()?.trim().slice(0, 200) ?? "";
+    // ssh 自身失败退出码 255（认证被拒 / 主机指纹未接受 / 连接不通）；127 / 126 才是远端 shell 找不到命令
+    const sshFailure = result.code === 255 && tail.length > 0 ? tail : undefined;
+    return { ok: result.code === 0 && major !== undefined && major >= NODE_MIN_MAJOR, output: result.stdout.trim() || "未知", ...(sshFailure === undefined ? {} : { sshFailure }) };
   }
 
   // 返回可用的 node 启动命令（绝对路径或 node）；找不到或版本过低抛 502
   async function resolveNode(device: DeviceRecord): Promise<string> {
     let lowVersion: string | undefined;
+    let firstFailure: string | undefined;
     for (const candidate of NODE_CANDIDATES) {
-      const { ok, output } = await versionOk(device, candidate);
+      const { ok, output, sshFailure } = await versionOk(device, candidate);
+      if (sshFailure !== undefined) {
+        firstFailure = sshFailure;
+        break;
+      }
       if (ok) return candidate;
       if (output !== "未知") lowVersion ??= output;
     }
+    if (firstFailure !== undefined) throw new StatusError(502, `SSH 认证或连接失败：${firstFailure}`);
     for (const shell of ["zsh", "bash"]) {
       const found = await exec(device, `${shell} -lc 'command -v node'`);
       if (found.code !== 0) continue;

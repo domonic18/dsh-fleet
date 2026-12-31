@@ -165,4 +165,25 @@ describe("runner 自动安装", () => {
     const noneInstaller = createRunnerInstaller({ exec: none, version: "0.2.0" });
     await expect(noneInstaller.ensure(device)).rejects.toThrow("未检测到 Node.js");
   });
+
+  it("ssh 认证 / 连接失败（退出码 255）单独报出原始原因，不当作没装 node", async () => {
+    const denied: SshExec = async () => result(255, "", "deadwalk@host: Permission denied (publickey).\n");
+    const deniedInstaller = createRunnerInstaller({ exec: denied, version: "0.2.0" });
+    await expect(deniedInstaller.ensure(device)).rejects.toThrow("SSH 认证或连接失败：deadwalk@host: Permission denied (publickey).");
+
+    const hostKey: SshExec = async () => result(255, "", "Host key verification failed.\n");
+    const hostKeyInstaller = createRunnerInstaller({ exec: hostKey, version: "0.2.0" });
+    await expect(hostKeyInstaller.ensure(device)).rejects.toThrow("Host key verification failed.");
+
+    // 远端 shell 找不到命令（127）不是 ssh 失败
+    const calls: string[] = [];
+    const exec: SshExec = async (_device, command) => {
+      calls.push(command);
+      if (command === "node --version") return result(127, "", "zsh: command not found: node");
+      return result(1);
+    };
+    const missing = createRunnerInstaller({ exec, version: "0.2.0" });
+    await expect(missing.ensure(device)).rejects.toThrow("未检测到 Node.js");
+    expect(calls.length).toBeGreaterThan(1);
+  });
 });
