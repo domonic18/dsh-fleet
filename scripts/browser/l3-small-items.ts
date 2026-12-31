@@ -182,7 +182,8 @@ async function run(rig: Rig, workspace: WorkspaceRecord, second: WorkspaceRecord
     await until(() => filter.count(), (count) => count === 1, 10_000, "过滤框出现");
     const filterHandle = await filter.elementHandle();
     await typeIntoField(page, filter, "README");
-    await until(() => nodes(page), (list) => list.some((node) => has(node, "README.md")), 10_000, "过滤结果出现");
+    // 未过滤的树本身就有 README.md：必须等 node_modules 也消失，才是命中列表真的换上了
+    await until(() => nodes(page), (list) => list.some((node) => has(node, "README.md")) && !list.some((node) => has(node, "node_modules")), 10_000, "过滤结果出现");
     const matched = await nodes(page);
     report.check("过滤 README：列出根目录的 README.md，跳过 node_modules", matched.some((node) => has(node, "README.md")) && !matched.some((node) => has(node, "node_modules")), matched.filter((node) => node.x > 1000 && node.y > 100).map(words).join(" | ").slice(0, 160));
 
