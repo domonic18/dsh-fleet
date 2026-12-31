@@ -3,6 +3,36 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/browser_text_focus.dart' show consumeFieldRefocus;
 import 'field_focus.dart';
+import 'widgets.dart';
+
+/// 输入区外壳：与时间线同宽居中；[above] 是输入框上方的状态条（待发附件 / 排队），靠左排
+class ComposerShell extends StatelessWidget {
+  const ComposerShell({required this.child, this.above = const [], super.key});
+
+  final Widget child;
+  final List<Widget> above;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: readingWidth),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final widget in above)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Align(alignment: Alignment.centerLeft, child: widget),
+              ),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class PromptComposer extends StatelessWidget {
   const PromptComposer({

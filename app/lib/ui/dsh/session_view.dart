@@ -10,14 +10,11 @@ import '../../state/prefs.dart';
 import '../../state/turn_groups.dart';
 import '../agents/capsules.dart';
 import '../agents/list_groups.dart';
-import '../agents/todo_bar.dart';
+import '../agents/session_scaffold.dart';
 import '../agents/turn_rows.dart';
 import '../common/composer.dart';
-import '../common/composer_caption.dart';
 import '../common/guard.dart';
 import '../common/queue_chip.dart';
-import '../common/timeline_list.dart';
-import '../common/widgets.dart';
 import 'dsh_pickers.dart';
 import 'dsh_skill_picker.dart';
 
@@ -31,29 +28,17 @@ class DshSessionView extends ConsumerStatefulWidget {
   ConsumerState<DshSessionView> createState() => _DshSessionViewState();
 }
 
-class _DshSessionViewState extends ConsumerState<DshSessionView> {
-  final _inputController = TextEditingController();
-  int _snap = 0;
-
-  @override
-  void dispose() {
-    _inputController.dispose();
-    super.dispose();
-  }
-
+class _DshSessionViewState extends ConsumerState<DshSessionView> with SessionInput {
   Future<void> _send() async {
-    final text = _inputController.text.trim();
+    final text = inputController.text.trim();
     if (text.isEmpty) return;
-    _inputController.clear();
-    setState(() => _snap++);
-    await guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).prompt(text));
+    await send(() => ref.read(dshSessionProvider(widget.sessionId).notifier).prompt(text));
   }
 
   Future<void> _retry(TurnGroup group) async {
     final text = group.user?.text.trim() ?? '';
     if (text.isEmpty) return;
-    setState(() => _snap++);
-    await guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).prompt(text));
+    await send(() => ref.read(dshSessionProvider(widget.sessionId).notifier).prompt(text), clearInput: false);
   }
 
   // 回合 → 行：与外部 Agent 对话页同构（用户气泡、可见条目、过程摘要折叠、统计脚注、操作行只挂最后一条回复、失败重试）
@@ -68,14 +53,12 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(dshSessionProvider(widget.sessionId));
-    if (state == null) return const Center(child: CircularProgressIndicator());
-    if (state.fatal != null) {
-      return EmptyView(state.fatal!, icon: Icons.cloud_off, onRetry: () => ref.invalidate(dshSessionProvider(widget.sessionId)));
+    if (state == null || state.projection == null) {
+      return sessionLoadingOrFatal(state?.fatal, () => ref.invalidate(dshSessionProvider(widget.sessionId)));
     }
     final projection = state.projection!;
     final entries = projection.entries;
     final running = projection.running;
-    final theme = Theme.of(context);
     final modelCatalog = ref.watch(dshModelsProvider).value;
     final permissionCatalog = ref.watch(dshPermissionsProvider).value;
     final groups = groupTurns(entries, conversationRunning: running);
@@ -84,46 +67,28 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> {
     final efforts = dshEffortsFor(modelCatalog, projection.modelRef);
     final appState = ref.watch(appStateProvider).value;
     final location = captionLocation(appState, workingDirectory: projection.workingDirectory);
-    return Column(
-      children: [
-        if (state.sseStatus == SseStatus.offline)
-          MaterialBanner(
-            content: Text('连接已断开，正在重连…', style: theme.textTheme.bodySmall),
-            leading: const Icon(Icons.wifi_off, size: 18),
-            actions: const [SizedBox.shrink()],
-          ),
-        if (state.notice != null)
-          MaterialBanner(
-            content: Text(state.notice!, style: theme.textTheme.bodySmall),
-            leading: const Icon(Icons.campaign_outlined, size: 18),
-            actions: const [SizedBox.shrink()],
-          ),
-        Expanded(
-          child: TimelineList(rows: rows, empty: const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline), snap: _snap),
-        ),
-        if (todos != null)
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: TodoBar(todos, running: running),
-            ),
-          ),
-        _ComposerArea(
-          controller: _inputController,
-          projection: projection,
-          permissionCatalog: permissionCatalog,
-          running: running,
-          enterSends: ref.watch(prefsProvider.select((prefs) => prefs.enterSends)),
-          onSend: _send,
-          onCancel: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).cancel()),
-          onPermission: (anchor) => pickDshPermissionFlow(context, ref, widget.sessionId, anchor),
-          onSkill: (anchor) => pickDshSkillFlow(context, widget.sessionId, anchor, _inputController),
-          effortLabel: efforts.isEmpty ? null : dshEffortLabel(modelCatalog, projection.modelRef),
-          onEffort: efforts.isEmpty ? null : (anchor) => pickDshEffortFlow(context, ref, widget.sessionId, anchor),
-          onWithdrawQueue: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).clearQueue()),
-        ),
-        ComposerCaption('本机 · $location'),
-      ],
+    return SessionScaffold(
+      offline: state.sseStatus == SseStatus.offline,
+      notice: state.notice,
+      rows: rows,
+      snap: snap,
+      running: running,
+      todos: todos,
+      caption: '本机 · $location',
+      composer: _ComposerArea(
+        controller: inputController,
+        projection: projection,
+        permissionCatalog: permissionCatalog,
+        running: running,
+        enterSends: ref.watch(prefsProvider.select((prefs) => prefs.enterSends)),
+        onSend: _send,
+        onCancel: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).cancel()),
+        onPermission: (anchor) => pickDshPermissionFlow(context, ref, widget.sessionId, anchor),
+        onSkill: (anchor) => pickDshSkillFlow(context, widget.sessionId, anchor, inputController),
+        effortLabel: efforts.isEmpty ? null : dshEffortLabel(modelCatalog, projection.modelRef),
+        onEffort: efforts.isEmpty ? null : (anchor) => pickDshEffortFlow(context, ref, widget.sessionId, anchor),
+        onWithdrawQueue: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).clearQueue()),
+      ),
     );
   }
 }
@@ -164,22 +129,9 @@ class _ComposerArea extends StatelessWidget {
     final showPermission = projection.permissionPreset != null || (permissionCatalog?.options.isNotEmpty ?? false);
     final effortLabel = this.effortLabel;
     final onEffort = this.onEffort;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (projection.queue.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: QueueChip(count: projection.queue.length, onWithdraw: onWithdrawQueue),
-                ),
-              ),
-            PromptComposer(
+    return ComposerShell(
+      above: [if (projection.queue.isNotEmpty) QueueChip(count: projection.queue.length, onWithdraw: onWithdrawQueue)],
+      child: PromptComposer(
               controller: controller,
               running: running,
               enterSends: enterSends,
@@ -205,9 +157,6 @@ class _ComposerArea extends StatelessWidget {
               ),
               hint: '给 DSH 发消息…',
             ),
-          ],
-        ),
-      ),
     );
   }
 }

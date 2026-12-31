@@ -191,9 +191,12 @@ class SectionLabel extends StatelessWidget {
   }
 }
 
+/// 会话内容区的版心宽度：时间线行、输入区、TODO 条共用
+const double readingWidth = 720;
+
 /// 阅读列的一行：滚动列表本身铺满工作区（滚动条留在右缘，dsh-Go 式），行内容再居中限宽
 class ReadingRow extends StatelessWidget {
-  const ReadingRow(this.child, {this.maxWidth = 720, super.key});
+  const ReadingRow(this.child, {this.maxWidth = readingWidth, super.key});
 
   final Widget child;
   final double maxWidth;

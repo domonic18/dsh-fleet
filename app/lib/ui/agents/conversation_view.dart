@@ -8,16 +8,13 @@ import '../../state/conversation.dart';
 import '../../state/pending_attachments.dart';
 import '../../state/prefs.dart';
 import '../../state/turn_groups.dart';
-import '../common/composer_caption.dart';
 import '../common/guard.dart';
-import '../common/timeline_list.dart';
-import '../common/widgets.dart';
 import 'capsules.dart';
 import 'composer_area.dart';
 import 'effort_picker.dart';
 import 'list_groups.dart';
 import 'mode_picker.dart';
-import 'todo_bar.dart';
+import 'session_scaffold.dart';
 import 'turn_rows.dart';
 
 // 标题 / 模型 / 重命名 / 详情 / 删除都在外壳标题栏；这里只有横幅、时间线、输入区与底注
@@ -30,26 +27,15 @@ class ConversationView extends ConsumerStatefulWidget {
   ConsumerState<ConversationView> createState() => _ConversationViewState();
 }
 
-class _ConversationViewState extends ConsumerState<ConversationView> {
-  final _inputController = TextEditingController();
-  int _snap = 0;
-
-  @override
-  void dispose() {
-    _inputController.dispose();
-    super.dispose();
-  }
-
+class _ConversationViewState extends ConsumerState<ConversationView> with SessionInput {
   // 发送成功才清待发区：失败时附件仍在暂存，用户可直接重试
   Future<void> _send() async {
     final attachments = ref.read(pendingAttachmentsProvider(widget.conversationId).notifier);
     final pending = ref.read(pendingAttachmentsProvider(widget.conversationId)).items;
-    final text = _inputController.text.trim();
+    final text = inputController.text.trim();
     if (text.isEmpty && pending.isEmpty) return;
     final ids = pending.map((attachment) => attachment.id).toList();
-    _inputController.clear();
-    setState(() => _snap++);
-    await guardApi(context, () async {
+    await send(() async {
       await ref.read(conversationProvider(widget.conversationId).notifier).prompt(text, attachmentIds: ids);
       attachments.clear();
     });
@@ -97,12 +83,11 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
   Future<void> _retry(TurnGroup group) async {
     final user = group.user;
     if (user == null) return;
-    setState(() => _snap++);
-    await guardApi(
-      context,
+    await send(
       () => ref
           .read(conversationProvider(widget.conversationId).notifier)
           .prompt(user.text, attachmentIds: user.attachments.map((attachment) => attachment.id).toList()),
+      clearInput: false,
     );
   }
 
@@ -120,68 +105,43 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     final state = ref.watch(conversationProvider(widget.conversationId));
     final conversation = state?.conversation;
     if (state == null || conversation == null) {
-      return state?.fatal != null
-          ? EmptyView(
-              state!.fatal!,
-              icon: Icons.cloud_off,
-              onRetry: () => ref.invalidate(conversationProvider(widget.conversationId)),
-            )
-          : const Center(child: CircularProgressIndicator());
+      return sessionLoadingOrFatal(state?.fatal, () => ref.invalidate(conversationProvider(widget.conversationId)));
     }
     final entries = state.timeline!.entries;
     final running = conversation.status == ConversationStatus.running;
-    final theme = Theme.of(context);
     final appState = ref.watch(appStateProvider).value;
     final agent = appState?.catalog.where((item) => item.id == conversation.agentId).firstOrNull;
     final groups = groupTurns(entries, conversationRunning: running);
     final rows = _rows(groups, running);
     final todos = groups.lastOrNull?.todos;
     final attachments = ref.watch(pendingAttachmentsProvider(widget.conversationId));
-    return Column(
-      children: [
-        if (state.sseStatus == SseStatus.offline)
-          MaterialBanner(
-            content: Text('连接已断开，正在重连…', style: theme.textTheme.bodySmall),
-            leading: const Icon(Icons.wifi_off, size: 18),
-            actions: const [SizedBox.shrink()],
-          ),
-        if (state.notice != null)
-          MaterialBanner(
-            content: Text(state.notice!, style: theme.textTheme.bodySmall),
-            leading: const Icon(Icons.campaign_outlined, size: 18),
-            actions: const [SizedBox.shrink()],
-          ),
-        Expanded(
-          child: TimelineList(rows: rows, empty: const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline), snap: _snap),
+    return SessionScaffold(
+      offline: state.sseStatus == SseStatus.offline,
+      notice: state.notice,
+      rows: rows,
+      snap: snap,
+      running: running,
+      todos: todos,
+      caption: '本机 · ${captionLocation(appState, workspaceId: conversation.workspaceId)}',
+      composer: ComposerArea(
+        controller: inputController,
+        conversation: conversation,
+        agent: agent,
+        running: running,
+        pending: attachments.items,
+        uploading: attachments.uploading,
+        enterSends: ref.watch(prefsProvider.select((prefs) => prefs.enterSends)),
+        onSend: _send,
+        onCancel: () => guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).cancel()),
+        onMode: (catalogItem, anchor) => _pickMode(conversation, catalogItem, anchor),
+        onEffort: (catalogItem, anchor) => _pickEffort(conversation, catalogItem, anchor),
+        onRemovePending: _removePending,
+        onAttach: agent?.kind == 'codex' ? null : _attach,
+        onWithdrawQueue: () => guardApi(
+          context,
+          () => ref.read(conversationProvider(widget.conversationId).notifier).clearQueue(),
         ),
-        if (todos != null)
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: TodoBar(todos, running: running),
-            ),
-          ),
-        ComposerArea(
-          controller: _inputController,
-          conversation: conversation,
-          agent: agent,
-          running: running,
-          pending: attachments.items,
-          uploading: attachments.uploading,
-          enterSends: ref.watch(prefsProvider.select((prefs) => prefs.enterSends)),
-          onSend: _send,
-          onCancel: () => guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).cancel()),
-          onMode: (catalogItem, anchor) => _pickMode(conversation, catalogItem, anchor),
-          onEffort: (catalogItem, anchor) => _pickEffort(conversation, catalogItem, anchor),
-          onRemovePending: _removePending,
-          onAttach: agent?.kind == 'codex' ? null : _attach,
-          onWithdrawQueue: () => guardApi(
-            context,
-            () => ref.read(conversationProvider(widget.conversationId).notifier).clearQueue(),
-          ),
-        ),
-        ComposerCaption('本机 · ${captionLocation(appState, workspaceId: conversation.workspaceId)}'),
-      ],
+      ),
     );
   }
 }

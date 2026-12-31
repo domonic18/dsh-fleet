@@ -9,25 +9,18 @@ import 'app_state.dart';
 import 'session_stream.dart';
 import 'timeline.dart';
 
-class ConversationState {
-  ConversationState({
+class ConversationState extends SessionStreamState<ConversationState> {
+  const ConversationState({
     required this.conversation,
     required this.timeline,
-    this.sseStatus = SseStatus.connecting,
-    this.notice,
-  }) : fatal = null;
+    super.sseStatus = SseStatus.connecting,
+    super.notice,
+  });
 
-  ConversationState.unavailable(String this.fatal)
-    : conversation = null,
-      timeline = null,
-      sseStatus = SseStatus.offline,
-      notice = null;
+  const ConversationState.unavailable(super.fatal) : conversation = null, timeline = null, super.unavailable();
 
   final ConversationRecord? conversation;
   final Timeline? timeline;
-  final SseStatus sseStatus;
-  final String? notice;
-  final String? fatal;
 
   ConversationState copyWith({ConversationRecord? conversation, SseStatus? sseStatus, String? notice}) {
     return ConversationState(
@@ -37,6 +30,9 @@ class ConversationState {
       notice: notice ?? this.notice,
     );
   }
+
+  @override
+  ConversationState withStream({SseStatus? sseStatus, String? notice}) => copyWith(sseStatus: sseStatus, notice: notice);
 }
 
 class ConversationController extends SseSessionController<ConversationState> {
@@ -49,15 +45,6 @@ class ConversationController extends SseSessionController<ConversationState> {
 
   @override
   ConversationState unavailable(String message) => ConversationState.unavailable(message);
-
-  @override
-  bool isUnavailable(ConversationState state) => state.fatal != null;
-
-  @override
-  ConversationState withStatus(ConversationState current, SseStatus status) => current.copyWith(sseStatus: status);
-
-  @override
-  ConversationState withNotice(ConversationState current, String? text) => current.copyWith(notice: text);
 
   @override
   void interpret(Map<String, dynamic> frame) {

@@ -11,24 +11,21 @@ import 'session_stream.dart';
 import 'timeline.dart';
 import 'turn_groups.dart';
 
-class DshSessionState {
-  DshSessionState({required this.projection, this.sseStatus = SseStatus.connecting, this.notice}) : fatal = null;
+class DshSessionState extends SessionStreamState<DshSessionState> {
+  const DshSessionState({required this.projection, super.sseStatus = SseStatus.connecting, super.notice});
 
-  DshSessionState.unavailable(String this.fatal)
-    : projection = null,
-      sseStatus = SseStatus.offline,
-      notice = null;
+  const DshSessionState.unavailable(super.fatal) : projection = null, super.unavailable();
 
   final DshProjection? projection;
-  final SseStatus sseStatus;
-  final String? notice;
-  final String? fatal;
 
   DshSessionState copyWith({DshProjection? projection, SseStatus? sseStatus, String? notice}) => DshSessionState(
     projection: projection ?? this.projection,
     sseStatus: sseStatus ?? this.sseStatus,
     notice: notice ?? this.notice,
   );
+
+  @override
+  DshSessionState withStream({SseStatus? sseStatus, String? notice}) => copyWith(sseStatus: sseStatus, notice: notice);
 }
 
 class DshSessionController extends SseSessionController<DshSessionState> {
@@ -42,15 +39,6 @@ class DshSessionController extends SseSessionController<DshSessionState> {
 
   @override
   DshSessionState unavailable(String message) => DshSessionState.unavailable(message);
-
-  @override
-  bool isUnavailable(DshSessionState state) => state.fatal != null;
-
-  @override
-  DshSessionState withStatus(DshSessionState current, SseStatus status) => current.copyWith(sseStatus: status);
-
-  @override
-  DshSessionState withNotice(DshSessionState current, String? text) => current.copyWith(notice: text);
 
   @override
   void interpret(Map<String, dynamic> frame) {
