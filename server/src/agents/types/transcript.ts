@@ -23,6 +23,13 @@ export interface Decision {
   label?: string;
 }
 
+// 应答出处：谁在哪个通道处理了这条审批 / 提问（fleet 界面据此显示「由 X 在飞书里应答」）
+export interface ResolvedBy {
+  channel: string;
+  senderId: string;
+  senderName?: string;
+}
+
 export type QuestionAnswers = Record<string, { answers: string[] }>;
 
 // 条目生命周期状态：running / pending 进行中，done / resolved / answered 正常收尾，failed / cancelled / interrupted 异常收尾
@@ -48,17 +55,28 @@ export interface ItemPatch {
   output?: string;
   decision?: Decision;
   answers?: QuestionAnswers;
+  resolvedBy?: ResolvedBy;
   exitCode?: number;
 }
 
 // 消息来源通道：M6 飞书等新入口接入时往这里加值（旧记录不带 origin）
-export type UserMessageOrigin = "web";
+export type UserMessageOrigin = "web" | "im";
+
+// IM 来源的出处：通道、发送者、会话与平台消息 id。只落转录供追溯，不进 prompt 正文
+export interface UserMessageOriginDetail {
+  channel: string;
+  senderId: string;
+  senderName?: string;
+  chatId: string;
+  messageId: string;
+}
 
 export interface UserMessageEvent {
   type: "user-message";
   text: string;
   attachments?: AttachmentMeta[];
   origin?: UserMessageOrigin;
+  originDetail?: UserMessageOriginDetail;
 }
 
 export interface TurnStartEvent {

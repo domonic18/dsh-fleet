@@ -15,6 +15,7 @@ import type {
   DeltaField,
   Driver,
   DriverExitInfo,
+  ItemPatch,
   MetaPatch,
   MutationResult,
   Protocol,
@@ -57,6 +58,8 @@ export interface AgentsManager extends WorkspaceCrud, ConversationCrud {
   clearQueue(conversationId: string): Promise<MutationResult>;
   cancel(conversationId: string): MutationResult;
   respond(conversationId: string, requestId: string, decision: Record<string, unknown>): MutationResult;
+  // 给已存在的条目补元数据（如 IM 通道的应答出处）：走事件链，不改条目状态
+  annotateItem(conversationId: string, itemId: string, patch: ItemPatch): MutationResult;
   snapshot(conversationId: string, since?: number): ConversationSnapshot | undefined;
   subscribe(conversationId: string, listener: BroadcastListener): () => void;
   onTranscript(listener: TranscriptListener): () => void;
@@ -233,6 +236,12 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     return runtime.protocol.respond(requestId, decision);
   }
 
+  function annotateItem(conversationId: string, itemId: string, patch: ItemPatch): MutationResult {
+    if (store.getConversation(conversationId) === undefined) return { ok: false, error: "对话不存在", notFound: true };
+    void log.emitEvent(conversationId, { type: "item-update", itemId, patch });
+    return { ok: true };
+  }
+
   function snapshot(conversationId: string, since?: number): ConversationSnapshot | undefined {
     const conversation = store.getConversation(conversationId);
     if (conversation === undefined) return undefined;
@@ -301,6 +310,7 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     clearQueue: (conversationId) => queue.clear(conversationId),
     cancel,
     respond,
+    annotateItem,
     snapshot,
     subscribe: log.subscribe,
     onTranscript: log.onTranscript,

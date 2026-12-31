@@ -90,6 +90,37 @@ class DiffInfo {
   DiffInfo redacted() => DiffInfo(path: path, oldText: redactSecrets(oldText), newText: redactSecrets(newText));
 }
 
+/// 用户消息的 IM 出处（镜像服务端 UserMessageOriginDetail）：通道、发送者、会话与平台消息 id
+class MessageOrigin {
+  const MessageOrigin({required this.channel, required this.senderId, required this.chatId, required this.messageId, this.senderName});
+
+  final String channel;
+  final String senderId;
+  final String chatId;
+  final String messageId;
+  final String? senderName;
+
+  static MessageOrigin? fromJson(dynamic raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final channel = raw['channel'];
+    final senderId = raw['senderId'];
+    final chatId = raw['chatId'];
+    final messageId = raw['messageId'];
+    if (channel is! String || senderId is! String || chatId is! String || messageId is! String) return null;
+    final senderName = raw['senderName'];
+    return MessageOrigin(
+      channel: channel,
+      senderId: senderId,
+      chatId: chatId,
+      messageId: messageId,
+      senderName: senderName is String ? senderName : null,
+    );
+  }
+}
+
+/// IM 通道 id 的显示名：设置页的通道列表给出正式 label，这里是时间线与导出里的兜底
+String imChannelLabel(String channel) => switch (channel) { 'feishu' => '飞书', _ => channel };
+
 class TimelineItem {
   TimelineItem({required this.itemId, required this.kind, required this.status});
 
@@ -109,6 +140,7 @@ class TimelineItem {
   String? output;
   Map<String, dynamic>? decision;
   Map<String, dynamic>? answers;
+  Map<String, dynamic>? resolvedBy;
   int? exitCode;
 
   /// 条目元数据的唯一写入口：正文、标题、工具输入输出与 diff 在这里统一清洗（秘钥打码，输出另剥终端控制序列）
@@ -140,6 +172,8 @@ class TimelineItem {
         decision = value as Map<String, dynamic>;
       case 'answers':
         answers = value as Map<String, dynamic>;
+      case 'resolvedBy':
+        if (value is Map<String, dynamic>) resolvedBy = value;
       case 'exitCode':
         exitCode = value as int;
     }
@@ -151,10 +185,16 @@ sealed class TimelineEntry {
 }
 
 class UserEntry extends TimelineEntry {
-  const UserEntry(this.text, {this.attachments = const []});
+  const UserEntry(this.text, {this.attachments = const [], this.origin, this.originDetail});
 
   final String text;
   final List<AttachmentMeta> attachments;
+
+  /// 来源通道（镜像服务端 UserMessageOrigin：'web' | 'im'）；旧记录不带
+  final String? origin;
+  final MessageOrigin? originDetail;
+
+  bool get fromIm => origin == 'im' && originDetail != null;
 }
 
 class ItemEntry extends TimelineEntry {

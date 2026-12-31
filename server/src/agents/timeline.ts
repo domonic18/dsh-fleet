@@ -1,4 +1,4 @@
-import type { ConversationRecord, ItemStatus, TranscriptRecord } from "./types.js";
+import type { ConversationRecord, ItemStatus, TranscriptRecord, UserMessageOrigin, UserMessageOriginDetail } from "./types.js";
 
 export interface TimelineItem {
   itemId: string;
@@ -8,7 +8,9 @@ export interface TimelineItem {
   [key: string]: unknown;
 }
 
-export type TimelineEntry = { type: "user"; text: string } | { type: "item"; item: TimelineItem };
+export type TimelineEntry =
+  | { type: "user"; text: string; attachments?: unknown; origin?: UserMessageOrigin; originDetail?: UserMessageOriginDetail }
+  | { type: "item"; item: TimelineItem };
 
 export interface TimelineProjection {
   entries: TimelineEntry[];
@@ -36,8 +38,13 @@ const META_KEYS = [
   "output",
   "decision",
   "answers",
+  "resolvedBy",
   "exitCode",
 ];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
 // 落库的事件来自各协议驱动，结构只做形状校验：未知状态串原样保留（客户端按字符串渲染）
 function normalizeStatus(status: unknown): ItemStatus {
@@ -76,10 +83,15 @@ export function createTimeline(): Timeline {
     if (typeof event.type !== "string") return;
     switch (event.type) {
       case "user-message": {
+        const detail = isRecord(event.originDetail) ? event.originDetail : undefined;
         entries.push({
           type: "user",
           text: typeof event.text === "string" ? event.text : "",
           ...(Array.isArray(event.attachments) && event.attachments.length > 0 ? { attachments: event.attachments } : {}),
+          ...(typeof event.origin === "string" ? { origin: event.origin as UserMessageOrigin } : {}),
+          ...(detail !== undefined && typeof detail.channel === "string" && typeof detail.senderId === "string" && typeof detail.chatId === "string" && typeof detail.messageId === "string"
+            ? { originDetail: detail as unknown as UserMessageOriginDetail }
+            : {}),
         });
         return;
       }

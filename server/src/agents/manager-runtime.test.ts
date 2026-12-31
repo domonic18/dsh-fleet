@@ -247,7 +247,7 @@ describe("agents manager configuration and history", () => {
     expect(snap?.timeline).toEqual({
       turn: "idle",
       entries: [
-        { type: "user", text: "hello" },
+        { type: "user", text: "hello", origin: "web" },
         { type: "item", item: { itemId: "c1", kind: "assistant", status: "done", text: "hi back", finished: true } },
       ],
     });

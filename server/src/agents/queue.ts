@@ -13,6 +13,14 @@ import type {
 
 export const MAX_QUEUE = 20;
 
+// 出处随消息一路带到落库：直通与排队都原样传，排队消息续跑时来源不丢
+function withOrigin(input: PromptRequest): Pick<PromptRequest, "origin" | "originDetail"> {
+  return {
+    ...(input.origin === undefined ? {} : { origin: input.origin }),
+    ...(input.originDetail === undefined ? {} : { originDetail: input.originDetail }),
+  };
+}
+
 export function withQueued(record: ConversationRecord, queued: readonly QueuedPrompt[]): ConversationRecord {
   const next = { ...record };
   if (queued.length > 0) next.queued = [...queued];
@@ -73,13 +81,13 @@ export function createPromptQueue(deps: PromptQueueDeps): PromptQueue {
       const busy = conversation.status === "running" || pendingPrompts.has(conversationId);
       const hasQueued = (conversation.queued?.length ?? 0) > 0;
       if (!busy && !hasQueued) {
-        return runDirect(conversationId, { text: parsed.text, attachmentIds: parsed.attachmentIds });
+        return runDirect(conversationId, { text: parsed.text, attachmentIds: parsed.attachmentIds, ...withOrigin(input) });
       }
       const target = resolvePromptTarget({ store, resolveAgent }, conversation, parsed.attachmentIds);
       if (!target.ok) return target;
       const missing = await checkAttachments(attachments, conversationId, parsed.attachmentIds);
       if (missing !== undefined) return { ok: false, error: missing };
-      const queued = [...(conversation.queued ?? []), { text: parsed.text, attachmentIds: parsed.attachmentIds }];
+      const queued = [...(conversation.queued ?? []), { text: parsed.text, attachmentIds: parsed.attachmentIds, ...withOrigin(input) }];
       if (queued.length > maxQueue) return { ok: false, error: `排队消息已达上限（${maxQueue} 条）` };
       if (!(await write(conversation, queued))) return { ok: false, error: "排队消息写入失败" };
       return { ok: true, queued: true };
