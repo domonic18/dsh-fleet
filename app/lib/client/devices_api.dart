@@ -6,11 +6,25 @@ Future<List<DeviceView>> fetchDevices() async {
   return [for (final item in map['devices'] as List) DeviceView.fromJson(item as Map<String, dynamic>)];
 }
 
-Future<DeviceView> addDevice({required String sshHost, String? name, String? remoteDir}) async {
+Future<DeviceView> addDevice({
+  required String sshHost,
+  String? name,
+  String? remoteDir,
+  String? username,
+  int? port,
+  String? authMethod,
+  String? identityFile,
+  String? password,
+}) async {
   final map = await postJson('/api/devices/add', {
     'sshHost': sshHost,
     'name': ?name,
     'remoteDir': ?remoteDir,
+    'username': ?username,
+    'port': ?port,
+    'authMethod': ?authMethod,
+    'identityFile': ?identityFile,
+    'password': ?password,
   });
   return DeviceView.fromJson(map['device'] as Map<String, dynamic>);
 }

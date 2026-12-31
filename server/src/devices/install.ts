@@ -48,28 +48,27 @@ export function createRunnerInstaller(options: RunnerInstallerOptions = {}) {
   const readBundle = options.readBundle ?? readFile;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
-  async function probe(alias: string): Promise<RemoteHost | undefined> {
-    const result = await exec(alias, `cat ${HOST_JSON}`);
+  async function probe(device: DeviceRecord): Promise<RemoteHost | undefined> {
+    const result = await exec(device, `cat ${HOST_JSON}`);
     if (result.code !== 0) return undefined;
     return parseHost(result.stdout);
   }
 
-  async function alive(alias: string, host: RemoteHost): Promise<boolean> {
-    const result = await exec(alias, `kill -0 ${host.pid}`);
+  async function alive(device: DeviceRecord, host: RemoteHost): Promise<boolean> {
+    const result = await exec(device, `kill -0 ${host.pid}`);
     return result.code === 0;
   }
 
   return {
     // 返回远端 runner 实际监听端口（连接失败的排查文案不含任何秘密）
     async ensure(device: DeviceRecord): Promise<number> {
-      const alias = device.sshHost;
-      const node = await exec(alias, "node --version");
+      const node = await exec(device, "node --version");
       if (node.code !== 0) throw new StatusError(502, "远端未检测到 Node.js（需要 ≥ 22）");
       const major = parseNodeMajor(node.stdout);
       if (major === undefined || major < 22) throw new StatusError(502, `远端 Node.js 版本过低（需要 ≥ 22，当前 ${node.stdout.trim() || "未知"}）`);
 
-      const current = await probe(alias);
-      if (current?.version === version && (await alive(alias, current))) return current.port;
+      const current = await probe(device);
+      if (current?.version === version && (await alive(device, current))) return current.port;
 
       let bundle: Buffer;
       try {
@@ -79,14 +78,14 @@ export function createRunnerInstaller(options: RunnerInstallerOptions = {}) {
       }
       const hash = createHash("sha256").update(bundle).digest("hex").slice(0, 16);
       const dir = `~/.dsh-fleet/runner/versions/${hash}`;
-      const upload = await exec(alias, `mkdir -p ${dir} && cat > ${dir}/fleet-runner.mjs`, { input: bundle, timeoutMs: 120_000 });
+      const upload = await exec(device, `mkdir -p ${dir} && cat > ${dir}/fleet-runner.mjs`, { input: bundle, timeoutMs: 120_000 });
       if (upload.code !== 0) throw new StatusError(502, `runner 上传失败：${upload.stderr.trim().slice(0, 200)}`);
-      const start = await exec(alias, `FLEET_RUNNER=1 nohup node ${dir}/fleet-runner.mjs > ~/.dsh-fleet/runner/last-run.log 2>&1 &`);
+      const start = await exec(device, `FLEET_RUNNER=1 nohup node ${dir}/fleet-runner.mjs > ~/.dsh-fleet/runner/last-run.log 2>&1 &`);
       if (start.code !== 0) throw new StatusError(502, `runner 启动命令失败：${start.stderr.trim().slice(0, 200)}`);
 
       for (let attempt = 0; attempt < START_POLL_TIMES; attempt += 1) {
-        const host = await probe(alias);
-        if (host?.version === version && (await alive(alias, host))) return host.port;
+        const host = await probe(device);
+        if (host?.version === version && (await alive(device, host))) return host.port;
         await sleep(500);
       }
       throw new StatusError(502, "runner 启动失败：请查看远端 ~/.dsh-fleet/runner/last-run.log");

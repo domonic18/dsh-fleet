@@ -49,7 +49,7 @@ void main() {
     expect(find.text('SSH 连接失败'), findsOneWidget);
   });
 
-  testWidgets('添加设备对话框：非法 SSH 别名本地校验拦截，不发请求', (tester) async {
+  testWidgets('添加设备对话框：非法主机或别名本地校验拦截，不发请求', (tester) async {
     tester.view.physicalSize = const Size(1200, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -67,6 +67,46 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), 'bad host!');
     await tester.tap(find.text('添加并连接'));
     await tester.pump();
-    expect(find.textContaining('SSH 别名须为'), findsOneWidget);
+    expect(find.textContaining('主机或别名格式不正确'), findsOneWidget);
+  });
+
+  testWidgets('认证方式切换：密码 / 身份文件字段按需出现并做必填校验', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appStateProvider.overrideWith(() => _FakeApp()), devicesProvider.overrideWith(() => _FakeDevices())],
+        child: const MaterialApp(home: Scaffold(body: DevicesPage())),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('添加设备'));
+    await tester.pumpAndSettle();
+    expect(find.text('登录密码'), findsNothing);
+    expect(find.text('身份文件路径'), findsNothing);
+
+    await tester.tap(find.text('密码'));
+    await tester.pumpAndSettle();
+    expect(find.text('登录密码'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), 'deploy@builder.example:2222');
+    await tester.ensureVisible(find.text('添加并连接'));
+    await tester.tap(find.text('添加并连接'));
+    await tester.pump();
+    expect(find.text('请选择密码登录时填写密码', skipOffstage: false), findsOneWidget);
+
+    await tester.tap(find.text('身份文件'));
+    await tester.pumpAndSettle();
+    expect(find.text('登录密码'), findsNothing);
+    expect(find.text('身份文件路径', skipOffstage: false), findsOneWidget);
+    await tester.ensureVisible(find.text('添加并连接'));
+    await tester.tap(find.text('添加并连接'));
+    await tester.pump();
+    expect(find.text('请选择身份文件登录时填写身份文件路径', skipOffstage: false), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(3), '70000');
+    await tester.tap(find.text('添加并连接'));
+    await tester.pump();
+    expect(find.text('SSH 端口须为 1–65535', skipOffstage: false), findsOneWidget);
   });
 }

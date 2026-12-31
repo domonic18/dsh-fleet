@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { SHORT_KILL_GRACE_MS } from "../shared/process.js";
+import { sshConnectionArgs, sshConnectionEnv } from "./ssh-target.js";
+import type { DeviceRecord } from "./types.js";
 
 export interface DeviceTunnel {
   stop(): Promise<void>;
@@ -9,7 +11,7 @@ export interface DeviceTunnel {
   tail(): string[];
 }
 
-export type SpawnProcess = (command: string, args: string[], options: { detached: boolean; stdio: ["ignore", "ignore", "pipe"] }) => ChildProcess;
+export type SpawnProcess = (command: string, args: string[], options: { detached: boolean; stdio: ["ignore", "ignore", "pipe"]; env: NodeJS.ProcessEnv }) => ChildProcess;
 
 // 探一个空闲回环端口给 ssh -L 绑定；拿到即释放，撞口由 ExitOnForwardFailure 兜底
 export function allocateLocalPort(): Promise<number> {
@@ -29,7 +31,7 @@ export function allocateLocalPort(): Promise<number> {
 }
 
 export interface SshTunnelOptions {
-  alias: string;
+  device: DeviceRecord;
   remotePort: number;
   localPort: number;
   spawnProcess?: SpawnProcess;
@@ -45,13 +47,16 @@ export function createSshTunnel(options: SshTunnelOptions): DeviceTunnel {
     "-T",
     "-L",
     `127.0.0.1:${options.localPort}:127.0.0.1:${options.remotePort}`,
-    "-o", "BatchMode=yes",
     "-o", "ExitOnForwardFailure=yes",
     "-o", "ServerAliveInterval=15",
     "-o", "ServerAliveCountMax=3",
-    options.alias,
+    ...sshConnectionArgs(options.device),
   ];
-  const child = spawnProcess("ssh", args, { detached: process.platform !== "win32", stdio: ["ignore", "ignore", "pipe"] });
+  const child = spawnProcess("ssh", args, {
+    detached: process.platform !== "win32",
+    stdio: ["ignore", "ignore", "pipe"],
+    env: { ...process.env, ...sshConnectionEnv(options.device) },
+  });
   const tail: string[] = [];
   const handlers: (() => void)[] = [];
   let exited = false;

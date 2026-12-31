@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import fs from "node:fs";
 import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSshTunnel as realCreateSshTunnel } from "./tunnel.js";
@@ -22,7 +23,7 @@ describe("SSH 隧道", () => {
     const child = fakeChild();
     const calls: { command: string; args: string[] }[] = [];
     realCreateSshTunnel({
-      alias: "nas",
+      device: { id: "dev-1", name: "nas", sshHost: "nas", remoteDir: "~/work", addedAt: "2026-12-31T00:00:00Z" },
       remotePort: 8900,
       localPort: 43210,
       spawnProcess: (command, args) => {
@@ -48,7 +49,7 @@ describe("SSH 隧道", () => {
       return true;
     });
     const child = fakeChild();
-    const tunnel = realCreateSshTunnel({ alias: "nas", remotePort: 8900, localPort: 43210, spawnProcess: () => child as never, killGraceMs: 500 });
+    const tunnel = realCreateSshTunnel({ device: { id: "dev-1", name: "nas", sshHost: "nas", remoteDir: "~/work", addedAt: "2026-12-31T00:00:00Z" }, remotePort: 8900, localPort: 43210, spawnProcess: () => child as never, killGraceMs: 500 });
     let exits = 0;
     tunnel.onExit(() => {
       exits += 1;
@@ -68,7 +69,7 @@ describe("SSH 隧道", () => {
 
   it("stderr 留尾 5 行供诊断；进程退出触发 onExit", () => {
     const child = fakeChild();
-    const tunnel = realCreateSshTunnel({ alias: "nas", remotePort: 8900, localPort: 43210, spawnProcess: () => child as never });
+    const tunnel = realCreateSshTunnel({ device: { id: "dev-1", name: "nas", sshHost: "nas", remoteDir: "~/work", addedAt: "2026-12-31T00:00:00Z" }, remotePort: 8900, localPort: 43210, spawnProcess: () => child as never });
     let exited = false;
     tunnel.onExit(() => {
       exited = true;
@@ -77,6 +78,43 @@ describe("SSH 隧道", () => {
     expect(tunnel.tail()).toEqual(["line-3", "line-4", "line-5", "line-6", "line-7"]);
     child.emit("exit", 255);
     expect(exited).toBe(true);
+  });
+
+  it("身份文件与密码认证：-i / 端口 / 用户名进 argv，密码只经 SSH_ASKPASS 环境变量", () => {
+    const child = fakeChild();
+    const calls: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
+    const device = {
+      id: "dev-1", name: "box", sshHost: "builder.example", remoteDir: "~/work", addedAt: "2026-12-31T00:00:00Z",
+      username: "deploy", port: 2222, authMethod: "password" as const, password: "s3cret",
+    };
+    realCreateSshTunnel({ device, remotePort: 8900, localPort: 43210, spawnProcess: (_command, args, options) => {
+      calls.push({ args, env: options.env });
+      return child as never;
+    } });
+    const { args, env } = calls[0]!;
+    expect(args).toContain("BatchMode=no");
+    expect(args).not.toContain("BatchMode=yes");
+    expect(args).toContain("NumberOfPasswordPrompts=1");
+    expect(args.slice(args.indexOf("-p"), args.indexOf("-p") + 2)).toEqual(["-p", "2222"]);
+    expect(args.at(-1)).toBe("deploy@builder.example");
+    expect(env.FLEET_DEVICE_PASSWORD).toBe("s3cret");
+    expect(env.SSH_ASKPASS_REQUIRE).toBe("force");
+    expect(env.SSH_ASKPASS).toBeTruthy();
+    expect(args.join(" ")).not.toContain("s3cret");
+    expect(fs.readFileSync(String(env.SSH_ASKPASS), "utf8")).toContain("FLEET_DEVICE_PASSWORD");
+
+    const { password: _password, ...withoutPassword } = device;
+    void _password;
+    realCreateSshTunnel({
+      device: { ...withoutPassword, authMethod: "identity", identityFile: "~/.ssh/id_ed25519" },
+      remotePort: 8900, localPort: 43210, spawnProcess: (_command, nextArgs, options) => {
+        expect(nextArgs).toContain("BatchMode=yes");
+        expect(nextArgs.slice(nextArgs.indexOf("-i"), nextArgs.indexOf("-i") + 2)).toEqual(["-i", "~/.ssh/id_ed25519"]);
+        expect(nextArgs).toContain("IdentitiesOnly=yes");
+        expect(options.env.SSH_ASKPASS).toBeUndefined();
+        return child as never;
+      },
+    });
   });
 
   it("重连退避：1s 指数到 30s 封顶", () => {
