@@ -148,6 +148,9 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
             if (columns.panelDocked) ...[
               const VerticalDivider(width: shellDividerWidth),
               SizedBox(
+                // 预览列插在对话列与面板之间会改变 Row 的子项序：不给 key 整个面板会被当成新子树重挂，
+                // 文件树的展开态与过滤框就丢了（预览一开过滤被清空）
+                key: const ValueKey('detail-panel'),
                 width: columns.panelWidth,
                 child: switch (selection) {
                   ConversationSelection(:final conversationId) => DetailPanel(conversationId: conversationId),
