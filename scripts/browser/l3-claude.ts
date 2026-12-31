@@ -124,7 +124,13 @@ async function run(rig: Rig, workspace: WorkspaceRecord): Promise<number> {
     report.check("回合摘要「已完成 · N 次工具调用 · 1 条消息 · 1 次审批」", /已完成 · [1-9]\d* 次工具调用 · \d+ 条消息 · 1 次审批/.test(summary), summary.slice(0, 120));
     await clickText(page, "次工具调用");
     const expanded = await nodes(page);
-    report.check("展开摘要有 Bash 工具卡，标题是命令本身而不是「Bash：Bash」", expanded.some((node) => node.role === "button" && has(node, "Bash：echo hello > l3-out.txt")) && !expanded.some((node) => has(node, "Bash：Bash")));
+    // 命令怎么写由模型定（可能先 ls 再写、用绝对路径），只断言卡片标题取自实际命令而不是工具名
+    const titleHead = typeof tool?.title === "string" ? tool.title.slice(0, 10) : "";
+    report.check(
+      "展开摘要有 Bash 工具卡，标题是命令本身而不是「Bash：Bash」",
+      titleHead.length > 0 && expanded.some((node) => node.role === "button" && has(node, `Bash：${titleHead}`)) && !expanded.some((node) => has(node, "Bash：Bash")),
+      `title=${String(tool?.title)}`,
+    );
   });
 
   await step(page, "改文件", async () => {
