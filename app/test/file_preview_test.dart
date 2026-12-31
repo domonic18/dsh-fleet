@@ -120,10 +120,13 @@ void main() {
   });
 
   group('FilePreviewBody', () {
+    // FilePreviewBody 读文件归属（fsScopeProvider），需要 ProviderScope
     Future<void> pumpBody(WidgetTester tester, FileContent content, {bool source = false}) => tester.pumpWidget(
-      MaterialApp(
-        theme: fleetTheme(),
-        home: Scaffold(body: FilePreviewBody(content: content, source: source)),
+      ProviderScope(
+        child: MaterialApp(
+          theme: fleetTheme(),
+          home: Scaffold(body: FilePreviewBody(content: content, source: source)),
+        ),
       ),
     );
 

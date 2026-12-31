@@ -87,6 +87,7 @@ export function createRemoteProxy(options: RemoteProxyOptions): RouteHandler {
   function unscopeBody(body: Record<string, unknown>): Record<string, unknown> {
     const result = { ...body };
     delete result.deviceId;
+    delete result.localOnly;
     for (const key of ID_FIELDS) {
       const value = result[key];
       if (typeof value === "string") result[key] = unscopeId(value).localId;
@@ -108,6 +109,8 @@ export function createRemoteProxy(options: RemoteProxyOptions): RouteHandler {
 
   function unscopedQuery(query: URLSearchParams): string {
     const params = new URLSearchParams(query);
+    params.delete("deviceId");
+    params.delete("localOnly");
     for (const key of ID_FIELDS) {
       const value = params.get(key);
       if (value !== null) params.set(key, unscopeId(value).localId);
@@ -176,8 +179,16 @@ export function createRemoteProxy(options: RemoteProxyOptions): RouteHandler {
           const { deviceId } = unscopeId(query.get("conversationId") ?? "");
           if (deviceId !== undefined) return proxySse(device(deviceId), query, request, response);
         } else if (pathname === "/api/agents/attachment" || pathname === "/api/agents/fs/file") {
+          // 显式 deviceId / localOnly=1 优先于路径映射（远端与本机同路径时路径映射无法区分）
+          const explicitDevice = query.get("deviceId");
           const scoped = unscopeId(query.get("conversationId") ?? "");
-          const target = scoped.deviceId !== undefined ? device(scoped.deviceId) : pathname === "/api/agents/fs/file" ? pathDevice(query.get("path") ?? "") : undefined;
+          const target = explicitDevice !== null
+            ? device(explicitDevice)
+            : scoped.deviceId !== undefined
+              ? device(scoped.deviceId)
+              : pathname === "/api/agents/fs/file" && query.get("localOnly") !== "1"
+                ? pathDevice(query.get("path") ?? "")
+                : undefined;
           if (target !== undefined) return proxyBinary(target, pathname, query, request, response);
         } else if (pathname === "/api/agents/conversation" || pathname === "/api/agents/workspace/memory" || pathname === "/api/agents/install/status") {
           const scopedField = pathname === "/api/agents/workspace/memory" ? "id" : pathname === "/api/agents/install/status" ? "agentId" : "conversationId";
@@ -197,9 +208,11 @@ export function createRemoteProxy(options: RemoteProxyOptions): RouteHandler {
       const body = parseBody(raw);
       let target: DeviceView | undefined;
       const explicitDevice = typeof body.deviceId === "string" ? body.deviceId : undefined;
+      // localOnly：调用方声明这是本机路径，跳过 id 前缀与路径映射（远端与本机同路径时路径映射无法区分）
+      const localOnly = body.localOnly === true;
       if (explicitDevice !== undefined) {
         target = device(explicitDevice);
-      } else {
+      } else if (!localOnly) {
         for (const key of ID_FIELDS) {
           const value = body[key];
           if (typeof value !== "string") continue;
