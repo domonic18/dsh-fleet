@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/detail_data.dart';
+import '../../state/usage_labels.dart';
 
 /// 详情面板的统计卡（仿 dsh-Go）：时长 / 步骤 / 改动文件 / tokens 每秒四项 + 「已用 N tokens · 命中 X%」。
 /// 上下文占用条需要模型上下文窗口，服务端未采集，暂不渲染。

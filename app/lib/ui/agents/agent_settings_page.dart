@@ -12,6 +12,7 @@ import '../common/widgets.dart';
 import '../theme/status_colors.dart';
 import 'agent_actions.dart';
 import 'agent_icons.dart';
+import 'agent_labels.dart';
 import 'cli_path_dialog.dart';
 import 'effort_picker.dart';
 import 'install_actions.dart';
@@ -29,7 +30,7 @@ class AgentSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final directory = ref.watch(agentDirectoryProvider);
-    final agent = directory.value?.agents.where((item) => item.id == agentId).firstOrNull;
+    final agent = directory.value?.agents.byId(agentId);
     final Widget body;
     if (agent == null) {
       body = directory.when(
@@ -39,7 +40,7 @@ class AgentSettingsPage extends ConsumerWidget {
       );
     } else {
       final state = ref.watch(appStateProvider).value;
-      final item = state?.catalog.where((entry) => entry.id == agentId).firstOrNull;
+      final item = state?.catalog.byId(agentId);
       final running = state?.conversations.any((conversation) => conversation.agentId == agentId && conversation.status == ConversationStatus.running) ?? false;
       body = _SettingsBody(
         agent: agent,
@@ -49,18 +50,7 @@ class AgentSettingsPage extends ConsumerWidget {
         builtinIds: directory.value!.builtinIds,
       );
     }
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(child: body),
-          Positioned(
-            top: 12,
-            left: 16,
-            child: SafeArea(child: PageBackButton(onTap: () => Navigator.of(context).maybePop())),
-          ),
-        ],
-      ),
-    );
+    return PushedPage(child: body);
   }
 }
 
@@ -110,7 +100,7 @@ class _SettingsBody extends ConsumerWidget {
       if (version != null && version.isNotEmpty) version,
       if (source != null && source.isNotEmpty) source,
     ];
-    final kindLabel = agentKindLabels[agent.kind] ?? agent.kind;
+    final kindLabel = agentKindLabel(agent.kind);
     final cliPath = item?.path ?? agent.command;
     // 命令里带斜杠 = 用户或安装器显式指定的路径；裸命令名走 PATH 自动检测
     final explicitPath = agent.command.contains('/');
@@ -230,11 +220,11 @@ class _SettingsBody extends ConsumerWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: settingsSectionGap),
             ],
             if (version != null && version.isNotEmpty) ...[
               SettingsGroupCard(children: [SettingsRow(icon: Icons.info_outline, title: '版本', value: version)]),
-              const SizedBox(height: 28),
+              const SizedBox(height: settingsSectionGap),
             ],
             const SettingsGroupTitle('CLI 与路径'),
             SettingsGroupCard(
@@ -263,7 +253,7 @@ class _SettingsBody extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: settingsSectionGap),
             const SettingsGroupTitle('配置'),
             SettingsGroupCard(
               children: [

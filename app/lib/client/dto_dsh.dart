@@ -154,3 +154,8 @@ class ModelsCatalog {
   final List<String> routableProviders;
   final List<ProviderGroup> groups;
 }
+
+/// 按 sessionId 取会话
+extension SessionSummaries on List<SessionSummary> {
+  SessionSummary? byId(String? sessionId) => sessionId == null ? null : where((item) => item.sessionId == sessionId).firstOrNull;
+}

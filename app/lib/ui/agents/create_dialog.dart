@@ -110,7 +110,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
   }
 
   bool get _dsh => _agentId == _dshAgentTag;
-  CatalogItem? get _agent => _catalog.where((item) => item.id == _agentId).firstOrNull;
+  CatalogItem? get _agent => _catalog.byId(_agentId);
 
   // 换 Agent 后模型目录、可用权限模式与思考深度都变了，选择一律回落默认
   void _selectAgent(String? value) {
@@ -189,7 +189,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
       ],
       onChanged: (value) {
         if (value == null) return;
-        final item = catalog.where((candidate) => candidate.id == value).firstOrNull;
+        final item = catalog.byId(value);
         if (item != null && !item.available) {
           // 不改变选中 Agent；换 key 让下拉回滚到当前选中项
           setState(() => _agentFieldEpoch++);

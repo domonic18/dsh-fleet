@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/state/turn_groups.dart';
+import 'package:fleet/state/usage_labels.dart';
 
 // 用真实投影构建 entries，顺带锁定 Timeline 与 groupTurns 的衔接
 List<TimelineEntry> _entries(List<Map<String, dynamic>> events) => projectEvents(events).entries;

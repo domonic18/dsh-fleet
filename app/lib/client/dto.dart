@@ -123,6 +123,19 @@ class ConversationRecord {
   }
 }
 
+/// 按 id 取记录：界面与状态层统一走这里，不再各自 where(...).firstOrNull
+extension CatalogItems on List<CatalogItem> {
+  CatalogItem? byId(String? id) => id == null ? null : where((item) => item.id == id).firstOrNull;
+}
+
+extension Workspaces on List<WorkspaceRecord> {
+  WorkspaceRecord? byId(String? id) => id == null ? null : where((item) => item.id == id).firstOrNull;
+}
+
+extension Conversations on List<ConversationRecord> {
+  ConversationRecord? byId(String? id) => id == null ? null : where((item) => item.id == id).firstOrNull;
+}
+
 // 附件元数据：镜像 user-message.attachments 与 attachment/upload 响应（服务端不下发 path/data）
 class AttachmentMeta {
   const AttachmentMeta({required this.id, required this.name, required this.kind, required this.mimeType, required this.size});
@@ -145,12 +158,6 @@ class AttachmentMeta {
   final int size;
 
   bool get isImage => kind == 'image';
-
-  String get sizeLabel {
-    if (size < 1024) return '$size B';
-    if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)} KB';
-    return '${(size / 1024 / 1024).toStringAsFixed(1)} MB';
-  }
 }
 
 class AgentsState {

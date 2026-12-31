@@ -15,6 +15,7 @@ import '../agents/turn_rows.dart';
 import '../common/composer.dart';
 import '../common/guard.dart';
 import '../common/queue_chip.dart';
+import 'dsh_picker_labels.dart';
 import 'dsh_pickers.dart';
 import 'dsh_skill_picker.dart';
 

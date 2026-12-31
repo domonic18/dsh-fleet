@@ -23,18 +23,7 @@ class BotMemoryPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(child: _Body(bot: bot, memory: ref.watch(botMemoryProvider(bot.id)))),
-          Positioned(
-            top: 12,
-            left: 16,
-            child: SafeArea(child: PageBackButton(onTap: () => Navigator.of(context).maybePop())),
-          ),
-        ],
-      ),
-    );
+    return PushedPage(child: _Body(bot: bot, memory: ref.watch(botMemoryProvider(bot.id))));
   }
 }
 
@@ -165,7 +154,7 @@ class _Body extends ConsumerWidget {
             ],
           ),
         ],
-        const SizedBox(height: 28),
+        const SizedBox(height: settingsSectionGap),
         const SettingsGroupTitle('原文'),
         SettingsGroupCard(
           children: [

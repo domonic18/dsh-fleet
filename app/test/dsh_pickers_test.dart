@@ -1,4 +1,5 @@
 import 'package:fleet/client/dto_dsh.dart';
+import 'package:fleet/ui/dsh/dsh_picker_labels.dart';
 import 'package:fleet/ui/dsh/dsh_pickers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

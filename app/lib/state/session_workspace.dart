@@ -18,8 +18,8 @@ final sessionWorkspaceProvider = Provider<SessionWorkspace?>((ref) {
       final path = ref.watch(
         appStateProvider.select((state) {
           final data = state.value;
-          final record = data?.conversations.where((item) => item.id == conversationId).firstOrNull;
-          return data?.workspaces.where((item) => item.id == record?.workspaceId).firstOrNull?.path;
+          final record = data?.conversations.byId(conversationId);
+          return data?.workspaces.byId(record?.workspaceId)?.path;
         }),
       );
       // 工具收尾才是「文件可能刚被改」的时刻（item-start 时还没落盘）：预览与文件树都按已收尾工具数重读

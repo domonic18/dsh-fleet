@@ -47,7 +47,7 @@ class _SkillSectionState extends ConsumerState<SkillSection> {
   @override
   Widget build(BuildContext context) {
     final sessions = ref.watch(dshStateProvider).value?.sessions ?? const <SessionSummary>[];
-    final selected = sessions.where((session) => session.sessionId == _preferred).firstOrNull ?? sessions.firstOrNull;
+    final selected = sessions.byId(_preferred) ?? sessions.firstOrNull;
     return SettingsPageBody(
       title: '技能',
       subtitle: '查看 DSH 会话可用的技能；聊天时在输入区「技能」胶囊里点选即可插入输入框',
@@ -68,7 +68,7 @@ class _SkillSectionState extends ConsumerState<SkillSection> {
               ),
             ],
           ),
-        const SizedBox(height: 24),
+        const SizedBox(height: settingsSectionGap),
         const SettingsGroupTitle('技能目录'),
         selected == null
             ? const SettingsGroupCard(children: [SettingsRow(icon: Icons.auto_awesome_outlined, title: '选择会话后查看技能')])

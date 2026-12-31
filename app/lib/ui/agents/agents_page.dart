@@ -69,7 +69,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     await guardApi(context, () async {
       switch (request.target) {
         case DshTarget():
-          final workspace = appState.workspaces.where((item) => item.id == request.workspaceId).firstOrNull;
+          final workspace = appState.workspaces.byId(request.workspaceId);
           final notifier = ref.read(dshStateProvider.notifier);
           final session = await notifier.createSession(cwd: workspace?.path);
           final model = request.dshModel;
@@ -120,7 +120,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           previewOpen: previewOpen,
           hasSession: selection.isSession,
         );
-        final workspace = appState.workspaces.where((item) => item.id == selection.workspaceId).firstOrNull;
+        final workspace = appState.workspaces.byId(selection.workspaceId);
         final Widget session = switch (selection) {
           ConversationSelection(:final conversationId) => ConversationView(key: ValueKey(conversationId), conversationId: conversationId),
           DshSessionSelection(:final sessionId) => DshSessionView(key: ValueKey(sessionId), sessionId: sessionId),

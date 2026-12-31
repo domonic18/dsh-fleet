@@ -4,6 +4,7 @@ import '../../state/file_tree.dart';
 import '../common/context_menu_region.dart';
 import '../theme/status_colors.dart';
 import 'list_groups.dart';
+import '../common/format.dart';
 
 Color gitCodeColor(AppStatusColors colors, String code) => switch (code) {
   'A' || '?' => colors.gitAdded,
@@ -28,13 +29,6 @@ IconData treeFileIcon(String name) {
   if (_shellExts.contains(ext)) return Icons.terminal;
   if (_textExts.contains(ext)) return Icons.article_outlined;
   return Icons.description_outlined;
-}
-
-String formatFileSize(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-  if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
 }
 
 String formatFileMtime(int millis) => formatMessageTime(DateTime.fromMillisecondsSinceEpoch(millis));
@@ -67,7 +61,7 @@ class FileTreeRow extends StatelessWidget {
     final code = line.gitCode;
     final gitColor = code == null ? null : gitCodeColor(colors, code);
     final nameColor = gitColor ?? (entry.name.startsWith('.') ? colors.muted : null);
-    final meta = entry.isDir ? null : '${formatFileSize(entry.size)} · ${formatFileMtime(entry.mtime)}';
+    final meta = entry.isDir ? null : '${formatByteSize(entry.size)} · ${formatFileMtime(entry.mtime)}';
     return Tooltip(
       message: meta == null ? entry.path : '${entry.path}\n$meta',
       waitDuration: const Duration(milliseconds: 500),
