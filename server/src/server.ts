@@ -21,6 +21,7 @@ export interface FleetServerOptions {
   agents?: AgentsService;
   dsh?: DshBridge;
   devices?: DeviceManager;
+  sshConfigReader?: () => Promise<import("./devices/ssh-config.js").SshConfigEntry[]>;
   staticDir?: string;
   // runner 的空闲休眠记账：每个请求（含 SSE 建立）都算一次活动
   onRequest?: () => void;
@@ -30,7 +31,7 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
   const staticHandler = createStaticHandler(options.staticDir);
   const agentsRoutes = options.agents === undefined ? undefined : createAgentsRoutes(options.agents);
   const dshRoutes = options.dsh === undefined ? undefined : createDshRoutes(options.dsh);
-  const devicesRoutes = options.devices === undefined ? undefined : createDevicesRoutes(options.devices);
+  const devicesRoutes = options.devices === undefined ? undefined : createDevicesRoutes(options.devices, options.sshConfigReader);
   const remoteProxy =
     options.agents !== undefined && options.devices !== undefined && agentsRoutes !== undefined
       ? createRemoteProxy({ devices: options.devices, remoteState: createRemoteState({ devices: options.devices, localState: options.agents.state }), localRoutes: agentsRoutes })

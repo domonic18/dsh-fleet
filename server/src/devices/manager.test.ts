@@ -46,6 +46,23 @@ describe("设备管理器", () => {
     expect(manager.get("dev-1").detail).toContain("不可达");
   });
 
+  it("主动断开：停隧道、取消重连计划、状态回 offline，重连可再连", async () => {
+    const { manager, tunnels, scheduled } = deviceFixture(okHealthz);
+    await manager.add({ sshHost: "nas" });
+    await manager.reconnect("dev-1");
+    expect(manager.get("dev-1").status).toBe("online");
+    await manager.disconnect("dev-1");
+    expect(manager.get("dev-1").status).toBe("offline");
+    expect(manager.get("dev-1").detail).toBeUndefined();
+    expect(tunnels[0]?.stopped).toBe(true);
+    expect(() => manager.channel("dev-1")).toThrow("设备不在线");
+    // 断开后隧道退出事件不再触发自动重连
+    tunnels[0]?.emitExit();
+    expect(scheduled).toHaveLength(0);
+    await manager.reconnect("dev-1");
+    expect(manager.get("dev-1").status).toBe("online");
+  });
+
   it("在线后隧道意外断开：offline + 退避重连，重连成功回 online", async () => {
     const { manager, tunnels, scheduled } = deviceFixture(okHealthz);
     await manager.add({ sshHost: "nas" });

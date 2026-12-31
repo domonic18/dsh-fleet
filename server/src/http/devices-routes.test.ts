@@ -10,7 +10,13 @@ afterEach(async () => {
 
 async function startDevicesServer() {
   const { manager } = deviceFixture(okHealthz);
-  const server = createFleetServer({ devices: manager });
+  const server = createFleetServer({
+    devices: manager,
+    sshConfigReader: async () => [
+      { alias: "nas", host: "nas.lan", username: "deploy", port: 2222, identityFile: "~/.ssh/id_ed25519" },
+      { alias: "gpu-box", host: "gpu-box" },
+    ],
+  });
   const base = await listen(server);
   cleanups.push(async () => {
     server.closeAllConnections();
@@ -30,7 +36,7 @@ async function post(base: URL, path: string, body: unknown) {
 
 describe("devices 路由", () => {
   it("添加 → 重连 → 状态在线 → 重命名 → 移除", async () => {
-    const { base } = await startDevicesServer();
+    const { base, manager } = await startDevicesServer();
     const added = await post(base, "/api/devices/add", { sshHost: "nas", name: "家里的服务器" });
     expect(added.status).toBe(200);
     expect(added.json.ok).toBe(true);
@@ -46,6 +52,17 @@ describe("devices 路由", () => {
 
     const renamed = await post(base, "/api/devices/rename", { id: device.id, name: "新名字" });
     expect((renamed.json.device as { name: string }).name).toBe("新名字");
+
+    const config = await fetch(new URL("/api/devices/ssh-config", base));
+    const configBody = (await config.json()) as { entries: { alias: string; added: boolean }[] };
+    expect(configBody.entries).toEqual([
+      { alias: "nas", host: "nas.lan", username: "deploy", port: 2222, identityFile: "~/.ssh/id_ed25519", added: true },
+      { alias: "gpu-box", host: "gpu-box", added: false },
+    ]);
+
+    expect((await post(base, "/api/devices/disconnect", { id: device.id })).status).toBe(200);
+    expect(manager.get(device.id).status).toBe("offline");
+    expect((await post(base, "/api/devices/disconnect", { id: "missing" })).status).toBe(404);
 
     expect((await post(base, "/api/devices/remove", { id: device.id })).status).toBe(200);
     const empty = await fetch(new URL("/api/devices/state", base));
