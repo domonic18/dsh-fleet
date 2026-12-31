@@ -16,6 +16,7 @@
   - **kind 表是 Agent 类型的唯一入口**（`server/src/agents/kinds.ts` `AGENT_KIND_SPECS`）：新增 Agent 类型只改这张表（加 `AgentKind` 联合成员 + 一条规格，缺项编译不过），新协议家族才需要再写一套编解码器；客户端 `dto_catalog.dart` 的 `permissionModesByKind` / `effortLevelsByKind` 是它的镜像，改档位两边同步。
   - **两侧镜像必须同步改**：时间线线格式与 META_KEYS（`server/src/agents/timeline.ts` ↔ `app/lib/state/timeline.dart`）、pending 审批/提问的 `finalize` 投影规则、回合统计与 diff 抽取的客户端投影。
   - **http/ API 层安全模型（无 token）**：只绑 `127.0.0.1` + Host 校验（只认 `127.0.0.1`/`localhost`，否则 403）+ POST 强制 `application/json`（415 挡跨域 simple request）+ 不发任何 CORS 头；命令走 JSON POST，事件走 SSE（握手时序：缓冲→快照→回放→实时）。**每条 SSE 独占一条 follow 连接**：`iterator.return()` 会卡在 transport 挂起的 `next()` 后面发不出 cancel 帧，断连只能 close 整条连接让引擎释放流。`FLEET_AGENTS_CONFIG` 可选 env 指向 Agents 目录 JSON 配置文件（缺省内置目录）。JSON 请求体默认 1MB，附件上传路由放宽到 28MB；`GET /api/agents/attachment` 是唯一二进制响应（`nosniff` + `no-store`；域内 `StatusError` 子类由 `server.ts` 出口统一落状态码，路由不 catch）。
+  - **IM 通道（M6）不是第二条执行路径**：飞书指令仍走 `AgentsManager.prompt/respond/cancel/subscribe`，fleet 与飞书消费同一事件流；唯一直接调 `lark-cli` 的层是 `server/src/im/feishu/`；`bypassPermissions` / `full-access` 对话禁止绑定或经 IM 发指令；App Secret 只经 lark-cli stdin 过手，不落盘不进日志。
   - `make check` 是唯一质量闸门：server typecheck + lint + test + Agent 冒烟（`make agents-smoke`）+ HTTP 冒烟（`make fleet-smoke`，零凭据）+ 引擎冒烟（`make engine-smoke`，需本机 dsh `0.3.0-rc.4`，隔离 `DSH_HOME`）+ Flutter analyze + test + build web；CI 另有独立 `engine-smoke` job。三层验证体系见 `docs/arch/00` §6。
   - **远程验收不映射服务端口**：dsh web 与 fleet 服务只绑 `127.0.0.1`，宿主 Host/Origin 双校验只放行回环地址（frp 直映必 403）；换机验收走 SSH 隧道（外网经 frp 只映射 SSH 端口），M5「SSH 远程 Agent 管理」即把这条通道产品化，不做端口映射、不自建中继。
   - **测试环境与分支模型**：mini 上常驻 launchd 服务 `com.dsh-fleet.staging`（独立部署目录 `~/Workspace/dsh-fleet-staging`，固定 `PORT=8899`，KeepAlive；数据仍是真实 `~/.dsh-fleet`），**功能分支 PR 回 `develop`，合并即自动部署**（self-hosted runner `macmini-dsh-fleet` → `ci.yml` deploy-staging job，`needs` 三个检查全绿，concurrency 串行；重启会杀运行中的 agent 会话）；里程碑再 PR `develop` → `main`（不部署）。换机验收 `make tunnel`（主机别名走 `~/.ssh/config`，公开仓不写真实主机），浏览器开 `127.0.0.1:8899`。
@@ -29,6 +30,7 @@
 | [docs/arch/03-客户端UI.md](docs/arch/03-客户端UI.md) | 机器人（工作区）与会话列表、机器人记忆、文件树 / 右键菜单 / 文件预览列、列表管理（搜索 / 筛选 / 未读 / 置顶）、输入外观与桌面通知、Markdown 安全、秘钥打码与 ANSI 剥除、主题与视觉约定、布局 / 侧栏 / 标题栏 / 详情面板、回合统计、时间线滚动与无界高度坑位、语义树焦点坑位、pending 投影规则 |
 | [docs/arch/04-工程结构.md](docs/arch/04-工程结构.md) | 逐文件职责与坑位（`app/lib`、`server/src`、`scripts/` 全量注释树） |
 | [docs/arch/05-远程设备.md](docs/arch/05-远程设备.md) | M5 SSH 远程设备：注册表 / SSH 隧道 / 设备通道 / 状态机与重连、runner 自动安装与访问令牌、聚合代理与文件接口归属、收官验收 |
+| [docs/arch/06-IM通道.md](docs/arch/06-IM通道.md) | M6 IM 通道：通道无关引擎与 ImAdapter 契约、所有者准入与配对绑定、权限收紧、出处贯穿（origin / resolvedBy）、回合呈现与发件箱、飞书 lark-cli 适配器、/api/im 与设置界面 |
 
 ## 2. 工程结构
 
@@ -55,13 +57,15 @@ server/                Node + TypeScript 服务
                        排队、记忆、版本探测）；不 import dsh-client/ 与 engine/
   src/devices/         M5 SSH 远程设备（注册表 / 隧道 / 通道 / 状态机 / runner 自动安装，见 docs/arch/05）
   src/runner/          远端 runner 专用（host.json 回报 / 空闲休眠 / 访问令牌）
+  src/im/              M6 IM 通道（通道无关引擎；feishu/ 薄适配器是唯一直接调 lark-cli 的层，
+                       见 docs/arch/06）；不 import dsh-client/ 与 engine/，执行仍走 AgentsManager
   src/shared/          跨层无依赖叶子（StatusError、版本与提交号、进程宽限常量）
   src/http/            对 UI 的 JSON POST + SSE API（路由表 / body / sse / agents / dsh / devices /
                        remote-proxy 聚合代理 / static；
                        server.ts 组合根统一错误出口）
 scripts/               L2 冒烟（engine / agents / fleet + smoke/ 子段，进 CI）、
                        browser/（浏览器层 L3 走查，手动、永不进 CI）、L3 真机脚本、部署脚本
-docs/                  现行文档（arch/00 总体设计 + 01–04 主题页）
+docs/                  现行文档（arch/00 总体设计 + 01–06 主题页）
 Makefile               唯一质量闸门 make check；PORT ?= 8899；start / tunnel / deploy-staging
 ```
 
