@@ -33,7 +33,12 @@ export function deviceFixture(healthz: Healthz, extras: { resolveRemotePort?: (d
   const tunnels: ReturnType<typeof fakeTunnel>[] = [];
   const tunnelPorts: number[] = [];
   const scheduled: { fn: () => void; ms: number }[] = [];
-  const channel: DeviceChannel = { request: async () => healthz() };
+  const channel: DeviceChannel = {
+    request: async () => healthz(),
+    stream: async () => {
+      throw new Error("夹具通道不支持流");
+    },
+  };
   const manager = createDeviceManager({
     registry,
     version: "0.2.0",

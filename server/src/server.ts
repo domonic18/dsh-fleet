@@ -6,6 +6,8 @@ import { createAgentsRoutes } from "./http/agents-routes.js";
 import type { DeviceManager } from "./devices/manager.js";
 import type { DshBridge } from "./http/dsh-bridge.js";
 import { toHttpError } from "./http/dsh-rpc.js";
+import { createRemoteProxy } from "./devices/remote-proxy.js";
+import { createRemoteState } from "./devices/remote-state.js";
 import { createDevicesRoutes } from "./http/devices-routes.js";
 import { createDshRoutes } from "./http/dsh-routes.js";
 import { fail, sendJson } from "./http/errors.js";
@@ -29,6 +31,10 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
   const agentsRoutes = options.agents === undefined ? undefined : createAgentsRoutes(options.agents);
   const dshRoutes = options.dsh === undefined ? undefined : createDshRoutes(options.dsh);
   const devicesRoutes = options.devices === undefined ? undefined : createDevicesRoutes(options.devices);
+  const remoteProxy =
+    options.agents !== undefined && options.devices !== undefined && agentsRoutes !== undefined
+      ? createRemoteProxy({ devices: options.devices, remoteState: createRemoteState({ devices: options.devices, localState: options.agents.state }), localRoutes: agentsRoutes })
+      : undefined;
   const server = createServer((request, response) => {
     handle(request, response).catch((error: unknown) => {
       if (response.headersSent) {
@@ -67,6 +73,10 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
     if (pathname === "/api/agents" || pathname.startsWith("/api/agents/")) {
       if (agentsRoutes === undefined) {
         fail(response, 503, "外部 Agent 服务未启用");
+        return;
+      }
+      if (remoteProxy !== undefined) {
+        await remoteProxy.handle(request, response, pathname, url.searchParams);
         return;
       }
       await agentsRoutes.handle(request, response, pathname, url.searchParams);
