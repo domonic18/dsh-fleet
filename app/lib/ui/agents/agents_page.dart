@@ -42,6 +42,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       context,
       home,
       recentPaths: [for (final workspace in appState?.workspaces ?? const <WorkspaceRecord>[]) if (workspace.deviceId == deviceId) workspace.path],
+      deviceId: device?.id,
       deviceName: device?.name,
     );
     if (request == null || request.path.isEmpty) return;

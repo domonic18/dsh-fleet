@@ -9,7 +9,10 @@ import '../client/fs_api.dart';
 final fileTreeProvider = FutureProvider.autoDispose.family<FileTreeListing, String>((ref, path) => fetchFileTree(path));
 
 // 目录选择弹窗用：空路径 = home；每进一级换一个 path 重新 watch
-final fsListProvider = FutureProvider.autoDispose.family<DirListing, String>((ref, path) => fetchDirListing(path));
+/// 目录选择查询：deviceId 非空 = 走远端设备的 fs/list（M5，服务端聚合代理按 deviceId 转发）
+typedef FsListQuery = ({String path, String? deviceId});
+
+final fsListProvider = FutureProvider.autoDispose.family<DirListing, FsListQuery>((ref, query) => fetchDirListing(query.path, deviceId: query.deviceId));
 
 // 过滤定位：按 (root, 查询词) 找文件；查询词由界面防抖后再传进来
 final fileFindProvider = FutureProvider.autoDispose.family<FileFindListing, (String, String)>((ref, args) => fetchFileFind(args.$1, args.$2));

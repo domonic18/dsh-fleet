@@ -1,5 +1,5 @@
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -173,5 +173,19 @@ describe("远程聚合代理全回路", () => {
   it("scoped-id 编解码", () => {
     expect(scopeId("dev-1", "abc")).toBe("dev-1:abc");
     expect(scopeId("dev-1", "a-b-c")).toBe("dev-1:a-b-c");
+  });
+
+  it("fs/list 显式 deviceId 转发远端；~ 在远端 runner 展开为远端 home", async () => {
+    const remoteHome = await post(localBase, "/api/agents/fs/list", { deviceId: "dev-1" });
+    expect(remoteHome.status).toBe(200);
+    expect(remoteHome.json.path).toBe(homedir());
+
+    const tilde = await post(localBase, "/api/agents/fs/list", { deviceId: "dev-1", path: "~/work/.." });
+    expect(tilde.status).toBe(200);
+    expect(tilde.json.path).toBe(homedir());
+
+    const local = await post(localBase, "/api/agents/fs/list", { path: "~" });
+    expect(local.status).toBe(200);
+    expect(local.json.path).toBe(homedir());
   });
 });
