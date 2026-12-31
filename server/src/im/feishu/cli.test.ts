@@ -57,4 +57,18 @@ describe("lark-cli 调用", () => {
     expect(result.code).toBeNull();
     expect(Date.now() - started).toBeLessThan(5000);
   });
+
+  it("spawn：长驻消费的 stdin 保持打开（lark-cli 把 stdin EOF 当退出信号）", async () => {
+    const { cli } = setup();
+    process.env.LARK_FX_EVENTS = "";
+    const child = cli.spawn(["event", "consume", "im.message.receive_v1"]);
+    try {
+      expect(child.stdin?.writable).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(child.exitCode).toBeNull();
+      expect(child.signalCode).toBeNull();
+    } finally {
+      child.kill("SIGTERM");
+    }
+  });
 });

@@ -10,6 +10,8 @@ import { createRemoteProxy } from "./http/remote-proxy.js";
 import { createRemoteState } from "./devices/remote-state.js";
 import { createDevicesRoutes } from "./http/devices-routes.js";
 import { createDshRoutes } from "./http/dsh-routes.js";
+import { createImRoutes } from "./http/im-routes.js";
+import type { ImRoutesOptions } from "./http/im-routes.js";
 import { fail, sendJson } from "./http/errors.js";
 import { createStaticHandler } from "./http/static.js";
 import { RUNNER_TOKEN_HEADER, tokenMatches } from "./runner/token.js";
@@ -22,6 +24,8 @@ export interface FleetServerOptions {
   agents?: AgentsService;
   dsh?: DshBridge;
   devices?: DeviceManager;
+  // IM 通道：非 runner 模式接入；含飞书适配器时才开放扫码注册路由
+  im?: ImRoutesOptions;
   sshConfigReader?: () => Promise<import("./devices/ssh-config.js").SshConfigEntry[]>;
   staticDir?: string;
   // runner 的空闲休眠记账：每个请求（含 SSE 建立）都算一次活动
@@ -35,6 +39,7 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
   const agentsRoutes = options.agents === undefined ? undefined : createAgentsRoutes(options.agents);
   const dshRoutes = options.dsh === undefined ? undefined : createDshRoutes(options.dsh);
   const devicesRoutes = options.devices === undefined ? undefined : createDevicesRoutes(options.devices, options.sshConfigReader);
+  const imRoutes = options.im === undefined ? undefined : createImRoutes(options.im);
   const remoteProxy =
     options.agents !== undefined && options.devices !== undefined && agentsRoutes !== undefined
       ? createRemoteProxy({ devices: options.devices, remoteState: createRemoteState({ devices: options.devices, localState: options.agents.state }), localRoutes: agentsRoutes })
@@ -96,6 +101,14 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
         return;
       }
       await devicesRoutes.handle(request, response, pathname, url.searchParams);
+      return;
+    }
+    if (pathname === "/api/im" || pathname.startsWith("/api/im/")) {
+      if (imRoutes === undefined) {
+        fail(response, 503, "IM 通道未启用");
+        return;
+      }
+      await imRoutes.handle(request, response, pathname, url.searchParams);
       return;
     }
     if (pathname === "/api/dsh" || pathname.startsWith("/api/dsh/")) {

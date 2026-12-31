@@ -16,6 +16,8 @@ import { listenWithFallback, writeRunnerHostFile } from "./runner/host-file.js";
 import { startIdleSupervisor } from "./runner/idle.js";
 import { createFleetServer, listen } from "./server.js";
 import { createFsTable } from "./agents/store-fs.js";
+import { createFeishuAdapter } from "./im/feishu/adapter.js";
+import { createImService } from "./im/service.js";
 
 function loadAgentsConfig(): unknown {
   const path = process.env.FLEET_AGENTS_CONFIG ?? "";
@@ -42,13 +44,25 @@ const devices = runnerMode
         resolveRemotePort: (device) => installer.ensure(device),
       });
     })();
+// IM 通道：只有非 runner 的完整服务才有；状态目录与 devices 同级（~/.dsh-fleet/data/im）
+const im =
+  runnerMode
+    ? undefined
+    : (() => {
+        const dir = resolve(agents.dataDir, "../im");
+        const feishu = createFeishuAdapter({ dir, warn: (message) => console.warn(message) });
+        return { service: createImService({ agents, adapters: [feishu], warn: (message) => console.warn(message) }), feishu };
+      })();
+
 // 已添加的设备随服务启动自动连接（失败只落设备状态）
 devices?.connectAll();
+if (im !== undefined) await im.service.start();
 let idle: { activity(): void; stop(): void } | undefined;
 const server = createFleetServer({
   agents,
   dsh,
   ...(devices === undefined ? {} : { devices }),
+  ...(im === undefined ? {} : { im }),
   ...(runnerMode ? { onRequest: () => idle?.activity(), token: runnerToken } : { staticDir }),
 });
 if (runnerMode) {
@@ -77,6 +91,7 @@ async function shutdown(): Promise<void> {
   idle?.stop();
   server.closeAllConnections();
   await new Promise((resolve) => server.close(() => resolve(null)));
+  await im?.service.dispose();
   agents.dispose();
   await devices?.dispose();
   dsh.dispose();

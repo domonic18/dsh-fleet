@@ -13,6 +13,7 @@ import '../dsh/dsh_settings_page.dart';
 import '../shell/sidebar_frame.dart';
 import 'agent_config_section.dart';
 import 'appearance_section.dart';
+import 'im_section.dart';
 import 'mcp_section.dart';
 import 'model_config_section.dart';
 import 'skill_section.dart';
@@ -52,6 +53,7 @@ const _sections = <(SettingsSection, String, IconData, IconData, Widget)>[
   (SettingsSection.modelApi, '模型与 API', Icons.api_outlined, Icons.api, ModelConfigSection()),
   (SettingsSection.mcp, 'MCP', Icons.hub_outlined, Icons.hub, McpSection()),
   (SettingsSection.skills, '技能', Icons.auto_awesome_outlined, Icons.auto_awesome, SkillSection()),
+  (SettingsSection.im, 'IM 通道', Icons.forum_outlined, Icons.forum, ImSection()),
   (SettingsSection.appearance, '外观', Icons.palette_outlined, Icons.palette, AppearanceSection()),
   (SettingsSection.about, '关于', Icons.info_outlined, Icons.info, _AboutSection()),
 ];

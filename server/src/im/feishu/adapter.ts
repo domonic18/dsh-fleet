@@ -113,10 +113,10 @@ export function createFeishuAdapter(options: FeishuAdapterOptions): FeishuAdapte
       consumerState = { state: "connecting" };
     },
     async postStatus(chatId, text) {
-      const messageId = await client().sendText(chatId, text);
+      const messageId = await client().sendCard(chatId, text);
       return {
-        update: (next) => client().updateText(messageId, next),
-        close: (finalText) => client().updateText(messageId, finalText),
+        update: (next) => client().updateCard(messageId, next),
+        close: (finalText) => client().updateCard(messageId, finalText),
       };
     },
     async postAnswer(chatId, text) {

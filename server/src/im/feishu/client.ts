@@ -3,10 +3,17 @@ import type { LarkCli } from "./cli.js";
 
 export interface FeishuClient {
   sendText(chatId: string, text: string): Promise<string>;
-  updateText(messageId: string, text: string): Promise<void>;
+  sendCard(chatId: string, text: string): Promise<string>;
+  updateCard(messageId: string, text: string): Promise<void>;
 }
 
 const MESSAGE_ID = /^om_[A-Za-z0-9]+$/;
+
+// WP0 实测：PATCH /im/v1/messages 只接受 interactive 卡片（text / post 都返回 230001），
+// 需要原地更新的状态消息必须发卡片；最终答复等一次性消息仍走纯文本
+export function statusCard(text: string): string {
+  return JSON.stringify({ config: { wide_screen_mode: true }, elements: [{ tag: "div", text: { tag: "lark_md", content: text } }] });
+}
 
 export function parseMessageId(stdout: string): string | undefined {
   try {
@@ -29,13 +36,23 @@ export function createFeishuClient(cli: LarkCli, profile: string): FeishuClient 
       if (messageId === undefined) throw new Error(`发送消息失败：响应里没有 message_id（${result.stdout.slice(0, 120)}）`);
       return messageId;
     },
-    async updateText(messageId, text) {
+    async sendCard(chatId, text) {
+      const result = await cli.run(
+        ["api", "POST", "/open-apis/im/v1/messages", "--params", JSON.stringify({ receive_id_type: "chat_id" }), "--as", "bot", `--profile=${profile}`, "--data", "-"],
+        { input: JSON.stringify({ receive_id: chatId, msg_type: "interactive", content: statusCard(text) }) },
+      );
+      if (result.code !== 0) throw cliFailure("发送状态卡片", result);
+      const messageId = parseMessageId(result.stdout);
+      if (messageId === undefined) throw new Error(`发送状态卡片失败：响应里没有 message_id（${result.stdout.slice(0, 120)}）`);
+      return messageId;
+    },
+    async updateCard(messageId, text) {
       if (!MESSAGE_ID.test(messageId)) throw new Error("message_id 不合法");
       const result = await cli.run(
         ["api", "PATCH", `/open-apis/im/v1/messages/${messageId}`, "--as", "bot", `--profile=${profile}`, "--data", "-"],
-        { input: JSON.stringify({ content: JSON.stringify({ text }) }) },
+        { input: JSON.stringify({ content: statusCard(text) }) },
       );
-      if (result.code !== 0) throw cliFailure("更新消息", result);
+      if (result.code !== 0) throw cliFailure("更新状态卡片", result);
     },
   };
 }

@@ -72,7 +72,9 @@ export function createLarkCli(options: LarkCliOptions = {}): LarkCli {
     });
   }
 
-  return { run, spawn: (args) => spawn(command, [...prefix, ...args], { env: process.env, stdio: ["ignore", "pipe", "pipe"] }) };
+  // WP0 实测：lark-cli event consume 把 stdin EOF 当退出信号（为 AI 子进程调用方设计），
+  // 长驻消费进程的 stdin 必须保持打开、永不 end；停止走 SIGTERM
+  return { run, spawn: (args) => spawn(command, [...prefix, ...args], { env: process.env, stdio: ["pipe", "pipe", "pipe"] }) };
 }
 
 // 失败原因只留首行：stderr 可能很长，别把整段塞进状态与告警
