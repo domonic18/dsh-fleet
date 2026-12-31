@@ -48,6 +48,7 @@ export function createSshTunnel(options: SshTunnelOptions): DeviceTunnel {
     "-L",
     `127.0.0.1:${options.localPort}:127.0.0.1:${options.remotePort}`,
     "-o", "ExitOnForwardFailure=yes",
+    "-o", "ConnectTimeout=10",
     "-o", "ServerAliveInterval=15",
     "-o", "ServerAliveCountMax=3",
     ...sshConnectionArgs(options.device),
@@ -71,8 +72,9 @@ export function createSshTunnel(options: SshTunnelOptions): DeviceTunnel {
       if (tail.length > 5) tail.shift();
     }
   });
-  child.on("error", () => {
-    // spawn 失败（无 ssh 二进制）走同一退出路径
+  child.on("error", (error: Error) => {
+    // spawn 失败（无 ssh 二进制）走同一退出路径；原因留进 tail 供设备状态展示
+    tail.push(String(error.message).slice(0, 300));
     if (!exited) {
       exited = true;
       for (const handler of handlers.splice(0)) handler();

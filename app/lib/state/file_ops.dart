@@ -41,7 +41,7 @@ class FileOps {
   }
 
   Future<void> restore({required String root, required TrashTicket ticket}) async {
-    await restoreEntry(_post, ticket.token);
+    await restoreEntry(_post, ticket.token, scope: ref.read(fsScopeProvider));
     _refresh(root);
   }
 }

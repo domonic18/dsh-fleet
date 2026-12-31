@@ -32,6 +32,10 @@ Future<DeviceView> addDevice({
 Future<DeviceView> renameDevice(String id, String name) async =>
     DeviceView.fromJson((await postJson('/api/devices/rename', {'id': id, 'name': name}))['device'] as Map<String, dynamic>);
 
+/// 编辑连接：fields 里的键按服务端语义覆盖（缺省不改、null 清空；密码空串保留原密码）
+Future<DeviceView> updateDevice(String id, Map<String, dynamic> fields) async =>
+    DeviceView.fromJson((await postJson('/api/devices/update', {'id': id, ...fields}))['device'] as Map<String, dynamic>);
+
 Future<void> reconnectDevice(String id) => postJson('/api/devices/reconnect', {'id': id});
 
 Future<void> disconnectDevice(String id) => postJson('/api/devices/disconnect', {'id': id});

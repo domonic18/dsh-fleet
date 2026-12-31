@@ -82,5 +82,5 @@ class SshConfigEntry {
   final String? identityFile;
   final bool added;
 
-  String get targetLabel => '${username == null ? '' : '$username@'}$host:${port ?? 22}';
+  String get targetLabel => '${username == null ? '' : '$username@'}$host${port == null ? '' : ':$port'}';
 }

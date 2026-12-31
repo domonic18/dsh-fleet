@@ -48,7 +48,7 @@ class DevicesPage extends ConsumerWidget {
             label: const Text('同步 ~/.ssh/config'),
           ),
           const SizedBox(width: 8),
-          FilledButton.icon(onPressed: () => showAddDeviceDialog(context, ref), icon: const Icon(Icons.add, size: 18), label: const Text('添加主机')),
+          FilledButton.icon(onPressed: () => showAddDeviceDialog(context), icon: const Icon(Icons.add, size: 18), label: const Text('添加主机')),
         ]),
         const SizedBox(height: 4),
         Text('通过 SSH 在已有机器上处理文件、Agent 与工作区', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
@@ -72,6 +72,16 @@ class DevicesPage extends ConsumerWidget {
             label: '在 fleet 中添加 · ${devices.devices.length}',
             children: [for (final device in devices.devices) _ManagedHostRow(device: device)],
           ),
+        if (config.hasError)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text('读取 ~/.ssh/config 失败：${config.error}', style: theme.textTheme.bodySmall?.copyWith(color: scheme.error)),
+          ),
+        if (devices.loaded && devices.devices.isEmpty && unadded.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text('还没有远程主机：点「添加主机」手动添加，或「同步 ~/.ssh/config」导入已有别名。', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+          ),
         if (!devices.loaded)
           Padding(
             padding: const EdgeInsets.all(24),
@@ -84,7 +94,7 @@ class DevicesPage extends ConsumerWidget {
         const SizedBox(height: 16),
         Text(
           '「同步 ~/.ssh/config」只读导入 Host 别名 / 用户名 / 端口 / 身份文件，不改写原文件；添加为设备后自动安装 runner（~/.dsh-fleet/runner/），'
-          '按需唤醒、空闲自动休眠，无需开机自启；移除设备删程序与本机记录，会话数据保留在远端。',
+          '按需唤醒、空闲自动休眠，无需开机自启；移除设备只删本机记录，远端 runner 与会话数据保留。',
           style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
       ],
@@ -123,12 +133,15 @@ class _ManagedHostRow extends ConsumerWidget {
       statusColor: color,
       busy: device.status == DeviceStatus.connecting,
       action: TextButton(
-        onPressed: () => device.online
-            ? guardApi(context, () => ref.read(devicesProvider.notifier).disconnect(device.id))
-            : reconnectDeviceFlow(context, ref, device.id),
-        child: Text(device.online ? '断开连接' : '连接'),
+        onPressed: device.status == DeviceStatus.connecting
+            ? null
+            : () => device.online
+                  ? guardApi(context, () => ref.read(devicesProvider.notifier).disconnect(device.id))
+                  : reconnectDeviceFlow(context, ref, device.id),
+        child: Text(device.online ? '断开连接' : device.status == DeviceStatus.connecting ? '连接中…' : '连接'),
       ),
       onMenu: (action) {
+        if (action == 'edit') showEditDeviceDialog(context, ref, device);
         if (action == 'rename') renameDeviceFlow(context, ref, device);
         if (action == 'remove') removeDeviceFlow(context, ref, device);
       },
@@ -208,6 +221,7 @@ class _HostRow extends StatelessWidget {
             iconSize: 18,
             onSelected: onMenu,
             itemBuilder: (context) => const [
+              PopupMenuItem(value: 'edit', child: Text('编辑连接')),
               PopupMenuItem(value: 'rename', child: Text('重命名')),
               PopupMenuItem(value: 'remove', child: Text('移除设备')),
             ],

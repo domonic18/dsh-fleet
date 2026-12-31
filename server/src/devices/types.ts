@@ -19,6 +19,8 @@ export interface DeviceRecord {
   authMethod?: DeviceAuthMethod;
   identityFile?: string;
   password?: string;
+  // 用户主动断开过：重启服务后也不自动连接，直到再次点「连接」
+  paused?: boolean;
 }
 
 export type DeviceStatus = "offline" | "connecting" | "online" | "error";
@@ -30,7 +32,7 @@ export interface DeviceView extends Omit<DeviceRecord, "password"> {
 }
 
 export const DEVICE_KEYS = ["id", "name", "sshHost", "remoteDir", "addedAt"] as const;
-const DEVICE_OPTIONAL_KEYS = ["username", "port", "authMethod", "identityFile", "password"] as const;
+const DEVICE_OPTIONAL_KEYS = ["username", "port", "authMethod", "identityFile", "password", "paused"] as const;
 
 // 保守字符集：主机与用户名最终都作为 ssh 的单个 argv 元素传递
 const HOST = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,253}$/;
@@ -94,5 +96,6 @@ export function deviceProblems(record: DeviceRecord): string[] {
       problems.push("密码必填（1–256 字符）");
     }
   } else if (record.password !== undefined) problems.push("仅密码登录可保存密码");
+  if (record.paused !== undefined && typeof record.paused !== "boolean") problems.push("paused 须为布尔");
   return problems;
 }

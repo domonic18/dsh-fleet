@@ -25,7 +25,7 @@ Future<void> removeDeviceFlow(BuildContext context, WidgetRef ref, DeviceView de
     context: context,
     builder: (context) => AlertDialog(
       title: Text('移除「${device.name}」？'),
-      content: const Text('删除远端 runner 程序与本机设备记录；远端会话数据保留。'),
+      content: const Text('停止连接并删除本机设备记录；远端的 runner 与会话数据保留。'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('移除设备')),

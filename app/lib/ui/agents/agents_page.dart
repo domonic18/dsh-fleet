@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../../state/app_state.dart';
-import '../../state/devices_state.dart';
 import '../../state/detail_panel.dart';
 import '../../state/dsh_state.dart';
 import '../../state/file_preview.dart';
@@ -20,7 +19,7 @@ import 'agents_sidebar.dart';
 import 'conversation_view.dart';
 import 'create_dialog.dart';
 import 'detail_panel.dart';
-import 'dialogs.dart';
+import 'bot_actions.dart';
 import 'new_chat_page.dart';
 import 'empty_chat.dart';
 import 'file_preview_pane.dart';
@@ -36,29 +35,9 @@ class AgentsPage extends ConsumerStatefulWidget {
 
 class _AgentsPageState extends ConsumerState<AgentsPage> {
   Future<void> _createBot([String? deviceId]) async {
-    final appState = ref.read(appStateProvider).value;
-    final device = deviceId == null ? null : ref.read(devicesProvider).byId(deviceId);
-    final home = device?.remoteDir ?? appState?.home ?? '/';
-    final request = await showCreateBotDialog(
-      context,
-      home,
-      recentPaths: [for (final workspace in appState?.workspaces ?? const <WorkspaceRecord>[]) if (workspace.deviceId == deviceId) workspace.path],
-      deviceId: device?.id,
-      deviceName: device?.name,
-    );
-    if (request == null || request.path.isEmpty) return;
-    if (!mounted) return;
-    await guardApi(context, () async {
-      final workspace = await ref.read(appStateProvider.notifier).addWorkspace(
-        request.path,
-        name: request.name,
-        avatarIcon: request.avatarIcon,
-        avatarColor: request.avatarColor,
-        deviceId: deviceId,
-      );
-      if (!mounted) return;
-      ref.read(sessionSelectionProvider.notifier).selectWorkspace(workspace.id);
-    });
+    final workspace = await createBotFlow(context, ref, deviceId: deviceId);
+    if (workspace == null || !mounted) return;
+    ref.read(sessionSelectionProvider.notifier).selectWorkspace(workspace.id);
   }
 
   Future<void> _createConversation(String? workspaceId, {bool dshAgent = false}) async {

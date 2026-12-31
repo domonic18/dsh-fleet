@@ -52,6 +52,14 @@ class SseClient implements SseConnection {
       if (response.status != 200) {
         final text = (await response.text().toDart).toDart;
         if (_stopped) return;
+        // 409（设备暂时不在线）与 5xx（远端重连中 / 服务未就绪）是暂时态：退避重连；
+        // 其余 4xx（对话不存在等）是终态，交给上层处理
+        if (response.status == 409 || response.status >= 500) {
+          _abort = null;
+          _setStatus(SseStatus.offline);
+          _scheduleReconnect();
+          return;
+        }
         await _failHandshake(response.status, text);
         return;
       }

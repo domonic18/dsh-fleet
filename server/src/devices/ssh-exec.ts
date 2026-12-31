@@ -13,7 +13,7 @@ export type SshExec = (device: DeviceRecord, remoteCommand: string, options?: { 
 
 const OUTPUT_LIMIT = 64 * 1024;
 
-// 远端命令以单个 argv 传给 ssh；调用方只拼固定常量与内容 hash（目标已过 deviceProblems 校验），不接受用户自由输入
+// 远端命令以单个 argv 传给 ssh；调用方只拼固定常量、内容 hash 与过校验的整数 / 版本号（目标已过 deviceProblems 校验），不接受用户自由输入
 export const sshExec: SshExec = (device, remoteCommand, options = {}) =>
   new Promise((resolve) => {
     const child = spawn("ssh", ["-o", "ConnectTimeout=10", ...sshConnectionArgs(device), remoteCommand], {

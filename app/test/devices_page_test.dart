@@ -21,6 +21,14 @@ class _FakeApp extends AppStateController {
 }
 
 class _FakeDevices extends DevicesController {
+  static final updates = <Map<String, dynamic>>[];
+
+  @override
+  Future<DeviceView> update(String id, Map<String, dynamic> fields) async {
+    updates.add({'id': id, ...fields});
+    return DeviceView.fromJson({'id': id, ...fields, 'sshHost': 'gpu-box', 'remoteDir': '/srv', 'addedAt': '2026-12-01T00:00:00.000Z', 'status': 'online'});
+  }
+
   @override
   DevicesState build() => const DevicesState(devices: [
     DeviceView(id: 'dev1', name: 'GPU 盒子', sshHost: 'gpu-box', remoteDir: '/srv', addedAt: '2026-12-01T00:00:00.000Z', status: DeviceStatus.online),
@@ -28,7 +36,21 @@ class _FakeDevices extends DevicesController {
   ], loaded: true);
 }
 
+class _FakePasswordDevice extends DevicesController {
+  @override
+  DevicesState build() => const DevicesState(devices: [
+    DeviceView(id: 'dev9', name: 'NAS', sshHost: 'nas', remoteDir: '~/work', addedAt: '2026-12-01T00:00:00.000Z', status: DeviceStatus.online, username: 'deploy', port: 22, authMethod: 'password'),
+  ], loaded: true);
+
+  @override
+  Future<DeviceView> update(String id, Map<String, dynamic> fields) => _FakeDevices.updates.isEmpty
+      ? _FakeDevices().update(id, fields)
+      : throw StateError('unexpected');
+}
+
 void main() {
+  setUp(() => _FakeDevices.updates.clear());
+
   testWidgets('设备页：本机卡 + 各 SSH 设备卡（状态 / 机器人数 / 错误详情）', (tester) async {
     tester.view.physicalSize = const Size(1200, 1000);
     tester.view.devicePixelRatio = 1.0;
@@ -131,5 +153,61 @@ void main() {
     await tester.tap(find.text('添加并连接'));
     await tester.pump();
     expect(find.text('SSH 端口须为 1–65535', skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('编辑连接：预填现有值；从密钥切到密码必须填密码', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appStateProvider.overrideWith(() => _FakeApp()), devicesProvider.overrideWith(() => _FakeDevices())],
+        child: const MaterialApp(home: Scaffold(body: DevicesPage())),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('设备操作').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑连接'));
+    await tester.pumpAndSettle();
+    expect(find.text('编辑连接'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField).at(0)).controller?.text, 'GPU 盒子');
+    expect(tester.widget<TextField>(find.byType(TextField).at(1)).controller?.text, 'gpu-box');
+    // 该设备记录里没有端口，预填为空
+    expect(tester.widget<TextField>(find.byType(TextField).at(3)).controller?.text, '');
+
+    await tester.tap(find.text('密码'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(3), '2222');
+    await tester.ensureVisible(find.text('保存'));
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    expect(find.text('请选择密码登录时填写密码', skipOffstage: false), findsOneWidget);
+    expect(_FakeDevices.updates, isEmpty);
+  });
+
+  testWidgets('编辑连接：原为密码登录的设备，密码留空保留原密码，保存走 update', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appStateProvider.overrideWith(() => _FakeApp()), devicesProvider.overrideWith(() => _FakePasswordDevice())],
+        child: const MaterialApp(home: Scaffold(body: DevicesPage())),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('设备操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑连接'));
+    await tester.pumpAndSettle();
+    expect(find.text('登录密码'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(3), '2222');
+    await tester.ensureVisible(find.text('保存'));
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(_FakeDevices.updates, [
+      {'id': 'dev9', 'name': 'NAS', 'sshHost': 'nas', 'remoteDir': '~/work', 'username': 'deploy', 'port': 2222, 'authMethod': 'password', 'identityFile': null, 'password': ''},
+    ]);
   });
 }

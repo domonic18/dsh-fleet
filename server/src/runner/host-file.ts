@@ -13,13 +13,14 @@ export interface RunnerHostFile {
   version: string;
   port: number;
   pid: number;
+  token: string;
   startedAt: string;
 }
 
-// runner 启动后回报实际地址：本机安装/连接流程只读这个文件，端口不进任何配置
-export async function writeRunnerHostFile(port: number, dir: string = runnerStateDir()): Promise<void> {
+// runner 启动后回报实际地址与访问令牌：本机安装/连接流程只读这个文件（0600），端口与令牌不进任何配置
+export async function writeRunnerHostFile(port: number, token: string, dir: string = runnerStateDir()): Promise<void> {
   await mkdir(dir, { recursive: true });
-  const content: RunnerHostFile = { version: PACKAGE_VERSION, port, pid: process.pid, startedAt: new Date().toISOString() };
+  const content: RunnerHostFile = { version: PACKAGE_VERSION, port, pid: process.pid, token, startedAt: new Date().toISOString() };
   await writeFile(join(dir, "host.json"), `${JSON.stringify(content)}\n`, { mode: 0o600 });
 }
 

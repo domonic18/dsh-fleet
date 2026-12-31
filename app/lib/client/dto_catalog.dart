@@ -25,6 +25,7 @@ class CatalogItem {
     this.version,
     this.path,
     this.source,
+    this.deviceId,
   });
 
   factory CatalogItem.fromJson(Map<String, dynamic> json) => CatalogItem(
@@ -42,6 +43,7 @@ class CatalogItem {
     version: json['version'] as String?,
     path: json['path'] as String?,
     source: json['source'] as String?,
+    deviceId: json['deviceId'] as String?,
   );
 
   final String id;
@@ -62,6 +64,8 @@ class CatalogItem {
   // 服务端在 PATH 上解析出的绝对路径（可用条目才有）与按路径推断的安装来源（Homebrew / npm）
   final String? path;
   final String? source;
+  // 远端设备上的目录项带设备 id（本机为空）：新建对话按主机筛 Agent、设置页按它判只读
+  final String? deviceId;
 }
 
 // 镜像 GET /api/agents/install/status：stage 为 idle/starting/output/retrying/complete/failed

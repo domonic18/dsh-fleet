@@ -4,8 +4,9 @@ import type { SshExec, SshExecResult } from "./ssh-exec.js";
 import type { DeviceRecord } from "./types.js";
 
 const device: DeviceRecord = { id: "dev-1", name: "nas", sshHost: "nas", remoteDir: "~/work", addedAt: "2026-12-31T00:00:00Z" };
+const TOKEN = "a".repeat(64);
 
-function result(code: number, stdout = "", stderr = ""): SshExecResult {
+function result(code: number | null, stdout = "", stderr = ""): SshExecResult {
   return { code, stdout, stderr };
 }
 
@@ -22,17 +23,17 @@ function fakeExec(handlers: [match: string, respond: () => SshExecResult][]) {
   return { calls, exec };
 }
 
-const hostJson = (version: string, port = 8900, pid = 777) => JSON.stringify({ version, port, pid, startedAt: "2026-12-31T00:00:00Z" });
+const hostJson = (version: string, port = 8900, token = TOKEN) => JSON.stringify({ version, port, pid: 777, token, startedAt: "2026-12-31T00:00:00Z" });
 
 describe("runner 自动安装", () => {
-  it("版本合适且存活：直接返回端口，不上传", async () => {
+  it("版本合适且 healthz 应答：直接返回端口与令牌，不上传", async () => {
     const { calls, exec } = fakeExec([
       ["node --version", () => result(0, "v24.2.0\n")],
       ["cat ~/.dsh-fleet/runner/host.json", () => result(0, hostJson("0.2.0"))],
-      ["kill -0 777", () => result(0)],
+      ["/api/healthz", () => result(0)],
     ]);
     const installer = createRunnerInstaller({ exec, version: "0.2.0", readBundle: async () => { throw new Error("不该读包"); } });
-    await expect(installer.ensure(device)).resolves.toBe(8900);
+    await expect(installer.ensure(device)).resolves.toEqual({ port: 8900, token: TOKEN });
     expect(calls.some((command) => command.includes("mkdir"))).toBe(false);
   });
 
@@ -40,8 +41,8 @@ describe("runner 自动安装", () => {
     let started = false;
     const { calls, exec } = fakeExec([
       ["node --version", () => result(0, "v24.2.0\n")],
-      ["cat ~/.dsh-fleet/runner/host.json", () => (started ? result(0, hostJson("0.2.0", 8901, 888)) : result(1))],
-      ["kill -0 888", () => result(0)],
+      ["cat ~/.dsh-fleet/runner/host.json", () => (started ? result(0, hostJson("0.2.0", 8901)) : result(1))],
+      ["/api/healthz", () => result(0)],
       ["mkdir -p", () => result(0)],
       ["nohup node", () => {
         started = true;
@@ -49,34 +50,62 @@ describe("runner 自动安装", () => {
       }],
     ]);
     const installer = createRunnerInstaller({ exec, version: "0.2.0", readBundle: async () => Buffer.from("bundle-bytes"), sleep: () => Promise.resolve() });
-    await expect(installer.ensure(device)).resolves.toBe(8901);
+    await expect(installer.ensure(device)).resolves.toEqual({ port: 8901, token: TOKEN });
     expect(calls.find((command) => command.includes("mkdir -p"))).toContain("cat > ");
     expect(calls.find((command) => command.includes("nohup node"))).toContain("FLEET_RUNNER=1");
   });
 
-  it("旧版本已死：重新安装；旧版本存活但版本不符同样重装", async () => {
+  it("旧版本 runner 存活（healthz 通）但版本不符：重新安装", async () => {
+    let started = false;
     const { calls, exec } = fakeExec([
       ["node --version", () => result(0, "v24.2.0\n")],
-      ["cat ~/.dsh-fleet/runner/host.json", () => result(0, hostJson("0.1.0"))],
-      ["kill -0 777", () => result(0)],
+      ["cat ~/.dsh-fleet/runner/host.json", () => (started ? result(0, hostJson("0.2.0")) : result(0, hostJson("0.1.0")))],
+      ["/api/healthz", () => result(0)],
       ["mkdir -p", () => result(0)],
-      ["nohup node", () => result(0)],
+      ["nohup node", () => {
+        started = true;
+        return result(0);
+      }],
     ]);
-    let probes = 0;
-    const countingExec: SshExec = async (alias, command, options) => {
-      if (command.startsWith("cat")) {
-        probes += 1;
-        if (probes > 1) return result(0, hostJson("0.2.0", 8900, 999));
-      }
-      return exec(alias, command, options);
-    };
-    const aliveExec: SshExec = async (alias, command, options) => {
-      if (command === "kill -0 999") return result(0);
-      return countingExec(alias, command, options);
-    };
-    const installer = createRunnerInstaller({ exec: aliveExec, version: "0.2.0", readBundle: async () => Buffer.from("b"), sleep: () => Promise.resolve() });
-    await expect(installer.ensure(device)).resolves.toBe(8900);
+    const installer = createRunnerInstaller({ exec, version: "0.2.0", readBundle: async () => Buffer.from("b"), sleep: () => Promise.resolve() });
+    await expect(installer.ensure(device)).resolves.toEqual({ port: 8900, token: TOKEN });
     expect(calls.some((command) => command.includes("mkdir"))).toBe(true);
+  });
+
+  it("host.json 在但 healthz 不应答（进程已死 / pid 被复用）：重装", async () => {
+    let started = false;
+    const { calls, exec } = fakeExec([
+      ["node --version", () => result(0, "v24.2.0\n")],
+      ["cat ~/.dsh-fleet/runner/host.json", () => (started ? result(0, hostJson("0.2.0", 8900)) : result(0, hostJson("0.2.0", 8900)))],
+      ["/api/healthz", () => (started ? result(0) : result(1))],
+      ["mkdir -p", () => result(0)],
+      ["nohup node", () => {
+        started = true;
+        return result(0);
+      }],
+    ]);
+    const installer = createRunnerInstaller({ exec, version: "0.2.0", readBundle: async () => Buffer.from("b"), sleep: () => Promise.resolve() });
+    await expect(installer.ensure(device)).resolves.toEqual({ port: 8900, token: TOKEN });
+    expect(calls.some((command) => command.includes("mkdir"))).toBe(true);
+  });
+
+  it("host.json 缺令牌（旧 runner）或端口不是合法整数：视作未安装", async () => {
+    for (const stale of [JSON.stringify({ version: "0.2.0", port: 8900, pid: 777 }), JSON.stringify({ version: "0.2.0", port: 8900.5, pid: 777, token: TOKEN })]) {
+      let started = false;
+      const { calls, exec } = fakeExec([
+        ["node --version", () => result(0, "v24.2.0\n")],
+        ["cat ~/.dsh-fleet/runner/host.json", () => (started ? result(0, hostJson("0.2.0")) : result(0, stale))],
+        ["/api/healthz", () => result(0)],
+        ["mkdir -p", () => result(0)],
+        ["nohup node", () => {
+          started = true;
+          return result(0);
+        }],
+      ]);
+      const installer = createRunnerInstaller({ exec, version: "0.2.0", readBundle: async () => Buffer.from("b"), sleep: () => Promise.resolve() });
+      await expect(installer.ensure(device)).resolves.toEqual({ port: 8900, token: TOKEN });
+      expect(calls.some((command) => command.includes("mkdir"))).toBe(true);
+    }
   });
 
   it("远端没有 Node 或版本过低：502，不进入上传", async () => {
@@ -121,11 +150,11 @@ describe("runner 自动安装", () => {
       if (command === "node --version") return result(127, "", "node: command not found");
       if (command === "/opt/homebrew/bin/node --version") return result(0, "v24.2.0\n");
       if (command.includes("nohup")) started = true;
-      if (command.startsWith("cat ~/.dsh-fleet/runner/host.json")) return started ? result(0, hostJson("0.2.0", 8901, 888)) : result(1);
+      if (command.startsWith("cat ~/.dsh-fleet/runner/host.json")) return started ? result(0, hostJson("0.2.0", 8901)) : result(1);
       return result(0);
     };
     const installer = createRunnerInstaller({ exec, version: "0.2.0", readBundle: async () => Buffer.from("bundle"), sleep: () => Promise.resolve() });
-    await expect(installer.ensure(device)).resolves.toBe(8901);
+    await expect(installer.ensure(device)).resolves.toEqual({ port: 8901, token: TOKEN });
     expect(calls.find((command) => command.includes("nohup"))).toContain("nohup /opt/homebrew/bin/node ");
   });
 
@@ -137,11 +166,11 @@ describe("runner 自动安装", () => {
       if (command.endsWith("--version")) return command.startsWith("/Users/me/.nvm/") ? result(0, "v22.9.0\n") : result(127);
       if (command === "zsh -lc 'command -v node'") return result(0, "/Users/me/.nvm/versions/node/v22.9.0/bin/node\n");
       if (command.includes("nohup")) started = true;
-      if (command.startsWith("cat ~/.dsh-fleet/runner/host.json")) return started ? result(0, hostJson("0.2.0", 8902, 889)) : result(1);
+      if (command.startsWith("cat ~/.dsh-fleet/runner/host.json")) return started ? result(0, hostJson("0.2.0", 8902)) : result(1);
       return result(0);
     };
     const installer = createRunnerInstaller({ exec, version: "0.2.0", readBundle: async () => Buffer.from("bundle"), sleep: () => Promise.resolve() });
-    await expect(installer.ensure(device)).resolves.toBe(8902);
+    await expect(installer.ensure(device)).resolves.toEqual({ port: 8902, token: TOKEN });
     expect(calls.some((command) => command.includes("nohup /Users/me/.nvm/versions/node/v22.9.0/bin/node"))).toBe(true);
   });
 
@@ -185,5 +214,11 @@ describe("runner 自动安装", () => {
     const missing = createRunnerInstaller({ exec, version: "0.2.0" });
     await expect(missing.ensure(device)).rejects.toThrow("未检测到 Node.js");
     expect(calls.length).toBeGreaterThan(1);
+  });
+
+  it("本机没有 ssh 可执行文件（spawn ENOENT）：明确报本机问题，不绕完 7 次探测才说远端没装 node", async () => {
+    const exec: SshExec = async () => result(null, "", "Error: spawn ssh ENOENT");
+    const installer = createRunnerInstaller({ exec, version: "0.2.0" });
+    await expect(installer.ensure(device)).rejects.toThrow("本机未找到 ssh 命令");
   });
 });

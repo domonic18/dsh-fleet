@@ -5,9 +5,11 @@ import type { DeviceRecord } from "./types.js";
 
 // ssh 连接参数的唯一出处：隧道与 ssh-exec（安装 / 探测）共用，目标与认证选项不散落拼接
 export function sshConnectionArgs(device: DeviceRecord): string[] {
-  const args: string[] = [];
-  if (device.port !== undefined) args.push("-p", String(device.port));
   const auth = device.authMethod ?? "agent";
+  // 密钥认证：accept-new 首次连接自动记录主机指纹（等价于手动 ssh 接受一次），之后指纹变化仍严格拒绝。
+  // 密码认证：askpass 会被强制用于所有提示，指纹未确认前送出的任何输入都会是密码本身，故要求 known_hosts 已有记录
+  const args: string[] = ["-o", auth === "password" ? "StrictHostKeyChecking=yes" : "StrictHostKeyChecking=accept-new"];
+  if (device.port !== undefined) args.push("-p", String(device.port));
   if (auth === "password") {
     args.push("-o", "BatchMode=no", "-o", "NumberOfPasswordPrompts=1", "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password,keyboard-interactive");
   } else {

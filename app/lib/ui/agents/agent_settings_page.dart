@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../../state/agent_install.dart';
 import '../../state/app_state.dart';
+import '../../state/devices_state.dart';
 import '../../state/settings_state.dart';
 import '../common/copy_button.dart';
 import '../common/page_frame.dart';
@@ -18,6 +19,7 @@ import 'effort_picker.dart';
 import 'install_actions.dart';
 import 'mode_picker.dart';
 import 'model_picker.dart';
+import 'remote_agent_view.dart';
 
 /// 单个 Agent 的设置页（对齐 dsh-Go AgentSettingsPage）：对话详情面板「Agent 设置」行与 Agent 目录行推入
 class AgentSettingsPage extends ConsumerWidget {
@@ -31,15 +33,20 @@ class AgentSettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final directory = ref.watch(agentDirectoryProvider);
     final agent = directory.value?.agents.byId(agentId);
+    final state = ref.watch(appStateProvider).value;
+    // 远端 Agent 不在本机目录里：按合并状态里的目录项展示只读信息
+    final remoteItem = state?.catalog.byId(agentId);
+    final remoteDevice = remoteItem?.deviceId == null ? null : ref.watch(devicesProvider).byId(remoteItem!.deviceId!);
     final Widget body;
-    if (agent == null) {
+    if (agent == null && remoteItem != null && remoteDevice != null) {
+      body = RemoteAgentView(item: remoteItem, deviceName: remoteDevice.name);
+    } else if (agent == null) {
       body = directory.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
         data: (_) => const EmptyView('Agent 不存在', icon: Icons.search_off),
       );
     } else {
-      final state = ref.watch(appStateProvider).value;
       final item = state?.catalog.byId(agentId);
       final running = state?.conversations.any((conversation) => conversation.agentId == agentId && conversation.status == ConversationStatus.running) ?? false;
       body = _SettingsBody(

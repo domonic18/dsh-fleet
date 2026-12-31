@@ -46,13 +46,13 @@ class DeviceGroupHeader extends ConsumerWidget {
               onSelected: (action) {
                 final current = device!;
                 if (action == 'add') onAddBot?.call(current.id);
-                if (action == 'reconnect') reconnectDeviceFlow(context, ref, current.id);
+                if (action == 'reconnect' && !current.online && current.status != DeviceStatus.connecting) reconnectDeviceFlow(context, ref, current.id);
                 if (action == 'rename') renameDeviceFlow(context, ref, current);
                 if (action == 'remove') removeDeviceFlow(context, ref, current);
               },
               itemBuilder: (context) => [
                 PopupMenuItem(value: 'add', enabled: onAddBot != null && device!.online, child: const Text('在此设备添加机器人')),
-                const PopupMenuItem(value: 'reconnect', child: Text('重连')),
+                PopupMenuItem(value: 'reconnect', enabled: !device!.online && device!.status != DeviceStatus.connecting, child: const Text('重连')),
                 const PopupMenuItem(value: 'rename', child: Text('重命名')),
                 const PopupMenuItem(value: 'remove', child: Text('移除设备')),
               ],
