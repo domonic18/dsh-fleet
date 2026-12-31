@@ -92,8 +92,35 @@ async function main(): Promise<void> {
       });
     });
     assert(!existsSync(hostFile), "⑨ 优雅停机清理 host.json");
+
+    // ⑩ 宿主 App 被强退（父 pid 消失、来不及发信号）：服务端看门狗自行停机收尾
+    const hostFile2 = join(root, "desktop2", "host.json");
+    const parent = spawn(process.execPath, ["-e", "setTimeout(() => process.exit(0), 1500)"], { stdio: "ignore" });
+    const child2 = spawn(process.execPath, [bundle], {
+      cwd: runDir,
+      stdio: ["ignore", "ignore", "ignore"],
+      env: {
+        ...process.env,
+        HOME: homeDir,
+        PORT: "0",
+        FLEET_DESKTOP: "1",
+        FLEET_DATA_DIR: join(root, "data2"),
+        FLEET_HOST_FILE: hostFile2,
+        FLEET_PARENT_PID: String(parent.pid),
+      },
+    });
+    await until(() => Promise.resolve(existsSync(hostFile2)), (yes) => yes, 15_000, "第二实例 host.json 写入");
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("父进程退出后 20s 内桌面服务未自行退出")), 20_000);
+      child2.once("exit", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+    assert(!existsSync(hostFile2), "⑩ 父进程消失后看门狗触发服务端自停并清理 host.json");
   } finally {
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    // 防测试兜底检查
     rmSync(root, { recursive: true, force: true });
   }
   console.log("desktop-smoke: 全部断言通过");

@@ -20,6 +20,7 @@ import { createFeishuAdapter } from "./im/feishu/adapter.js";
 import { createImService } from "./im/service.js";
 import { newRunnerToken } from "./runner/token.js";
 import { desktopHostFilePath, removeDesktopHostFileIfOwned, writeDesktopHostFile } from "./desktop/host-file.js";
+import { startParentWatchdog } from "./desktop/watchdog.js";
 
 function loadAgentsConfig(): unknown {
   const path = process.env.FLEET_AGENTS_CONFIG ?? "";
@@ -96,6 +97,13 @@ if (desktopHostFile !== undefined && desktopToken !== undefined) {
   console.log(`FLEET_READY ${url.href}`);
   process.once("exit", () => removeDesktopHostFileIfOwned(desktopHostFile));
 }
+const parentPidEnv = Number(process.env.FLEET_PARENT_PID ?? 0);
+const stopWatchdog = desktopMode && parentPidEnv > 0
+  ? startParentWatchdog(parentPidEnv, () => {
+      void shutdown().then(() => process.exit(0));
+    })
+  : undefined;
+
 
 // 引擎预热不阻塞监听：没装 dsh 的机器照常服务 agents/静态，首个 /api/dsh 请求会重试启动；runner 不预热
 if (!runnerMode) void dsh.client().catch(() => undefined);
@@ -104,6 +112,7 @@ let stopping = false;
 async function shutdown(): Promise<void> {
   if (stopping) return;
   stopping = true;
+  stopWatchdog?.();
   if (desktopHostFile !== undefined) removeDesktopHostFileIfOwned(desktopHostFile);
   idle?.stop();
   server.closeAllConnections();
