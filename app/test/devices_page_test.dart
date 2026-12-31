@@ -70,7 +70,7 @@ void main() {
     expect(find.textContaining('主机或别名格式不正确'), findsOneWidget);
   });
 
-  testWidgets('认证方式切换：密码 / 身份文件字段按需出现并做必填校验', (tester) async {
+  testWidgets('认证方式切换：密钥（身份文件可选）/ 密码，字段按需出现并做必填校验', (tester) async {
     tester.view.physicalSize = const Size(1200, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -84,25 +84,18 @@ void main() {
     await tester.tap(find.text('添加设备'));
     await tester.pumpAndSettle();
     expect(find.text('登录密码'), findsNothing);
-    expect(find.text('身份文件路径'), findsNothing);
+    expect(find.text('身份文件路径（可选）'), findsOneWidget);
+    expect(find.text('留空走 SSH 代理与 ~/.ssh/config 既有配置'), findsOneWidget);
 
     await tester.tap(find.text('密码'));
     await tester.pumpAndSettle();
     expect(find.text('登录密码'), findsOneWidget);
+    expect(find.text('身份文件路径（可选）'), findsNothing);
     await tester.enterText(find.byType(TextField).at(1), 'deploy@builder.example:2222');
     await tester.ensureVisible(find.text('添加并连接'));
     await tester.tap(find.text('添加并连接'));
     await tester.pump();
     expect(find.text('请选择密码登录时填写密码', skipOffstage: false), findsOneWidget);
-
-    await tester.tap(find.text('身份文件'));
-    await tester.pumpAndSettle();
-    expect(find.text('登录密码'), findsNothing);
-    expect(find.text('身份文件路径', skipOffstage: false), findsOneWidget);
-    await tester.ensureVisible(find.text('添加并连接'));
-    await tester.tap(find.text('添加并连接'));
-    await tester.pump();
-    expect(find.text('请选择身份文件登录时填写身份文件路径', skipOffstage: false), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).at(3), '70000');
     await tester.tap(find.text('添加并连接'));

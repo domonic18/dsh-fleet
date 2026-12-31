@@ -18,7 +18,7 @@ async function main(): Promise<number> {
       "表单字段：主机或别名 / 用户名 / SSH 端口 / 认证方式 / 远端工作目录",
       ["主机或别名", "用户名", "SSH 端口", "认证方式", "远端工作目录"].every((label) => all.some((node) => has(node, label))),
     );
-    report.check("默认 SSH 代理：无密码与身份文件字段", all.every((node) => !has(node, "登录密码") && !has(node, "身份文件路径")));
+    report.check("默认密钥：身份文件可选、无登录密码字段", all.some((node) => has(node, "身份文件路径（可选）")) && all.every((node) => !has(node, "登录密码")));
     await shot(rig.page, "devices-add");
 
     await clickText(rig.page, "密码", (node) => node.h < 40);
@@ -31,10 +31,10 @@ async function main(): Promise<number> {
     await sleep(400);
     report.check("空密码本地校验拦截（不发请求）", (await nodes(rig.page)).some((node) => has(node, "请选择密码登录时填写密码")));
 
-    await clickText(rig.page, "身份文件", (node) => node.h < 40);
+    await clickText(rig.page, "密钥", (node) => node.h < 40);
     all = await nodes(rig.page);
-    report.check("选身份文件：密码字段撤下、身份文件路径出现", all.some((node) => has(node, "身份文件路径")) && all.every((node) => !has(node, "登录密码")));
-    await shot(rig.page, "devices-add-identity");
+    report.check("切回密钥：密码字段撤下、身份文件（可选）回来", all.some((node) => has(node, "身份文件路径（可选）")) && all.every((node) => !has(node, "登录密码")));
+    await shot(rig.page, "devices-add-key");
 
     await rig.page.keyboard.press("Escape");
     await sleep(500);
