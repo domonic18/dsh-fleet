@@ -47,32 +47,15 @@ class ComposerArea extends StatelessWidget {
     final agent = this.agent;
     final onEffort = this.onEffort;
     final showEffort = agent != null && onEffort != null && conversation.kind != acpKind && agent.efforts.isNotEmpty;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (pending.isNotEmpty || uploading)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: uploading
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : AttachmentChips(pending, conversationId: conversation.id, onRemove: onRemovePending),
-                ),
-              ),
-            if (conversation.queuedCount > 0)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: QueueChip(count: conversation.queuedCount, onWithdraw: onWithdrawQueue),
-                ),
-              ),
-            PromptComposer(
+    return ComposerShell(
+      above: [
+        if (pending.isNotEmpty || uploading)
+          uploading
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : AttachmentChips(pending, conversationId: conversation.id, onRemove: onRemovePending),
+        if (conversation.queuedCount > 0) QueueChip(count: conversation.queuedCount, onWithdraw: onWithdrawQueue),
+      ],
+      child: PromptComposer(
               controller: controller,
               running: running,
               enterSends: enterSends,
@@ -96,9 +79,6 @@ class ComposerArea extends StatelessWidget {
                   : null,
               hint: '给 ${agent?.label ?? conversation.agentId} 发消息…',
             ),
-          ],
-        ),
-      ),
     );
   }
 }
