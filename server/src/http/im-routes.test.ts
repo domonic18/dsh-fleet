@@ -9,7 +9,7 @@ import type { SetupCtx } from "../agents/manager-fixture.js";
 import { createFeishuAdapter } from "../im/feishu/adapter.js";
 import type { FeishuAdapter } from "../im/feishu/adapter.js";
 import { createLarkCli } from "../im/feishu/cli.js";
-import { fakeAdapter, flush } from "../im/im-fixture.js";
+import { fakeAdapter } from "../im/im-fixture.js";
 import type { FakeAdapter } from "../im/im-fixture.js";
 import { createImService } from "../im/service.js";
 import type { ImService } from "../im/service.js";
@@ -98,8 +98,14 @@ describe("IM 路由", () => {
     expect(typeof ticket.expiresAt).toBe("number");
 
     fx.adapter.emit(`pair ${String(ticket.code)}`);
-    await flush();
-    const bindings = (await (await fetch(new URL("/api/im/bindings", fx.base))).json()) as { bindings: Record<string, unknown>[] };
+    // 入站走每私聊串行链异步落盘，固定 sleep 在慢盘上会抢跑：轮询到绑定可见
+    const deadline = Date.now() + 2000;
+    let bindings: { bindings: Record<string, unknown>[] };
+    do {
+      bindings = (await (await fetch(new URL("/api/im/bindings", fx.base))).json()) as typeof bindings;
+      if (bindings.bindings.length > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    } while (Date.now() < deadline);
     expect(bindings.bindings).toMatchObject([{ channel: "fake", chatId: "oc_chat", conversationId: fx.conversationId, missing: false }]);
 
     expect((await post(fx.base, "/api/im/bindings/remove", { conversationId: fx.conversationId, channel: "fake" })).status).toBe(200);
