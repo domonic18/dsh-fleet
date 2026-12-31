@@ -1,15 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:fleet/client/dto.dart';
-import 'package:fleet/client/health_api.dart';
 import 'package:fleet/client/prefs.dart';
 import 'package:fleet/state/agent_install.dart';
-import 'package:fleet/state/app_info.dart';
-import 'package:fleet/state/app_state.dart';
-import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/settings_state.dart';
 import 'package:fleet/ui/agents/capsules.dart';
 import 'package:fleet/ui/agents/agent_edit_dialog.dart';
@@ -18,136 +12,24 @@ import 'package:fleet/ui/dsh/dsh_settings_page.dart';
 import 'package:fleet/ui/settings/agent_config_section.dart';
 import 'package:fleet/ui/settings/settings_page.dart';
 
-const _builtin = AgentEntry(
-  id: 'claude-code',
-  kind: 'claude-code',
-  label: 'Claude Code',
-  command: 'claude',
-  args: [],
-  preset: false,
-  defaultModel: 'sonnet',
-  defaultPermissionMode: 'bypassPermissions',
-);
-
-const _custom = AgentEntry(id: 'mine', kind: 'acp', label: 'Mine', command: 'mine', args: ['acp'], preset: false);
-
-const _codex = AgentEntry(id: 'codex', kind: 'codex', label: 'Codex', command: 'codex', args: [], preset: false);
-
-const _catalog = [
-  CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: ['default', 'plan', 'bypassPermissions'], defaultModel: 'sonnet', defaultPermissionMode: 'bypassPermissions'),
-  CatalogItem(id: 'mine', kind: 'acp', label: 'Mine', available: false, permissionModes: []),
-];
-
-const _codexInstallable = [CatalogItem(id: 'codex', kind: 'codex', label: 'Codex', available: false, installable: true, permissionModes: [])];
-
-class _FakeDirectory extends AgentDirectoryController {
-  _FakeDirectory(this.data);
-
-  final AgentDirectory data;
-  final removed = <String>[];
-  final saved = <Map<String, dynamic>>[];
-
-  @override
-  Future<AgentDirectory> build() async => data;
-
-  @override
-  Future<void> removeAgent(String id) async {
-    removed.add(id);
-  }
-
-  @override
-  Future<void> saveAgent(Map<String, dynamic> input) async {
-    saved.add(input);
-  }
-}
-
-class _FakeApp extends AppStateController {
-  _FakeApp([this._items = _catalog]);
-
-  List<CatalogItem> _items;
-
-  AgentsState get _state => AgentsState(workspaces: [], conversations: [], catalog: _items, home: '/home', dataDir: '/data');
-
-  @override
-  Future<AgentsState> build() async => _state;
-
-  // 镜像真实安装成功后的目录刷新
-  void markAvailable(String id) {
-    _items = [
-      for (final item in _items)
-        if (item.id == id) CatalogItem(id: item.id, kind: item.kind, label: item.label, available: true, permissionModes: item.permissionModes) else item,
-    ];
-    state = AsyncData(_state);
-  }
-}
-
-class _FakeInstalls extends AgentInstallsController {
-  _FakeInstalls(this._app, {this.initial = const {}});
-
-  final _FakeApp _app;
-  final Map<String, AgentInstallProgress> initial;
-  final calls = <String>[];
-  final pending = Completer<void>();
-
-  @override
-  Map<String, AgentInstallProgress> build() => initial;
-
-  @override
-  Future<String?> install(String agentId) async {
-    calls.add(agentId);
-    state = {...state, agentId: const AgentInstallProgress(running: true, stage: 'installing', lines: ['npm install @openai/codex@0.180.0'])};
-    await pending.future;
-    state = {...state}..remove(agentId);
-    _app.markAvailable(agentId);
-    return null;
-  }
-}
-
-class _FakeDsh extends DshStateController {
-  @override
-  Future<DshState> build() async => const DshState(
-    engine: 'ready',
-    sessions: [],
-    source: 'engine',
-    engineInfo: EngineInfo(version: '0.3.0-rc.4', path: '/opt/homebrew/bin/dsh', source: 'Homebrew'),
-  );
-}
-
-Widget _host(Widget page, AgentDirectory data, {AppStateController? app, AgentInstallsController? installs}) => ProviderScope(
-  overrides: [
-    agentDirectoryProvider.overrideWith(() => _FakeDirectory(data)),
-    appStateProvider.overrideWith(() => app ?? _FakeApp()),
-    dshStateProvider.overrideWith(_FakeDsh.new),
-    appInfoProvider.overrideWith((ref) async => const AppInfo(version: '0.1.0', commit: 'abc1234')),
-    if (installs != null) agentInstallsProvider.overrideWith(() => installs),
-  ],
-  child: MaterialApp(home: Scaffold(body: page)),
-);
-
-AgentDirectory _directory({List<String> userIds = const []}) =>
-    AgentDirectory(agents: [_builtin, _custom], userIds: userIds, builtinIds: ['claude-code', 'codex']);
-
-Future<void> _openMenu(WidgetTester tester, String agentId) async {
-  await tester.tap(find.descendant(of: find.byKey(ValueKey('agent-row-$agentId')), matching: find.byTooltip('Agent 操作')));
-  await tester.pumpAndSettle();
-}
+import 'settings_fixture.dart';
 
 void main() {
   testWidgets('Agent 配置分区列出目录条目：可用性、启动命令', (tester) async {
-    await tester.pumpWidget(_host(const AgentConfigSection(), _directory()));
+    await tester.pumpWidget(settingsHost(const AgentConfigSection(), settingsDirectory()));
     await tester.pumpAndSettle();
     expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('Claude Code · claude'), findsOneWidget);
     expect(find.text('mine · ACP · mine acp'), findsOneWidget);
     // 非用户管理的条目只有「编辑」
-    await _openMenu(tester, 'claude-code');
+    await openAgentMenu(tester, 'claude-code');
     expect(find.text('编辑'), findsOneWidget);
     expect(find.text('恢复默认'), findsNothing);
     expect(find.text('删除'), findsNothing);
   });
   testWidgets('点 Agent 行推入 Agent 设置页，左上角返回回到列表', (tester) async {
-    final app = _FakeApp();
-    await tester.pumpWidget(_host(const AgentConfigSection(), _directory(), app: app, installs: _FakeInstalls(app)));
+    final app = FakeSettingsApp();
+    await tester.pumpWidget(settingsHost(const AgentConfigSection(), settingsDirectory(), app: app, installs: FakeSettingsInstalls(app)));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('agent-row-claude-code')));
     await tester.pumpAndSettle();
@@ -160,7 +42,7 @@ void main() {
   });
 
   testWidgets('设置页两栏：左侧分区菜单，默认 Agent 配置，切分区换内容', (tester) async {
-    await tester.pumpWidget(_host(const SettingsPage(), _directory()));
+    await tester.pumpWidget(settingsHost(const SettingsPage(), settingsDirectory()));
     await tester.pumpAndSettle();
     expect(find.text('Agent 目录'), findsOneWidget);
     expect(find.text('Claude Code'), findsOneWidget);
@@ -189,7 +71,7 @@ void main() {
 
   testWidgets('设置页侧栏收起偏好：分区菜单不渲染，内容区照常', (tester) async {
     writePref('fleet.sidebarCollapsed', '1');
-    await tester.pumpWidget(_host(const SettingsPage(), _directory()));
+    await tester.pumpWidget(settingsHost(const SettingsPage(), settingsDirectory()));
     await tester.pumpAndSettle();
     expect(find.text('外观'), findsNothing);
     expect(find.text('Agent 目录'), findsOneWidget);
@@ -197,23 +79,23 @@ void main() {
   });
 
   testWidgets('内置覆盖条目可恢复默认，自定义条目可删除', (tester) async {
-    final data = _directory(userIds: ['claude-code', 'mine']);
-    await tester.pumpWidget(_host(const AgentConfigSection(), data));
+    final data = settingsDirectory(userIds: ['claude-code', 'mine']);
+    await tester.pumpWidget(settingsHost(const AgentConfigSection(), data));
     await tester.pumpAndSettle();
-    await _openMenu(tester, 'claude-code');
+    await openAgentMenu(tester, 'claude-code');
     await tester.tap(find.text('恢复默认'));
     await tester.pumpAndSettle();
     expect(find.text('恢复默认？'), findsOneWidget);
     await tester.tap(find.text('恢复默认').last);
     await tester.pumpAndSettle();
-    await _openMenu(tester, 'mine');
+    await openAgentMenu(tester, 'mine');
     await tester.tap(find.text('删除'));
     await tester.pumpAndSettle();
     expect(find.text('删除 Agent？'), findsOneWidget);
     await tester.tap(find.text('删除').last);
     await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(tester.element(find.byType(AgentConfigSection)));
-    final notifier = container.read(agentDirectoryProvider.notifier) as _FakeDirectory;
+    final notifier = container.read(agentDirectoryProvider.notifier) as FakeSettingsDirectory;
     expect(notifier.removed, ['claude-code', 'mine']);
   });
 
@@ -262,7 +144,7 @@ void main() {
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
-            onPressed: () async => payload = await showAgentEditDialog(context, existing: _builtin),
+            onPressed: () async => payload = await showAgentEditDialog(context, existing: settingsBuiltin),
             child: const Text('open'),
           ),
         ),
@@ -294,7 +176,7 @@ void main() {
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
-            onPressed: () async => payload = await showAgentEditDialog(context, existing: _custom),
+            onPressed: () async => payload = await showAgentEditDialog(context, existing: settingsCustom),
             child: const Text('open'),
           ),
         ),
@@ -313,7 +195,7 @@ void main() {
   });
 
   testWidgets('胶囊显示 Agent 默认值，对话自身配置优先', (tester) async {
-    final agent = _catalog[0];
+    final agent = settingsCatalog[0];
     const plain = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: ConversationStatus.idle);
     const pinned = ConversationRecord(id: 'c', workspaceId: 'w', agentId: 'claude-code', kind: 'claude-code', title: '', createdAt: '', updatedAt: '', status: ConversationStatus.idle, model: 'opus', permissionMode: 'plan');
     expect(effectiveModel(plain, agent), 'sonnet');
@@ -347,9 +229,9 @@ void main() {
   });
 
   testWidgets('未安装的可装条目行尾「安装」：点击即装，运行中换成进度 spinner，完成后目录翻为可用', (tester) async {
-    final app = _FakeApp(_codexInstallable);
-    final installs = _FakeInstalls(app);
-    await tester.pumpWidget(_host(const AgentConfigSection(), AgentDirectory(agents: const [_codex], userIds: [], builtinIds: ['codex']), app: app, installs: installs));
+    final app = FakeSettingsApp(settingsCodexInstallable);
+    final installs = FakeSettingsInstalls(app);
+    await tester.pumpWidget(settingsHost(const AgentConfigSection(), AgentDirectory(agents: const [settingsCodex], userIds: [], builtinIds: ['codex']), app: app, installs: installs));
     await tester.pumpAndSettle();
     expect(find.text('安装'), findsOneWidget);
 
@@ -374,12 +256,12 @@ void main() {
   });
 
   testWidgets('安装失败：行尾红色图标可点开日志，关闭即清除', (tester) async {
-    final app = _FakeApp(_codexInstallable);
-    final installs = _FakeInstalls(
+    final app = FakeSettingsApp(settingsCodexInstallable);
+    final installs = FakeSettingsInstalls(
       app,
       initial: const {'codex': AgentInstallProgress(running: false, stage: 'failed', lines: ['npm ERR! code E404', 'npm ERR! 404 Not Found'], error: 'npm 安装失败（E404）')},
     );
-    await tester.pumpWidget(_host(const AgentConfigSection(), AgentDirectory(agents: const [_codex], userIds: [], builtinIds: ['codex']), app: app, installs: installs));
+    await tester.pumpWidget(settingsHost(const AgentConfigSection(), AgentDirectory(agents: const [settingsCodex], userIds: [], builtinIds: ['codex']), app: app, installs: installs));
     await tester.pumpAndSettle();
     // 失败态不挡「安装」重试入口
     expect(find.text('安装'), findsOneWidget);

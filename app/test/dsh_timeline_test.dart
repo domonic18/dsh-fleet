@@ -4,13 +4,7 @@ import 'package:fleet/state/timeline.dart';
 import 'package:fleet/state/turn_groups.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Map<String, dynamic> _event(String type, {int seq = 0, int time = 0, Map<String, dynamic> data = const {}}) => {
-  'type': 'event',
-  'event': {'type': type, 'seq': seq, 'time': time, 'data': data},
-};
-
-List<TimelineItem> _items(DshTimeline timeline, ItemKind kind) =>
-    timeline.projection.entries.whereType<ItemEntry>().map((entry) => entry.item).where((item) => item.kind == kind).toList();
+import 'dsh_timeline_fixture.dart';
 
 void main() {
   final snapshot = <String, dynamic>{
@@ -36,7 +30,7 @@ void main() {
       },
     },
     'records': [
-      _event(
+      dshEvent(
         'user/message',
         seq: 1,
         time: 1100,
@@ -47,7 +41,7 @@ void main() {
           'source': {'kind': 'user'},
         },
       ),
-      _event(
+      dshEvent(
         'user/message',
         seq: 2,
         time: 1101,
@@ -58,8 +52,8 @@ void main() {
           'source': {'kind': 'runtime-context'},
         },
       ),
-      _event('turn/start', seq: 3, time: 2000, data: {'turn': 1}),
-      _event(
+      dshEvent('turn/start', seq: 3, time: 2000, data: {'turn': 1}),
+      dshEvent(
         'assistant/message',
         seq: 4,
         time: 2100,
@@ -77,7 +71,7 @@ void main() {
           'usage': {'inputTokens': 100, 'outputTokens': 20, 'cacheReadTokens': 30, 'cacheWriteTokens': 5},
         },
       ),
-      _event(
+      dshEvent(
         'tool/call',
         seq: 5,
         time: 2200,
@@ -89,7 +83,7 @@ void main() {
           'arguments': '{"file_path":"a.ts","old_string":"a","new_string":"b"}',
         },
       ),
-      _event(
+      dshEvent(
         'tool/result',
         seq: 6,
         time: 2300,
@@ -110,7 +104,7 @@ void main() {
           },
         },
       ),
-      _event(
+      dshEvent(
         'assistant/message',
         seq: 7,
         time: 2400,
@@ -125,7 +119,7 @@ void main() {
           'usage': {'inputTokens': 50, 'outputTokens': 10},
         },
       ),
-      _event('turn/end', seq: 8, time: 5000, data: {'turn': 1, 'reason': {'kind': 'completed'}}),
+      dshEvent('turn/end', seq: 8, time: 5000, data: {'turn': 1, 'reason': {'kind': 'completed'}}),
     ],
   };
 
@@ -146,11 +140,11 @@ void main() {
     final users = projection.entries.whereType<UserEntry>().toList();
     expect(users.map((entry) => entry.text), ['你好']);
 
-    final assistants = _items(timeline, ItemKind.assistant);
+    final assistants = dshItems(timeline, ItemKind.assistant);
     expect(assistants.map((item) => item.text), ['好的', '完成']);
-    expect(_items(timeline, ItemKind.reasoning).map((item) => item.text), ['想一下']);
+    expect(dshItems(timeline, ItemKind.reasoning).map((item) => item.text), ['想一下']);
 
-    final tools = _items(timeline, ItemKind.tool);
+    final tools = dshItems(timeline, ItemKind.tool);
     expect(tools.length, 1);
     expect(tools.single.toolName, 'Edit');
     expect(tools.single.title, 'a.ts');
@@ -187,7 +181,7 @@ void main() {
       'time': 11,
       'data': {'id': 'a1', 'toolName': 'bash', 'reason': '执行命令'},
     });
-    var approvals = _items(timeline, ItemKind.approval);
+    var approvals = dshItems(timeline, ItemKind.approval);
     expect(approvals.single.status, ItemStatus.pending);
     expect(approvals.single.title, '工具审批：bash');
     expect(approvals.single.detail, '执行命令');
@@ -199,18 +193,18 @@ void main() {
       'time': 12,
       'data': {'id': 'a1', 'outcome': 'rejected'},
     });
-    approvals = _items(timeline, ItemKind.approval);
+    approvals = dshItems(timeline, ItemKind.approval);
     expect(approvals.single.status, ItemStatus.failed);
     expect(approvals.single.decision?['label'], '已拒绝');
 
     final stale = DshTimeline.fromSnapshot({
       'records': [
-        _event('turn/start', seq: 1, time: 10, data: {'turn': 1}),
-        _event('approval/asked', seq: 2, time: 11, data: {'id': 'a2', 'toolName': 'bash'}),
-        _event('turn/end', seq: 3, time: 12, data: {'turn': 1, 'reason': {'kind': 'completed'}}),
+        dshEvent('turn/start', seq: 1, time: 10, data: {'turn': 1}),
+        dshEvent('approval/asked', seq: 2, time: 11, data: {'id': 'a2', 'toolName': 'bash'}),
+        dshEvent('turn/end', seq: 3, time: 12, data: {'turn': 1, 'reason': {'kind': 'completed'}}),
       ],
     });
-    expect(_items(stale, ItemKind.approval).single.status, ItemStatus.cancelled);
+    expect(dshItems(stale, ItemKind.approval).single.status, ItemStatus.cancelled);
   });
 
   test('队列拼接：inserted 插入、removedCount 移除，next-turn 排在 next-step 前', () {
@@ -265,72 +259,6 @@ void main() {
     expect(timeline.projection.queue.map((item) => item.id), ['m2', 's1']);
   });
 
-  test('流式帧与 durable 事件对账：文本/推理合并，abandoned 撤回条目', () {
-    final timeline = DshTimeline();
-    timeline.applyStreamFrame({'type': 'start', 'attemptId': 'a1', 'turn': 1, 'step': 1});
-    expect(timeline.projection.running, isTrue);
-    timeline.applyStreamFrame({
-      'type': 'chunk',
-      'attemptId': 'a1',
-      'chunk': {'type': 'reasoning-delta', 'text': '思'},
-    });
-    timeline.applyStreamFrame({
-      'type': 'chunk',
-      'attemptId': 'a1',
-      'chunk': {'type': 'text-delta', 'text': '你'},
-    });
-    timeline.applyStreamFrame({
-      'type': 'chunk',
-      'attemptId': 'a1',
-      'chunk': {'type': 'text-delta', 'text': '好'},
-    });
-    expect(_items(timeline, ItemKind.assistant).single.text, '你好');
-    expect(_items(timeline, ItemKind.assistant).single.status, ItemStatus.running);
-    expect(_items(timeline, ItemKind.reasoning).single.text, '思');
-
-    timeline.applyEvent({
-      'type': 'assistant/message',
-      'seq': 9,
-      'time': 100,
-      'data': {
-        'turn': 1,
-        'step': 1,
-        'message': {
-          'content': [
-            {'type': 'reasoning', 'text': '思考'},
-            {'type': 'text', 'text': '你好呀'},
-          ],
-        },
-      },
-    });
-    timeline.applyStreamFrame({
-      'type': 'end',
-      'attemptId': 'a1',
-      'outcome': {'kind': 'committed'},
-    });
-    final assistants = _items(timeline, ItemKind.assistant);
-    expect(assistants.length, 1);
-    expect(assistants.single.text, '你好呀');
-    expect(assistants.single.status, ItemStatus.done);
-    expect(assistants.single.finished, isTrue);
-    expect(_items(timeline, ItemKind.reasoning).single.text, '思考');
-
-    timeline.applyStreamFrame({'type': 'start', 'attemptId': 'a2', 'turn': 2, 'step': 1});
-    timeline.applyStreamFrame({
-      'type': 'chunk',
-      'attemptId': 'a2',
-      'chunk': {'type': 'text-delta', 'text': '坏'},
-    });
-    expect(_items(timeline, ItemKind.assistant).length, 2);
-    timeline.applyStreamFrame({
-      'type': 'end',
-      'attemptId': 'a2',
-      'outcome': {'kind': 'abandoned'},
-    });
-    expect(_items(timeline, ItemKind.assistant).length, 1);
-    expect(timeline.projection.entries.whereType<ItemEntry>().any((entry) => entry.item.itemId == 'stream-a-a2'), isFalse);
-  });
-
   test('回合异常结束：产出错误卡、状态 error 且末回合可重试', () {
     final timeline = DshTimeline();
     timeline.applyEvent({
@@ -364,7 +292,7 @@ void main() {
     });
     final projection = timeline.projection;
     expect(projection.running, isFalse);
-    final errors = _items(timeline, ItemKind.error);
+    final errors = dshItems(timeline, ItemKind.error);
     expect(errors.single.text, '凭据缺失');
     expect(errors.single.status, ItemStatus.failed);
     final groups = groupTurns(projection.entries, conversationRunning: false);
