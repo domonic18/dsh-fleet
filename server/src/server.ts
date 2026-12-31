@@ -30,7 +30,7 @@ export interface FleetServerOptions {
   staticDir?: string;
   // runner 的空闲休眠记账：每个请求（含 SSE 建立）都算一次活动
   onRequest?: () => void;
-  // 只在 runner 模式设置：回环端口上的所有 API（healthz 除外）都要带这个令牌
+  // runner / 桌面原生模式设置：回环端口上的所有 /api（healthz 除外）都要带这个令牌；静态页不要求
   token?: string;
 }
 
@@ -79,7 +79,7 @@ export function createFleetServer(options: FleetServerOptions = {}): Server {
       sendJson(response, 200, { ok: true, version: PACKAGE_VERSION, ...(APP_COMMIT === undefined ? {} : { commit: APP_COMMIT }) });
       return;
     }
-    if (options.token !== undefined && !tokenMatches(request.headers[RUNNER_TOKEN_HEADER], options.token)) {
+    if (options.token !== undefined && pathname.startsWith("/api/") && !tokenMatches(request.headers[RUNNER_TOKEN_HEADER], options.token)) {
       fail(response, 401, "设备令牌不符");
       return;
     }
