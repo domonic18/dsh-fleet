@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../common/fleet_dialog.dart';
+import 'agent_labels.dart';
 import 'mode_picker.dart' show modeLabel, modeWithNote;
 
 final _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');

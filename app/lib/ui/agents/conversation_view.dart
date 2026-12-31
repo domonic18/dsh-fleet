@@ -9,11 +9,9 @@ import '../../state/pending_attachments.dart';
 import '../../state/prefs.dart';
 import '../../state/turn_groups.dart';
 import '../common/guard.dart';
-import 'capsules.dart';
 import 'composer_area.dart';
-import 'effort_picker.dart';
+import 'conversation_config.dart';
 import 'list_groups.dart';
-import 'mode_picker.dart';
 import 'session_scaffold.dart';
 import 'turn_rows.dart';
 
@@ -46,33 +44,6 @@ class _ConversationViewState extends ConsumerState<ConversationView> with Sessio
 
   Future<void> _removePending(AttachmentMeta attachment) =>
       guardApi(context, () => ref.read(pendingAttachmentsProvider(widget.conversationId).notifier).remove(attachment));
-
-  // 菜单返回 null = 取消，'' = 恢复默认；服务端杀进程惰性重建，下条消息生效
-  Future<void> _pickMode(ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
-    final selection = await showModePicker(context, anchor: anchor, agent: agent, current: conversation.permissionMode);
-    if (selection == null || selection == (conversation.permissionMode ?? '')) return;
-    if (!mounted) return;
-    await guardApi(
-      context,
-      () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, permissionMode: selection),
-    );
-  }
-
-  Future<void> _pickEffort(ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
-    final selection = await showEffortPicker(
-      context,
-      anchor: anchor,
-      agent: agent,
-      current: conversation.effort,
-      subtitle: effectiveModel(conversation, agent),
-    );
-    if (selection == null || selection == (conversation.effort ?? '')) return;
-    if (!mounted) return;
-    await guardApi(
-      context,
-      () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, effort: selection),
-    );
-  }
 
   void _respond(String requestId, Map<String, dynamic> decision) => guardApi(
     context,
@@ -110,7 +81,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> with Sessio
     final entries = state.timeline!.entries;
     final running = conversation.status == ConversationStatus.running;
     final appState = ref.watch(appStateProvider).value;
-    final agent = appState?.catalog.where((item) => item.id == conversation.agentId).firstOrNull;
+    final agent = appState?.catalog.byId(conversation.agentId);
     final groups = groupTurns(entries, conversationRunning: running);
     final rows = _rows(groups, running);
     final todos = groups.lastOrNull?.todos;
@@ -133,8 +104,8 @@ class _ConversationViewState extends ConsumerState<ConversationView> with Sessio
         enterSends: ref.watch(prefsProvider.select((prefs) => prefs.enterSends)),
         onSend: _send,
         onCancel: () => guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).cancel()),
-        onMode: (catalogItem, anchor) => _pickMode(conversation, catalogItem, anchor),
-        onEffort: (catalogItem, anchor) => _pickEffort(conversation, catalogItem, anchor),
+        onMode: (agent, anchor) => pickConversationMode(context, ref, conversation, agent, anchor),
+        onEffort: (agent, anchor) => pickConversationEffort(context, ref, conversation, agent, anchor),
         onRemovePending: _removePending,
         onAttach: agent?.kind == 'codex' ? null : _attach,
         onWithdrawQueue: () => guardApi(

@@ -6,6 +6,7 @@ import '../../state/detail_data.dart';
 import '../../state/detail_panel.dart';
 import '../../state/dsh_state.dart';
 import '../agents/agent_icons.dart';
+import '../agents/detail_info_tab.dart';
 import '../agents/detail_panel_frame.dart';
 import '../agents/detail_panel_tabs.dart';
 import '../agents/file_tree_tab.dart';
@@ -13,6 +14,7 @@ import '../agents/list_groups.dart';
 import '../agents/session_actions.dart';
 import '../common/widgets.dart';
 import 'dsh_labels.dart';
+import 'dsh_picker_labels.dart';
 import 'dsh_pickers.dart';
 
 /// 右侧详情面板的 DSH 会话版：数据取 DshSessionProjection，tab 与对话页一致

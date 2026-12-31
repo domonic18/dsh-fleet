@@ -57,7 +57,7 @@ class ModelConfigSection extends ConsumerWidget {
             );
           },
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: settingsSectionGap),
         const SettingsGroupTitle(dshAgentLabel),
         catalog.when(
           loading: () => const Padding(

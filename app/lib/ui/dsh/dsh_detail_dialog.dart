@@ -6,7 +6,7 @@ import '../../state/dsh_projection.dart';
 import '../agents/detail_rows.dart';
 import '../agents/list_groups.dart';
 import '../common/widgets.dart';
-import 'dsh_pickers.dart';
+import 'dsh_picker_labels.dart';
 
 Future<void> showDshDetailDialog(
   BuildContext context, {

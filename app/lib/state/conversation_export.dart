@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../client/dto.dart';
 import 'diff_lines.dart';
 import 'timeline.dart';
+import 'usage_labels.dart';
 
 class ConversationStats {
   const ConversationStats({required this.turns, required this.tools, required this.approvals, required this.questions});

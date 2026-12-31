@@ -4,6 +4,9 @@ import 'anchored_menu.dart';
 
 const double settingsContentMaxWidth = 720;
 
+/// 设置分区里分组卡之间的间距（设置页各分区与推入页共用）
+const double settingsSectionGap = 24;
+
 /// 设置分区页外框：居中限宽滚动列 + 大字标题（dsh-Go AppPage 大标题风格）
 class SettingsPageBody extends StatelessWidget {
   const SettingsPageBody({required this.title, this.subtitle, required this.children, super.key});

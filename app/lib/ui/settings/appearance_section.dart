@@ -69,7 +69,7 @@ class AppearanceSection extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: settingsSectionGap),
         const SettingsGroupTitle('输入'),
         SettingsGroupCard(
           children: [
@@ -84,7 +84,7 @@ class AppearanceSection extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: settingsSectionGap),
         const SettingsGroupTitle('通知'),
         SettingsGroupCard(
           children: [

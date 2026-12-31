@@ -7,17 +7,14 @@ import '../../state/conversation.dart';
 import '../../state/detail_data.dart';
 import '../../state/detail_panel.dart';
 import '../../state/timeline.dart';
-import '../common/guard.dart';
 import 'agent_icons.dart';
 import 'agent_settings_page.dart';
-import 'capsules.dart';
 import 'conversation_actions.dart';
+import 'conversation_config.dart';
+import 'detail_info_tab.dart';
 import 'detail_panel_frame.dart';
 import 'detail_panel_tabs.dart';
-import 'effort_picker.dart';
 import 'file_tree_tab.dart';
-import 'mode_picker.dart';
-import 'model_picker.dart';
 
 /// 右侧「对话详情」面板：接 Riverpod 取当前对话与 Agent 目录，渲染委托给纯 widget DetailPanelBody
 class DetailPanel extends ConsumerWidget {
@@ -35,42 +32,8 @@ class DetailPanel extends ConsumerWidget {
     if (conversation == null || timeline == null) {
       return const Material(child: Center(child: Text('加载中…')));
     }
-    final agent = appState?.catalog.where((item) => item.id == conversation.agentId).firstOrNull;
-    final workspace = appState?.workspaces.where((item) => item.id == conversation.workspaceId).firstOrNull;
-
-    // 菜单返回值三态：null = 取消，'' = 恢复默认，其余 = 值；服务端杀进程惰性重建，下条消息生效
-    Future<void> pickModel(Rect anchor) async {
-      if (agent == null) return;
-      final selection = await showModelPicker(context, anchor: anchor, agent: agent, current: conversation.model);
-      if (selection == null || selection == (conversation.model ?? '') || !context.mounted) return;
-      await guardApi(context, () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, model: selection));
-    }
-
-    Future<void> pickMode(Rect anchor) async {
-      if (agent == null) return;
-      final selection = await showModePicker(context, anchor: anchor, agent: agent, current: conversation.permissionMode);
-      if (selection == null || selection == (conversation.permissionMode ?? '') || !context.mounted) return;
-      await guardApi(
-        context,
-        () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, permissionMode: selection),
-      );
-    }
-
-    Future<void> pickEffort(Rect anchor) async {
-      if (agent == null) return;
-      final selection = await showEffortPicker(
-        context,
-        anchor: anchor,
-        agent: agent,
-        current: conversation.effort,
-        subtitle: effectiveModel(conversation, agent),
-      );
-      if (selection == null || selection == (conversation.effort ?? '') || !context.mounted) return;
-      await guardApi(
-        context,
-        () => ref.read(appStateProvider.notifier).configureConversation(conversation.id, effort: selection),
-      );
-    }
+    final agent = appState?.catalog.byId(conversation.agentId);
+    final workspace = appState?.workspaces.byId(conversation.workspaceId);
 
     return DetailPanelBody(
       conversation: conversation,
@@ -83,9 +46,15 @@ class DetailPanel extends ConsumerWidget {
       onTab: (tab) => ref.read(detailPanelProvider.notifier).selectTab(tab),
       onRename: () => renameConversationFlow(context, ref, conversation),
       // ACP 驱动不消费 model；无权限模式的 Agent 不显示该行
-      onPickModel: agent == null || conversation.kind == acpKind ? null : pickModel,
-      onPickMode: agent == null || agent.permissionModes.isEmpty ? null : pickMode,
-      onPickEffort: agent == null || conversation.kind == acpKind || agent.efforts.isEmpty ? null : pickEffort,
+      onPickModel: agent == null || conversation.kind == acpKind
+          ? null
+          : (anchor) => pickConversationModel(context, ref, conversation, agent, anchor),
+      onPickMode: agent == null || agent.permissionModes.isEmpty
+          ? null
+          : (anchor) => pickConversationMode(context, ref, conversation, agent, anchor),
+      onPickEffort: agent == null || conversation.kind == acpKind || agent.efforts.isEmpty
+          ? null
+          : (anchor) => pickConversationEffort(context, ref, conversation, agent, anchor),
       onOpenAgentSettings: (_) => Navigator.of(context).push(AgentSettingsPage.route(conversation.agentId)),
     );
   }

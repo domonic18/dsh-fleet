@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/attachment_api.dart';
 import '../../client/dto.dart';
+import '../common/format.dart';
 
 class AttachmentChips extends StatelessWidget {
   const AttachmentChips(this.attachments, {required this.conversationId, this.onRemove, super.key});
@@ -39,7 +40,7 @@ class _AttachmentChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final thumbnail = attachment.isImage;
     return Tooltip(
-      message: '${attachment.name} · ${attachment.sizeLabel}',
+      message: '${attachment.name} · ${formatByteSize(attachment.size)}',
       child: Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
@@ -69,7 +70,7 @@ class _AttachmentChip extends StatelessWidget {
                 child: Text(attachment.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
               ),
               const SizedBox(width: 4),
-              Text(attachment.sizeLabel, style: TextStyle(fontSize: 11, color: scheme.outline)),
+              Text(formatByteSize(attachment.size), style: TextStyle(fontSize: 11, color: scheme.outline)),
             ],
             if (onRemove != null)
               IconButton(

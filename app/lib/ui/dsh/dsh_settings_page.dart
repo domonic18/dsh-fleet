@@ -9,7 +9,7 @@ import '../common/copy_button.dart';
 import '../common/page_frame.dart';
 import '../common/settings_kit.dart';
 import 'dsh_labels.dart';
-import 'dsh_pickers.dart' show dshPermissionLabel;
+import 'dsh_picker_labels.dart' show dshPermissionLabel;
 
 /// DSH 设置页（对齐 dsh-Go DSH 配置页）：「模型与 API」的 DSH 行与「关于」的「DSH 引擎」行推入
 class DshSettingsPage extends ConsumerWidget {
@@ -19,18 +19,7 @@ class DshSettingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(child: _DshSettingsBody(dsh: ref.watch(dshStateProvider))),
-          Positioned(
-            top: 12,
-            left: 16,
-            child: SafeArea(child: PageBackButton(onTap: () => Navigator.of(context).maybePop())),
-          ),
-        ],
-      ),
-    );
+    return PushedPage(child: _DshSettingsBody(dsh: ref.watch(dshStateProvider)));
   }
 }
 
@@ -117,10 +106,10 @@ class _DshSettingsBody extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: settingsSectionGap),
             if (version != null) ...[
               SettingsGroupCard(children: [SettingsRow(icon: Icons.info_outline, title: '版本', value: version)]),
-              const SizedBox(height: 28),
+              const SizedBox(height: settingsSectionGap),
             ],
             const SettingsGroupTitle('CLI 与路径'),
             SettingsGroupCard(

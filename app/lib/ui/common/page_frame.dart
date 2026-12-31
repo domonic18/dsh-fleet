@@ -25,6 +25,29 @@ class PageBackButton extends StatelessWidget {
   }
 }
 
+/// 推入页骨架（dsh-Go AppPage 风格）：内容铺满 + 左上角浮动返回键
+class PushedPage extends StatelessWidget {
+  const PushedPage({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        children: [
+          Positioned.fill(child: child),
+          Positioned(
+            top: 12,
+            left: 16,
+            child: SafeArea(child: PageBackButton(onTap: () => Navigator.of(context).maybePop())),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 推入页头部的品牌标底砖（dsh-Go 72 圆角方砖）
 class HeroTile extends StatelessWidget {
   const HeroTile({required this.child, super.key});

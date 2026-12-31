@@ -83,7 +83,7 @@ final class DshSessionSelection extends SessionRef {
 // 选中项对着当前数据校验：机器人回退首个，会话缺省回落最近对话/首个 DSH 会话（显式选中的空草稿保留）
 SessionRef resolveSelection(AgentsState? appState, List<SessionSummary> sessions, SessionRef selection) {
   final workspaces = appState?.workspaces ?? const <WorkspaceRecord>[];
-  final workspace = workspaces.where((item) => item.id == selection.workspaceId).firstOrNull ?? workspaces.firstOrNull;
+  final workspace = workspaces.byId(selection.workspaceId) ?? workspaces.firstOrNull;
   if (workspace == null) return const NoSelection();
   final botConversations = appState!.conversations.where((item) => item.workspaceId == workspace.id).toList()
     ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
@@ -126,11 +126,11 @@ class SessionSelectionController extends Notifier<SessionRef> {
   }
 
   String? _conversationWorkspace(String conversationId) =>
-      ref.read(appStateProvider).value?.conversations.where((item) => item.id == conversationId).firstOrNull?.workspaceId;
+      ref.read(appStateProvider).value?.conversations.byId(conversationId)?.workspaceId;
 
   String? _sessionWorkspace(String sessionId) {
     final sessions = ref.read(dshStateProvider).value?.sessions;
-    final cwd = sessions?.where((item) => item.sessionId == sessionId).firstOrNull?.cwd;
+    final cwd = sessions?.byId(sessionId)?.cwd;
     return ref.read(appStateProvider).value?.workspaces.where((item) => ownsDirectory(item, cwd)).firstOrNull?.id;
   }
 
@@ -163,7 +163,7 @@ class SessionSelectionController extends Notifier<SessionRef> {
   // 本地 SSE 已有回合在跑或已有条目就不删，避免把刚发出的消息连对话一起删掉
   void _discardEmptyDraft(String? id) {
     if (id == null) return;
-    final draft = ref.read(appStateProvider).value?.conversations.where((item) => item.id == id).firstOrNull;
+    final draft = ref.read(appStateProvider).value?.conversations.byId(id);
     if (draft == null || !isEmptyDraft(draft)) return;
     final live = ref.read(conversationProvider(id));
     if (live?.conversation?.status == ConversationStatus.running || (live?.timeline?.entries.isNotEmpty ?? false)) return;

@@ -60,7 +60,7 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
       filter: _filter,
       query: _query,
     );
-    final selected = workspaces.where((item) => item.id == selection.workspaceId).firstOrNull;
+    final selected = workspaces.byId(selection.workspaceId);
     // 选中的空草稿（列表天然不含），在会话列最前常显
     final selectedDraft = switch (selection) {
       ConversationSelection(:final conversationId) =>

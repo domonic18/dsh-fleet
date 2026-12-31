@@ -5,7 +5,7 @@ import '../../client/dto_file_tree.dart';
 import '../common/code_view.dart';
 import '../common/highlight_lang.dart';
 import '../common/markdown_text.dart';
-import 'file_tree_row.dart' show formatFileSize;
+import '../common/format.dart';
 
 const _readingWidth = 800.0;
 
@@ -69,7 +69,7 @@ class UnsupportedFileView extends StatelessWidget {
           const SizedBox(height: 10),
           Text(content.reason == 'not-utf8' ? '不是 UTF-8 文本，无法预览' : '二进制文件，无法预览', style: TextStyle(fontSize: 13, color: scheme.onSurface)),
           const SizedBox(height: 4),
-          Text('${formatFileSize(content.size)} · ${content.name}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+          Text('${formatByteSize(content.size)} · ${content.name}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
         ],
       ),
     );

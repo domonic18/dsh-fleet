@@ -161,135 +161,124 @@ class _McpServerFormPageState extends ConsumerState<McpServerFormPage> {
     final scheme = theme.colorScheme;
     final editing = widget.server != null;
     final hasOauth = editing && widget.server!.entry.oauth != null;
-    return Scaffold(
-      body: Theme(
+    return PushedPage(
+      child: Theme(
         data: theme.copyWith(inputDecorationTheme: fleetInputDecorationTheme(scheme)),
-        child: Stack(
+        child: SettingsPageBody(
+          title: editing ? '编辑 MCP 服务器' : '添加 MCP 服务器',
+          subtitle: '保存后写入 mcp-manager 的 user 层，引擎即时重载',
           children: [
-            Positioned.fill(
-              child: SettingsPageBody(
-                title: editing ? '编辑 MCP 服务器' : '添加 MCP 服务器',
-                subtitle: '保存后写入 mcp-manager 的 user 层，引擎即时重载',
+            Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        FieldBlock(
-                          label: '名称',
-                          child: TextFormField(
-                            controller: _name,
-                            enabled: !editing,
-                            decoration: const InputDecoration(hintText: 'my-server'),
-                            validator: _validateName,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        FieldBlock(
-                          label: '传输方式',
-                          child: SegmentedPill<String>(
-                            height: 40,
-                            segments: const [PillSegment('stdio', 'stdio 本地进程'), PillSegment('streamable-http', 'Streamable HTTP')],
-                            selected: _transport,
-                            onChanged: (value) => setState(() => _transport = value),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        if (_transport == 'stdio') ...[
-                          FieldBlock(
-                            label: '启动命令',
-                            child: TextFormField(
-                              controller: _command,
-                              decoration: const InputDecoration(hintText: 'npx'),
-                              validator: _validateCommand,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          FieldBlock(
-                            label: '参数（每行一个）',
-                            child: TextFormField(controller: _args, maxLines: 3),
-                          ),
-                          const SizedBox(height: 16),
-                          FieldBlock(
-                            label: '环境变量（每行 KEY=VALUE）',
-                            child: TextFormField(
-                              controller: _env,
-                              maxLines: 3,
-                              decoration: const InputDecoration(hintText: 'TOKEN=...'),
-                              validator: _validateEnv,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          FieldBlock(
-                            label: '工作目录（可选）',
-                            child: TextFormField(controller: _cwd, decoration: const InputDecoration(hintText: '/path/to/dir')),
-                          ),
-                        ] else ...[
-                          FieldBlock(
-                            label: 'URL',
-                            child: TextFormField(
-                              controller: _url,
-                              decoration: const InputDecoration(hintText: 'https://example.com/mcp'),
-                              validator: _validateUrl,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          FieldBlock(
-                            label: '请求头（每行 Name: value）',
-                            child: TextFormField(
-                              controller: _headers,
-                              maxLines: 3,
-                              decoration: const InputDecoration(hintText: 'X-API-Key: ...'),
-                              validator: _validateHeaders,
-                            ),
-                          ),
-                          if (hasOauth) ...[
-                            const SizedBox(height: 8),
-                            Text('已配置 OAuth 授权，保存时保留原有 OAuth 设置。', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                          ],
-                        ],
-                        const SizedBox(height: 16),
-                        FieldBlock(
-                          label: '工具加载',
-                          child: SegmentedPill<String>(
-                            height: 40,
-                            segments: const [PillSegment('eager', '全部加载'), PillSegment('on-demand', '按需加载')],
-                            selected: _toolLoading,
-                            onChanged: (value) => setState(() => _toolLoading = value),
-                          ),
-                        ),
-                      ],
+                  FieldBlock(
+                    label: '名称',
+                    child: TextFormField(
+                      controller: _name,
+                      enabled: !editing,
+                      decoration: const InputDecoration(hintText: 'my-server'),
+                      validator: _validateName,
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  SettingsGroupCard(
-                    children: [
-                      SettingsRow(
-                        icon: Icons.power_settings_new,
-                        title: '启用',
-                        subtitle: '关闭后不连接该服务器，工具不可用',
-                        trailing: Switch(value: _enabled, onChanged: (value) => setState(() => _enabled = value)),
+                  const SizedBox(height: 16),
+                  FieldBlock(
+                    label: '传输方式',
+                    child: SegmentedPill<String>(
+                      height: 40,
+                      segments: const [PillSegment('stdio', 'stdio 本地进程'), PillSegment('streamable-http', 'Streamable HTTP')],
+                      selected: _transport,
+                      onChanged: (value) => setState(() => _transport = value),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (_transport == 'stdio') ...[
+                    FieldBlock(
+                      label: '启动命令',
+                      child: TextFormField(
+                        controller: _command,
+                        decoration: const InputDecoration(hintText: 'npx'),
+                        validator: _validateCommand,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    key: const ValueKey('mcp-save'),
-                    onPressed: _saving ? null : _save,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(46),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: Text(_saving ? '保存中…' : '保存'),
+                    const SizedBox(height: 16),
+                    FieldBlock(
+                      label: '参数（每行一个）',
+                      child: TextFormField(controller: _args, maxLines: 3),
+                    ),
+                    const SizedBox(height: 16),
+                    FieldBlock(
+                      label: '环境变量（每行 KEY=VALUE）',
+                      child: TextFormField(
+                        controller: _env,
+                        maxLines: 3,
+                        decoration: const InputDecoration(hintText: 'TOKEN=...'),
+                        validator: _validateEnv,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FieldBlock(
+                      label: '工作目录（可选）',
+                      child: TextFormField(controller: _cwd, decoration: const InputDecoration(hintText: '/path/to/dir')),
+                    ),
+                  ] else ...[
+                    FieldBlock(
+                      label: 'URL',
+                      child: TextFormField(
+                        controller: _url,
+                        decoration: const InputDecoration(hintText: 'https://example.com/mcp'),
+                        validator: _validateUrl,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FieldBlock(
+                      label: '请求头（每行 Name: value）',
+                      child: TextFormField(
+                        controller: _headers,
+                        maxLines: 3,
+                        decoration: const InputDecoration(hintText: 'X-API-Key: ...'),
+                        validator: _validateHeaders,
+                      ),
+                    ),
+                    if (hasOauth) ...[
+                      const SizedBox(height: 8),
+                      Text('已配置 OAuth 授权，保存时保留原有 OAuth 设置。', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                    ],
+                  ],
+                  const SizedBox(height: 16),
+                  FieldBlock(
+                    label: '工具加载',
+                    child: SegmentedPill<String>(
+                      height: 40,
+                      segments: const [PillSegment('eager', '全部加载'), PillSegment('on-demand', '按需加载')],
+                      selected: _toolLoading,
+                      onChanged: (value) => setState(() => _toolLoading = value),
+                    ),
                   ),
                 ],
               ),
             ),
-            Positioned(
-              top: 12,
-              left: 16,
-              child: SafeArea(child: PageBackButton(onTap: () => Navigator.of(context).maybePop())),
+            const SizedBox(height: settingsSectionGap),
+            SettingsGroupCard(
+              children: [
+                SettingsRow(
+                  icon: Icons.power_settings_new,
+                  title: '启用',
+                  subtitle: '关闭后不连接该服务器，工具不可用',
+                  trailing: Switch(value: _enabled, onChanged: (value) => setState(() => _enabled = value)),
+                ),
+              ],
+            ),
+            const SizedBox(height: settingsSectionGap),
+            FilledButton(
+              key: const ValueKey('mcp-save'),
+              onPressed: _saving ? null : _save,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: Text(_saving ? '保存中…' : '保存'),
             ),
           ],
         ),

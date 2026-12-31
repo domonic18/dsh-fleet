@@ -8,6 +8,7 @@ import '../../state/settings_state.dart';
 import '../agents/agent_actions.dart';
 import '../agents/agent_edit_dialog.dart';
 import '../agents/agent_icons.dart';
+import '../agents/agent_labels.dart';
 import '../agents/agent_settings_page.dart';
 import '../agents/install_actions.dart';
 import '../common/guard.dart';
@@ -61,7 +62,7 @@ class AgentConfigSection extends ConsumerWidget {
               for (final agent in data.agents)
                 _AgentTile(
                   agent: agent,
-                  item: appState?.catalog.where((item) => item.id == agent.id).firstOrNull,
+                  item: appState?.catalog.byId(agent.id),
                   install: installs[agent.id],
                   userManaged: data.userIds.contains(agent.id),
                   builtin: data.builtinIds.contains(agent.id),
@@ -79,7 +80,7 @@ class AgentConfigSection extends ConsumerWidget {
 
   // 未安装但有一键安装通道（钉版本 npm 包）的 Agent：行尾「安装」直接跑，无确认
   Future<void> _install(BuildContext context, WidgetRef ref, AgentEntry agent) async {
-    final item = ref.read(appStateProvider).value?.catalog.where((candidate) => candidate.id == agent.id).firstOrNull;
+    final item = ref.read(appStateProvider).value?.catalog.byId(agent.id);
     if (item != null) await installAgentWithNotice(context, ref, item);
   }
 }
@@ -114,7 +115,7 @@ class _AgentTile extends StatelessWidget {
     final available = item?.available ?? false;
     final installable = item?.installable ?? false;
     final command = [agent.command, ...agent.args].join(' ');
-    final kindLabel = agentKindLabels[agent.kind] ?? agent.kind;
+    final kindLabel = agentKindLabel(agent.kind);
     return InkWell(
       key: ValueKey('agent-row-${agent.id}'),
       borderRadius: BorderRadius.circular(14),

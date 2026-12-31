@@ -96,8 +96,7 @@ class AgentInstallResult {
 // ACP 驱动不消费 model 与权限模式，相关 UI 一律隐藏
 const acpKind = 'acp';
 
-// 镜像 server config.ts AGENT_KINDS / PERMISSION_MODES，设置页新建 Agent 时没有目录项可查
-const agentKindLabels = {'claude-code': 'Claude Code', 'codex': 'Codex', 'workbuddy': 'WorkBuddy', 'acp': 'ACP'};
+// 镜像 server config.ts PERMISSION_MODES，设置页新建 Agent 时没有目录项可查（类型名的展示文案在 ui/agents/agent_labels.dart）
 
 const permissionModesByKind = {
   'claude-code': ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
@@ -152,6 +151,11 @@ class AgentEntry {
   final String? defaultModel;
   final String? defaultPermissionMode;
   final String? defaultEffort;
+}
+
+/// 按 id 取条目
+extension AgentEntries on List<AgentEntry> {
+  AgentEntry? byId(String? id) => id == null ? null : where((item) => item.id == id).firstOrNull;
 }
 
 class AgentDirectory {

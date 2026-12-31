@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fleet/client/dto.dart';
 import 'package:fleet/client/turn_usage.dart';
 import 'package:fleet/state/timeline.dart';
+import 'package:fleet/state/usage_labels.dart';
+import 'package:fleet/ui/common/format.dart';
 
 TimelineItem? byId(Timeline timeline, String id) => timeline.items[id];
 
@@ -30,7 +32,7 @@ void main() {
       final withAttachments = timeline.entries.last as UserEntry;
       expect(withAttachments.text, '');
       expect(withAttachments.attachments.map((a) => '${a.id}:${a.kind}:${a.isImage}'), ['a1:image:true', 'a2:file:false']);
-      expect(withAttachments.attachments[1].sizeLabel, '2 B');
+      expect(formatByteSize(withAttachments.attachments[1].size), '2 B');
       final item = byId(timeline, 'a1');
       expect(item?.kind, ItemKind.assistant);
       expect(item?.text, 'Hello');
