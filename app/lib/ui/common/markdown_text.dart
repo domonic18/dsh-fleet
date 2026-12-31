@@ -2,6 +2,7 @@ import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../client/api.dart';
 import 'code_block.dart';
 
 // 超长文本整体重解析会卡 UI，超出按纯文本渲染
@@ -50,7 +51,7 @@ class MarkdownText extends StatelessWidget {
         imageBuilder: (context, url, width, height) {
           final src = resolveImage?.call(url);
           if (src == null) return placeholder();
-          return Image.network(src, errorBuilder: (context, error, stackTrace) => placeholder());
+          return Image.network(src, headers: apiImageHeaders(), errorBuilder: (context, error, stackTrace) => placeholder());
         },
         onLinkTap: (url, _) => _openLink(url),
       ),

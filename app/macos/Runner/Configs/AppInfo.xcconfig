@@ -1,0 +1,5 @@
+// Application-level settings for the Runner target.
+
+PRODUCT_NAME = dsh-fleet
+PRODUCT_BUNDLE_IDENTIFIER = com.dshfleet.app
+PRODUCT_COPYRIGHT = Copyright © 2027 dsh-fleet contributors. All rights reserved.
