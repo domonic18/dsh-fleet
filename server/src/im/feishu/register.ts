@@ -7,7 +7,6 @@ const ACCOUNTS: Record<Region, string> = {
   lark: "https://accounts.larksuite.com",
 };
 
-export const BOT_NAME = "DSH Fleet";
 
 // v1 最小集：发消息、原地更新消息、收私聊消息；卡片回调不申请（lark-cli 收不到 card.action.trigger）
 const SCOPES = ["im:message:send_as_bot", "im:message:update", "im:message.p2p_msg:readonly"];
@@ -91,10 +90,9 @@ export async function beginRegistration(options: RegisterOptions = {}): Promise<
   url.searchParams.set("from", "sdk");
   url.searchParams.set("source", "node-sdk/dsh-fleet");
   url.searchParams.set("tp", "sdk");
-  url.searchParams.set("name", BOT_NAME);
-  url.searchParams.set("desc", `Ask ${BOT_NAME} from Feishu or Lark.`);
+  // 不预填 name/desc：新建机器人用飞书页面默认名或由用户自填，不占用 DSH Fleet 名字
   url.searchParams.set("addons", addons());
-  url.searchParams.set("createOnly", "true");
+  // 不传 createOnly=true：该参数在飞书 launcher 页对应 ugc_hide_select（隐藏「选择已有应用」）；缺省时新建/选已有都展示，addons 仍会合并进所选应用
   return {
     deviceCode,
     verificationUrl: url.toString(),

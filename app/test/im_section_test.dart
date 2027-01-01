@@ -74,7 +74,7 @@ void main() {
     await settle(tester);
     expect(find.text('飞书'), findsOneWidget);
     expect(find.text('连接'), findsOneWidget);
-    expect(find.text('扫码创建飞书应用，密钥留在本机'), findsOneWidget);
+    expect(find.text('扫码新建或选已有飞书机器人，密钥留在本机'), findsOneWidget);
   });
 
   testWidgets('设置 › IM 通道：已连接显示身份与「详情」', (tester) async {
@@ -116,6 +116,7 @@ void main() {
     await settle(tester);
     expect(find.text('连接飞书'), findsOneWidget);
     expect(find.textContaining('等待扫码'), findsOneWidget);
+    expect(find.textContaining('可新建机器人，也可选择已有应用'), findsOneWidget);
     expect(find.text('在浏览器中打开'), findsOneWidget);
     expect(find.text('复制链接'), findsOneWidget);
 

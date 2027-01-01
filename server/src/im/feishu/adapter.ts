@@ -1,11 +1,11 @@
-import { createFeishuClient } from "./client.js";
+import { createFeishuClient, fetchBotName } from "./client.js";
 import type { FeishuClient } from "./client.js";
 import { createLarkCli } from "./cli.js";
 import type { LarkCli } from "./cli.js";
 import { createEventConsumer } from "./events.js";
 import type { ConsumerState, EventConsumer } from "./events.js";
 import { ensureProfile, removeProfile } from "./profile.js";
-import { beginRegistration, BOT_NAME, pollRegistration, switchToLark } from "./register.js";
+import { beginRegistration, pollRegistration, switchToLark } from "./register.js";
 import type { RegistrationSession } from "./register.js";
 import { renderPrompt } from "./render.js";
 import { clearState, readState, writeState } from "./state.js";
@@ -145,12 +145,13 @@ export function createFeishuAdapter(options: FeishuAdapterOptions): FeishuAdapte
       if (outcome.status !== "completed") return outcome;
       try {
         const profileName = await ensureProfile(cli, { appId: outcome.appId, appSecret: outcome.appSecret, brand: outcome.brand });
+      const botName = (await fetchBotName(cli, profileName)) ?? "飞书机器人";
         const next: FeishuState = {
           appId: outcome.appId,
           profileName,
           brand: outcome.brand,
           ownerOpenId: outcome.ownerOpenId ?? "",
-          botName: BOT_NAME,
+          botName,
           createdAt: new Date(options.now?.() ?? Date.now()).toISOString(),
           ...(outcome.ownerName === undefined ? {} : { ownerName: outcome.ownerName }),
           ...(outcome.tenantName === undefined ? {} : { tenantName: outcome.tenantName }),

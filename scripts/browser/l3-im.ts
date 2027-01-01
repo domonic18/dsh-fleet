@@ -35,9 +35,9 @@ async function main(): Promise<number> {
     await clickText(rig.page, "设置", (node) => node.x < 60);
     await until(() => nodes(rig.page), (list) => list.some((node) => has(node, "IM 通道")), 10_000, "设置分区里的 IM 通道入口");
     await clickText(rig.page, "IM 通道", (node) => node.x < 260);
-    await until(() => nodes(rig.page), (list) => list.some((node) => has(node, "扫码创建飞书应用")), 10_000, "连接器行出现");
+    await until(() => nodes(rig.page), (list) => list.some((node) => has(node, "扫码新建或选已有飞书机器人")), 10_000, "连接器行出现");
     let all = await nodes(rig.page);
-    report.check("设置 › IM 通道：连接器行与「连接」", all.some((node) => has(node, "扫码创建飞书应用")) && all.some((node) => has(node, "连接")));
+    report.check("设置 › IM 通道：连接器行与「连接」", all.some((node) => has(node, "扫码新建或选已有飞书机器人")) && all.some((node) => has(node, "连接")));
     await shot(rig.page, "im-section");
 
     // 对话 ⋯ 菜单 → 绑定飞书（未连接：说明原因，不给配对码）。
@@ -63,7 +63,7 @@ async function main(): Promise<number> {
     await clickText(rig.page, "去设置连接");
     await sleep(800);
     all = await nodes(rig.page);
-    report.check("「去设置连接」跳回设置 › IM 通道", all.some((node) => has(node, "扫码创建飞书应用")));
+    report.check("「去设置连接」跳回设置 › IM 通道", all.some((node) => has(node, "扫码新建或选已有飞书机器人")));
 
     // 提权模式的对话：同样给原因，不给配对码
     await api.post("/api/agents/conversation/configure", { conversationId, permissionMode: "bypassPermissions" });

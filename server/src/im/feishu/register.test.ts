@@ -1,6 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
-import { beginRegistration, BOT_NAME, pollRegistration, switchToLark } from "./register.js";
+import { beginRegistration, pollRegistration, switchToLark } from "./register.js";
 import type { RegistrationSession } from "./register.js";
 
 function fakeFetch(responses: { status?: number; body: unknown }[]): { calls: { url: string; params: URLSearchParams }[]; fetch: typeof globalThis.fetch } {
@@ -25,7 +25,7 @@ const SESSION: RegistrationSession = {
 };
 
 describe("扫码创建", () => {
-  it("begin：拿设备码，验证链接带上应用名、权限与事件清单", async () => {
+  it("begin：拿设备码，验证链接带权限事件且不预填 name/desc、不传 createOnly（允许新建或选已有）", async () => {
     const { calls, fetch } = fakeFetch([
       { body: {} },
       { body: { device_code: "dc-1", verification_uri: "https://open.feishu.cn/page/launcher", user_code: "ABCD", expires_in: 600, interval: 5 } },
@@ -39,8 +39,9 @@ describe("扫码创建", () => {
 
     const url = new URL(session.verificationUrl);
     expect(url.searchParams.get("user_code")).toBe("ABCD");
-    expect(url.searchParams.get("createOnly")).toBe("true");
-    expect(url.searchParams.get("name")).toBe(BOT_NAME);
+    expect(url.searchParams.get("createOnly")).toBeNull();
+    expect(url.searchParams.get("name")).toBeNull();
+    expect(url.searchParams.get("desc")).toBeNull();
     expect(session.expiresAt).toBe(601000);
     expect(session.intervalSec).toBe(5);
     const addons = JSON.parse(gunzipSync(Buffer.from(url.searchParams.get("addons") ?? "", "base64url")).toString("utf8")) as {
@@ -51,6 +52,19 @@ describe("扫码创建", () => {
     expect(addons.scopes.tenant).toEqual(["im:message:send_as_bot", "im:message:update", "im:message.p2p_msg:readonly"]);
     expect(addons.events.items.tenant).toEqual(["im.message.receive_v1"]);
     expect(addons.callbacks).toBeUndefined();
+  });
+
+  it("begin：服务端直接给 verification_uri_complete 时保留原参数且不塞 createOnly", async () => {
+    const { fetch } = fakeFetch([
+      { body: {} },
+      { body: { device_code: "dc-2", verification_uri_complete: "https://open.feishu.cn/page/launcher?user_code=ZZ11&foo=bar", expire_in: 300, interval: 3 } },
+    ]);
+    const session = await beginRegistration({ fetch, now: () => 2000 });
+    const url = new URL(session.verificationUrl);
+    expect(url.searchParams.get("foo")).toBe("bar");
+    expect(url.searchParams.get("user_code")).toBe("ZZ11");
+    expect(url.searchParams.get("createOnly")).toBeNull();
+    expect(session.expiresAt).toBe(302000);
   });
 
   it("begin 拿不到设备码就抛错", async () => {
