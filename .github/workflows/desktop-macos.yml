@@ -20,7 +20,7 @@ on:
 permissions:
   contents: read
 
-# 公开仓库用 GitHub 托管 macos-14（arm64，预装 Xcode 与 CocoaPods）打 ad-hoc 包并做真安装冒烟；
+# 公开仓库用 GitHub 托管 macos-26（arm64，预装 Xcode 与 CocoaPods）打 ad-hoc 包并做真安装冒烟；
 # 正式签名公证不放 GitHub Secrets，在维护者本机跑 make desktop-package（FLEET_MAC_IDENTITY + FLEET_MAC_NOTARY_PROFILE）。
 concurrency:
   group: desktop-macos-${{ github.ref }}
@@ -29,7 +29,7 @@ concurrency:
 jobs:
   package-and-smoke:
     name: Desktop / macOS DMG 打包与真安装冒烟（ad-hoc）
-    runs-on: macos-14
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -43,10 +43,18 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.50.4
-          cache: true
+      # 直接下官方 arm64 Flutter zip 并按官方 manifest SHA-256 校验（避免三方 flutter-action 在 arm64 下选错架构缓存）
+      - name: Flutter / 安装钉版 macOS arm64 SDK
+        env:
+          FLUTTER_VERSION: 3.50.4
+          FLUTTER_SHA256: 1a2b7f8d79929ac65234d9e779f88be6f7ef94b1244abd694637c371ed72f8ed
+        run: |
+          archive="flutter_macos_arm64_${FLUTTER_VERSION}-stable.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/$archive"
+          echo "$FLUTTER_SHA256  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/flutter-sdk"
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/flutter-sdk"
+          echo "$RUNNER_TEMP/flutter-sdk/flutter/bin" >> "$GITHUB_PATH"
 
       - name: Install / 依赖与 macOS Flutter 预置产物
         run: |
