@@ -44,6 +44,7 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
   let cancelRequested = false;
   let interruptCounter = 0;
   let turnActive = false;
+  let turnSeq = 0;
 
   const blocks = createClaudeBlocks({
     emit,
@@ -53,6 +54,42 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
     },
   });
   const sendLine = createLineWriter(write);
+
+  let statusNoticeKey = "";
+  let statusNoticeStarted = false;
+
+  function emitStatusNotice(key: string, text: string): void {
+    if (key === statusNoticeKey) return;
+    statusNoticeKey = key;
+    const itemId = `claude-status-${String(turnSeq)}`;
+    if (!statusNoticeStarted) {
+      statusNoticeStarted = true;
+      emit({ type: "item-start", itemId, kind: "notice", text, status: "done" });
+      return;
+    }
+    emit({ type: "item-update", itemId, patch: { text, status: "done" } });
+  }
+
+  function handleSystemStatus(message: Record<string, unknown>): void {
+    if (message.subtype === "status" && message.status === "compacting") {
+      emitStatusNotice(`compacting-${String(turnSeq)}`, "历史上下文较大，Claude 正在自动压缩会话记录，完成后会继续回答…");
+      return;
+    }
+    if (message.subtype === "compact_boundary") {
+      emitStatusNotice(`compacted-${String(turnSeq)}`, "历史上下文已压缩完成，正在生成回答…");
+      return;
+    }
+    if (message.subtype === "api_retry") {
+      const attempt = nonNegative(message.attempt);
+      const maxRetries = nonNegative(message.max_retries ?? message.maxRetries);
+      const delayMs = nonNegative(message.retry_delay_ms ?? message.retry_wait_ms);
+      const code = message.error_status ?? message.errorStatus ?? message.error;
+      const detail = typeof code === "number" ? `HTTP ${String(code)}` : typeof code === "string" ? truncate(code, 120) : "";
+      const retryPart = `第 ${attempt !== undefined ? String(attempt) : "?"}${maxRetries !== undefined ? `/${String(maxRetries)}` : ""} 次重试`;
+      const delayPart = delayMs !== undefined ? `${String(Math.max(1, Math.round(delayMs / 1000)))} 秒后进行` : "稍后进行";
+      emitStatusNotice(`retry-${String(turnSeq)}-${String(attempt ?? 0)}`, `上游模型请求未成功${detail.length > 0 ? `（${detail}）` : ""}，${delayPart}${retryPart}…`);
+    }
+  }
 
   function captureSession(ref: unknown): void {
     if (typeof ref === "string" && ref.length > 0 && ref !== lastSessionRef) {
@@ -120,6 +157,9 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
     cancelRequested = false;
     interruptCounter = 0;
     turnActive = false;
+    turnSeq = 0;
+    statusNoticeKey = "";
+    statusNoticeStarted = false;
     blocks.reset();
     if (opts.sessionRef) lastSessionRef = opts.sessionRef;
   }
@@ -127,6 +167,9 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
   // 图片走 base64 内容块；文件不进内容，只在文本里追加暂存路径让 CLI 自己读（dsh-Go 同机制）
   function prompt(input: PromptInput): void {
     turnActive = true;
+    turnSeq += 1;
+    statusNoticeKey = "";
+    statusNoticeStarted = false;
     cancelRequested = false;
     const attachments = input.attachments ?? [];
     const text = attachmentText(input);
@@ -189,6 +232,8 @@ export function createClaudeStreamProtocol(hooks: ProtocolHooks): Protocol {
         if (message.subtype === "init") {
           captureSession(message.session_id);
           if (typeof message.model === "string" && message.model.length > 0) meta({ model: message.model });
+        } else {
+          handleSystemStatus(message);
         }
         return;
       }
