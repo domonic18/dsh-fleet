@@ -57,7 +57,7 @@ class _ConnectorRow extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final identity = [channel.botName, channel.ownerName].nonNulls.join(' · ');
     final (subtitle, color) = switch (channel.state) {
-      ImChannelState.unconfigured => ('扫码创建飞书应用，密钥留在本机', scheme.onSurfaceVariant),
+      ImChannelState.unconfigured => ('扫码新建或选已有飞书机器人，密钥留在本机', scheme.onSurfaceVariant),
       ImChannelState.online => ('已连接${identity.isEmpty ? '' : ' · $identity'}', scheme.primary),
       ImChannelState.connecting => ('连接中…', scheme.primary),
       ImChannelState.error => (channel.detail ?? '连接失败', scheme.error),

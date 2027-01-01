@@ -56,3 +56,25 @@ export function createFeishuClient(cli: LarkCli, profile: string): FeishuClient 
     },
   };
 }
+
+export function parseBotName(stdout: string): string | undefined {
+  try {
+    const parsed = JSON.parse(stdout) as { bot?: { app_name?: unknown; name?: unknown }; data?: { bot?: { app_name?: unknown } } };
+    const raw = parsed.bot?.app_name ?? parsed.data?.bot?.app_name ?? parsed.bot?.name;
+    if (typeof raw === "string" && raw.trim().length > 0) return raw.trim();
+  } catch {
+    /* 非 JSON 忽略 */
+  }
+  return undefined;
+}
+
+// 选已有应用时 poll 只回 client_id/secret 不回机器人名；查不到时由调用方回落默认名，不阻塞连接
+export async function fetchBotName(cli: LarkCli, profile: string): Promise<string | undefined> {
+  try {
+    const result = await cli.run(["api", "GET", "/open-apis/bot/v3/info", "--as", "bot", `--profile=${profile}`]);
+    if (result.code !== 0) return undefined;
+    return parseBotName(result.stdout);
+  } catch {
+    return undefined;
+  }
+}

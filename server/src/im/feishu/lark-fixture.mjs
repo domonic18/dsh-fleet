@@ -19,6 +19,19 @@ const logPath = process.env.LARK_FX_LOG ?? "";
 const write = (text) => process.stdout.write(text);
 if (logPath) appendFileSync(logPath, `${JSON.stringify({ args, stdin })}\n`);
 
+function countCalls(predicate) {
+  if (!logPath || !existsSync(logPath)) return 0;
+  return readFileSync(logPath, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .filter(predicate).length;
+}
+
+function previousApiPosts() {
+  return countCalls((entry) => entry.args[0] === "api" && entry.args[1] === "POST");
+}
+
 function previousCalls(command) {
   if (!logPath || !existsSync(logPath)) return 0;
   return readFileSync(logPath, "utf8")
@@ -33,7 +46,10 @@ if (command === "profile" && sub === "list") {
 } else if (command === "im" && sub === "+messages-send") {
   write(JSON.stringify({ code: 0, data: { messages_id: `om_fx${previousCalls("im")}` } }));
 } else if (command === "api" && sub === "POST") {
-  write(JSON.stringify({ code: 0, data: { chat_id: "oc_1", message_id: `om_fx${previousCalls("api")}` } }));
+  write(JSON.stringify({ code: 0, data: { chat_id: "oc_1", message_id: `om_fx${previousApiPosts()}` } }));
+} else if (command === "api" && sub === "GET" && args.includes("/open-apis/bot/v3/info")) {
+  if (process.env.LARK_FX_BOT_NAME) write(JSON.stringify({ code: 0, bot: { app_name: process.env.LARK_FX_BOT_NAME } }));
+  else write('{"ok":true}\n');
 } else if (command === "event" && sub === "consume") {
   process.on("SIGTERM", () => process.exit(0));
   write(process.env.LARK_FX_EVENTS ?? "");

@@ -94,7 +94,7 @@ export async function beginRegistration(options: RegisterOptions = {}): Promise<
   url.searchParams.set("name", BOT_NAME);
   url.searchParams.set("desc", `Ask ${BOT_NAME} from Feishu or Lark.`);
   url.searchParams.set("addons", addons());
-  url.searchParams.set("createOnly", "true");
+  // 不传 createOnly=true：该参数在飞书 launcher 页对应 ugc_hide_select（隐藏「选择已有应用」）；缺省时新建/选已有都展示，addons 仍会合并进所选应用
   return {
     deviceCode,
     verificationUrl: url.toString(),

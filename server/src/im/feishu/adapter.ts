@@ -1,4 +1,4 @@
-import { createFeishuClient } from "./client.js";
+import { createFeishuClient, fetchBotName } from "./client.js";
 import type { FeishuClient } from "./client.js";
 import { createLarkCli } from "./cli.js";
 import type { LarkCli } from "./cli.js";
@@ -145,12 +145,13 @@ export function createFeishuAdapter(options: FeishuAdapterOptions): FeishuAdapte
       if (outcome.status !== "completed") return outcome;
       try {
         const profileName = await ensureProfile(cli, { appId: outcome.appId, appSecret: outcome.appSecret, brand: outcome.brand });
+      const botName = (await fetchBotName(cli, profileName)) ?? BOT_NAME;
         const next: FeishuState = {
           appId: outcome.appId,
           profileName,
           brand: outcome.brand,
           ownerOpenId: outcome.ownerOpenId ?? "",
-          botName: BOT_NAME,
+          botName,
           createdAt: new Date(options.now?.() ?? Date.now()).toISOString(),
           ...(outcome.ownerName === undefined ? {} : { ownerName: outcome.ownerName }),
           ...(outcome.tenantName === undefined ? {} : { tenantName: outcome.tenantName }),

@@ -123,6 +123,16 @@ describe("飞书适配器", () => {
     await fx.adapter.stop();
   });
 
+  it("扫码选择已有机器人：用 bot/v3/info 查真实应用名，查询不到时回落默认名", async () => {
+    process.env.LARK_FX_BOT_NAME = "我原有的机器人";
+    const fx = setup();
+    const outcome = await fx.beginPoll() as { botName?: string };
+    expect(outcome.botName).toBe("我原有的机器人");
+    expect(readState(fx.dir)?.botName).toBe("我原有的机器人");
+    expect(fx.log().some((call) => call.args[0] === "api" && call.args[1] === "GET" && call.args.includes("/open-apis/bot/v3/info"))).toBe(true);
+    await fx.adapter.stop();
+  });
+
   it("出站：状态消息先发后改，审批渲染成编号选项", async () => {
     const fx = setup();
     await fx.beginPoll();

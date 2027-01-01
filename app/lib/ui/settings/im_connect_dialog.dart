@@ -16,7 +16,7 @@ Future<void> showFeishuConnectDialog(BuildContext context) {
   return showDialog<void>(context: context, builder: (_) => const FeishuConnectDialog());
 }
 
-/// 扫码创建飞书应用：二维码 + 倒计时 + 按服务端间隔轮询；Lark 国际版由服务端识别后自动改轮询域名
+/// 扫码连接飞书（新建或选择已有应用）：二维码 + 倒计时 + 按服务端间隔轮询；Lark 国际版自动改轮询域名
 class FeishuConnectDialog extends ConsumerStatefulWidget {
   const FeishuConnectDialog({super.key, this.beginRegister = beginFeishuRegister, this.pollRegister = pollFeishuRegister});
 
@@ -157,7 +157,7 @@ class _FeishuConnectDialogState extends ConsumerState<FeishuConnectDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text('用飞书 App 扫码，会创建一个名为 DSH Fleet 的应用（含机器人）', style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+          Text('用飞书 App 扫码：可新建 DSH Fleet 机器人，也可选择已有应用', style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
           const SizedBox(height: 16),
           Center(
             child: Container(
@@ -184,7 +184,7 @@ class _FeishuConnectDialogState extends ConsumerState<FeishuConnectDialog> {
           ),
           const SizedBox(height: 8),
           Text(
-            '国际版 Lark 也能扫，服务端会自动识别；只申请发消息、更新消息、收私聊消息三项权限。${_error == null ? '' : '\n$_error'}',
+            '只申请发消息、更新消息、收私聊消息三项权限与私聊消息事件（Lark 国际版自动识别）。选择已有应用会合并这些权限并把事件订阅切为长连接，需在页面确认发布；建议选专用机器人，避免影响正在运行的业务。${_error == null ? '' : '\n$_error'}',
             style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.5),
             textAlign: TextAlign.center,
           ),
