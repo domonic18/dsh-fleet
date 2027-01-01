@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 
 // macOS 从 Finder 启动时 PATH 常只有系统目录：login shell 探测一次，再按 M5 远端 runner 规则把常见目录补在末尾（不覆盖已有项）
-String mergePathWithFallbacks(String basePath, {required String home}) {
+String mergePathWithFallbacks(String basePath, {required String home, String? bundledNodeBinDir}) {
   final entries = basePath.split(':').where((e) => e.trim().isNotEmpty).toList();
-  for (final dir in ['/opt/homebrew/bin', '/usr/local/bin', '$home/.local/bin', '$home/.volta/bin']) {
+  final tail = ['/opt/homebrew/bin', '/usr/local/bin', '$home/.local/bin', '$home/.volta/bin', ?bundledNodeBinDir];
+  for (final dir in tail) {
     if (!entries.contains(dir)) entries.add(dir);
   }
   return entries.join(':');
@@ -82,7 +83,7 @@ class DesktopServerLauncher {
     final home = Platform.environment['HOME'] ?? '';
     final shellPath = options.pathOverride != null ? null : await probeLoginShellPath();
     final basePath = options.pathOverride ?? shellPath ?? Platform.environment['PATH'] ?? '/usr/bin:/bin';
-    final path = mergePathWithFallbacks(basePath, home: home);
+    final path = mergePathWithFallbacks(basePath, home: home, bundledNodeBinDir: File(options.nodePath).parent.path);
 
     final env = <String, String>{
       ...Platform.environment,

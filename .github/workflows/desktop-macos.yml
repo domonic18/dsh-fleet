@@ -1,0 +1,72 @@
+name: Desktop macOS
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "app/**"
+      - "server/**"
+      - "scripts/package-macos.ts"
+      - "scripts/desktop-runtime.ts"
+      - "scripts/desktop-package-utils.ts"
+      - "scripts/desktop-package-utils.test.ts"
+      - "scripts/desktop-install-smoke.ts"
+      - "scripts/build-server.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "Makefile"
+      - ".github/workflows/desktop-macos.yml"
+
+permissions:
+  contents: read
+
+# 公开仓库用 GitHub 托管 macos-14（arm64，预装 Xcode 与 CocoaPods）打 ad-hoc 包并做真安装冒烟；
+# 正式签名公证不放 GitHub Secrets，在维护者本机跑 make desktop-package（FLEET_MAC_IDENTITY + FLEET_MAC_NOTARY_PROFILE）。
+concurrency:
+  group: desktop-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package-and-smoke:
+    name: Desktop / macOS DMG 打包与真安装冒烟（ad-hoc）
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          cache: true
+
+      - name: Install / 依赖与 macOS Flutter 预置产物
+        run: |
+          pnpm install --frozen-lockfile
+          flutter precache --macos
+
+      - name: Rosetta / 确保可运行 x64 切薄包
+        run: sudo softwareupdate --install-rosetta --agree-to-license || true
+
+      - name: Package / 打 arm64 + x64 DMG
+        run: make desktop-package
+
+      - name: Smoke / DMG 真安装启动、内置 Node 鉴权与孤儿看门狗回收
+        run: make desktop-install-smoke
+
+      - name: Artifact / 上传 ad-hoc DMG 供下载试用
+        uses: actions/upload-artifact@v7
+        with:
+          name: dsh-fleet-macos-adhoc
+          path: |
+            dist/desktop/*.dmg
+            dist/desktop/SHA256SUMS.txt
+          retention-days: 14

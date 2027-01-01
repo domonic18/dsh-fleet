@@ -17,7 +17,7 @@
   - **两侧镜像必须同步改**：时间线线格式与 META_KEYS（`server/src/agents/timeline.ts` ↔ `app/lib/state/timeline.dart`）、pending 审批/提问的 `finalize` 投影规则、回合统计与 diff 抽取的客户端投影。
   - **http/ API 层安全模型**：只绑 `127.0.0.1` + Host 校验（只认 `127.0.0.1`/`localhost`，否则 403）+ POST 强制 `application/json`（415 挡跨域 simple request）+ 不发任何 CORS 头；默认无 token（靠上述同源防线）；桌面壳模式可选开启随机 token 校验（0600 `host.json` 或启动回报下发，参考 M5 runner `x-fleet-token` 机制），桌面原生模式使用 dart:io 请求（不受浏览器 CORS 限制），开启后非健康检查请求必须带 token 且服务端仍不发 CORS 头；命令走 JSON POST，事件走 SSE（握手时序：缓冲→快照→回放→实时）。**每条 SSE 独占一条 follow 连接**：`iterator.return()` 会卡在 transport 挂起的 `next()` 后面发不出 cancel 帧，断连只能 close 整条连接让引擎释放流。`FLEET_AGENTS_CONFIG` 可选 env 指向 Agents 目录 JSON 配置文件（缺省内置目录）。JSON 请求体默认 1MB，附件上传路由放宽到 28MB；`GET /api/agents/attachment` 是唯一二进制响应（`nosniff` + `no-store`；域内 `StatusError` 子类由 `server.ts` 出口统一落状态码，路由不 catch）。
   - **IM 通道（M6）不是第二条执行路径**：飞书指令仍走 `AgentsManager.prompt/respond/cancel/subscribe`，fleet 与飞书消费同一事件流；唯一直接调 `lark-cli` 的层是 `server/src/im/feishu/`；`bypassPermissions` / `full-access` 对话禁止绑定或经 IM 发指令；App Secret 只经 lark-cli stdin 过手，不落盘不进日志。
-  - `make check` 是唯一质量闸门：server typecheck + lint + test + Agent 冒烟（`make agents-smoke`）+ HTTP 冒烟（`make fleet-smoke`，零凭据）+ 桌面打包冒烟（`make desktop-smoke`，零凭据）+ 引擎冒烟（`make engine-smoke`，需本机 dsh `0.3.0-rc.4`，隔离 `DSH_HOME`）+ Flutter analyze + test + build web；CI 另有独立 `engine-smoke` job。三层验证体系见 `docs/arch/00` §6。
+  - `make check` 是唯一质量闸门：server typecheck + lint + test + Agent 冒烟（`make agents-smoke`）+ HTTP 冒烟（`make fleet-smoke`，零凭据）+ 桌面打包冒烟（`make desktop-smoke`，零凭据）+ 引擎冒烟（`make engine-smoke`，需本机 dsh `0.3.0-rc.4`，隔离 `DSH_HOME`）+ Flutter analyze + test + build web；CI 另有独立 `engine-smoke` job。三层验证体系见 `docs/arch/00` §6；macOS DMG 打包（`make desktop-package`）需完整 Xcode 不进 `make check`，由 `.github/workflows/desktop-macos.yml`（托管 `macos-14`）在桌面相关 PR 上打包并跑 `make desktop-install-smoke` 真安装冒烟（机制见 [07-桌面客户端](docs/arch/07-桌面客户端.md)）。
   - **远程验收不映射服务端口**：dsh web 与 fleet 服务只绑 `127.0.0.1`，宿主 Host/Origin 双校验只放行回环地址（frp 直映必 403）；换机验收走 SSH 隧道（外网经 frp 只映射 SSH 端口），M5「SSH 远程 Agent 管理」即把这条通道产品化，不做端口映射、不自建中继。
   - **测试环境与分支模型**：mini 上常驻 launchd 服务 `com.dsh-fleet.staging`（独立部署目录 `~/Workspace/dsh-fleet-staging`，固定 `PORT=8899`，KeepAlive；数据仍是真实 `~/.dsh-fleet`），**功能分支 PR 回 `develop`，合并即自动部署**（self-hosted runner `macmini-dsh-fleet` → `ci.yml` deploy-staging job，`needs` 三个检查全绿，concurrency 串行；重启会杀运行中的 agent 会话）；里程碑再 PR `develop` → `main`（不部署）。换机验收 `make tunnel`（主机别名走 `~/.ssh/config`，公开仓不写真实主机），浏览器开 `127.0.0.1:8899`。
 
@@ -31,7 +31,7 @@
 | [docs/arch/04-工程结构.md](docs/arch/04-工程结构.md) | 逐文件职责与坑位（`app/lib`、`server/src`、`scripts/` 全量注释树） |
 | [docs/arch/05-远程设备.md](docs/arch/05-远程设备.md) | M5 SSH 远程设备：注册表 / SSH 隧道 / 设备通道 / 状态机与重连、runner 自动安装与访问令牌、聚合代理与文件接口归属、收官验收 |
 | [docs/arch/06-IM通道.md](docs/arch/06-IM通道.md) | M6 IM 通道：通道无关引擎与 ImAdapter 契约、所有者准入与配对绑定、权限收紧、出处贯穿（origin / resolvedBy）、回合呈现与发件箱、飞书 lark-cli 适配器、/api/im 与设置界面 |
-| [docs/arch/07-桌面客户端.md](docs/arch/07-桌面客户端.md) | 桌面路线 B：原生 Flutter macOS 壳 + 内置 Node 跑单文件服务端、FLEET_DESKTOP token 与 host.json 0600 原子写与父进程看门狗、DesktopServerLauncher / DesktopRoot、client 原生 HTTP/SSE/prefs/平台桥、macOS 工程与后续打包签名规划 |
+| [docs/arch/07-桌面客户端.md](docs/arch/07-桌面客户端.md) | 桌面路线 B：原生 Flutter macOS 壳 + 内置 Node 跑单文件服务端、FLEET_DESKTOP token 与 host.json 0600 原子写与父进程看门狗、DesktopServerLauncher / DesktopRoot、client 原生 HTTP/SSE/prefs/平台桥、macOS 工程、钉版精简 Node 打包与签名公证及 DMG 真安装冒烟 |
 
 ## 2. 工程结构
 
