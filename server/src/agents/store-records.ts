@@ -28,6 +28,7 @@ const CONVERSATION_KEYS = new Set([
   "lastSeenAt",
   "queued",
   "preview",
+  "nativeSource",
 ]);
 const TRANSCRIPT_KEYS = new Set(["conversationId", "seq", "at", "event"]);
 
@@ -45,6 +46,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isIsoMs(value: unknown): boolean {
   return typeof value === "string" && ISO_MS.test(value);
+}
+
+// 出处对象：四个必填字段（senderName 可缺省）都须是字符串，混进别的类型就不认
+function isOriginDetail(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (!["channel", "senderId", "chatId", "messageId"].every((key) => typeof value[key] === "string")) return false;
+  return Object.values(value).every((field) => typeof field === "string");
 }
 
 export function workspaceId(path: string): string {
@@ -84,6 +92,24 @@ export function workspaceProblems(record: unknown): string[] {
   return problems;
 }
 
+function nativeSourceProblems(value: unknown): string[] {
+  if (!isRecord(value)) return ["nativeSource 须为对象"];
+  const problems: string[] = [];
+  if (!isName(value.path)) problems.push("nativeSource.path 须为非空字符串");
+  if (!isCount(value.offset)) problems.push("nativeSource.offset 须为非负整数");
+  if (!Array.isArray(value.uuids) || value.uuids.length > 200 || value.uuids.some((id) => !isName(id))) {
+    problems.push("nativeSource.uuids 须为不超过 200 个非空字符串的数组");
+  }
+  if (value.openTurn !== undefined && typeof value.openTurn !== "boolean") problems.push("nativeSource.openTurn 须为布尔");
+  if (value.openTools !== undefined && (!Array.isArray(value.openTools) || value.openTools.some((id) => !isName(id)))) {
+    problems.push("nativeSource.openTools 须为非空字符串数组");
+  }
+  for (const key of Object.keys(value)) {
+    if (!["path", "offset", "uuids", "openTurn", "openTools"].includes(key)) problems.push(`nativeSource 未知字段 ${key}`);
+  }
+  return problems;
+}
+
 export function conversationProblems(record: unknown): string[] {
   if (!isRecord(record)) return ["对话记录不是对象"];
   const problems: string[] = [];
@@ -101,6 +127,7 @@ export function conversationProblems(record: unknown): string[] {
   if (record.pinned !== undefined && typeof record.pinned !== "boolean") problems.push("pinned 须为布尔");
   if (record.deletedAt !== undefined && !isIsoMs(record.deletedAt)) problems.push("deletedAt 须为 ISO 毫秒时间");
   if (record.lastSeenAt !== undefined && !isIsoMs(record.lastSeenAt)) problems.push("lastSeenAt 须为 ISO 毫秒时间");
+  if (record.nativeSource !== undefined) problems.push(...nativeSourceProblems(record.nativeSource));
   if (record.queued !== undefined) problems.push(...queuedProblems(record.queued));
   if (record.preview !== undefined && typeof record.preview !== "string") problems.push("preview 须为字符串");
   for (const key of Object.keys(record)) {
@@ -124,8 +151,10 @@ function queuedProblems(value: unknown): string[] {
         problems.push("queued.attachmentIds 须为字符串数组");
       }
     }
+    if (item.origin !== undefined && typeof item.origin !== "string") problems.push("queued.origin 须为字符串");
+    if (item.originDetail !== undefined && !isOriginDetail(item.originDetail)) problems.push("queued.originDetail 字段须为字符串");
     for (const key of Object.keys(item)) {
-      if (key !== "text" && key !== "attachmentIds") problems.push(`queued 未知字段 ${key}`);
+      if (key !== "text" && key !== "attachmentIds" && key !== "origin" && key !== "originDetail") problems.push(`queued 未知字段 ${key}`);
     }
   }
   return problems;

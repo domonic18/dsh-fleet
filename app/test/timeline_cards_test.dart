@@ -123,6 +123,41 @@ List<Widget> _cards(Timeline timeline) => [
 ];
 
 void main() {
+  testWidgets('IM 来源的用户气泡标出「来自飞书」；IM 应答的审批显示应答出处', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final timeline = replayEvents([
+      {
+        'type': 'user-message',
+        'text': '修一下登录页',
+        'origin': 'im',
+        'originDetail': {'channel': 'feishu', 'senderId': 'ou_1', 'senderName': '张三', 'chatId': 'oc_1', 'messageId': 'om_1'},
+      },
+      {'type': 'user-message', 'text': 'web 消息'},
+      {'type': 'turn-start'},
+      _approval,
+      {
+        'type': 'item-final',
+        'itemId': 'p1',
+        'patch': {
+          'status': 'resolved',
+          'decision': {'optionId': 'allow', 'label': '允许'},
+        },
+      },
+      {
+        'type': 'item-update',
+        'itemId': 'p1',
+        'patch': {
+          'resolvedBy': {'channel': 'feishu', 'senderId': 'ou_1', 'senderName': '张三'},
+        },
+      },
+    ], turnLive: false);
+    await tester.pumpWidget(_list(_cards(timeline), controller));
+    await tester.pump();
+    expect(find.text('来自飞书'), findsOneWidget);
+    expect(find.text('允许 · 由 张三 在飞书里应答'), findsOneWidget);
+  });
+
   testWidgets('每种条目放进列表：滚动范围有限', (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);

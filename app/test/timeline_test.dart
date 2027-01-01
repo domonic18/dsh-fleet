@@ -9,6 +9,60 @@ import 'package:fleet/ui/common/format.dart';
 TimelineItem? byId(Timeline timeline, String id) => timeline.items[id];
 
 void main() {
+  group('消息出处', () {
+    test('IM 来源的用户消息带 origin 与 originDetail；详情缺字段时不算 IM', () {
+      final timeline = Timeline();
+      timeline.apply({
+        'type': 'user-message',
+        'text': '修一下',
+        'origin': 'im',
+        'originDetail': {'channel': 'feishu', 'senderId': 'ou_1', 'senderName': '张三', 'chatId': 'oc_1', 'messageId': 'om_1'},
+      });
+      timeline.apply({'type': 'user-message', 'text': 'web 消息', 'origin': 'web'});
+      timeline.apply({
+        'type': 'user-message',
+        'text': '缺字段',
+        'origin': 'im',
+        'originDetail': {'channel': 'feishu'},
+      });
+      timeline.apply({'type': 'user-message', 'text': '旧记录'});
+      final users = timeline.entries.whereType<UserEntry>().toList();
+      expect(users[0].fromIm, isTrue);
+      expect(users[0].originDetail?.channel, 'feishu');
+      expect(users[0].originDetail?.senderName, '张三');
+      expect(users[1].fromIm, isFalse);
+      expect(users[1].origin, 'web');
+      expect(users[2].fromIm, isFalse);
+      expect(users[2].originDetail, isNull);
+      expect(users[3].origin, isNull);
+      expect(imChannelLabel('feishu'), '飞书');
+      expect(imChannelLabel('wecom'), 'wecom');
+    });
+
+    test('item-update 的 resolvedBy 落到条目上', () {
+      final timeline = Timeline();
+      timeline.apply({
+        'type': 'item-start',
+        'itemId': 'p1',
+        'kind': 'approval',
+        'requestId': 'req-1',
+        'title': 'Bash',
+        'options': [
+          {'id': 'allow', 'label': '允许'},
+        ],
+        'status': 'pending',
+      });
+      timeline.apply({
+        'type': 'item-update',
+        'itemId': 'p1',
+        'patch': {
+          'resolvedBy': {'channel': 'feishu', 'senderId': 'ou_1'},
+        },
+      });
+      expect(byId(timeline, 'p1')?.resolvedBy, {'channel': 'feishu', 'senderId': 'ou_1'});
+    });
+  });
+
   group('Timeline', () {
     test('按序投影 user 气泡、assistant delta 累积与 final 覆盖', () {
       final timeline = Timeline();

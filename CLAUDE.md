@@ -7,7 +7,7 @@
 - **关键约束**（不可违反；机制细节的单一出处在下方索引的主题页，改动行为时同步那里）：
   - **dsh-Go 是 AGPL-3.0**：只取机制与协议事实，**零代码搬运**、不用其代码与素材；本仓 MIT，从第一行保持干净。
   - **仓库是公开的**：文档与示例不写真实 IP、域名、主机名、端口与密钥；密钥只走 env，不入库、不进命令行与日志。
-  - **不 fork DSH、不打包引擎**：引擎经 spawn 本机 `dsh` 起独立 profile，**独立 `DSH_HOME`（默认 `~/.dsh-fleet/dsh-home`），永不碰 `~/.dsh` 与 `desktop` profile**。
+  - **不 fork DSH、安装包不捆绑引擎本体**：客户端安装包（如 DMG）不内嵌 DSH 引擎；运行经 spawn 本机 `dsh`（桌面端首启可自动安装钉版 `dsh` 到 fleet 独立引擎目录）起独立 profile，**独立 `DSH_HOME`（默认 `~/.dsh-fleet/dsh-home`），永不碰 `~/.dsh` 与 `desktop` profile**。
   - DSH 是 MIT、开发者预览，`DeepSeek Harness` 是注册商标：不用其名称与 logo 做产品名与图标。
   - DSH 宿主 API（`v1alpha1`）是易变面：**对 dsh web API 的直接调用只允许出现在 `server/src/dsh-client/`**，业务代码不散落调用；升级宿主是单独 PR + 冒烟。
   - 外部 Agent 子进程 `spawn(command, args, { cwd, env: process.env })` **原样继承环境/HOME**，不拼 shell、不改 env、不读不写 cc-switch 与各 Agent 自身配置。
@@ -15,8 +15,9 @@
   - 每个对话最多一个子进程，首次发消息才拉起；删除 / 配置变更 / 服务退出即杀。**已有对话记录的改动（配置 / 改名 / 置顶 / 撤销删除 / 已读 / 排队）一律经 `EventLog.enqueue` 在每对话串行链上读-改-写**；链上任务抛错时等结果的调用方拿到 reject，链本身不断。
   - **kind 表是 Agent 类型的唯一入口**（`server/src/agents/kinds.ts` `AGENT_KIND_SPECS`）：新增 Agent 类型只改这张表（加 `AgentKind` 联合成员 + 一条规格，缺项编译不过），新协议家族才需要再写一套编解码器；客户端 `dto_catalog.dart` 的 `permissionModesByKind` / `effortLevelsByKind` 是它的镜像，改档位两边同步。
   - **两侧镜像必须同步改**：时间线线格式与 META_KEYS（`server/src/agents/timeline.ts` ↔ `app/lib/state/timeline.dart`）、pending 审批/提问的 `finalize` 投影规则、回合统计与 diff 抽取的客户端投影。
-  - **http/ API 层安全模型（无 token）**：只绑 `127.0.0.1` + Host 校验（只认 `127.0.0.1`/`localhost`，否则 403）+ POST 强制 `application/json`（415 挡跨域 simple request）+ 不发任何 CORS 头；命令走 JSON POST，事件走 SSE（握手时序：缓冲→快照→回放→实时）。**每条 SSE 独占一条 follow 连接**：`iterator.return()` 会卡在 transport 挂起的 `next()` 后面发不出 cancel 帧，断连只能 close 整条连接让引擎释放流。`FLEET_AGENTS_CONFIG` 可选 env 指向 Agents 目录 JSON 配置文件（缺省内置目录）。JSON 请求体默认 1MB，附件上传路由放宽到 28MB；`GET /api/agents/attachment` 是唯一二进制响应（`nosniff` + `no-store`；域内 `StatusError` 子类由 `server.ts` 出口统一落状态码，路由不 catch）。
-  - `make check` 是唯一质量闸门：server typecheck + lint + test + Agent 冒烟（`make agents-smoke`）+ HTTP 冒烟（`make fleet-smoke`，零凭据）+ 引擎冒烟（`make engine-smoke`，需本机 dsh `0.3.0-rc.4`，隔离 `DSH_HOME`）+ Flutter analyze + test + build web；CI 另有独立 `engine-smoke` job。三层验证体系见 `docs/arch/00` §6。
+  - **http/ API 层安全模型**：只绑 `127.0.0.1` + Host 校验（只认 `127.0.0.1`/`localhost`，否则 403）+ POST 强制 `application/json`（415 挡跨域 simple request）+ 不发任何 CORS 头；默认无 token（靠上述同源防线）；桌面壳模式可选开启随机 token 校验（0600 `host.json` 或启动回报下发，参考 M5 runner `x-fleet-token` 机制），桌面原生模式使用 dart:io 请求（不受浏览器 CORS 限制），开启后非健康检查请求必须带 token 且服务端仍不发 CORS 头；命令走 JSON POST，事件走 SSE（握手时序：缓冲→快照→回放→实时）。**每条 SSE 独占一条 follow 连接**：`iterator.return()` 会卡在 transport 挂起的 `next()` 后面发不出 cancel 帧，断连只能 close 整条连接让引擎释放流。`FLEET_AGENTS_CONFIG` 可选 env 指向 Agents 目录 JSON 配置文件（缺省内置目录）。JSON 请求体默认 1MB，附件上传路由放宽到 28MB；`GET /api/agents/attachment` 是唯一二进制响应（`nosniff` + `no-store`；域内 `StatusError` 子类由 `server.ts` 出口统一落状态码，路由不 catch）。
+  - **IM 通道（M6）不是第二条执行路径**：飞书指令仍走 `AgentsManager.prompt/respond/cancel/subscribe`，fleet 与飞书消费同一事件流；唯一直接调 `lark-cli` 的层是 `server/src/im/feishu/`；`bypassPermissions` / `full-access` 对话禁止绑定或经 IM 发指令；App Secret 只经 lark-cli stdin 过手，不落盘不进日志。
+  - `make check` 是唯一质量闸门：server typecheck + lint + test + Agent 冒烟（`make agents-smoke`）+ HTTP 冒烟（`make fleet-smoke`，零凭据）+ 桌面打包冒烟（`make desktop-smoke`，零凭据）+ 引擎冒烟（`make engine-smoke`，需本机 dsh `0.3.0-rc.4`，隔离 `DSH_HOME`）+ Flutter analyze + test + build web；CI 另有独立 `engine-smoke` job。三层验证体系见 `docs/arch/00` §6；macOS DMG 打包（`make desktop-package`）需完整 Xcode 不进 `make check`，由 `.github/workflows/desktop-macos.yml`（托管 `macos-26`）在桌面相关 PR 上打包并跑 `make desktop-install-smoke` 真安装冒烟（机制见 [07-桌面客户端](docs/arch/07-桌面客户端.md)）。
   - **远程验收不映射服务端口**：dsh web 与 fleet 服务只绑 `127.0.0.1`，宿主 Host/Origin 双校验只放行回环地址（frp 直映必 403）；换机验收走 SSH 隧道（外网经 frp 只映射 SSH 端口），M5「SSH 远程 Agent 管理」即把这条通道产品化，不做端口映射、不自建中继。
   - **测试环境与分支模型**：mini 上常驻 launchd 服务 `com.dsh-fleet.staging`（独立部署目录 `~/Workspace/dsh-fleet-staging`，固定 `PORT=8899`，KeepAlive；数据仍是真实 `~/.dsh-fleet`），**功能分支 PR 回 `develop`，合并即自动部署**（self-hosted runner `macmini-dsh-fleet` → `ci.yml` deploy-staging job，`needs` 三个检查全绿，concurrency 串行；重启会杀运行中的 agent 会话）；里程碑再 PR `develop` → `main`（不部署）。换机验收 `make tunnel`（主机别名走 `~/.ssh/config`，公开仓不写真实主机），浏览器开 `127.0.0.1:8899`。
 
@@ -24,18 +25,20 @@
 
 | 主题页 | 内容 |
 | --- | --- |
-| [docs/arch/01-外部Agent.md](docs/arch/01-外部Agent.md) | 子进程与事件链细节、kind 表规格字段、模型 / 权限模式 / 思考深度（effort）、Agent 目录与默认值、一键安装、版本探测与 CLI 路径、消息排队、续跑与删除安全、附件、工具卡标题、diff 卡、agents/ 依赖方向 |
+| [docs/arch/01-外部Agent.md](docs/arch/01-外部Agent.md) | Claude 原生历史会话只读发现与方案 B 物化导入、子进程与事件链细节、kind 表规格字段、模型 / 权限模式 / 思考深度（effort）、Agent 目录与默认值、一键安装、版本探测与 CLI 路径、消息排队、续跑与删除安全、附件、工具卡标题、diff 卡、agents/ 依赖方向 |
 | [docs/arch/02-DSH引擎与会话.md](docs/arch/02-DSH引擎与会话.md) | dsh web 客户端协议约束（共享 WS / `{request}` 包装 / cookie 生命周期）、DSH 引擎设置页、MCP 与技能管理、DSH 会话视图对齐外部 Agent |
 | [docs/arch/03-客户端UI.md](docs/arch/03-客户端UI.md) | 机器人（工作区）与会话列表、机器人记忆、文件树 / 右键菜单 / 文件预览列、列表管理（搜索 / 筛选 / 未读 / 置顶）、输入外观与桌面通知、Markdown 安全、秘钥打码与 ANSI 剥除、主题与视觉约定、布局 / 侧栏 / 标题栏 / 详情面板、回合统计、时间线滚动与无界高度坑位、语义树焦点坑位、pending 投影规则 |
 | [docs/arch/04-工程结构.md](docs/arch/04-工程结构.md) | 逐文件职责与坑位（`app/lib`、`server/src`、`scripts/` 全量注释树） |
 | [docs/arch/05-远程设备.md](docs/arch/05-远程设备.md) | M5 SSH 远程设备：注册表 / SSH 隧道 / 设备通道 / 状态机与重连、runner 自动安装与访问令牌、聚合代理与文件接口归属、收官验收 |
+| [docs/arch/06-IM通道.md](docs/arch/06-IM通道.md) | M6 IM 通道：通道无关引擎与 ImAdapter 契约、所有者准入与配对绑定、权限收紧、出处贯穿（origin / resolvedBy）、回合呈现与发件箱、飞书 lark-cli 适配器、/api/im 与设置界面 |
+| [docs/arch/07-桌面客户端.md](docs/arch/07-桌面客户端.md) | 桌面路线 B：原生 Flutter macOS 壳 + 内置 Node 跑单文件服务端、FLEET_DESKTOP token 与 host.json 0600 原子写与父进程看门狗、DesktopServerLauncher / DesktopRoot、client 原生 HTTP/SSE/prefs/平台桥、macOS 工程、钉版精简 Node 打包与签名公证及 DMG 真安装冒烟 |
 
 ## 2. 工程结构
 
 **⚠️ 执行任何任务前先读本文件；动某一域的机制前再读对应主题页与逐文件结构树。**
 
 ```
-app/                   Flutter 客户端（Web 优先）
+app/                   Flutter 客户端（Web 优先；桌面端以 lib/main_desktop.dart 原生入口复用 ui/state）
   assets/brands/       Agent 品牌 SVG（Simple Icons CC0 1.0，商标归持有者）
   lib/client/          package:web 平台能力（fetch / SSE / 剪贴板 / 文件选择 / 下载等，
                        一律 conditional import facade：x.dart → x_vm.dart / x_web.dart）
@@ -43,6 +46,9 @@ app/                   Flutter 客户端（Web 优先）
   lib/state/           Riverpod 3 手写 Notifier（无 codegen）+ 纯 Dart 投影与规则
                        （timeline / turn_groups / dsh_* / file_tree / session_selection 等；
                        不得 import ui/）
+  lib/desktop/         桌面原生壳（仅 VM，禁入 Web 树）：server_launcher（拉起内置 node 服务端）、
+                       desktop_env（Contents/Resources 路径解析）、desktop_app（DesktopRoot 启动/重试根组件）
+  lib/main_desktop.dart 桌面原生入口（配 app/macos/ 脚手架；细节见 docs/arch/07）
   lib/ui/              theme/（深色 ColorScheme + AppStatusColors 扩展）、shell/（外壳：
                        标题栏 / 图标栏 / 状态栏 / 列宽计算）、agents/（工作台与右侧详情面板、
                        文件树与预览）、dsh/（DSH 会话视图与设置页）、devices/（M5 设备页 / 分组头）、settings/（设置页分区）、
@@ -55,14 +61,17 @@ server/                Node + TypeScript 服务
                        排队、记忆、版本探测）；不 import dsh-client/ 与 engine/
   src/devices/         M5 SSH 远程设备（注册表 / 隧道 / 通道 / 状态机 / runner 自动安装，见 docs/arch/05）
   src/runner/          远端 runner 专用（host.json 回报 / 空闲休眠 / 访问令牌）
+  src/desktop/         桌面原生壳托管服务（host.json 0600 原子写入与按 pid 清理；FLEET_DESKTOP=1 开启 token）
+  src/im/              M6 IM 通道（通道无关引擎；feishu/ 薄适配器是唯一直接调 lark-cli 的层，
+                       见 docs/arch/06）；不 import dsh-client/ 与 engine/，执行仍走 AgentsManager
   src/shared/          跨层无依赖叶子（StatusError、版本与提交号、进程宽限常量）
   src/http/            对 UI 的 JSON POST + SSE API（路由表 / body / sse / agents / dsh / devices /
                        remote-proxy 聚合代理 / static；
                        server.ts 组合根统一错误出口）
 scripts/               L2 冒烟（engine / agents / fleet + smoke/ 子段，进 CI）、
                        browser/（浏览器层 L3 走查，手动、永不进 CI）、L3 真机脚本、部署脚本
-docs/                  现行文档（arch/00 总体设计 + 01–04 主题页）
-Makefile               唯一质量闸门 make check；PORT ?= 8899；start / tunnel / deploy-staging
+docs/                  现行文档（arch/00 总体设计 + 01–06 主题页）
+Makefile               唯一质量闸门 make check；PORT ?= 8899；start / tunnel / deploy-staging / server-build
 ```
 
 - 前作 `agent-workbench`（DSH 插件线，阶段 0–5）已冻结为维护模式；可复用资产与其宿主事实见 `docs/arch/00` §7，移植时一律改写为 TS 并补类型，不整段复制宿主耦合层（`dsh-compat.*`、存储域、`client.js` 不迁）。

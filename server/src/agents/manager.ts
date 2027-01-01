@@ -15,6 +15,7 @@ import type {
   DeltaField,
   Driver,
   DriverExitInfo,
+  ItemPatch,
   MetaPatch,
   MutationResult,
   Protocol,
@@ -29,6 +30,8 @@ import { createPromptRunner, effectiveConversation, runtimeKey } from "./prompt-
 import { collectPendingRequests } from "./pending-requests.js";
 import type { WorkspaceCrud } from "./workspaces.js";
 import { createWorkspaceCrud } from "./workspaces.js";
+import type { NativeSessionService } from "./native/native-sessions.js";
+import { createNativeSessionService } from "./native/native-sessions.js";
 
 const CANCEL_GRACE_MS = 5000;
 
@@ -57,6 +60,8 @@ export interface AgentsManager extends WorkspaceCrud, ConversationCrud {
   clearQueue(conversationId: string): Promise<MutationResult>;
   cancel(conversationId: string): MutationResult;
   respond(conversationId: string, requestId: string, decision: Record<string, unknown>): MutationResult;
+  // 给已存在的条目补元数据（如 IM 通道的应答出处）：走事件链，不改条目状态
+  annotateItem(conversationId: string, itemId: string, patch: ItemPatch): MutationResult;
   snapshot(conversationId: string, since?: number): ConversationSnapshot | undefined;
   subscribe(conversationId: string, listener: BroadcastListener): () => void;
   onTranscript(listener: TranscriptListener): () => void;
@@ -64,6 +69,7 @@ export interface AgentsManager extends WorkspaceCrud, ConversationCrud {
   killAgentRuntimes(agentId: string): number;
   repairStale(): Promise<void>;
   hasConversation(conversationId: string): boolean;
+  native: NativeSessionService;
   dispose(): void;
 }
 
@@ -233,6 +239,12 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     return runtime.protocol.respond(requestId, decision);
   }
 
+  function annotateItem(conversationId: string, itemId: string, patch: ItemPatch): MutationResult {
+    if (store.getConversation(conversationId) === undefined) return { ok: false, error: "对话不存在", notFound: true };
+    void log.emitEvent(conversationId, { type: "item-update", itemId, patch });
+    return { ok: true };
+  }
+
   function snapshot(conversationId: string, since?: number): ConversationSnapshot | undefined {
     const conversation = store.getConversation(conversationId);
     if (conversation === undefined) return undefined;
@@ -269,7 +281,10 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     }
   }
 
+  const native = createNativeSessionService({ store, log, resolveAgent, iso, newId });
+
   function dispose(): void {
+    native.dispose();
     for (const conversationId of [...runtimes.keys()]) killRuntime(conversationId);
     log.clearListeners();
   }
@@ -301,12 +316,14 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     clearQueue: (conversationId) => queue.clear(conversationId),
     cancel,
     respond,
+    annotateItem,
     snapshot,
     subscribe: log.subscribe,
     onTranscript: log.onTranscript,
     pendingRequests: () => collectPendingRequests(store),
     killAgentRuntimes,
     repairStale,
+    native,
     dispose,
     hasConversation,
   };

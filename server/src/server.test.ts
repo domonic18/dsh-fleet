@@ -1,4 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { IncomingHttpHeaders } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AttachmentError } from "./agents/attachments.js";
@@ -59,6 +62,22 @@ describe("fleet server", () => {
     expect((await fetch(new URL("/api/agents/state", base), { headers: { "x-fleet-token": "wrong" } })).status).toBe(401);
     // 没启用 Agent 服务时 401 先于 503：令牌不对连「服务有没有开」都不该知道
     expect((await fetch(new URL("/api/devices/state", base), { headers: { "x-fleet-token": "s3cret-token" } })).status).toBe(503);
+  });
+
+  it("开启 token 时：静态资源不带令牌可访问，API 一律拦且响应不带 CORS 头", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fleet-static-"));
+    writeFileSync(join(dir, "index.html"), "<html>ok</html>");
+    const server = createFleetServer({ token: "s3cret-token", staticDir: dir });
+    servers.push(server);
+    const base = await listen(server);
+    try {
+      expect(await (await fetch(new URL("/", base))).text()).toContain("<html>ok</html>");
+      const denied = await fetch(new URL("/api/im/channels", base));
+      expect(denied.status).toBe(401);
+      expect(denied.headers.get("access-control-allow-origin")).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("业务层抛的 StatusError 在出口按它的状态码落成响应，其它异常落成 500", async () => {

@@ -64,9 +64,10 @@ String exportMarkdown({
   var turnTools = 0;
   for (final entry in entries) {
     switch (entry) {
-      case UserEntry(:final text):
+      case UserEntry(:final text, :final fromIm, :final originDetail):
         turnTools = 0;
-        buffer.writeln('## 用户\n\n$text\n');
+        final source = fromIm ? ' · 来自${imChannelLabel(originDetail!.channel)}' : '';
+        buffer.writeln('## 用户$source\n\n$text\n');
       case ItemEntry(:final item):
         if (item.kind == ItemKind.tool) turnTools += 1;
         buffer.write(_itemBlock(item));

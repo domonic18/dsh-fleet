@@ -45,7 +45,8 @@ class TimelineCard extends StatelessWidget {
     final toolItem = current is ItemEntry ? current.item : null;
     final todos = toolItem?.kind == ItemKind.tool && toolItem?.toolName == 'TodoWrite' ? parseTodos(toolItem?.input) : null;
     return switch (entry) {
-      UserEntry(:final text, :final attachments) => _UserBubble(text, attachments, conversationId: conversationId),
+      UserEntry(:final text, :final attachments, :final fromIm, :final originDetail) =>
+        _UserBubble(text, attachments, conversationId: conversationId, origin: fromIm ? originDetail : null),
       TurnEndEntry() => const SizedBox.shrink(),
       ItemEntry(:final item) => switch (item.kind) {
         ItemKind.assistant => _AssistantText(
@@ -68,11 +69,13 @@ class TimelineCard extends StatelessWidget {
 }
 
 class _UserBubble extends StatefulWidget {
-  const _UserBubble(this.text, this.attachments, {required this.conversationId});
+  const _UserBubble(this.text, this.attachments, {required this.conversationId, this.origin});
 
   final String text;
   final List<AttachmentMeta> attachments;
   final String conversationId;
+  // IM 通道发来的消息带出处：气泡里标出「来自飞书」
+  final MessageOrigin? origin;
 
   @override
   State<_UserBubble> createState() => _UserBubbleState();
@@ -96,6 +99,14 @@ class _UserBubbleState extends State<_UserBubble> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (widget.origin != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                '来自${imChannelLabel(widget.origin!.channel)}',
+                style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
           if (widget.attachments.isNotEmpty) AttachmentChips(widget.attachments, conversationId: widget.conversationId),
           if (widget.text.isNotEmpty)
             SelectableText(widget.text, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14)),

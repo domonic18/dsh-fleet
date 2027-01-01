@@ -1,0 +1,36 @@
+import type { ImAdapter, InboundMessage } from "./types.js";
+
+export const REFUSAL_TEXT = "只有机器人所有者可以使用此通道。";
+
+const REFUSE_COOLDOWN_MS = 60 * 60 * 1000;
+const MAX_TRACKED = 1000;
+
+// allow：放行；refuse：回一条拒绝；ignore：静默丢弃
+export type AdmissionDecision = "allow" | "refuse" | "ignore";
+
+export interface Admission {
+  check(adapter: ImAdapter, message: InboundMessage): AdmissionDecision;
+}
+
+// 第一版只有所有者私聊放行；群消息、未配置所有者的通道一律静默
+export function createAdmission(deps: { now(): number }): Admission {
+  const refusedAt = new Map<string, number>();
+  return {
+    check(adapter, message) {
+      if (message.chatType !== "p2p") return "ignore";
+      const ownerId = adapter.status().ownerId;
+      if (ownerId === undefined) return "ignore";
+      if (message.senderId === ownerId) return "allow";
+      const key = `${adapter.id}\u0000${message.senderId}`;
+      const at = deps.now();
+      const last = refusedAt.get(key);
+      // 未授权发送者每小时最多一条拒绝：既让人知道发错了，也不让机器人成为骚扰源
+      if (last !== undefined && at - last < REFUSE_COOLDOWN_MS) return "ignore";
+      if (refusedAt.size >= MAX_TRACKED) {
+        for (const [tracked, when] of refusedAt) if (at - when >= REFUSE_COOLDOWN_MS) refusedAt.delete(tracked);
+      }
+      refusedAt.set(key, at);
+      return "refuse";
+    },
+  };
+}

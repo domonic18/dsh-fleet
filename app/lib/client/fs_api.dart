@@ -17,11 +17,11 @@ Map<String, dynamic> _scoped(Map<String, dynamic> body, FsScope scope) => {
   if (scope.local) 'localOnly': true,
 };
 
-/// 图片字节经 GET 路由按路径回取（同源）
-String fileUrl(String path, {FsScope scope = noFsScope}) =>
+/// 图片字节经 GET 路由按路径回取（Web 同源；原生桌面拼上本机服务基地址）
+String fileUrl(String path, {FsScope scope = noFsScope}) => absoluteApiUrl(
     '/api/agents/fs/file?path=${Uri.encodeQueryComponent(path)}'
     '${scope.deviceId == null ? '' : '&deviceId=${Uri.encodeQueryComponent(scope.deviceId!)}'}'
-    '${scope.local ? '&localOnly=1' : ''}';
+    '${scope.local ? '&localOnly=1' : ''}');
 
 // —— 读取 ——
 
