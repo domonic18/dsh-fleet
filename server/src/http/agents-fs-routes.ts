@@ -1,6 +1,6 @@
 import { homeDirectory, normalizeWorkspacePath } from "../agents/paths.js";
 import type { AgentsService } from "../agents/service.js";
-import { optionalString, readJsonBody } from "./body.js";
+import { optionalString, readJsonBody, requireString } from "./body.js";
 import { HttpError, sendBinary, sendJson } from "./errors.js";
 import { createRouteHandler } from "./route.js";
 import type { RouteHandler, RouteTable } from "./route.js";
@@ -37,7 +37,7 @@ export function createAgentsFsRoutes(service: AgentsService): RouteHandler {
       "POST /api/agents/fs/find",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        const listing = await service.findFiles(optionalString(body, "path") ?? homeDirectory(), String(body["query"] ?? ""));
+        const listing = await service.findFiles(optionalString(body, "path") ?? homeDirectory(), optionalString(body, "query") ?? "");
         if (!listing.ok) {
           throw new HttpError(400, listing.error);
         }
@@ -56,7 +56,7 @@ export function createAgentsFsRoutes(service: AgentsService): RouteHandler {
     [
       "POST /api/agents/fs/read",
       async ({ request, response }) => {
-        const path = String((await readJsonBody(request))["path"] ?? "");
+        const path = requireString(await readJsonBody(request), "path");
         sendJson(response, 200, { ok: true, file: service.files.read(path) });
       },
     ],
@@ -75,7 +75,7 @@ export function createAgentsFsRoutes(service: AgentsService): RouteHandler {
         const body = await readJsonBody(request);
         const kind = body["kind"];
         if (kind !== "file" && kind !== "dir") throw new HttpError(400, "kind 须为 file 或 dir");
-        const path = String(body["path"] ?? "");
+        const path = requireString(body, "path");
         sendJson(response, 200, { ok: true, path: service.files.create(path, kind) });
       },
     ],
@@ -83,14 +83,14 @@ export function createAgentsFsRoutes(service: AgentsService): RouteHandler {
       "POST /api/agents/fs/rename",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        sendJson(response, 200, { ok: true, path: service.files.rename(String(body["path"] ?? ""), String(body["name"] ?? "")) });
+        sendJson(response, 200, { ok: true, path: service.files.rename(requireString(body, "path"), requireString(body, "name")) });
       },
     ],
     [
       "POST /api/agents/fs/delete",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        const ticket = service.files.remove(String(body["path"] ?? ""));
+        const ticket = service.files.remove(requireString(body, "path"));
         sendJson(response, 200, { ok: true, token: ticket.token, path: ticket.path });
       },
     ],
@@ -98,7 +98,7 @@ export function createAgentsFsRoutes(service: AgentsService): RouteHandler {
       "POST /api/agents/fs/restore",
       async ({ request, response }) => {
         const body = await readJsonBody(request);
-        sendJson(response, 200, { ok: true, path: service.files.restore(String(body["token"] ?? "")) });
+        sendJson(response, 200, { ok: true, path: service.files.restore(requireString(body, "token")) });
       },
     ],
   ];

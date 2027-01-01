@@ -2,6 +2,7 @@ import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import type { EventLog } from "../event-log.js";
 import type { AgentsStore, ConversationRecord, ConversationResult, NativeSourceMeta, ResolvedAgent } from "../types.js";
+import { NATIVE_UUID_RING_MAX } from "../types/conversation.js";
 import type { MappedEvent, NativeSessionSummary } from "./claude-jsonl.js";
 import { SESSION_ID_RE, createTitleTracker, mapClaudeLines, previewFromEvents, trimMappedEvents } from "./claude-jsonl.js";
 import type { FoundNativeSession } from "./claude-fs.js";
@@ -11,7 +12,6 @@ import { firstLine } from "../text.js";
 const MAX_LIST_ITEMS = 50;
 const MAX_INITIAL_EVENTS = 1500;
 const MAX_SYNC_BYTES = 4 * 1024 * 1024;
-const MAX_UUIDS = 200;
 const STREAM_CHUNK_BYTES = 4 * 1024 * 1024;
 
 export interface NativeSessionService {
@@ -39,7 +39,7 @@ function mergeUuids(previous: readonly string[], next: readonly string[]): strin
     seen.add(id);
     merged.push(id);
   }
-  return merged.slice(-MAX_UUIDS);
+  return merged.slice(-NATIVE_UUID_RING_MAX);
 }
 
 function nativeSummary(found: FoundNativeSession): NativeSessionSummary {
@@ -51,6 +51,7 @@ export function createNativeSessionService(deps: NativeServiceDeps): NativeSessi
   const roots = (): string[] => claudeProjectRoots(deps.env ?? process.env, deps.home ?? homedir());
   const importing = new Set<string>();
   const syncing = new Set<string>();
+  const inFlight = new Map<string, Promise<ConversationResult>>();
 
   // fleet 自己在 --resume 里跑完一个回合也会写同一个原生 JSONL：turn-end 时把水位推到当前文件末尾跳过自己写的内容
   const unsubscribe = log.onTranscript((conversationId, record) => {
@@ -163,15 +164,9 @@ export function createNativeSessionService(deps: NativeServiceDeps): NativeSessi
       ...(preview.length > 0 ? { preview } : {}),
       nativeSource: { path: file, offset: consumedOffset, uuids: ringUuids, openTurn: false, openTools: [] },
     };
-    await log.enqueue(conversationId, () => store.putConversation(record));
     importing.add(conversationId);
     try {
-      await log.appendImported(conversationId, items, (current) => ({
-        ...current,
-        updatedAt,
-        ...(preview.length > 0 ? { preview } : {}),
-        lastSeenAt: updatedAt,
-      }));
+      await log.appendImported(conversationId, items, () => record);
     } finally {
       importing.delete(conversationId);
     }
@@ -181,47 +176,62 @@ export function createNativeSessionService(deps: NativeServiceDeps): NativeSessi
 
   async function sync(conversationId: string): Promise<void> {
     if (syncing.has(conversationId)) return;
-    const snapshot = store.getConversation(conversationId);
-    const meta = snapshot?.nativeSource;
-    if (snapshot === undefined || meta === undefined || snapshot.status !== "idle") return;
-    if (!isPathUnderRoots(meta.path, roots())) return;
+    const early = store.getConversation(conversationId);
+    if (early?.nativeSource === undefined) return;
     syncing.add(conversationId);
     try {
-      const { lines, nextOffset } = readCompleteLinesFrom(meta.path, meta.offset, MAX_SYNC_BYTES);
-      if (lines.length === 0 && nextOffset === meta.offset) return;
-      const slice = mapClaudeLines(lines, {
-        cursor: { openTurn: meta.openTurn ?? false, openTools: new Set(meta.openTools ?? []) },
-        skipUuids: new Set(meta.uuids),
-        fallbackAt: deps.iso(),
-        closeTail: false,
+      await log.enqueue(conversationId, async () => {
+        const current = store.getConversation(conversationId);
+        const meta = current?.nativeSource;
+        if (current === undefined || meta === undefined || current.status !== "idle") return;
+        if (!isPathUnderRoots(meta.path, roots())) return;
+        const { lines, nextOffset } = readCompleteLinesFrom(meta.path, meta.offset, MAX_SYNC_BYTES);
+        if (lines.length === 0 && nextOffset === meta.offset) return;
+        const slice = mapClaudeLines(lines, {
+          cursor: { openTurn: meta.openTurn ?? false, openTools: new Set(meta.openTools ?? []) },
+          skipUuids: new Set(meta.uuids),
+          fallbackAt: deps.iso(),
+          closeTail: false,
+        });
+        const nextMeta: NativeSourceMeta = {
+          ...meta,
+          offset: nextOffset,
+          uuids: mergeUuids(meta.uuids, slice.uuids),
+          openTurn: slice.cursor.openTurn,
+          openTools: [...slice.cursor.openTools],
+        };
+        const preview = slice.events.length > 0 ? previewFromEvents(slice.events, current.preview ?? "") : current.preview;
+        const nextUpdatedAt = slice.lastAt !== undefined && slice.events.length > 0 && slice.lastAt > current.updatedAt ? slice.lastAt : current.updatedAt;
+        importing.add(conversationId);
+        try {
+          await log.appendImportedInChain(conversationId, slice.events, () => ({
+            ...current,
+            nativeSource: nextMeta,
+            updatedAt: nextUpdatedAt,
+            ...(preview !== undefined && preview.length > 0 ? { preview } : {}),
+          }));
+        } finally {
+          importing.delete(conversationId);
+        }
       });
-      const uuids = mergeUuids(meta.uuids, slice.uuids);
-      const nextMeta: NativeSourceMeta = {
-        ...meta,
-        offset: nextOffset,
-        uuids,
-        openTurn: slice.cursor.openTurn,
-        openTools: [...slice.cursor.openTools],
-      };
-      const preview = slice.events.length > 0 ? previewFromEvents(slice.events, snapshot.preview ?? "") : snapshot.preview;
-      importing.add(conversationId);
-      try {
-        await log.appendImported(conversationId, slice.events, (current) => ({
-          ...current,
-          nativeSource: nextMeta,
-          ...(preview !== undefined && preview.length > 0 ? { preview } : {}),
-          ...(slice.lastAt !== undefined && slice.events.length > 0 ? { updatedAt: slice.lastAt } : {}),
-        }));
-      } finally {
-        importing.delete(conversationId);
-      }
     } finally {
       syncing.delete(conversationId);
     }
   }
 
-  async function importSession(input: { workspaceId: string; sessionId: string }): Promise<ConversationResult> {
-    if (!SESSION_ID_RE.test(input.sessionId)) return { ok: false, error: "sessionId 不合法" };
+  function importSession(input: { workspaceId: string; sessionId: string }): Promise<ConversationResult> {
+    if (!SESSION_ID_RE.test(input.sessionId)) return Promise.resolve({ ok: false, error: "sessionId 不合法" });
+    const key = `${input.workspaceId}:${input.sessionId}`;
+    const running = inFlight.get(key);
+    if (running !== undefined) return running;
+    const task = runImport(input).finally(() => {
+      inFlight.delete(key);
+    });
+    inFlight.set(key, task);
+    return task;
+  }
+
+  async function runImport(input: { workspaceId: string; sessionId: string }): Promise<ConversationResult> {
     const workspace = store.getWorkspace(input.workspaceId);
     if (workspace === undefined) return { ok: false, error: "工作区不存在", notFound: true };
     const existing = store
@@ -238,5 +248,10 @@ export function createNativeSessionService(deps: NativeServiceDeps): NativeSessi
     return importInitial(id, input.workspaceId, input.sessionId, file);
   }
 
-  return { list, importSession, sync, dispose: unsubscribe };
+  function dispose(): void {
+    unsubscribe();
+    inFlight.clear();
+  }
+
+  return { list, importSession, sync, dispose };
 }

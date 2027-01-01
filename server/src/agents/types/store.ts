@@ -28,5 +28,6 @@ export interface AgentsStore {
   listEvents(conversationId: string): TranscriptRecord[];
   appendEvent(record: TranscriptRecord): Promise<void>;
   removeEvents(conversationId: string): Promise<void>;
+  removeEvent(conversationId: string, seq: number): Promise<void>;
   nextSeq(conversationId: string): number;
 }

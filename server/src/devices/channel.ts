@@ -23,6 +23,7 @@ export class ChannelError extends Error {
 
 const CONNECTION_CODES = new Set(["ECONNREFUSED", "ECONNRESET", "EPIPE", "ENOTCONN", "ECONNABORTED"]);
 const DEFAULT_TIMEOUT_MS = 5000;
+export const MAX_CHANNEL_RESPONSE_BYTES = 64 * 1024 * 1024;
 
 function classify(error: unknown): ChannelError {
   const code = (error as NodeJS.ErrnoException).code;
@@ -52,12 +53,29 @@ export function createHttpChannel(port: number, token?: string): DeviceChannel {
           { hostname: "127.0.0.1", port, method, path, headers: headers(body === undefined ? {} : { "content-type": "application/json" }) },
           (response) => {
             let text = "";
+            let bytes = 0;
+            let finished = false;
             response.setEncoding("utf8");
             response.on("data", (chunk: string) => {
+              if (finished) return;
+              bytes += Buffer.byteLength(chunk);
+              if (bytes > MAX_CHANNEL_RESPONSE_BYTES) {
+                finished = true;
+                response.destroy();
+                reject(new ChannelError("设备通道响应超过大小上限", false));
+                return;
+              }
               text += chunk;
             });
             response.on("end", () => {
+              if (finished) return;
+              finished = true;
               resolve({ status: response.statusCode ?? 0, text });
+            });
+            response.on("error", (error) => {
+              if (finished) return;
+              finished = true;
+              reject(classify(error));
             });
           },
         );

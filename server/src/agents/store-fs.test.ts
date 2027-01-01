@@ -127,4 +127,14 @@ describe("createAgentsStoreFs", () => {
     expect(second.listEvents("conv-1")).toEqual([]);
     expect(existsSync(join(root, "agents", "transcript", "conv-1"))).toBe(false);
   });
+  it("FsTable 拒绝越界目录键（../），合法对话 id 不受影响", async () => {
+    const root = tmpRoot();
+    const table = createFsTable<{ id: string }>({ dir: join(root, "conversations") });
+    await expect(table.put("../escaped", { id: "bad" })).rejects.toThrow("越界");
+    expect(table.get("../escaped")).toBeUndefined();
+    await table.delete("../escaped");
+    expect(existsSync(join(root, "escaped.json"))).toBe(false);
+    await table.put("conv-1", { id: "conv-1" });
+    expect(table.get("conv-1")).toEqual({ id: "conv-1" });
+  });
 });

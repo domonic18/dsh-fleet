@@ -65,6 +65,10 @@ export function createAgentsStore(tables: {
     await tables.transcript.put(transcriptKey(record.conversationId, record.seq), record);
   }
 
+  async function removeEvent(conversationId: string, seq: number): Promise<void> {
+    await tables.transcript.delete(transcriptKey(conversationId, seq));
+  }
+
   async function removeEvents(conversationId: string): Promise<void> {
     const keys = tables.transcript.keys(`${conversationId}/`);
     if (keys.length > 0) await tables.transcript.deleteMany(keys);
@@ -93,6 +97,7 @@ export function createAgentsStore(tables: {
     listEvents,
     appendEvent,
     removeEvents,
+    removeEvent,
     nextSeq,
   };
 }

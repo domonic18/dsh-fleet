@@ -23,7 +23,7 @@ export const ENTITY_ID_ROUTES = new Set([
   "POST /api/agents/directory/save",
   "POST /api/agents/directory/remove",
 ]);
-const READONLY_DIRECTORY = new Set(["/api/agents/directory/save", "/api/agents/directory/remove", "/api/agents/install/start", "/api/agents/install/status"]);
+const READONLY_DIRECTORY = new Set(["/api/agents/directory/save", "/api/agents/directory/remove", "/api/agents/install/start"]);
 // 转发请求的套接字空闲超时：远端 git / 大目录树可能跑上几秒，healthz 轮询用的 5s 默认值不够
 const FORWARD_TIMEOUT_MS = 60_000;
 
@@ -135,8 +135,8 @@ export function createRemoteProxy(options: RemoteProxyOptions): RouteHandler {
     if (typeof payload !== "object" || payload === null) return payload;
     const record = payload as { conversation?: Parameters<typeof scopeConversation>[1]; workspace?: Parameters<typeof scopeWorkspace>[1] };
     const result = { ...record };
-    if (result.conversation !== undefined) result.conversation = scopeConversation(deviceId, result.conversation);
-    if (result.workspace !== undefined) result.workspace = scopeWorkspace(device(deviceId), result.workspace);
+    if (typeof result.conversation === "object" && result.conversation !== null) result.conversation = scopeConversation(deviceId, result.conversation);
+    if (typeof result.workspace === "object" && result.workspace !== null) result.workspace = scopeWorkspace(device(deviceId), result.workspace);
     return result;
   }
 

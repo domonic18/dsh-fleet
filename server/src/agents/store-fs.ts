@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, renameSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import { mkdir, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { createAgentsStore } from "./store.js";
 import type { AgentsStore, ConversationRecord, Table, TranscriptRecord, WorkspaceRecord } from "./types.js";
 
@@ -26,12 +26,14 @@ export function createFsTable<T>(options: FsTableOptions): Table<T> {
   const { dir } = options;
   const warn = options.warn ?? ((): void => {});
 
-  function pathOf(key: string): string {
-    return join(dir, `${key}.json`);
+  function pathOf(key: string): string | undefined {
+    const target = resolve(dir, `${key}.json`);
+    return target.startsWith(`${resolve(dir)}${sep}`) ? target : undefined;
   }
 
   function get(key: string): T | undefined {
     const path = pathOf(key);
+    if (path === undefined) return undefined;
     let raw: string;
     try {
       raw = readFileSync(path, "utf8");
@@ -101,6 +103,7 @@ export function createFsTable<T>(options: FsTableOptions): Table<T> {
 
   async function put(key: string, value: T): Promise<void> {
     const target = pathOf(key);
+    if (target === undefined) throw new Error("存储键越界");
     await mkdir(dirname(target), { recursive: true });
     // 同目录临时文件 + rename，读者永远看不到半截 JSON
     const tmp = `${target}.tmp-${process.pid}-${(tmpCounter += 1)}`;
@@ -111,6 +114,7 @@ export function createFsTable<T>(options: FsTableOptions): Table<T> {
 
   async function del(key: string): Promise<void> {
     const target = pathOf(key);
+    if (target === undefined) return;
     await rm(target, { force: true });
     const parent = dirname(target);
     if (parent === dir) return;

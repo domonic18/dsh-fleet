@@ -23,8 +23,10 @@ export interface EventLog {
   // 任务抛错时调用方拿到 reject；不接返回值的调用方（驱动回调里的 emit）等于忽略，不会变成未处理拒绝
   enqueue<T>(conversationId: string, task: () => Promise<T>): Promise<T>;
   emitEvent(conversationId: string, event: TranscriptEvent): Promise<void>;
-  // 导入外部历史：显式时间戳走内部 nextSeq 缓存与广播，不触发 turn-end 的收尾/排队钩子；同事务更新对话记录
-  appendImported(conversationId: string, items: readonly { at: string; event: TranscriptEvent }[], updateConversation: (current: ConversationRecord) => ConversationRecord): Promise<number>;
+  // 导入外部历史：显式时间戳走内部 nextSeq 缓存与广播，不触发 turn-end 的收尾/排队钩子；事件全部落盘成功后才更新对话记录
+  appendImported(conversationId: string, items: readonly { at: string; event: TranscriptEvent }[], updateConversation: (current: ConversationRecord | undefined) => ConversationRecord): Promise<number>;
+  // 同上但不在内部 enqueue：仅允许在 log.enqueue 任务内调用（防自等死锁）
+  appendImportedInChain(conversationId: string, items: readonly { at: string; event: TranscriptEvent }[], updateConversation: (current: ConversationRecord | undefined) => ConversationRecord): Promise<number>;
   applyMeta(conversationId: string, patch: MetaPatch): Promise<void>;
   subscribe(conversationId: string, listener: BroadcastListener): () => void;
   // 每条转录事件落库成功后回调（不分会话）；返回退订函数
@@ -140,26 +142,27 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
     }
   }
 
-  async function append(conversationId: string, event: TranscriptEvent, at = iso()): Promise<void> {
+  async function append(conversationId: string, event: TranscriptEvent, at = iso(), strict = false): Promise<void> {
     const seq = nextSeq(conversationId);
     const record: TranscriptRecord = { conversationId, seq, at, event: cleanOutput(event) };
-    let persisted = true;
     try {
       await store.appendEvent(record);
-    } catch {
-      persisted = false;
+    } catch (error) {
+      if (strict) {
+        seqCounters.set(conversationId, seq);
+        throw error;
+      }
+      notice(conversationId, "事件写入存储失败，刷新后可能缺失该条");
+      return;
     }
-    if (persisted) {
-      for (const listener of transcriptListeners) {
-        try {
-          listener(conversationId, record);
-        } catch {
-          /* 监听方失败不影响落库与其它订阅 */
-        }
+    for (const listener of transcriptListeners) {
+      try {
+        listener(conversationId, record);
+      } catch {
+        /* 监听方失败不影响落库与其它订阅 */
       }
     }
     broadcast(conversationId, { kind: "event", seq, at, event: record.event });
-    if (!persisted) notice(conversationId, "事件写入存储失败，刷新后可能缺失该条");
   }
 
   function emitEvent(conversationId: string, event: TranscriptEvent): Promise<void> {
@@ -171,16 +174,32 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
     });
   }
 
-  function appendImported(conversationId: string, items: readonly { at: string; event: TranscriptEvent }[], updateConversation: (current: ConversationRecord) => ConversationRecord): Promise<number> {
-    return enqueue(conversationId, async () => {
-      for (const item of items) await append(conversationId, item.event, item.at);
-      const current = store.getConversation(conversationId);
-      if (current === undefined) return 0;
-      const updated = updateConversation(current);
+  async function appendImportedInChain(conversationId: string, items: readonly { at: string; event: TranscriptEvent }[], updateConversation: (current: ConversationRecord | undefined) => ConversationRecord): Promise<number> {
+    const startSeq = nextSeq(conversationId);
+    seqCounters.set(conversationId, startSeq);
+    const written: number[] = [];
+    let updated: ConversationRecord;
+    try {
+      for (let index = 0; index < items.length; index++) {
+        const item = items[index] as (typeof items)[number];
+        await append(conversationId, item.event, item.at, true);
+        written.push(startSeq + index);
+      }
+      updated = updateConversation(store.getConversation(conversationId));
       await store.putConversation(updated);
-      broadcast(conversationId, { kind: "status", conversation: updated });
-      return items.length;
-    });
+    } catch (error) {
+      seqCounters.set(conversationId, startSeq);
+      for (const seq of written.reverse()) {
+        await store.removeEvent(conversationId, seq).catch(() => undefined);
+      }
+      throw error;
+    }
+    broadcast(conversationId, { kind: "status", conversation: updated });
+    return items.length;
+  }
+
+  function appendImported(conversationId: string, items: readonly { at: string; event: TranscriptEvent }[], updateConversation: (current: ConversationRecord | undefined) => ConversationRecord): Promise<number> {
+    return enqueue(conversationId, () => appendImportedInChain(conversationId, items, updateConversation));
   }
 
   function applyMeta(conversationId: string, patch: MetaPatch): Promise<void> {
@@ -246,5 +265,5 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
     transcriptListeners.clear();
   }
 
-  return { broadcast, notice, delta, enqueue, emitEvent, appendImported, applyMeta, subscribe, onTranscript, awaitChain, forget, clearListeners };
+  return { broadcast, notice, delta, enqueue, emitEvent, appendImported, appendImportedInChain, applyMeta, subscribe, onTranscript, awaitChain, forget, clearListeners };
 }
