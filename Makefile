@@ -32,7 +32,7 @@ engine-smoke: ## 引擎装载冒烟(需本机 dsh 0.3.0-rc.4;隔离 DSH_HOME,不
 
 app-check: ## Flutter 静态检查与单测(app/;需要 Flutter SDK)
 	cd app && flutter analyze && flutter test
-	pnpm exec tsx scripts/check-dart-lines.ts
+	@for f in $$(find app/lib app/test -name '*.dart'); do n=$$(wc -l < "$$f"); if [ "$$n" -gt 350 ]; then echo "Dart 文件超过 350 行: $$f ($$n 行)"; exit 1; fi; done
 	cd app && dart format --output=none --set-exit-if-changed lib test
 
 app-build: ## 构建 Flutter Web 产物(app/build/web;server 静态下发的就是它)
