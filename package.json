@@ -21,6 +21,8 @@
     "runner-build": "tsx scripts/build-runner.ts",
     "server-build": "tsx scripts/build-server.ts",
     "desktop-smoke": "tsx scripts/desktop-smoke.ts",
+    "desktop-package": "tsx scripts/package-macos.ts",
+    "desktop-install-smoke": "tsx scripts/desktop-install-smoke.ts",
     "start-runner": "FLEET_RUNNER=1 node dist/runner/fleet-runner.mjs"
   },
   "devDependencies": {

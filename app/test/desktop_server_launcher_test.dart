@@ -19,12 +19,16 @@ String? findNode() {
 
 void main() {
   group('PATH 工具函数', () {
-    test('mergePathWithFallbacks 不覆盖已有项并把缺失目录补在末尾', () {
-      final merged = mergePathWithFallbacks('/usr/bin:/opt/homebrew/bin', home: '/home/x').split(':');
+    test('mergePathWithFallbacks 不覆盖已有项并把缺失目录补在末尾，内置 node bin 放在最末位兜底', () {
+      final merged = mergePathWithFallbacks('/usr/bin:/opt/homebrew/bin', home: '/home/x', bundledNodeBinDir: '/App/Contents/Resources/node/bin').split(':');
       expect(merged.take(2), ['/usr/bin', '/opt/homebrew/bin']);
       expect(merged.where((e) => e == '/opt/homebrew/bin'), hasLength(1));
       expect(merged, contains('/usr/local/bin'));
       expect(merged, contains('/home/x/.local/bin'));
+      expect(merged.last, '/App/Contents/Resources/node/bin');
+
+      final withoutBundle = mergePathWithFallbacks('/usr/bin', home: '/home/x');
+      expect(withoutBundle.endsWith('/.volta/bin'), isTrue);
     });
 
     test('parseMarkedPath 从带噪声输出中提取标记行', () {

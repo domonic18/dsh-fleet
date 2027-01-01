@@ -4,7 +4,7 @@ PORT ?= 8899
 FLEET_SSH_HOST ?= fleet-mini
 FLEET_LOCAL_PORT ?= $(PORT)
 
-.PHONY: help install typecheck lint test agents-smoke fleet-smoke engine-smoke desktop-smoke app-check app-build runner-build server-build check start tunnel deploy-staging
+.PHONY: help install typecheck lint test agents-smoke fleet-smoke engine-smoke desktop-smoke desktop-package desktop-install-smoke app-check app-build runner-build server-build check start tunnel deploy-staging
 
 help: ## 列出所有可用目标
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -44,6 +44,12 @@ server-build: ## 桌面完整服务端单文件打包(dist/server/fleet-server.m
 
 desktop-smoke: ## 桌面模式打包与鉴权冒烟(裸 node 跑单文件包+token+host.json;零凭据)
 	pnpm run desktop-smoke
+
+desktop-package: ## 桌面 macOS DMG 打包(内置钉版精简 Node;需完整 Xcode;默认 ad-hoc,正式签名用 FLEET_MAC_IDENTITY/FLEET_MAC_NOTARY_PROFILE)
+	pnpm run desktop-package
+
+desktop-install-smoke: ## 桌面 DMG 真安装冒烟(挂只读 DMG 安装启动+验内置 Node+强杀宿主验看门狗回收;macOS)
+	pnpm run desktop-install-smoke
 
 check: typecheck lint test agents-smoke fleet-smoke engine-smoke desktop-smoke app-check app-build runner-build server-build ## 质量闸门:server 类型 + lint + 测试 + Agent/HTTP/引擎/桌面冒烟,app analyze + test + build
 
