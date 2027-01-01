@@ -6,6 +6,7 @@ import '../common/panel_toggle.dart';
 import '../shell/sidebar_frame.dart';
 import 'bot_overview.dart';
 import 'conversation_rows.dart';
+import 'native_claude_section.dart';
 
 /// 对话页侧栏右列：选中机器人的会话列表（头部机器人名 + 条数 + 新建对话）；
 /// 行序由 BotSummary.entries 给定（置顶对话 → 置顶 DSH 会话 → 其余对话 → 其余 DSH 会话），选中的空草稿排最前
@@ -45,7 +46,10 @@ class ConversationListColumn extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final workspace = summary?.workspace;
-    final draft = selectedDraft != null && selectedDraft!.workspaceId == workspace?.id ? selectedDraft : null;
+    final draft =
+        selectedDraft != null && selectedDraft!.workspaceId == workspace?.id
+        ? selectedDraft
+        : null;
     final entries = summary?.entries ?? const <SessionEntry>[];
     final count = entries.length + (draft == null ? 0 : 1);
     return Column(
@@ -61,27 +65,49 @@ class ConversationListColumn extends StatelessWidget {
                   child: workspace == null
                       ? Text(
                           '会话',
-                          style: theme.textTheme.labelSmall?.copyWith(fontSize: 12, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600, letterSpacing: 0.8),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.8,
+                          ),
                         )
                       : Row(
                           children: [
                             Flexible(
                               child: Text(
                                 workspace.name,
-                                style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             if (count > 0) ...[
                               const SizedBox(width: 5),
-                              Text('· $count', style: theme.textTheme.labelSmall?.copyWith(fontSize: 12, color: scheme.onSurfaceVariant)),
+                              Text(
+                                '· $count',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontSize: 12,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
                             ],
                           ],
                         ),
                 ),
                 if (workspace != null && onCreateConversation != null)
-                  SidebarIconButton(icon: Icons.add_rounded, tooltip: '新建对话', onPressed: onCreateConversation!),
-                PanelToggleButton(side: PanelSide.right, tooltip: '收起会话列表', onPressed: onCollapse),
+                  SidebarIconButton(
+                    icon: Icons.add_rounded,
+                    tooltip: '新建对话',
+                    onPressed: onCreateConversation!,
+                  ),
+                PanelToggleButton(
+                  side: PanelSide.right,
+                  tooltip: '收起会话列表',
+                  onPressed: onCollapse,
+                ),
               ],
             ),
           ),
@@ -89,16 +115,6 @@ class ConversationListColumn extends StatelessWidget {
         Expanded(
           child: workspace == null
               ? const SizedBox.shrink()
-              : draft == null && entries.isEmpty
-              ? ListView(
-                  padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-                      child: Text('还没有对话', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-                    ),
-                  ],
-                )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
                   children: [
@@ -112,11 +128,28 @@ class ConversationListColumn extends StatelessWidget {
                         onDeleted: onConversationDeleted,
                         onRestored: onConversationRestored,
                       ),
+                    if (draft == null && entries.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+                        child: Text(
+                          '还没有对话',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                     for (final entry in entries)
                       switch (entry) {
-                        ConversationEntry(:final record) => _conversationRow(record),
+                        ConversationEntry(:final record) => _conversationRow(
+                          record,
+                        ),
                         DshEntry(:final session) => _sessionRow(session),
                       },
+                    NativeClaudeSection(
+                      key: ValueKey('native-claude-${workspace.id}'),
+                      workspace: workspace,
+                      onSelectConversation: onSelectConversation,
+                    ),
                   ],
                 ),
         ),
@@ -134,6 +167,9 @@ class ConversationListColumn extends StatelessWidget {
     onRestored: onConversationRestored,
   );
 
-  Widget _sessionRow(SessionSummary item) =>
-      DshSessionRow(session: item, selected: selection.selectsSession(item.sessionId), onTap: () => onSelectSession(item.sessionId));
+  Widget _sessionRow(SessionSummary item) => DshSessionRow(
+    session: item,
+    selected: selection.selectsSession(item.sessionId),
+    onTap: () => onSelectSession(item.sessionId),
+  );
 }

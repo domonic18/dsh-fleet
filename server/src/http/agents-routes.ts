@@ -255,10 +255,26 @@ export function createAgentsRoutes(service: AgentsService): RouteHandler {
       },
     ],
     [
+      "POST /api/agents/native-sessions/list",
+      async ({ request, response }) => {
+        const workspaceId = requireString(await readJsonBody(request), "workspaceId");
+        sendJson(response, 200, { ok: true, sessions: await manager.native.list(workspaceId) });
+      },
+    ],
+    [
+      "POST /api/agents/native-sessions/import",
+      async ({ request, response }) => {
+        const body = await readJsonBody(request);
+        sendResult(response, await manager.native.importSession({ workspaceId: requireString(body, "workspaceId"), sessionId: requireString(body, "sessionId") }));
+      },
+    ],
+    [
       "GET /api/agents/events",
-      ({ response, query }) => {
-        handleAgentsEvents(response, manager, query.get("conversationId") ?? "");
-        return Promise.resolve();
+      async ({ response, query }) => {
+        const conversationId = query.get("conversationId") ?? "";
+        // 打开已导入原生会话前先补外部终端新增的增量，快照即含全部已落库事件
+        await manager.native.sync(conversationId).catch(() => undefined);
+        handleAgentsEvents(response, manager, conversationId);
       },
     ],
   ];

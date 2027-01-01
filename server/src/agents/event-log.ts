@@ -5,6 +5,7 @@ import type {
   AgentsStore,
   BroadcastListener,
   BroadcastPayload,
+  ConversationRecord,
   DeltaPayload,
   MetaPatch,
   NoticeCode,
@@ -22,6 +23,8 @@ export interface EventLog {
   // 任务抛错时调用方拿到 reject；不接返回值的调用方（驱动回调里的 emit）等于忽略，不会变成未处理拒绝
   enqueue<T>(conversationId: string, task: () => Promise<T>): Promise<T>;
   emitEvent(conversationId: string, event: TranscriptEvent): Promise<void>;
+  // 导入外部历史：显式时间戳走内部 nextSeq 缓存与广播，不触发 turn-end 的收尾/排队钩子；同事务更新对话记录
+  appendImported(conversationId: string, items: readonly { at: string; event: TranscriptEvent }[], updateConversation: (current: ConversationRecord) => ConversationRecord): Promise<number>;
   applyMeta(conversationId: string, patch: MetaPatch): Promise<void>;
   subscribe(conversationId: string, listener: BroadcastListener): () => void;
   // 每条转录事件落库成功后回调（不分会话）；返回退订函数
@@ -137,9 +140,8 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
     }
   }
 
-  async function append(conversationId: string, event: TranscriptEvent): Promise<void> {
+  async function append(conversationId: string, event: TranscriptEvent, at = iso()): Promise<void> {
     const seq = nextSeq(conversationId);
-    const at = iso();
     const record: TranscriptRecord = { conversationId, seq, at, event: cleanOutput(event) };
     let persisted = true;
     try {
@@ -166,6 +168,18 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
       await append(conversationId, event);
       if (event.type === "user-message") await applyPreview(conversationId, normalizePreview(event.text));
       if (event.type === "turn-end") await applyTurnEnd(conversationId, event);
+    });
+  }
+
+  function appendImported(conversationId: string, items: readonly { at: string; event: TranscriptEvent }[], updateConversation: (current: ConversationRecord) => ConversationRecord): Promise<number> {
+    return enqueue(conversationId, async () => {
+      for (const item of items) await append(conversationId, item.event, item.at);
+      const current = store.getConversation(conversationId);
+      if (current === undefined) return 0;
+      const updated = updateConversation(current);
+      await store.putConversation(updated);
+      broadcast(conversationId, { kind: "status", conversation: updated });
+      return items.length;
     });
   }
 
@@ -232,5 +246,5 @@ export function createEventLog(deps: { store: AgentsStore; iso(): string; onTurn
     transcriptListeners.clear();
   }
 
-  return { broadcast, notice, delta, enqueue, emitEvent, applyMeta, subscribe, onTranscript, awaitChain, forget, clearListeners };
+  return { broadcast, notice, delta, enqueue, emitEvent, appendImported, applyMeta, subscribe, onTranscript, awaitChain, forget, clearListeners };
 }

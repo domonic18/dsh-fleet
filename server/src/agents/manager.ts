@@ -30,6 +30,8 @@ import { createPromptRunner, effectiveConversation, runtimeKey } from "./prompt-
 import { collectPendingRequests } from "./pending-requests.js";
 import type { WorkspaceCrud } from "./workspaces.js";
 import { createWorkspaceCrud } from "./workspaces.js";
+import type { NativeSessionService } from "./native/native-sessions.js";
+import { createNativeSessionService } from "./native/native-sessions.js";
 
 const CANCEL_GRACE_MS = 5000;
 
@@ -67,6 +69,7 @@ export interface AgentsManager extends WorkspaceCrud, ConversationCrud {
   killAgentRuntimes(agentId: string): number;
   repairStale(): Promise<void>;
   hasConversation(conversationId: string): boolean;
+  native: NativeSessionService;
   dispose(): void;
 }
 
@@ -278,7 +281,10 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     }
   }
 
+  const native = createNativeSessionService({ store, log, resolveAgent, iso, newId });
+
   function dispose(): void {
+    native.dispose();
     for (const conversationId of [...runtimes.keys()]) killRuntime(conversationId);
     log.clearListeners();
   }
@@ -317,6 +323,7 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     pendingRequests: () => collectPendingRequests(store),
     killAgentRuntimes,
     repairStale,
+    native,
     dispose,
     hasConversation,
   };
