@@ -1,7 +1,7 @@
 // 桌面 DMG 真安装冒烟（macOS CI）：挂只读 DMG → ditto 安装到独立临时目录 → 空 PATH（无 node）+ 独立 HOME 启动
 // → 校验后端来自包内内置 Node、token 鉴权与无 CORS → SIGKILL 强杀宿主后靠看门狗确认服务端自停且无残留。
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,7 +43,8 @@ function assertNoLeftoverUnder(scopeDir: string): void {
 }
 
 async function smokeDmg(dmgPath: string, arch: DesktopArch): Promise<void> {
-  const root = mkdtempSync(join(tmpdir(), "fleet-install-smoke-"));
+  // macOS /var 是 /private/var 软链，统一 realpath 避免 ps 输出与断言路径前缀不一致
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "fleet-install-smoke-")));
   const mountPoint = join(root, "mnt");
   const installDir = join(root, "Applications");
   const dataRoot = join(root, "data");
@@ -113,7 +114,7 @@ async function smokeDmg(dmgPath: string, arch: DesktopArch): Promise<void> {
     const base = `http://127.0.0.1:${host.port}`;
 
     const serverCommand = run("ps", ["-p", String(serverPid), "-o", "command="]);
-    const expectedNodeBin = join(installedApp, "Contents", "Resources", "node", "bin", "node");
+    const expectedNodeBin = realpathSync(join(installedApp, "Contents", "Resources", "node", "bin", "node"));
     if (!serverCommand.startsWith(expectedNodeBin) || !serverCommand.includes("fleet-server.mjs")) {
       throw new Error(`服务端未由内置 Node 启动：期望前缀 ${expectedNodeBin}，实际 ${serverCommand}`);
     }
