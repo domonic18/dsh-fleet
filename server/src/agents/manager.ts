@@ -263,13 +263,15 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
   // 排队消息不跨重启：先清掉持久化的 queued，再收尾（避免 turn-end 触发 drain 续跑旧队列）
   async function repairStale(): Promise<void> {
     for (const conversation of store.listConversations()) {
-      if (conversation.queued !== undefined) {
+      await log.enqueue(conversation.id, async () => {
+        const current = store.getConversation(conversation.id);
+        if (current === undefined || current.queued === undefined) return;
         try {
-          await store.putConversation(withQueued(conversation, []));
+          await store.putConversation(withQueued(current, []));
         } catch {
           /* 清不掉也不阻塞收尾 */
         }
-      }
+      });
       if (conversation.status !== "running") continue;
       await log.emitEvent(conversation.id, {
         type: "item-start",

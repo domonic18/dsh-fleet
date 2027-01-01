@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { AGENT_KINDS } from "./config.js";
 import { isSafeId } from "./ids.js";
 import { normalizeWorkspacePath } from "./paths.js";
+import { NATIVE_UUID_RING_MAX } from "./types/conversation.js";
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -97,7 +98,7 @@ function nativeSourceProblems(value: unknown): string[] {
   const problems: string[] = [];
   if (!isName(value.path)) problems.push("nativeSource.path 须为非空字符串");
   if (!isCount(value.offset)) problems.push("nativeSource.offset 须为非负整数");
-  if (!Array.isArray(value.uuids) || value.uuids.length > 200 || value.uuids.some((id) => !isName(id))) {
+  if (!Array.isArray(value.uuids) || value.uuids.length > NATIVE_UUID_RING_MAX || value.uuids.some((id) => !isName(id))) {
     problems.push("nativeSource.uuids 须为不超过 200 个非空字符串的数组");
   }
   if (value.openTurn !== undefined && typeof value.openTurn !== "boolean") problems.push("nativeSource.openTurn 须为布尔");
@@ -113,7 +114,7 @@ function nativeSourceProblems(value: unknown): string[] {
 export function conversationProblems(record: unknown): string[] {
   if (!isRecord(record)) return ["对话记录不是对象"];
   const problems: string[] = [];
-  if (!isName(record.id)) problems.push("id 须为非空字符串");
+  if (!isSafeId(record.id)) problems.push("id 须为安全标识符（字母数字、-、_，不超过 64 字符）");
   if (typeof record.workspaceId !== "string" || !HEX64.test(record.workspaceId)) problems.push("workspaceId 须为 64 位 hex");
   if (!isName(record.agentId)) problems.push("agentId 须为非空字符串");
   if (typeof record.kind !== "string" || !(AGENT_KINDS as readonly string[]).includes(record.kind)) problems.push("kind 不合法");

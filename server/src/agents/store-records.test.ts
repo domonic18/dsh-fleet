@@ -92,7 +92,8 @@ describe("conversationProblems", () => {
   });
 
   it("reports invalid values", () => {
-    expect(conversationProblems(conversation({ id: "" }))).toContain("id 须为非空字符串");
+    expect(conversationProblems(conversation({ id: "" }))).toContain("id 须为安全标识符（字母数字、-、_，不超过 64 字符）");
+    expect(conversationProblems(conversation({ id: "../escape" }))).toContain("id 须为安全标识符（字母数字、-、_，不超过 64 字符）");
     expect(conversationProblems(conversation({ workspaceId: "x" }))).toContain("workspaceId 须为 64 位 hex");
     expect(conversationProblems(conversation({ kind: "other" }))).toContain("kind 不合法");
     expect(conversationProblems(conversation({ status: "running2" }))).toContain("status 不合法");

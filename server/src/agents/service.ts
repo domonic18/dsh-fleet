@@ -61,6 +61,8 @@ export async function createAgentsState(source: {
 
 export interface AgentsService {
   manager: AgentsManager;
+  // 启动修复（中断残留回合收尾）与首轮清理完成 Promise：对外监听与 IM 启动前须 await
+  ready: Promise<void>;
   attachments: AttachmentStore;
   state(): Promise<AgentsStateView>;
   catalog(): Promise<CatalogItem[]>;
@@ -137,7 +139,7 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
     files.purgeTrash();
     manager.purgeExpired().catch(() => undefined);
   };
-  manager.repairStale().catch(() => undefined).then(purge);
+  const ready = manager.repairStale().catch(() => undefined).then(purge);
   // 常驻服务可能几周不重启，软删到期清理不能只靠启动时跑一次
   const purgeTimer = setInterval(purge, PURGE_INTERVAL_MS);
   purgeTimer.unref();
@@ -212,6 +214,7 @@ export function createAgentsService(options: AgentsServiceOptions = {}): AgentsS
 
   return {
     manager,
+    ready,
     attachments,
     state: () => createAgentsState({ manager, catalog, dataDir }),
     catalog,

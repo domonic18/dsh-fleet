@@ -245,6 +245,15 @@ describe("远程聚合代理全回路", () => {
     expect((removed.json as { error?: string }).error).toBe("附件不存在");
   });
 
+  it("远端 install/status 只读查询正常转发，install/start 仍拒绝", async () => {
+    const status = await fetch(new URL("/api/agents/install/status?deviceId=dev-1&agentId=claude-code", localBase));
+    expect(status.status).toBe(200);
+    expect(((await status.json()) as { running?: boolean }).running).toBe(false);
+    const started = await post(localBase, "/api/agents/install/start", { agentId: "claude-code", deviceId: "dev-1" });
+    expect(started.status).toBe(400);
+    expect(started.json).toMatchObject({ error: "远程 Agent 目录只读" });
+  });
+
   it("ENTITY_ID_ROUTES 里的路由都真实存在（改路由名时这里会红）", () => {
     const keys = createAgentsRoutes(localService).keys;
     expect([...ENTITY_ID_ROUTES].sort()).toEqual([

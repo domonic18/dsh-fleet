@@ -64,6 +64,8 @@ const im =
         return { service: createImService({ agents, adapters: [feishu], warn: (message) => console.warn(message) }), feishu };
       })();
 
+// 残留回合收尾完成前不开放外部请求与 IM 指令，防与修复过程并发改同一记录
+await agents.ready;
 // 已添加的设备随服务启动自动连接（失败只落设备状态）
 devices?.connectAll();
 if (im !== undefined) await im.service.start();

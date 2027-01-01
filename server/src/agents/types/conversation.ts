@@ -11,6 +11,8 @@ export interface QueuedPrompt {
   originDetail?: UserMessageOriginDetail;
 }
 
+export const NATIVE_UUID_RING_MAX = 200;
+
 // 已导入的 Claude 原生会话来源与增量同步水位（offset 字节偏移 + 最近源 uuid 环防重复导入）
 export interface NativeSourceMeta {
   path: string;
