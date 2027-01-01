@@ -23,13 +23,29 @@ const _conversation = ConversationRecord(
 
 // 模拟服务端落盘的转录（item-final 带完整 patch，deltas 不入库）
 final _transcript = <Map<String, dynamic>>[
-  {'seq': 1, 'at': '2026-12-28T01:00:00.000Z', 'event': {'type': 'user-message', 'text': '帮我看看 a.ts'}},
-  {'seq': 2, 'at': '2026-12-28T01:00:01.000Z', 'event': {'type': 'turn-start'}},
-  {'seq': 3, 'at': '2026-12-28T01:00:02.000Z', 'event': {'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant'}},
+  {
+    'seq': 1,
+    'at': '2026-12-28T01:00:00.000Z',
+    'event': {'type': 'user-message', 'text': '帮我看看 a.ts'},
+  },
+  {
+    'seq': 2,
+    'at': '2026-12-28T01:00:01.000Z',
+    'event': {'type': 'turn-start'},
+  },
+  {
+    'seq': 3,
+    'at': '2026-12-28T01:00:02.000Z',
+    'event': {'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant'},
+  },
   {
     'seq': 4,
     'at': '2026-12-28T01:00:05.000Z',
-    'event': {'type': 'item-final', 'itemId': 'a1', 'patch': {'text': '我先读文件。'}},
+    'event': {
+      'type': 'item-final',
+      'itemId': 'a1',
+      'patch': {'text': '我先读文件。'},
+    },
   },
   {
     'seq': 5,
@@ -52,7 +68,11 @@ final _transcript = <Map<String, dynamic>>[
   {
     'seq': 7,
     'at': '2026-12-28T01:00:08.000Z',
-    'event': {'type': 'item-final', 'itemId': 't1', 'patch': {'output': 'ok', 'exitCode': 0}},
+    'event': {
+      'type': 'item-final',
+      'itemId': 't1',
+      'patch': {'output': 'ok', 'exitCode': 0},
+    },
   },
   {
     'seq': 8,
@@ -72,7 +92,13 @@ final _transcript = <Map<String, dynamic>>[
   {
     'seq': 9,
     'at': '2026-12-28T01:00:10.000Z',
-    'event': {'type': 'item-final', 'itemId': 'p1', 'patch': {'decision': {'optionId': 'deny', 'label': '拒绝'}}},
+    'event': {
+      'type': 'item-final',
+      'itemId': 'p1',
+      'patch': {
+        'decision': {'optionId': 'deny', 'label': '拒绝'},
+      },
+    },
   },
   {
     'seq': 10,
@@ -82,17 +108,42 @@ final _transcript = <Map<String, dynamic>>[
       'itemId': 'q1',
       'kind': 'question',
       'questions': [
-        {'id': 'q', 'header': '范围', 'question': '改哪些文件？', 'options': [{'label': '仅 a.ts'}]},
+        {
+          'id': 'q',
+          'header': '范围',
+          'question': '改哪些文件？',
+          'options': [
+            {'label': '仅 a.ts'},
+          ],
+        },
       ],
     },
   },
   {
     'seq': 11,
     'at': '2026-12-28T01:00:12.000Z',
-    'event': {'type': 'item-final', 'itemId': 'q1', 'patch': {'answers': {'q': {'answers': ['仅 a.ts']}}}},
+    'event': {
+      'type': 'item-final',
+      'itemId': 'q1',
+      'patch': {
+        'answers': {
+          'q': {
+            'answers': ['仅 a.ts'],
+          },
+        },
+      },
+    },
   },
-  {'seq': 12, 'at': '2026-12-28T01:00:13.000Z', 'event': {'type': 'turn-end', 'status': 'ok'}},
-  {'seq': 13, 'at': '2026-12-28T01:00:14.000Z', 'event': {'type': 'item-start', 'itemId': 'n1', 'kind': 'notice', 'text': '进程已退出'}},
+  {
+    'seq': 12,
+    'at': '2026-12-28T01:00:13.000Z',
+    'event': {'type': 'turn-end', 'status': 'ok'},
+  },
+  {
+    'seq': 13,
+    'at': '2026-12-28T01:00:14.000Z',
+    'event': {'type': 'item-start', 'itemId': 'n1', 'kind': 'notice', 'text': '进程已退出'},
+  },
 ];
 
 List<TimelineEntry> _entries() => projectEvents(_transcript.map((record) => record['event'])).entries;
@@ -178,10 +229,7 @@ void main() {
         status: ConversationStatus.idle,
       ),
       entries: [
-        ItemEntry(
-          TimelineItem(itemId: 't', kind: ItemKind.tool, status: ItemStatus.done)
-            ..input = 'x\n```\ny\n````\n',
-        ),
+        ItemEntry(TimelineItem(itemId: 't', kind: ItemKind.tool, status: ItemStatus.done)..input = 'x\n```\ny\n````\n'),
       ],
       defaultModel: 'sonnet',
       defaultPermissionMode: 'bypassPermissions',
@@ -198,29 +246,39 @@ void main() {
       ..input = '{"old_string":"world"}'
       ..diff = const DiffInfo(path: 'hello.py', oldText: "print('world')", newText: "print('fleet')");
     final markdown = exportMarkdown(conversation: _conversation, entries: [ItemEntry(item)]);
-    expect(markdown, contains('```diff\n--- a/hello.py\n+++ b/hello.py\n@@ -1,1 +1,1 @@\n-print(\'world\')\n+print(\'fleet\')\n```'));
+    expect(
+      markdown,
+      contains('```diff\n--- a/hello.py\n+++ b/hello.py\n@@ -1,1 +1,1 @@\n-print(\'world\')\n+print(\'fleet\')\n```'),
+    );
     expect(markdown, isNot(contains('old_string')));
   });
 
   test('JSON：原样带出 conversation 与 events，附导出时间', () {
-    final decoded = jsonDecode(exportJson({'conversation': {'id': 'c1'}, 'events': _transcript})) as Map<String, dynamic>;
+    final decoded = jsonDecode(
+      exportJson({
+        'conversation': {'id': 'c1'},
+        'events': _transcript,
+      }),
+    ) as Map<String, dynamic>;
     expect(decoded['conversation'], {'id': 'c1'});
     expect((decoded['events'] as List).length, _transcript.length);
     expect(decoded['exportedAt'], isA<String>());
   });
 
   test('JSON：导出前递归打码', () {
-    final decoded = jsonDecode(exportJson({
-      'conversation': {'id': 'c1'},
-      'events': [
-        {
-          'event': {
-            'type': 'item-final',
-            'patch': {'output': 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345', 'exitCode': 0},
+    final decoded = jsonDecode(
+      exportJson({
+        'conversation': {'id': 'c1'},
+        'events': [
+          {
+            'event': {
+              'type': 'item-final',
+              'patch': {'output': 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345', 'exitCode': 0},
+            },
           },
-        },
-      ],
-    })) as Map<String, dynamic>;
+        ],
+      }),
+    ) as Map<String, dynamic>;
     final event = ((decoded['events'] as List).first as Map)['event'] as Map;
     expect(event['patch'], {'output': 'sk-****', 'exitCode': 0});
   });

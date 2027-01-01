@@ -46,8 +46,7 @@ class _DshModelSectionState extends ConsumerState<DshModelSection> {
         final defaultKey = defaultRef == null ? '' : '${defaultRef.provider}/${defaultRef.model}';
         final options = [
           for (final group in catalog.groups)
-            for (final model in group.models)
-              (value: '${group.id}/${model.id}', label: '${model.name}（${group.name}）'),
+            for (final model in group.models) (value: '${group.id}/${model.id}', label: '${model.name}（${group.name}）'),
         ];
         if (options.isEmpty) return Text('无可用模型，将使用引擎默认模型', style: greyStyle);
         final selectedKey = _modelKey.isEmpty ? defaultKey : _modelKey;
@@ -65,11 +64,17 @@ class _DshModelSectionState extends ConsumerState<DshModelSection> {
           items: [
             DropdownMenuItem(
               value: defaultKey,
-              child: Text(defaultRef == null ? '引擎默认' : '引擎默认（${defaultRef.provider}/${defaultRef.model}）', overflow: TextOverflow.ellipsis),
+              child: Text(
+                defaultRef == null ? '引擎默认' : '引擎默认（${defaultRef.provider}/${defaultRef.model}）',
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             for (final option in options)
               if (option.value != defaultKey)
-                DropdownMenuItem(value: option.value, child: Text(option.label, overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(
+                  value: option.value,
+                  child: Text(option.label, overflow: TextOverflow.ellipsis),
+                ),
           ],
           // 换模型后思考深度档位跟着模型目录变，选择回落默认
           onChanged: (value) {
@@ -87,10 +92,7 @@ class _DshModelSectionState extends ConsumerState<DshModelSection> {
           children: [
             modelField,
             const SizedBox(height: 12),
-            Text(
-              '思考深度（可选）',
-              style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
+            Text('思考深度（可选）', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 6),
             SegmentedPill<String>(
               key: ValueKey('dsh-effort-$selectedKey'),

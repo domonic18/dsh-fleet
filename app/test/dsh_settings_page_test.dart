@@ -34,10 +34,19 @@ class _BrokenDsh extends DshStateController {
 const _models = ModelsCatalog(
   defaultRef: DshModelRef(provider: 'gateway', model: 'DeepSeek-Flash'),
   routableProviders: ['gateway'],
-  groups: [ProviderGroup(id: 'gateway', name: '演示网关', models: [ModelOption(id: 'DeepSeek-Flash', name: 'DeepSeek Flash')])],
+  groups: [
+    ProviderGroup(
+      id: 'gateway',
+      name: '演示网关',
+      models: [ModelOption(id: 'DeepSeek-Flash', name: 'DeepSeek Flash')],
+    ),
+  ],
 );
 
-const _permissions = DshPermissionCatalog(options: [DshPermissionOption(value: 'default', name: '标准')], defaultPreset: 'default');
+const _permissions = DshPermissionCatalog(
+  options: [DshPermissionOption(value: 'default', name: '标准')],
+  defaultPreset: 'default',
+);
 
 // 同一测试里多次 pumpWidget：不带 key 会复用旧容器
 Widget _host(DshStateController dsh, {ShellPage page = ShellPage.settings}) => ProviderScope(
@@ -53,7 +62,10 @@ Widget _host(DshStateController dsh, {ShellPage page = ShellPage.settings}) => P
         // 镜像 agents_page：新建请求一到就同步 showDialog（maybePop 的微任务在这之后才跑）
         ref.listen<NewChatRequest>(newChatRequestProvider, (previous, next) {
           if (previous?.seq == next.seq) return;
-          showDialog<void>(context: context, builder: (_) => const AlertDialog(title: Text('新建对话')));
+          showDialog<void>(
+            context: context,
+            builder: (_) => const AlertDialog(title: Text('新建对话')),
+          );
         });
         return Scaffold(
           body: Builder(

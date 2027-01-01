@@ -47,7 +47,12 @@ void main() {
 
   testWidgets('默认值行：模型/思考深度/权限模式选择后保存对应默认，选「默认」清除', (tester) async {
     final dir = FakeAgentSettingsDirectory(agentSettingsDirectory());
-    await tester.pumpWidget(agentSettingsScope(dir: dir, child: const MaterialApp(home: AgentSettingsPage(agentId: 'claude-code'))));
+    await tester.pumpWidget(
+      agentSettingsScope(
+        dir: dir,
+        child: const MaterialApp(home: AgentSettingsPage(agentId: 'claude-code')),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('模型'));
@@ -73,7 +78,12 @@ void main() {
     await tester.tap(find.text('default'));
     await tester.pumpAndSettle();
 
-    const base = {'id': 'claude-code', 'label': 'Claude Code', 'command': 'claude', 'args': ['--print']};
+    const base = {
+      'id': 'claude-code',
+      'label': 'Claude Code',
+      'command': 'claude',
+      'args': ['--print'],
+    };
     expect(dir.saved, [
       {...base, 'defaultPermissionMode': 'plan', 'defaultModel': 'opus', 'defaultEffort': 'high'},
       {...base, 'defaultPermissionMode': 'plan', 'defaultEffort': 'high'},
@@ -85,19 +95,21 @@ void main() {
   testWidgets('用户管理的内置条目可恢复默认：确认后移除并返回上一页；自定义条目可删除', (tester) async {
     agentSettingsTallViewport(tester);
     final dir = FakeAgentSettingsDirectory(agentSettingsDirectory(userIds: ['claude-code']));
-    await tester.pumpWidget(agentSettingsScope(
-      dir: dir,
-      child: MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => Navigator.of(context).push(AgentSettingsPage.route('claude-code')),
-              child: const Text('open'),
+    await tester.pumpWidget(
+      agentSettingsScope(
+        dir: dir,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push(AgentSettingsPage.route('claude-code')),
+                child: const Text('open'),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('恢复默认'));
@@ -113,7 +125,12 @@ void main() {
     expect(find.text('open'), findsOneWidget);
 
     final custom = FakeAgentSettingsDirectory(agentSettingsDirectory(userIds: ['mine']));
-    await tester.pumpWidget(agentSettingsScope(dir: custom, child: const MaterialApp(home: AgentSettingsPage(agentId: 'mine'))));
+    await tester.pumpWidget(
+      agentSettingsScope(
+        dir: custom,
+        child: const MaterialApp(home: AgentSettingsPage(agentId: 'mine')),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('新对话默认值'), findsNothing);
     await tester.tap(find.text('删除 Agent'));
@@ -130,11 +147,13 @@ void main() {
     expect(find.text('Agent 不存在'), findsOneWidget);
 
     final lonelyDir = AgentDirectory(agents: const [agentSettingsLonely], userIds: const [], builtinIds: const []);
-    await tester.pumpWidget(agentSettingsScope(
-      dir: FakeAgentSettingsDirectory(lonelyDir),
-      app: FakeAgentSettingsApp(agentSettingsLonelyMissing),
-      child: const MaterialApp(home: AgentSettingsPage(agentId: 'lonely')),
-    ));
+    await tester.pumpWidget(
+      agentSettingsScope(
+        dir: FakeAgentSettingsDirectory(lonelyDir),
+        app: FakeAgentSettingsApp(agentSettingsLonelyMissing),
+        child: const MaterialApp(home: AgentSettingsPage(agentId: 'lonely')),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('未检测到 CLI'), findsOneWidget);
     expect(find.text('未检测到启动命令；请先安装 CLI，或在下方「自定义 CLI 路径」里指定可执行文件'), findsOneWidget);
@@ -144,7 +163,14 @@ void main() {
   testWidgets('未安装可装条目：点装进入安装中，完成后状态翻为可用', (tester) async {
     final app = FakeAgentSettingsApp(agentSettingsCodexInstallable);
     final installs = FakeAgentSettingsInstalls(app);
-    await tester.pumpWidget(agentSettingsHost('codex', AgentDirectory(agents: const [agentSettingsCodex], userIds: const [], builtinIds: const ['codex']), app: app, installs: installs));
+    await tester.pumpWidget(
+      agentSettingsHost(
+        'codex',
+        AgentDirectory(agents: const [agentSettingsCodex], userIds: const [], builtinIds: const ['codex']),
+        app: app,
+        installs: installs,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('未检测到 CLI'), findsOneWidget);
     expect(find.text('安装'), findsOneWidget);
@@ -169,7 +195,12 @@ void main() {
   testWidgets('自定义 CLI 路径：弹窗带当前命令，保存只改 command 其余默认值原样', (tester) async {
     agentSettingsTallViewport(tester);
     final dir = FakeAgentSettingsDirectory(agentSettingsDirectory());
-    await tester.pumpWidget(agentSettingsScope(dir: dir, child: const MaterialApp(home: AgentSettingsPage(agentId: 'claude-code'))));
+    await tester.pumpWidget(
+      agentSettingsScope(
+        dir: dir,
+        child: const MaterialApp(home: AgentSettingsPage(agentId: 'claude-code')),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('自定义 CLI 路径'));
     await tester.pumpAndSettle();
@@ -197,11 +228,13 @@ void main() {
   testWidgets('id 与类型不同的条目（自定义 ACP 预设）在配置卡单独列出 ID 行', (tester) async {
     agentSettingsTallViewport(tester);
     final lonelyDir = AgentDirectory(agents: const [agentSettingsLonely], userIds: const [], builtinIds: const []);
-    await tester.pumpWidget(agentSettingsScope(
-      dir: FakeAgentSettingsDirectory(lonelyDir),
-      app: FakeAgentSettingsApp(agentSettingsLonelyMissing),
-      child: const MaterialApp(home: AgentSettingsPage(agentId: 'lonely')),
-    ));
+    await tester.pumpWidget(
+      agentSettingsScope(
+        dir: FakeAgentSettingsDirectory(lonelyDir),
+        app: FakeAgentSettingsApp(agentSettingsLonelyMissing),
+        child: const MaterialApp(home: AgentSettingsPage(agentId: 'lonely')),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('类型'), findsOneWidget);
     expect(find.text('ID'), findsOneWidget);

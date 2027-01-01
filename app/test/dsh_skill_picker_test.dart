@@ -32,14 +32,12 @@ void main() {
     expect(empty.text, '/demo ');
     expect(empty.selection.baseOffset, 6);
 
-    final middle = TextEditingController(text: 'hi world')
-      ..selection = const TextSelection.collapsed(offset: 2);
+    final middle = TextEditingController(text: 'hi world')..selection = const TextSelection.collapsed(offset: 2);
     insertSkillCommand(middle, 'demo');
     expect(middle.text, 'hi /demo world');
     expect(middle.selection.baseOffset, 8);
 
-    final afterSpace = TextEditingController(text: '看下 ')
-      ..selection = const TextSelection.collapsed(offset: 3);
+    final afterSpace = TextEditingController(text: '看下 ')..selection = const TextSelection.collapsed(offset: 3);
     insertSkillCommand(afterSpace, 'demo');
     expect(afterSpace.text, '看下 /demo ');
 

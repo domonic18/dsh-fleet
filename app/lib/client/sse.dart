@@ -15,13 +15,12 @@ abstract interface class SseConnection {
 }
 
 /// 建流的工厂：状态层经 provider 注入，测试换成假客户端喂帧
-typedef SseClientFactory =
-    SseConnection Function({
-      required String path,
-      required SseFrameHandler onFrame,
-      void Function(SseStatus status)? onStatus,
-      void Function(ApiException error)? onError,
-    });
+typedef SseClientFactory = SseConnection Function({
+  required String path,
+  required SseFrameHandler onFrame,
+  void Function(SseStatus status)? onStatus,
+  void Function(ApiException error)? onError,
+});
 
 /// 把一帧交给处理器。处理器抛错是程序问题（帧形状不符），不是传输异常：
 /// 返回错误交由调用方停流上报，重连只会重放同一帧

@@ -8,11 +8,15 @@ import 'mode_picker.dart' show modeLabel, modeWithNote;
 final _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 const _customModelTag = '__custom__';
 
-List<String> _lines(String text) => text.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty).toList();
+List<String> _lines(String text) =>
+    text.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty).toList();
 
 // 返回 directory/save 载荷，null = 取消；已有条目的 id 与类型锁定（服务端不允许改类型）
 Future<Map<String, dynamic>?> showAgentEditDialog(BuildContext context, {AgentEntry? existing}) {
-  return showDialog<Map<String, dynamic>>(context: context, builder: (context) => _EditDialog(existing: existing));
+  return showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (context) => _EditDialog(existing: existing),
+  );
 }
 
 class _EditDialog extends StatefulWidget {
@@ -53,7 +57,14 @@ class _EditDialogState extends State<_EditDialog> {
 
   @override
   void dispose() {
-    for (final controller in [_idController, _labelController, _commandController, _argsController, _modelsController, _customModelController]) {
+    for (final controller in [
+      _idController,
+      _labelController,
+      _commandController,
+      _argsController,
+      _modelsController,
+      _customModelController,
+    ]) {
       controller.dispose();
     }
     super.dispose();
@@ -87,7 +98,10 @@ class _EditDialogState extends State<_EditDialog> {
     final modelOptions = _modelIds;
     return FleetDialog(
       title: _isNew ? '添加 Agent' : '编辑 Agent',
-      actions: [const DialogCancelButton(), DialogPrimaryButton(label: '保存', onPressed: _submit)],
+      actions: [
+        const DialogCancelButton(),
+        DialogPrimaryButton(label: '保存', onPressed: _submit),
+      ],
       child: Form(
         key: _formKey,
         child: Column(
@@ -124,7 +138,8 @@ class _EditDialogState extends State<_EditDialog> {
                       isExpanded: true,
                       decoration: const InputDecoration(),
                       items: [
-                        for (final entry in agentKindLabels.entries) DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                        for (final entry in agentKindLabels.entries)
+                          DropdownMenuItem(value: entry.key, child: Text(entry.value)),
                       ],
                       onChanged: _isNew
                           ? (value) => setState(() {
@@ -219,7 +234,8 @@ class _EditDialogState extends State<_EditDialog> {
                   decoration: const InputDecoration(),
                   items: [
                     const DropdownMenuItem(value: '', child: Text('无（用 CLI 自身默认）')),
-                    for (final mode in _permissionModes) DropdownMenuItem(value: mode, child: modeWithNote(mode, error)),
+                    for (final mode in _permissionModes)
+                      DropdownMenuItem(value: mode, child: modeWithNote(mode, error)),
                   ],
                   selectedItemBuilder: (context) => [
                     const Text('无（用 CLI 自身默认）', overflow: TextOverflow.ellipsis),

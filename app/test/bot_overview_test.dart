@@ -59,12 +59,7 @@ void main() {
       // 空草稿（无标题、idle、未置顶）不计入
       _conv('draft', 'w1', title: '', updatedAt: DateTime(2026, 12, 29, 11, 59)),
     ];
-    final summaries = buildBotSummaries(
-      bots,
-      convs,
-      pendingRequests: const {'c3': 1},
-      now: _now,
-    );
+    final summaries = buildBotSummaries(bots, convs, pendingRequests: const {'c3': 1}, now: _now);
     final summary = summaries.single;
     expect(summary.latest?.id, 'c2');
     expect(summary.preview, '最新回答');
@@ -77,16 +72,11 @@ void main() {
   });
 
   test('预览回落：无 preview 用标题，无对话用 DSH 会话标题（cwd 去尾斜杠匹配）', () {
-    final bots = [
-      _bot('w1', 'alpha', path: '/Users/me/alpha'),
-      _bot('w2', 'beta', path: '/Users/me/beta/'),
-    ];
+    final bots = [_bot('w1', 'alpha', path: '/Users/me/alpha'), _bot('w2', 'beta', path: '/Users/me/beta/')];
     final summaries = buildBotSummaries(
       bots,
       [_conv('c1', 'w1', title: '修 bug', updatedAt: DateTime(2026, 12, 29, 9))],
-      dshSessions: const [
-        SessionSummary(sessionId: 'session-abc', cwd: '/Users/me/beta', title: '引擎会话'),
-      ],
+      dshSessions: const [SessionSummary(sessionId: 'session-abc', cwd: '/Users/me/beta', title: '引擎会话')],
       now: _now,
     );
     final alpha = summaries.where((item) => item.workspace.id == 'w1').single;
@@ -101,7 +91,13 @@ void main() {
 
   test('机器人路径经符号链接登记：DSH 会话按服务端给的真实路径归入', () {
     final summary = buildBotSummary(
-      const WorkspaceRecord(id: 'w9', path: '/tmp/scratch', name: 'scratch', addedAt: '', realPath: '/private/tmp/scratch'),
+      const WorkspaceRecord(
+        id: 'w9',
+        path: '/tmp/scratch',
+        name: 'scratch',
+        addedAt: '',
+        realPath: '/private/tmp/scratch',
+      ),
       [],
       dshSessions: const [SessionSummary(sessionId: 's-real', cwd: '/private/tmp/scratch', title: '真实路径会话')],
       now: _now,
@@ -147,8 +143,13 @@ void main() {
       _conv('c2', 'w1', title: '旧任务', preview: '已经修好了', updatedAt: DateTime(2026, 12, 28, 9)),
     ];
     const sessions = [SessionSummary(sessionId: 's1', cwd: '/Users/me/beta', title: '引擎会话')];
-    List<String> names(String query) =>
-        buildBotSummaries(bots, convs, dshSessions: sessions, query: query, now: _now).map((item) => item.workspace.name).toList();
+    List<String> names(String query) => buildBotSummaries(
+      bots,
+      convs,
+      dshSessions: sessions,
+      query: query,
+      now: _now,
+    ).map((item) => item.workspace.name).toList();
     expect(names('旧任务'), ['alpha']);
     expect(names('引擎'), ['beta']);
     expect(names('claude-code'), isEmpty);

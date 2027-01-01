@@ -44,7 +44,10 @@ class AgentIcon extends StatelessWidget {
             colorFilter: _brandMonoAssets.contains(asset) ? ColorFilter.mode(scheme.onSurface, BlendMode.srcIn) : null,
           );
     if (!running) return glyph;
-    return Semantics(label: '运行中', child: _BreathingIcon(child: glyph));
+    return Semantics(
+      label: '运行中',
+      child: _BreathingIcon(child: glyph),
+    );
   }
 }
 
@@ -59,8 +62,10 @@ class _BreathingIcon extends StatefulWidget {
 }
 
 class _BreathingIconState extends State<_BreathingIcon> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
-    ..repeat(reverse: true);
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
   late final Animation<double> _opacity = Tween<double>(
     begin: 0.35,
     end: 1,

@@ -55,7 +55,10 @@ void main() {
           'event': {'type': 'turn-end', 'status': 'ok'},
         },
         'junk',
-        {'at': 'not-a-date', 'event': {'type': 'turn-end', 'status': 'ok'}},
+        {
+          'at': 'not-a-date',
+          'event': {'type': 'turn-end', 'status': 'ok'},
+        },
       ], turnLive: false);
       expect(timeline.turn, ConversationStatus.idle);
       final ends = timeline.entries.whereType<TurnEndEntry>().toList();

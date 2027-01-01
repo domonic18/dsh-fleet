@@ -60,30 +60,30 @@ class ComposerArea extends StatelessWidget {
         if (conversation.queuedCount > 0) QueueChip(count: conversation.queuedCount, onWithdraw: onWithdrawQueue),
       ],
       child: PromptComposer(
-              controller: controller,
-              running: running,
-              enterSends: enterSends,
-              onSend: onSend,
-              onAttach: onAttach,
-              onPasteFiles: onPasteFiles,
-              onCancel: onCancel,
-              leading: agent != null && agent.permissionModes.isNotEmpty
-                  ? PermissionCapsule(
-                      conversation: conversation,
-                      agent: agent,
-                      running: running,
-                      onMode: (anchor) => onMode(agent, anchor),
-                    )
-                  : null,
-              trailing: showEffort
-                  ? SessionCapsule(
-                      icon: Icons.psychology_outlined,
-                      label: effectiveEffortLabel(conversation, agent),
-                      onPressed: running ? null : (anchor) => onEffort(agent, anchor),
-                    )
-                  : null,
-              hint: '给 ${agent?.label ?? conversation.agentId} 发消息…',
-            ),
+        controller: controller,
+        running: running,
+        enterSends: enterSends,
+        onSend: onSend,
+        onAttach: onAttach,
+        onPasteFiles: onPasteFiles,
+        onCancel: onCancel,
+        leading: agent != null && agent.permissionModes.isNotEmpty
+            ? PermissionCapsule(
+                conversation: conversation,
+                agent: agent,
+                running: running,
+                onMode: (anchor) => onMode(agent, anchor),
+              )
+            : null,
+        trailing: showEffort
+            ? SessionCapsule(
+                icon: Icons.psychology_outlined,
+                label: effectiveEffortLabel(conversation, agent),
+                onPressed: running ? null : (anchor) => onEffort(agent, anchor),
+              )
+            : null,
+        hint: '给 ${agent?.label ?? conversation.agentId} 发消息…',
+      ),
     );
   }
 }

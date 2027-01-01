@@ -8,12 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 class _FakeApp extends AppStateController {
   @override
-  Future<AgentsState> build() async => const AgentsState(
-    workspaces: [],
-    conversations: [],
-    catalog: [],
-    home: '/tmp',
-  );
+  Future<AgentsState> build() async => const AgentsState(workspaces: [], conversations: [], catalog: [], home: '/tmp');
 
   @override
   Future<void> refresh() async {}
@@ -60,15 +55,11 @@ void main() {
               child: NativeClaudeSection(
                 workspace: workspace,
                 fetcher: (_) async => items,
-                importer:
-                    ({
-                      required String workspaceId,
-                      required String sessionId,
-                    }) async {
-                      importCalls += 1;
-                      items = [];
-                      return imported;
-                    },
+                importer: ({required String workspaceId, required String sessionId}) async {
+                  importCalls += 1;
+                  items = [];
+                  return imported;
+                },
                 onSelectConversation: (id) => openedId = id,
               ),
             ),

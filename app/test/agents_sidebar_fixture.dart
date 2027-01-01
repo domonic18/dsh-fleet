@@ -22,7 +22,8 @@ class LiveController extends ConversationController {
   LiveController(super.conversationId);
 
   @override
-  ConversationState? build() => ConversationState(conversation: null, timeline: Timeline(), sseStatus: SseStatus.online);
+  ConversationState? build() =>
+      ConversationState(conversation: null, timeline: Timeline(), sseStatus: SseStatus.online);
 }
 
 class FakeApp extends AppStateController {
@@ -83,16 +84,51 @@ class FakeDevices extends DevicesController {
   DevicesState build() => DevicesState(devices: devices, loaded: true);
 }
 
-const remoteBot = WorkspaceRecord(id: 'w3', path: '/srv/gamma', name: 'gamma', addedAt: '2026-12-03T00:00:00.000Z', deviceId: 'dev1', deviceName: 'GPU 盒子');
-const offlineBot = WorkspaceRecord(id: 'w4', path: '/srv/delta', name: 'delta', addedAt: '2026-12-04T00:00:00.000Z', deviceId: 'dev2', deviceName: '旧机器');
+const remoteBot = WorkspaceRecord(
+  id: 'w3',
+  path: '/srv/gamma',
+  name: 'gamma',
+  addedAt: '2026-12-03T00:00:00.000Z',
+  deviceId: 'dev1',
+  deviceName: 'GPU 盒子',
+);
+const offlineBot = WorkspaceRecord(
+  id: 'w4',
+  path: '/srv/delta',
+  name: 'delta',
+  addedAt: '2026-12-04T00:00:00.000Z',
+  deviceId: 'dev2',
+  deviceName: '旧机器',
+);
 
 const devices = [
-  DeviceView(id: 'dev1', name: 'GPU 盒子', sshHost: 'gpu-box', remoteDir: '/srv', addedAt: '2026-12-03T00:00:00.000Z', status: DeviceStatus.online),
-  DeviceView(id: 'dev2', name: '旧机器', sshHost: 'old-box', remoteDir: '/srv', addedAt: '2026-12-04T00:00:00.000Z', status: DeviceStatus.offline),
+  DeviceView(
+    id: 'dev1',
+    name: 'GPU 盒子',
+    sshHost: 'gpu-box',
+    remoteDir: '/srv',
+    addedAt: '2026-12-03T00:00:00.000Z',
+    status: DeviceStatus.online,
+  ),
+  DeviceView(
+    id: 'dev2',
+    name: '旧机器',
+    sshHost: 'old-box',
+    remoteDir: '/srv',
+    addedAt: '2026-12-04T00:00:00.000Z',
+    status: DeviceStatus.offline,
+  ),
 ];
 
 const catalog = [
-  CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: [], efforts: []),
+  CatalogItem(
+    id: 'claude-code',
+    kind: 'claude-code',
+    label: 'Claude Code',
+    available: true,
+    permissionModes: [],
+    efforts: [],
+  ),
   CatalogItem(id: 'codex', kind: 'codex', label: 'Codex', available: true, permissionModes: [], efforts: []),
 ];
 
@@ -162,5 +198,5 @@ Future<ProviderContainer> pumpSidebar(
 }
 
 Finder inBots(String text) => find.descendant(of: find.byType(BotRow), matching: find.text(text));
-Finder inConversations(String text) => find.descendant(of: find.byType(ConversationListColumn), matching: find.text(text));
-
+Finder inConversations(String text) =>
+    find.descendant(of: find.byType(ConversationListColumn), matching: find.text(text));

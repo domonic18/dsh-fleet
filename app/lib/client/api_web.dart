@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:js_interop';
+
 import 'package:web/web.dart' as web;
 
 import 'api.dart';
@@ -17,11 +18,7 @@ Future<Map<String, dynamic>> _request(String method, String path, Map<String, dy
     response = await web.window
         .fetch(
           path.toJS,
-          web.RequestInit(
-            method: method,
-            headers: _jsonHeaders,
-            body: body == null ? null : jsonEncode(body).toJS,
-          ),
+          web.RequestInit(method: method, headers: _jsonHeaders, body: body == null ? null : jsonEncode(body).toJS),
         )
         .toDart;
   } catch (error) {

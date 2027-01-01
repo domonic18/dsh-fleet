@@ -11,7 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 String _name(String path) => path.substring(path.lastIndexOf('/') + 1);
 FileTreeEntry _dir(String path) => FileTreeEntry(name: _name(path), path: path, kind: 'dir');
-FileTreeEntry _file(String path) => FileTreeEntry(name: _name(path), path: path, kind: 'file', size: 5, mtime: 1_700_000_000_000);
+FileTreeEntry _file(String path) =>
+    FileTreeEntry(name: _name(path), path: path, kind: 'file', size: 5, mtime: 1_700_000_000_000);
 
 /// 假文件系统 + 假 fs 接口：目录表按目录路径存条目，增删改直接改内存，供树刷新后看到结果
 class FakeFs {
@@ -147,4 +148,7 @@ Finder get inlineInput => find.byKey(const Key('file-tree-inline-input'));
 // 树里还有过滤框也是 TextField：行内输入按 key 找
 Finder get inlineField => find.descendant(of: inlineInput, matching: find.byType(TextField));
 
-List<Map<String, dynamic>> requestBodies(FakeFs fs, String route) => [for (final call in fs.calls) if (call.route == route) call.body];
+List<Map<String, dynamic>> requestBodies(FakeFs fs, String route) => [
+  for (final call in fs.calls)
+    if (call.route == route) call.body,
+];

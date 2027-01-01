@@ -9,8 +9,13 @@ class PillSegment<T> {
 
 /// 胶囊分段控件：等宽分段 + 滑动滑块；标签放不下时整体缩小而不折行（对齐 dsh-Go SegmentedPill 机制）
 class SegmentedPill<T> extends StatelessWidget {
-  const SegmentedPill({required this.segments, required this.selected, required this.onChanged, this.height = 36, super.key})
-    : assert(segments.length > 0);
+  const SegmentedPill({
+    required this.segments,
+    required this.selected,
+    required this.onChanged,
+    this.height = 36,
+    super.key,
+  }) : assert(segments.length > 0);
 
   final List<PillSegment<T>> segments;
   final T selected;

@@ -78,10 +78,19 @@ class _SkillOptions extends ConsumerWidget {
                   ListTile(
                     dense: true,
                     leading: const Icon(Icons.auto_awesome_outlined, size: 18),
-                    title: Text('/${skill.name}', style: const TextStyle(fontSize: 13, fontFamily: 'monospace'), overflow: TextOverflow.ellipsis),
+                    title: Text(
+                      '/${skill.name}',
+                      style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: skill.description.isEmpty
                         ? null
-                        : Text(skill.description, style: const TextStyle(fontSize: 11), maxLines: 2, overflow: TextOverflow.ellipsis),
+                        : Text(
+                            skill.description,
+                            style: const TextStyle(fontSize: 11),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                     trailing: skill.modelInvocable ? null : const Text('手动', style: TextStyle(fontSize: 11)),
                     onTap: () => Navigator.of(context).pop(skill),
                   ),

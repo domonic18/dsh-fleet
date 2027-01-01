@@ -70,7 +70,13 @@ class CatalogItem {
 
 // 镜像 GET /api/agents/install/status：stage 为 idle/starting/output/retrying/complete/failed
 class AgentInstallStatus {
-  const AgentInstallStatus({required this.agentId, required this.running, required this.stage, required this.lines, this.result});
+  const AgentInstallStatus({
+    required this.agentId,
+    required this.running,
+    required this.stage,
+    required this.lines,
+    this.result,
+  });
 
   factory AgentInstallStatus.fromJson(Map<String, dynamic> json) => AgentInstallStatus(
     agentId: json['agentId'] as String,

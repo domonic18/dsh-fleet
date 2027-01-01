@@ -5,13 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-Color _painterColor(WidgetTester tester, int index) => (tester
-        .widgetList<CustomPaint>(find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is PanelIconPainter))
-        .elementAt(index)
-        .painter as PanelIconPainter)
-    .color;
+Color _painterColor(WidgetTester tester, int index) =>
+    (tester
+                .widgetList<CustomPaint>(
+                  find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is PanelIconPainter),
+                )
+                .elementAt(index)
+                .painter
+            as PanelIconPainter)
+        .color;
 
-Finder _panelPaints() => find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is PanelIconPainter);
+Finder _panelPaints() =>
+    find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is PanelIconPainter);
 
 void main() {
   testWidgets('PanelToggleButton：16px PanelIcon 带侧向、tooltip、点击回调；hover 提亮前景', (tester) async {
@@ -19,7 +24,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Center(child: PanelToggleButton(side: PanelSide.right, tooltip: '关闭详情面板', onPressed: () => taps++)),
+          body: Center(
+            child: PanelToggleButton(side: PanelSide.right, tooltip: '关闭详情面板', onPressed: () => taps++),
+          ),
         ),
       ),
     );
@@ -40,7 +47,10 @@ void main() {
         home: Scaffold(
           body: Row(
             children: const [
-              IconTheme(data: IconThemeData(color: Color(0xFFABCDEF)), child: PanelIcon(side: PanelSide.left)),
+              IconTheme(
+                data: IconThemeData(color: Color(0xFFABCDEF)),
+                child: PanelIcon(side: PanelSide.left),
+              ),
               PanelIcon(side: PanelSide.right),
             ],
           ),
@@ -50,7 +60,10 @@ void main() {
     expect(_panelPaints(), findsNWidgets(2));
     expect(_painterColor(tester, 0), const Color(0xFFABCDEF));
     final themeContext = tester.element(find.byType(Scaffold));
-    expect(_painterColor(tester, 1), Theme.of(themeContext).iconTheme.color ?? Theme.of(themeContext).colorScheme.onSurfaceVariant);
+    expect(
+      _painterColor(tester, 1),
+      Theme.of(themeContext).iconTheme.color ?? Theme.of(themeContext).colorScheme.onSurfaceVariant,
+    );
 
     final theme = Theme.of(themeContext);
     final painter = PanelIconPainter(side: PanelSide.left, color: theme.colorScheme.onSurface);
@@ -65,7 +78,12 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           home: Scaffold(
-            body: Row(children: const [SidebarToggleButton(), Expanded(child: Text('内容'))]),
+            body: Row(
+              children: const [
+                SidebarToggleButton(),
+                Expanded(child: Text('内容')),
+              ],
+            ),
           ),
         ),
       ),

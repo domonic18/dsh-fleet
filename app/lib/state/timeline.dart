@@ -52,8 +52,12 @@ class Timeline {
     entries.add(TurnEndEntry(status, usage: usage, endedAt: at));
   }
 
-  void addUserMessage(String text, {List<AttachmentMeta> attachments = const [], String? origin, MessageOrigin? originDetail}) =>
-      entries.add(UserEntry(text, attachments: attachments, origin: origin, originDetail: originDetail));
+  void addUserMessage(
+    String text, {
+    List<AttachmentMeta> attachments = const [],
+    String? origin,
+    MessageOrigin? originDetail,
+  }) => entries.add(UserEntry(text, attachments: attachments, origin: origin, originDetail: originDetail));
 
   void startItem({
     required String itemId,
@@ -64,7 +68,13 @@ class Timeline {
     String? detail,
     String? toolName,
     String? input,
-  }) => _openItem(itemId, kind, status, {'text': ?text, 'title': ?title, 'detail': ?detail, 'toolName': ?toolName, 'input': ?input});
+  }) => _openItem(itemId, kind, status, {
+    'text': ?text,
+    'title': ?title,
+    'detail': ?detail,
+    'toolName': ?toolName,
+    'input': ?input,
+  });
 
   void finishItem(String itemId, ItemPatch patch) {
     final item = items[itemId];
@@ -118,7 +128,9 @@ class Timeline {
       case 'item-update':
         _patchItem(raw['itemId'], (raw['patch'] as Map<String, dynamic>?) ?? const {});
       case 'item-final':
-        final patch = raw['patch'] is Map<String, dynamic> ? Map<String, dynamic>.from(raw['patch'] as Map<String, dynamic>) : <String, dynamic>{};
+        final patch = raw['patch'] is Map<String, dynamic>
+            ? Map<String, dynamic>.from(raw['patch'] as Map<String, dynamic>)
+            : <String, dynamic>{};
         patch['status'] ??= ItemStatus.done.name;
         final item = _patchItem(raw['itemId'], patch);
         if (item != null) item.finished = true;

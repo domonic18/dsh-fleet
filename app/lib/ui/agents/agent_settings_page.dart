@@ -25,7 +25,8 @@ import 'remote_agent_view.dart';
 class AgentSettingsPage extends ConsumerWidget {
   const AgentSettingsPage({required this.agentId, super.key});
 
-  static Route<void> route(String agentId) => MaterialPageRoute<void>(builder: (_) => AgentSettingsPage(agentId: agentId));
+  static Route<void> route(String agentId) =>
+      MaterialPageRoute<void>(builder: (_) => AgentSettingsPage(agentId: agentId));
 
   final String agentId;
 
@@ -48,7 +49,11 @@ class AgentSettingsPage extends ConsumerWidget {
       );
     } else {
       final item = state?.catalog.byId(agentId);
-      final running = state?.conversations.any((conversation) => conversation.agentId == agentId && conversation.status == ConversationStatus.running) ?? false;
+      final running =
+          state?.conversations.any(
+            (conversation) => conversation.agentId == agentId && conversation.status == ConversationStatus.running,
+          ) ??
+          false;
       body = _SettingsBody(
         agent: agent,
         item: item,
@@ -133,7 +138,12 @@ class _SettingsBody extends ConsumerWidget {
     }
 
     Future<void> pickMode(Rect anchor) async {
-      final selection = await showModePicker(context, anchor: anchor, agent: catalog, current: agent.defaultPermissionMode);
+      final selection = await showModePicker(
+        context,
+        anchor: anchor,
+        agent: catalog,
+        current: agent.defaultPermissionMode,
+      );
       if (selection == null || selection == (agent.defaultPermissionMode ?? '') || !context.mounted) return;
       await saveAgentDefaults(context, ref, agent, mode: selection);
     }
@@ -157,7 +167,9 @@ class _SettingsBody extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(24, 64, 24, 40),
           children: [
             PageHero(
-              leading: HeroTile(child: AgentIcon(agentId: agent.id, kind: agent.kind, size: 40)),
+              leading: HeroTile(
+                child: AgentIcon(agentId: agent.id, kind: agent.kind, size: 40),
+              ),
               title: agent.label,
               subtitle: Row(
                 children: [
@@ -230,7 +242,9 @@ class _SettingsBody extends ConsumerWidget {
               const SizedBox(height: settingsSectionGap),
             ],
             if (version != null && version.isNotEmpty) ...[
-              SettingsGroupCard(children: [SettingsRow(icon: Icons.info_outline, title: '版本', value: version)]),
+              SettingsGroupCard(
+                children: [SettingsRow(icon: Icons.info_outline, title: '版本', value: version)],
+              ),
               const SizedBox(height: settingsSectionGap),
             ],
             const SettingsGroupTitle('CLI 与路径'),
@@ -267,12 +281,12 @@ class _SettingsBody extends ConsumerWidget {
                 SettingsRow(icon: Icons.category_outlined, title: '类型', value: kindLabel),
                 if (agent.id != agent.kind) SettingsRow(icon: Icons.tag, title: 'ID', value: agent.id),
                 if (agent.args.isNotEmpty)
-                  SettingsRow(icon: Icons.data_object, title: '启动参数', subtitleWidget: SelectableText(agent.args.join(' '), style: mono)),
-                SettingsRow(
-                  icon: Icons.edit_outlined,
-                  title: '编辑配置',
-                  onTap: () => editAgentFlow(context, ref, agent),
-                ),
+                  SettingsRow(
+                    icon: Icons.data_object,
+                    title: '启动参数',
+                    subtitleWidget: SelectableText(agent.args.join(' '), style: mono),
+                  ),
+                SettingsRow(icon: Icons.edit_outlined, title: '编辑配置', onTap: () => editAgentFlow(context, ref, agent)),
                 if (userManaged)
                   SettingsRow(
                     icon: builtin ? Icons.restore : Icons.delete_outline,

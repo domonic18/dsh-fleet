@@ -21,12 +21,7 @@ void main() {
           jsonEncode({
             'ok': true,
             'sessions': [
-              {
-                'sessionId': sid,
-                'title': '标题',
-                'preview': '预览',
-                'updatedAt': '2026-12-20T00:00:00.000Z',
-              },
+              {'sessionId': sid, 'title': '标题', 'preview': '预览', 'updatedAt': '2026-12-20T00:00:00.000Z'},
             ],
           }),
         );
@@ -65,10 +60,7 @@ void main() {
     final list = await fetchNativeClaudeSessions('w1');
     expect(list.single.sessionId, sid);
     expect(list.single.title, '标题');
-    final conv = await importNativeClaudeSession(
-      workspaceId: 'w1',
-      sessionId: sid,
-    );
+    final conv = await importNativeClaudeSession(workspaceId: 'w1', sessionId: sid);
     expect(conv.id, 'c1');
     expect(jsonDecode(importedBody!), {'workspaceId': 'w1', 'sessionId': sid});
   });

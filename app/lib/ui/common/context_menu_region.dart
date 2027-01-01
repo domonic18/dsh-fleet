@@ -24,7 +24,12 @@ bool contextMenuHandledAt(Offset globalPosition, int viewId) {
 /// 带右键菜单的区域：右键松开时回调全局坐标。
 /// [onContextMenu] 留空 = 挡住外层区域的右键菜单，自己也不弹，右键留给浏览器原生菜单（嵌在里面的输入框用）
 class ContextMenuRegion extends StatelessWidget {
-  const ContextMenuRegion({required this.child, this.onContextMenu, this.behavior = HitTestBehavior.deferToChild, super.key});
+  const ContextMenuRegion({
+    required this.child,
+    this.onContextMenu,
+    this.behavior = HitTestBehavior.deferToChild,
+    super.key,
+  });
 
   final Widget child;
   final ValueChanged<Offset>? onContextMenu;
@@ -32,14 +37,14 @@ class ContextMenuRegion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _ContextMenuRegionMark(
-        custom: onContextMenu != null,
-        behavior: behavior,
-        child: GestureDetector(
-          behavior: behavior,
-          onSecondaryTapUp: onContextMenu == null ? (_) {} : (details) => onContextMenu!(details.globalPosition),
-          child: child,
-        ),
-      );
+    custom: onContextMenu != null,
+    behavior: behavior,
+    child: GestureDetector(
+      behavior: behavior,
+      onSecondaryTapUp: onContextMenu == null ? (_) {} : (details) => onContextMenu!(details.globalPosition),
+      child: child,
+    ),
+  );
 }
 
 class _ContextMenuRegionMark extends SingleChildRenderObjectWidget {

@@ -6,10 +6,7 @@ Widget _host(void Function(ScaffoldMessengerState messenger) onShow) => Material
   home: Scaffold(
     body: Builder(
       builder: (context) => Center(
-        child: TextButton(
-          onPressed: () => onShow(ScaffoldMessenger.of(context)),
-          child: const Text('show'),
-        ),
+        child: TextButton(onPressed: () => onShow(ScaffoldMessenger.of(context)), child: const Text('show')),
       ),
     ),
   ),

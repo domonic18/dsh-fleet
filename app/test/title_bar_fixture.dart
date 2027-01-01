@@ -15,7 +15,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 // 标题栏单测共用夹具：一个机器人 alphaWorkspace、两条对话（c1 claude / c2 ACP），不起 SSE、不连 HTTP
-const alphaWorkspace = WorkspaceRecord(id: 'w1', path: '/Users/me/alpha', name: 'alpha', addedAt: '2026-12-01T00:00:00.000Z');
+const alphaWorkspace = WorkspaceRecord(
+  id: 'w1',
+  path: '/Users/me/alpha',
+  name: 'alpha',
+  addedAt: '2026-12-01T00:00:00.000Z',
+);
 
 const claudeConversation = ConversationRecord(
   id: 'c1',
@@ -40,7 +45,16 @@ const acpConversation = ConversationRecord(
 );
 
 const titleBarCatalog = [
-  CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: [], efforts: [], models: ['opus', 'sonnet'], defaultModel: 'sonnet'),
+  CatalogItem(
+    id: 'claude-code',
+    kind: 'claude-code',
+    label: 'Claude Code',
+    available: true,
+    permissionModes: [],
+    efforts: [],
+    models: ['opus', 'sonnet'],
+    defaultModel: 'sonnet',
+  ),
   CatalogItem(id: 'mine', kind: 'acp', label: 'Mine', available: true, permissionModes: [], efforts: []),
 ];
 
@@ -52,19 +66,44 @@ class FakeTitleBarApp extends AppStateController {
   final deleted = <String>[];
 
   @override
-  Future<AgentsState> build() async => AgentsState(workspaces: const [alphaWorkspace], conversations: conversations, catalog: titleBarCatalog, home: '/Users/me');
+  Future<AgentsState> build() async => AgentsState(
+    workspaces: const [alphaWorkspace],
+    conversations: conversations,
+    catalog: titleBarCatalog,
+    home: '/Users/me',
+  );
 
   void setConversations(List<ConversationRecord> next) {
     conversations = next;
-    state = AsyncData(AgentsState(workspaces: const [alphaWorkspace], conversations: next, catalog: titleBarCatalog, home: '/Users/me'));
+    state = AsyncData(
+      AgentsState(workspaces: const [alphaWorkspace], conversations: next, catalog: titleBarCatalog, home: '/Users/me'),
+    );
   }
 
   @override
-  Future<void> configureConversation(String conversationId, {String? model, String? permissionMode, String? effort}) async {
+  Future<void> configureConversation(
+    String conversationId, {
+    String? model,
+    String? permissionMode,
+    String? effort,
+  }) async {
     configured.add(model ?? '');
     setConversations([
       for (final item in conversations)
-        if (item.id == conversationId) ConversationRecord(id: item.id, workspaceId: item.workspaceId, agentId: item.agentId, kind: item.kind, title: item.title, createdAt: item.createdAt, updatedAt: item.updatedAt, status: item.status, model: model == '' ? null : (model ?? item.model)) else item,
+        if (item.id == conversationId)
+          ConversationRecord(
+            id: item.id,
+            workspaceId: item.workspaceId,
+            agentId: item.agentId,
+            kind: item.kind,
+            title: item.title,
+            createdAt: item.createdAt,
+            updatedAt: item.updatedAt,
+            status: item.status,
+            model: model == '' ? null : (model ?? item.model),
+          )
+        else
+          item,
     ]);
   }
 
@@ -76,7 +115,10 @@ class FakeTitleBarApp extends AppStateController {
   @override
   Future<void> deleteConversation(String conversationId) async {
     deleted.add(conversationId);
-    setConversations([for (final item in conversations) if (item.id != conversationId) item]);
+    setConversations([
+      for (final item in conversations)
+        if (item.id != conversationId) item,
+    ]);
   }
 
   @override
@@ -99,7 +141,8 @@ class FakeTitleBarController extends ConversationController {
   FakeTitleBarController(super.conversationId);
 
   @override
-  ConversationState? build() => ConversationState(conversation: _records[conversationId], timeline: Timeline(), sseStatus: SseStatus.online);
+  ConversationState? build() =>
+      ConversationState(conversation: _records[conversationId], timeline: Timeline(), sseStatus: SseStatus.online);
 }
 
 class LiveTitleBarController extends ConversationController {
@@ -112,10 +155,18 @@ class LiveTitleBarController extends ConversationController {
 }
 
 // 模型目录（claude 静态 + codex 探测在真实 provider 里）：测试直接给
-final fakeTitleBarModels = agentModelsProvider.overrideWith((ref, _) async => const [AgentModel(id: 'opus'), AgentModel(id: 'sonnet')]);
+final fakeTitleBarModels = agentModelsProvider.overrideWith(
+  (ref, _) async => const [AgentModel(id: 'opus'), AgentModel(id: 'sonnet')],
+);
 
 // 标题栏与页面区同宽（这里直接给外壳下页面区的宽），panelFits 按它算
-Future<void> pumpTitleBar(WidgetTester tester, {required double width, FakeTitleBarApp? app, bool live = false, List<Override> overrides = const []}) async {
+Future<void> pumpTitleBar(
+  WidgetTester tester, {
+  required double width,
+  FakeTitleBarApp? app,
+  bool live = false,
+  List<Override> overrides = const [],
+}) async {
   // 选中项落偏好（进程内内存表），每个用例从「没存过」开始
   writePref('fleet.selection', '');
   tester.view.physicalSize = Size(width, 600);
@@ -129,7 +180,9 @@ Future<void> pumpTitleBar(WidgetTester tester, {required double width, FakeTitle
       overrides: [
         appStateProvider.overrideWith(() => notifier),
         dshStateProvider.overrideWith(FakeTitleBarDsh.new),
-        live ? conversationProvider.overrideWith2(LiveTitleBarController.new) : conversationProvider.overrideWith2(FakeTitleBarController.new),
+        live
+            ? conversationProvider.overrideWith2(LiveTitleBarController.new)
+            : conversationProvider.overrideWith2(FakeTitleBarController.new),
         fakeTitleBarModels,
         ...overrides,
       ],
@@ -138,7 +191,14 @@ Future<void> pumpTitleBar(WidgetTester tester, {required double width, FakeTitle
           body: Column(
             children: [
               TitleBar(),
-              Expanded(child: Row(children: [SizedBox(width: railWidth + 1), Expanded(child: AgentsPageStub())])),
+              Expanded(
+                child: Row(
+                  children: [
+                    SizedBox(width: railWidth + 1),
+                    Expanded(child: AgentsPageStub()),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -159,4 +219,3 @@ class AgentsPageStub extends ConsumerWidget {
 }
 
 Finder titleText() => find.descendant(of: find.byKey(const Key('session-title')), matching: find.byType(Text));
-

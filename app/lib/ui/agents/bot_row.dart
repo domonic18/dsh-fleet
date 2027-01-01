@@ -46,7 +46,11 @@ class _BotRowState extends ConsumerState<BotRow> {
               padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
               child: Row(
                 children: [
-                  BotAvatar.forBot(workspace, size: 24, tone: summary.running ? StatusTone.running : (summary.pending ? StatusTone.pending : null)),
+                  BotAvatar.forBot(
+                    workspace,
+                    size: 24,
+                    tone: summary.running ? StatusTone.running : (summary.pending ? StatusTone.pending : null),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -66,7 +70,10 @@ class _BotRowState extends ConsumerState<BotRow> {
                               const SizedBox(width: 4),
                               Icon(Icons.push_pin, size: 12, color: scheme.onSurfaceVariant),
                             ],
-                            if (summary.unreadCount > 0) ...[const SizedBox(width: 5), UnreadBadge(count: summary.unreadCount)],
+                            if (summary.unreadCount > 0) ...[
+                              const SizedBox(width: 5),
+                              UnreadBadge(count: summary.unreadCount),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 3),
@@ -92,7 +99,10 @@ class _BotRowState extends ConsumerState<BotRow> {
                     ),
                   ),
                   if (!showMenu && summary.timeLabel.isNotEmpty)
-                    Padding(padding: EdgeInsets.only(left: 6, top: 2), child: Text(summary.timeLabel, style: muted)),
+                    Padding(
+                      padding: EdgeInsets.only(left: 6, top: 2),
+                      child: Text(summary.timeLabel, style: muted),
+                    ),
                 ],
               ),
             ),

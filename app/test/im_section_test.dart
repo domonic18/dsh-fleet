@@ -31,7 +31,13 @@ class FakeImApi extends ImApi {
 }
 
 const _unconfigured = ImChannel(id: 'feishu', label: '飞书', state: ImChannelState.unconfigured);
-const _online = ImChannel(id: 'feishu', label: '飞书', state: ImChannelState.online, botName: 'DSH Fleet', ownerName: '张三');
+const _online = ImChannel(
+  id: 'feishu',
+  label: '飞书',
+  state: ImChannelState.online,
+  botName: 'DSH Fleet',
+  ownerName: '张三',
+);
 
 Widget wrap(Widget child, FakeImApi api) => ProviderScope(
   overrides: [imProvider.overrideWith(() => ImController(api: api))],
@@ -45,15 +51,31 @@ Future<void> settle(WidgetTester tester) async {
 
 void main() {
   test('IM DTO：通道 / 绑定 / 配对码 / 注册结果', () {
-    final channel = ImChannel.fromJson({'id': 'feishu', 'label': '飞书', 'state': 'error', 'detail': '事件连接断开', 'ownerId': 'ou_1'});
+    final channel = ImChannel.fromJson({
+      'id': 'feishu',
+      'label': '飞书',
+      'state': 'error',
+      'detail': '事件连接断开',
+      'ownerId': 'ou_1',
+    });
     expect(channel.state, ImChannelState.error);
     expect(channel.detail, '事件连接断开');
     expect(channel.configured, isTrue);
     expect(channel.online, isFalse);
-    expect(ImChannel.fromJson({'id': 'feishu', 'label': '飞书', 'state': 'online', 'botName': 'DSH Fleet'}).online, isTrue);
+    expect(
+      ImChannel.fromJson({'id': 'feishu', 'label': '飞书', 'state': 'online', 'botName': 'DSH Fleet'}).online,
+      isTrue,
+    );
     expect(ImChannel.fromJson({'id': 'feishu', 'label': '飞书', 'state': 'unconfigured'}).configured, isFalse);
 
-    final binding = ImBinding.fromJson({'channel': 'feishu', 'chatId': 'oc_1', 'conversationId': 'c1', 'boundAt': 'now', 'title': '修 bug', 'missing': false});
+    final binding = ImBinding.fromJson({
+      'channel': 'feishu',
+      'chatId': 'oc_1',
+      'conversationId': 'c1',
+      'boundAt': 'now',
+      'title': '修 bug',
+      'missing': false,
+    });
     expect(binding.title, '修 bug');
     expect(binding.missing, isFalse);
 
@@ -63,7 +85,12 @@ void main() {
 
     expect(ImRegisterOutcome.fromJson({'status': 'pending', 'intervalSec': 5}).status, ImRegisterStatus.pending);
     expect(ImRegisterOutcome.fromJson({'status': 'expired'}).status, ImRegisterStatus.expired);
-    final done = ImRegisterOutcome.fromJson({'status': 'completed', 'appId': 'cli_1', 'ownerName': '张三', 'botName': 'DSH Fleet'});
+    final done = ImRegisterOutcome.fromJson({
+      'status': 'completed',
+      'appId': 'cli_1',
+      'ownerName': '张三',
+      'botName': 'DSH Fleet',
+    });
     expect(done.status, ImRegisterStatus.completed);
     expect(done.ownerName, '张三');
     expect(ImRegisterOutcome.fromJson({'status': 'denied', 'message': '用户拒绝'}).message, '用户拒绝');
@@ -86,7 +113,12 @@ void main() {
 
   testWidgets('设置 › IM 通道：错误显示原因', (tester) async {
     await tester.pumpWidget(
-      wrap(const ImSection(), FakeImApi(channelList: const [ImChannel(id: 'feishu', label: '飞书', state: ImChannelState.error, detail: '事件连接断开')])),
+      wrap(
+        const ImSection(),
+        FakeImApi(
+          channelList: const [ImChannel(id: 'feishu', label: '飞书', state: ImChannelState.error, detail: '事件连接断开')],
+        ),
+      ),
     );
     await settle(tester);
     expect(find.text('事件连接断开'), findsOneWidget);
@@ -107,7 +139,12 @@ void main() {
             polls += 1;
             return polls < 2
                 ? const ImRegisterOutcome(status: ImRegisterStatus.pending, intervalSec: 1)
-                : const ImRegisterOutcome(status: ImRegisterStatus.completed, appId: 'cli_1', botName: 'DSH Fleet', ownerName: '张三');
+                : const ImRegisterOutcome(
+                    status: ImRegisterStatus.completed,
+                    appId: 'cli_1',
+                    botName: 'DSH Fleet',
+                    ownerName: '张三',
+                  );
           },
         ),
         FakeImApi(channelList: const [_unconfigured]),
@@ -130,7 +167,8 @@ void main() {
     await tester.pumpWidget(
       wrap(
         FeishuConnectDialog(
-          beginRegister: () async => const ImRegisterBegin(verificationUrl: 'https://x.test/launcher', expiresAt: 0, intervalSec: 1),
+          beginRegister: () async =>
+              const ImRegisterBegin(verificationUrl: 'https://x.test/launcher', expiresAt: 0, intervalSec: 1),
           pollRegister: () async => const ImRegisterOutcome(status: ImRegisterStatus.denied, message: '用户拒绝了创建'),
         ),
         FakeImApi(),

@@ -74,14 +74,22 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SidePanel(width: botColumnWidth, child: _buildBotColumn(context, summaries, selected?.id, conversationCollapsed)),
+        SidePanel(
+          width: botColumnWidth,
+          child: _buildBotColumn(context, summaries, selected?.id, conversationCollapsed),
+        ),
         if (!conversationCollapsed) ...[
           const VerticalDivider(width: shellDividerWidth),
           SidePanel(
             child: ConversationListColumn(
               summary: selected == null
                   ? null
-                  : buildBotSummary(selected, conversations, dshSessions: dshSessions, pendingRequests: pendingRequests),
+                  : buildBotSummary(
+                      selected,
+                      conversations,
+                      dshSessions: dshSessions,
+                      pendingRequests: pendingRequests,
+                    ),
               selection: selection,
               selectedDraft: selectedDraft,
               agentLabels: {for (final item in appState?.catalog ?? const <CatalogItem>[]) item.id: item.label},
@@ -105,22 +113,25 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
     final showEmptyGroups = _query.isEmpty && _filter == ConversationFilter.all;
     final items = <Widget>[
       for (final group in groups) ...[
-        if (grouped && (group.bots.isNotEmpty || showEmptyGroups)) DeviceGroupHeader(device: group.device, name: group.name, onAddBot: widget.onAddBot),
+        if (grouped && (group.bots.isNotEmpty || showEmptyGroups))
+          DeviceGroupHeader(device: group.device, name: group.name, onAddBot: widget.onAddBot),
         // 离线设备的机器人置灰不可点（分组头菜单仍可重连 / 移除）
         if (group.bots.isNotEmpty)
           Opacity(
             opacity: group.online ? 1 : 0.45,
             child: IgnorePointer(
               ignoring: !group.online,
-              child: Column(children: [
-                for (final summary in group.bots)
-                  BotRow(
-                    key: ValueKey('bot-${summary.workspace.id}'),
-                    summary: summary,
-                    selected: summary.workspace.id == selectedWorkspaceId,
-                    onSelect: () => ref.read(sessionSelectionProvider.notifier).selectWorkspace(summary.workspace.id),
-                  ),
-              ]),
+              child: Column(
+                children: [
+                  for (final summary in group.bots)
+                    BotRow(
+                      key: ValueKey('bot-${summary.workspace.id}'),
+                      summary: summary,
+                      selected: summary.workspace.id == selectedWorkspaceId,
+                      onSelect: () => ref.read(sessionSelectionProvider.notifier).selectWorkspace(summary.workspace.id),
+                    ),
+                ],
+              ),
             ),
           ),
       ],
@@ -132,7 +143,12 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
     );
   }
 
-  Widget _buildBotColumn(BuildContext context, List<BotSummary> summaries, String? selectedWorkspaceId, bool conversationCollapsed) {
+  Widget _buildBotColumn(
+    BuildContext context,
+    List<BotSummary> summaries,
+    String? selectedWorkspaceId,
+    bool conversationCollapsed,
+  ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final noBots = summaries.isEmpty && _query.isEmpty && _filter == ConversationFilter.all;
@@ -158,7 +174,11 @@ class _AgentsSidebarState extends ConsumerState<AgentsSidebar> {
                 ),
                 SidebarIconButton(icon: Icons.add_rounded, tooltip: '创建机器人', onPressed: () => widget.onAddBot(null)),
                 if (conversationCollapsed)
-                  PanelToggleButton(side: PanelSide.right, tooltip: '展开会话列表', onPressed: ref.read(prefsProvider.notifier).toggleConversationColumnCollapsed),
+                  PanelToggleButton(
+                    side: PanelSide.right,
+                    tooltip: '展开会话列表',
+                    onPressed: ref.read(prefsProvider.notifier).toggleConversationColumnCollapsed,
+                  ),
               ],
             ),
           ),

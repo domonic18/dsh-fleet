@@ -93,7 +93,11 @@ class PageHero extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: theme.textTheme.headlineSmall?.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                    height: 1.3,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 4), child: subtitle!),

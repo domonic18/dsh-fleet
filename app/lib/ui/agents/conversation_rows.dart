@@ -53,7 +53,11 @@ class ConversationRow extends ConsumerWidget {
           if (conversation.unread) ...[
             Semantics(
               label: '未读',
-              child: Container(width: 6, height: 6, decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle)),
+              child: Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+              ),
             ),
             const SizedBox(width: 6),
           ],
@@ -80,7 +84,13 @@ class ConversationRow extends ConsumerWidget {
           if (action == 'rename') renameConversationFlow(context, ref, conversation);
           if (action == 'delete') {
             final restored = onRestored;
-            deleteConversationFlow(context, ref, conversation, onDeleted: () => onDeleted(conversation.id), onRestored: restored == null ? null : () => restored(conversation.id));
+            deleteConversationFlow(
+              context,
+              ref,
+              conversation,
+              onDeleted: () => onDeleted(conversation.id),
+              onRestored: restored == null ? null : () => restored(conversation.id),
+            );
           }
         },
         itemBuilder: (context) => [
@@ -141,7 +151,10 @@ class DshSessionRow extends ConsumerWidget {
         padding: EdgeInsets.zero,
         onSelected: (action) {
           if (action == 'pin') {
-            guardApi(context, () => ref.read(dshStateProvider.notifier).pinSession(session.sessionId, session.pinned != true));
+            guardApi(
+              context,
+              () => ref.read(dshStateProvider.notifier).pinSession(session.sessionId, session.pinned != true),
+            );
           }
           if (action == 'rename') renameSessionFlow(context, ref, session);
           if (action == 'archive') archiveSessionFlow(context, ref, session);

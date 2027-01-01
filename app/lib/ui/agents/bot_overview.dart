@@ -88,14 +88,17 @@ BotSummary buildBotSummary(
   Map<String, int> pendingRequests = const {},
   DateTime? now,
 }) {
-  final botConversations = conversations
-      .where((item) => item.workspaceId == workspace.id && !isEmptyDraft(item))
-      .toList()
-    ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  final botConversations =
+      conversations.where((item) => item.workspaceId == workspace.id && !isEmptyDraft(item)).toList()
+        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   final sessions = sessionsOfWorkspace(dshSessions, workspace);
   final latest = botConversations.firstOrNull;
-  final running = botConversations.any((item) => matchesConversationFilter(item, ConversationFilter.running, pendingRequests));
-  final pending = botConversations.any((item) => matchesConversationFilter(item, ConversationFilter.pending, pendingRequests));
+  final running = botConversations.any(
+    (item) => matchesConversationFilter(item, ConversationFilter.running, pendingRequests),
+  );
+  final pending = botConversations.any(
+    (item) => matchesConversationFilter(item, ConversationFilter.pending, pendingRequests),
+  );
   return BotSummary(
     workspace: workspace,
     entries: [
@@ -126,7 +129,13 @@ List<BotSummary> buildBotSummaries(
   final trimmed = query.trim().toLowerCase();
   final summaries = <BotSummary>[];
   for (final workspace in workspaces) {
-    final summary = buildBotSummary(workspace, conversations, dshSessions: dshSessions, pendingRequests: pendingRequests, now: now);
+    final summary = buildBotSummary(
+      workspace,
+      conversations,
+      dshSessions: dshSessions,
+      pendingRequests: pendingRequests,
+      now: now,
+    );
     if (filter == ConversationFilter.running && !summary.running) continue;
     if (filter == ConversationFilter.pending && !summary.pending) continue;
     if (trimmed.isNotEmpty && !_matches(workspace, summary.preview, summary.entries, trimmed)) continue;

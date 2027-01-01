@@ -24,12 +24,17 @@ class ModelConfigSection extends ConsumerWidget {
   const ModelConfigSection({super.key});
 
   Future<void> _pickDefaultModel(BuildContext context, WidgetRef ref, AgentEntry agent) async {
-    final next = await showDialog<({String model, String effort})>(context: context, builder: (_) => _DefaultModelDialog(agent: agent));
+    final next = await showDialog<({String model, String effort})>(
+      context: context,
+      builder: (_) => _DefaultModelDialog(agent: agent),
+    );
     if (next == null || !context.mounted) return;
     if (next.model == (agent.defaultModel ?? '') && next.effort == (agent.defaultEffort ?? '')) return;
     await guardApi(
       context,
-      () => ref.read(agentDirectoryProvider.notifier).saveAgent(agentDefaultModelPayload(agent, next.model, defaultEffort: next.effort)),
+      () => ref
+          .read(agentDirectoryProvider.notifier)
+          .saveAgent(agentDefaultModelPayload(agent, next.model, defaultEffort: next.effort)),
     );
   }
 
@@ -49,10 +54,14 @@ class ModelConfigSection extends ConsumerWidget {
           ),
           error: (error, _) => EmptyView('目录加载失败：$error', icon: Icons.cloud_off),
           data: (data) {
-            final agents = [for (final agent in data.agents) if (agent.kind != acpKind) agent];
+            final agents = [
+              for (final agent in data.agents)
+                if (agent.kind != acpKind) agent,
+            ];
             return SettingsGroupCard(
               children: [
-                for (final agent in agents) _AgentModelTile(agent: agent, onTap: () => _pickDefaultModel(context, ref, agent)),
+                for (final agent in agents)
+                  _AgentModelTile(agent: agent, onTap: () => _pickDefaultModel(context, ref, agent)),
               ],
             );
           },
@@ -87,10 +96,7 @@ class _AgentModelTile extends StatelessWidget {
     final effort = agent.defaultEffort;
     final hasModel = model != null && model.isNotEmpty;
     final hasEffort = effort != null && effort.isNotEmpty;
-    final parts = [
-      hasModel ? '默认模型：$model' : '默认模型：未设置（用 CLI 自身默认）',
-      if (hasEffort) '思考深度：${effortLabel(effort)}',
-    ];
+    final parts = [hasModel ? '默认模型：$model' : '默认模型：未设置（用 CLI 自身默认）', if (hasEffort) '思考深度：${effortLabel(effort)}'];
     return SettingsRow(
       leading: AgentIcon(agentId: agent.id, kind: agent.kind, size: 20),
       title: agent.label,
@@ -212,7 +218,10 @@ class _DefaultModelDialogState extends ConsumerState<_DefaultModelDialog> {
             const SizedBox(height: 18),
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 8),
-              child: Text('默认思考深度', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+              child: Text(
+                '默认思考深度',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurface),
+              ),
             ),
             SegmentedPill<String>(
               key: ValueKey('default-effort-${widget.agent.id}'),

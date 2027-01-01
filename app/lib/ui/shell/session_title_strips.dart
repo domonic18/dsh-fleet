@@ -27,9 +27,7 @@ class BotTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final name = ref.watch(
-      appStateProvider.select((state) => state.value?.workspaces.byId(workspaceId)?.name),
-    );
+    final name = ref.watch(appStateProvider.select((state) => state.value?.workspaces.byId(workspaceId)?.name));
     return SessionTitleTab(title: name ?? '新对话');
   }
 }
@@ -48,7 +46,10 @@ ConversationSnapshot conversationSnapshot(AgentsState? data, String conversation
   );
 }
 
-({ConversationRecord record, CatalogItem? agent, AgentsState data})? conversationContext(WidgetRef ref, String conversationId) {
+({ConversationRecord record, CatalogItem? agent, AgentsState data})? conversationContext(
+  WidgetRef ref,
+  String conversationId,
+) {
   final data = ref.read(appStateProvider).value;
   final record = data?.conversations.byId(conversationId);
   if (data == null || record == null) return null;
@@ -64,13 +65,18 @@ class ConversationStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final live = ref.watch(
-      conversationProvider(conversationId).select((state) => (status: state?.conversation?.status, title: state?.conversation?.title)),
+      conversationProvider(conversationId)
+          .select((state) => (status: state?.conversation?.status, title: state?.conversation?.title)),
     );
     final snapshot = ref.watch(appStateProvider.select((state) => conversationSnapshot(state.value, conversationId)));
     return StripFrame(
-      tab: SessionTitleTab(title: nonEmpty(live.title) ?? snapshot.title ?? '新对话', status: live.status ?? snapshot.status ?? ConversationStatus.idle),
+      tab: SessionTitleTab(
+        title: nonEmpty(live.title) ?? snapshot.title ?? '新对话',
+        status: live.status ?? snapshot.status ?? ConversationStatus.idle,
+      ),
       actions: [
-        if (snapshot.model != null) HeaderPill(label: snapshot.model!, onTap: (anchor) => _pickModel(context, ref, conversationId, anchor)),
+        if (snapshot.model != null)
+          HeaderPill(label: snapshot.model!, onTap: (anchor) => _pickModel(context, ref, conversationId, anchor)),
         PanelToggle(fits: panelFits),
         sessionMenu(
           deleteLabel: '删除对话',
@@ -129,18 +135,21 @@ class DshStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final live = ref.watch(
-      dshSessionProvider(sessionId).select((state) => (
-        status: ConversationStatus.ofRunning(state?.projection?.running ?? false),
-        title: state?.projection?.title,
-      )),
+      dshSessionProvider(sessionId).select(
+        (state) => (
+          status: ConversationStatus.ofRunning(state?.projection?.running ?? false),
+          title: state?.projection?.title,
+        ),
+      ),
     );
-    final listedTitle = ref.watch(
-      dshStateProvider.select((state) => state.value?.sessions.byId(sessionId)?.title),
-    );
+    final listedTitle = ref.watch(dshStateProvider.select((state) => state.value?.sessions.byId(sessionId)?.title));
     final modelRef = ref.watch(dshSessionProvider(sessionId).select((state) => state?.projection?.modelRef));
     final modelLabel = dshModelLabel(ref.watch(dshModelsProvider).value, modelRef);
     return StripFrame(
-      tab: SessionTitleTab(title: nonEmpty(live.title) ?? nonEmpty(listedTitle) ?? shortSessionId(sessionId), status: live.status),
+      tab: SessionTitleTab(
+        title: nonEmpty(live.title) ?? nonEmpty(listedTitle) ?? shortSessionId(sessionId),
+        status: live.status,
+      ),
       actions: [
         HeaderPill(label: modelLabel, onTap: (anchor) => pickDshModelFlow(context, ref, sessionId, anchor)),
         PanelToggle(fits: panelFits),

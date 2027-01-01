@@ -15,8 +15,11 @@ class FilePreviewState {
   // markdown 显示源码而非渲染结果
   final bool source;
 
-  FilePreviewState copyWith({String? workspacePath, String? path, bool? source}) =>
-      FilePreviewState(workspacePath: workspacePath ?? this.workspacePath, path: path ?? this.path, source: source ?? this.source);
+  FilePreviewState copyWith({String? workspacePath, String? path, bool? source}) => FilePreviewState(
+    workspacePath: workspacePath ?? this.workspacePath,
+    path: path ?? this.path,
+    source: source ?? this.source,
+  );
 }
 
 class FilePreviewController extends Notifier<FilePreviewState> {

@@ -17,7 +17,10 @@ Future<WorkspaceRecord?> createBotFlow(BuildContext context, WidgetRef ref, {Str
   final request = await showCreateBotDialog(
     context,
     device?.remoteDir ?? appState?.home ?? '/',
-    recentPaths: [for (final workspace in appState?.workspaces ?? const <WorkspaceRecord>[]) if (workspace.deviceId == deviceId) workspace.path],
+    recentPaths: [
+      for (final workspace in appState?.workspaces ?? const <WorkspaceRecord>[])
+        if (workspace.deviceId == deviceId) workspace.path,
+    ],
     deviceId: device?.id,
     deviceName: device?.name,
   );
@@ -26,7 +29,13 @@ Future<WorkspaceRecord?> createBotFlow(BuildContext context, WidgetRef ref, {Str
   await guardApi(context, () async {
     workspace = await ref
         .read(appStateProvider.notifier)
-        .addWorkspace(request.path, name: request.name, avatarIcon: request.avatarIcon, avatarColor: request.avatarColor, deviceId: deviceId);
+        .addWorkspace(
+          request.path,
+          name: request.name,
+          avatarIcon: request.avatarIcon,
+          avatarColor: request.avatarColor,
+          deviceId: deviceId,
+        );
   });
   return workspace;
 }
@@ -43,16 +52,17 @@ Future<void> changeBotAvatarFlow(BuildContext context, WidgetRef ref, WorkspaceR
   if (selection == null || !context.mounted) return;
   await guardApi(
     context,
-    () => ref.read(appStateProvider.notifier).updateWorkspace(
-      bot.id,
-      avatarIcon: selection.iconId ?? '',
-      avatarColor: selection.colorHex ?? '',
-    ),
+    () => ref
+        .read(appStateProvider.notifier)
+        .updateWorkspace(bot.id, avatarIcon: selection.iconId ?? '', avatarColor: selection.colorHex ?? ''),
   );
 }
 
 Future<void> togglePinBotFlow(BuildContext context, WidgetRef ref, WorkspaceRecord bot) async {
-  await guardApi(context, () => ref.read(appStateProvider.notifier).updateWorkspace(bot.id, pinned: bot.pinned != true));
+  await guardApi(
+    context,
+    () => ref.read(appStateProvider.notifier).updateWorkspace(bot.id, pinned: bot.pinned != true),
+  );
 }
 
 Future<void> removeBotFlow(BuildContext context, WidgetRef ref, WorkspaceRecord bot) async {

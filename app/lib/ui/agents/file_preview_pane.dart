@@ -74,9 +74,13 @@ class FilePreviewBody extends ConsumerWidget {
         if (content case TextFileContent(:final truncated) when truncated) const TruncatedNotice(),
         Expanded(
           child: switch (content) {
-            TextFileContent(:final text) => isMarkdownFile(name) && !source
-                ? MarkdownFileView(content: text, resolveImage: (url) => fileImageUrl(content.directory, url, scope: ref.watch(fsScopeProvider)))
-                : SourceFileView(content: text, name: name),
+            TextFileContent(:final text) =>
+              isMarkdownFile(name) && !source
+                  ? MarkdownFileView(
+                      content: text,
+                      resolveImage: (url) => fileImageUrl(content.directory, url, scope: ref.watch(fsScopeProvider)),
+                    )
+                  : SourceFileView(content: text, name: name),
             ImageFileContent(:final path) => ImageFileView(path: path),
             final UnsupportedFileContent unsupported => UnsupportedFileView(content: unsupported),
           },
@@ -100,7 +104,12 @@ class _Message extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(text, style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          if (onRetry != null) TextButton(onPressed: onRetry, style: TextButton.styleFrom(visualDensity: VisualDensity.compact), child: const Text('重试')),
+          if (onRetry != null)
+            TextButton(
+              onPressed: onRetry,
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              child: const Text('重试'),
+            ),
         ],
       ),
     );

@@ -28,7 +28,14 @@ final class DshTarget extends NewSessionTarget {
 }
 
 class CreateConversationRequest {
-  const CreateConversationRequest({required this.workspaceId, required this.target, this.model, this.permissionMode, this.effort, this.dshModel});
+  const CreateConversationRequest({
+    required this.workspaceId,
+    required this.target,
+    this.model,
+    this.permissionMode,
+    this.effort,
+    this.dshModel,
+  });
 
   final String workspaceId;
   final NewSessionTarget target;

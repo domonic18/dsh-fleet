@@ -86,12 +86,23 @@ class AppStateController extends AsyncNotifier<AgentsState> {
   }
 
   // 创建机器人：名称/头像按需补一次 update（name 空串用默认目录名）
-  Future<WorkspaceRecord> addWorkspace(String path, {String? name, String? avatarIcon, String? avatarColor, String? deviceId}) async {
+  Future<WorkspaceRecord> addWorkspace(
+    String path, {
+    String? name,
+    String? avatarIcon,
+    String? avatarColor,
+    String? deviceId,
+  }) async {
     var workspace = await agents_api.addWorkspace(path, deviceId: deviceId);
     final trimmed = name?.trim() ?? '';
     final renamed = trimmed.isNotEmpty && trimmed != workspace.name;
     if (renamed || avatarIcon != null || avatarColor != null) {
-      workspace = await agents_api.updateWorkspace(workspace.id, name: renamed ? trimmed : null, avatarIcon: avatarIcon, avatarColor: avatarColor);
+      workspace = await agents_api.updateWorkspace(
+        workspace.id,
+        name: renamed ? trimmed : null,
+        avatarIcon: avatarIcon,
+        avatarColor: avatarColor,
+      );
     }
     await refresh();
     return workspace;
@@ -127,8 +138,18 @@ class AppStateController extends AsyncNotifier<AgentsState> {
   }
 
   // 空串 = 清除配置，null = 不改（镜像 server configure 语义）
-  Future<void> configureConversation(String conversationId, {String? model, String? permissionMode, String? effort}) async {
-    await agents_api.configureConversation(conversationId, model: model, permissionMode: permissionMode, effort: effort);
+  Future<void> configureConversation(
+    String conversationId, {
+    String? model,
+    String? permissionMode,
+    String? effort,
+  }) async {
+    await agents_api.configureConversation(
+      conversationId,
+      model: model,
+      permissionMode: permissionMode,
+      effort: effort,
+    );
     await refresh();
   }
 

@@ -103,20 +103,29 @@ void main() {
       width: 1680,
       overrides: [
         fileContentProvider.overrideWith(
-          (ref, path) async => TextFileContent(path: path, name: 'README.md', size: 5, mtime: 0, text: '# 标题', truncated: false),
+          (ref, path) async =>
+              TextFileContent(path: path, name: 'README.md', size: 5, mtime: 0, text: '# 标题', truncated: false),
         ),
       ],
     );
     final container = ProviderScope.containerOf(tester.element(find.byType(TitleBar)));
-    container.read(filePreviewProvider.notifier).open(workspacePath: '/Users/me/alpha', path: '/Users/me/alpha/README.md');
+    container
+        .read(filePreviewProvider.notifier)
+        .open(workspacePath: '/Users/me/alpha', path: '/Users/me/alpha/README.md');
     await tester.pumpAndSettle();
 
     // 页面区 1639 − 侧栏（两列展开）466 = 1173：对话 420 ｜ 预览 360 ｜ 面板 391（三列并排时面板先让宽）
     final left = railWidth + 1 + agentsSidebarWidth(false); // 506
-    final xs = [for (final element in tester.elementList(dividers())) tester.getRect(find.byElementPredicate((e) => identical(e, element))).left];
+    final xs = [
+      for (final element in tester.elementList(dividers()))
+        tester.getRect(find.byElementPredicate((e) => identical(e, element))).left,
+    ];
     expect(xs, [left, left + 1 + 420, left + 1 + 420 + 1 + 360]);
     expect(tester.getRect(find.byKey(const Key('file-preview-title'))).left, left + 1 + 420 + 1 + 8);
-    expect(find.descendant(of: find.byKey(const Key('file-preview-title')), matching: find.text('README.md')), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(const Key('file-preview-title')), matching: find.text('README.md')),
+      findsOneWidget,
+    );
     // 面板头部仍在最右、宽 391
     final header = tester.getRect(find.byType(DetailPanelHeader));
     expect(header.left, left + 1 + 420 + 1 + 360 + 1);
@@ -139,17 +148,23 @@ void main() {
       width: 1366,
       overrides: [
         fileContentProvider.overrideWith(
-          (ref, path) async => TextFileContent(path: path, name: 'README.md', size: 5, mtime: 0, text: '# 标题', truncated: false),
+          (ref, path) async =>
+              TextFileContent(path: path, name: 'README.md', size: 5, mtime: 0, text: '# 标题', truncated: false),
         ),
       ],
     );
     final container = ProviderScope.containerOf(tester.element(find.byType(TitleBar)));
-    container.read(filePreviewProvider.notifier).open(workspacePath: '/Users/me/alpha', path: '/Users/me/alpha/README.md');
+    container
+        .read(filePreviewProvider.notifier)
+        .open(workspacePath: '/Users/me/alpha', path: '/Users/me/alpha/README.md');
     await tester.pumpAndSettle();
     expect(find.byType(DetailPanelHeader), findsOneWidget);
     // 页面区 1325 − 侧栏（仅机器人列）201 = 1124：对话 420 ｜ 预览 360 ｜ 面板 342
     const left = railWidth + 1 + botColumnWidth; // 241
-    final xs = [for (final element in tester.elementList(dividers())) tester.getRect(find.byElementPredicate((e) => identical(e, element))).left];
+    final xs = [
+      for (final element in tester.elementList(dividers()))
+        tester.getRect(find.byElementPredicate((e) => identical(e, element))).left,
+    ];
     expect(xs, [left, left + 1 + 420, left + 1 + 420 + 1 + 360]);
     final header = tester.getRect(find.byType(DetailPanelHeader));
     expect(header.left, left + 1 + 420 + 1 + 360 + 1);
@@ -165,12 +180,15 @@ void main() {
       width: 1366,
       overrides: [
         fileContentProvider.overrideWith(
-          (ref, path) async => TextFileContent(path: path, name: 'README.md', size: 5, mtime: 0, text: '# 标题', truncated: false),
+          (ref, path) async =>
+              TextFileContent(path: path, name: 'README.md', size: 5, mtime: 0, text: '# 标题', truncated: false),
         ),
       ],
     );
     final container = ProviderScope.containerOf(tester.element(find.byType(TitleBar)));
-    container.read(filePreviewProvider.notifier).open(workspacePath: '/Users/me/alpha', path: '/Users/me/alpha/README.md');
+    container
+        .read(filePreviewProvider.notifier)
+        .open(workspacePath: '/Users/me/alpha', path: '/Users/me/alpha/README.md');
     await tester.pumpAndSettle();
     expect(find.byType(DetailPanelHeader), findsNothing);
     expect(find.byTooltip('文件预览打开时放不下对话详情面板，已隐藏'), findsOneWidget);

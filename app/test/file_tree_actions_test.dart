@@ -156,7 +156,10 @@ void main() {
     // 行被输入框顶替（输入框里的文本不算行文本）
     expect(find.widgetWithText(FileTreeRow, 'README.md'), findsNothing);
     // 第二行（src 之后）：紧贴 src 行下沿（一行 26）
-    expect(tester.getTopLeft(inlineInput).dy, closeTo(tester.getTopLeft(find.widgetWithText(FileTreeRow, 'src')).dy + 26, 0.01));
+    expect(
+      tester.getTopLeft(inlineInput).dy,
+      closeTo(tester.getTopLeft(find.widgetWithText(FileTreeRow, 'src')).dy + 26, 0.01),
+    );
     final controller = tester.widget<TextField>(inlineField).controller!;
     expect(controller.text, 'README.md');
     expect(controller.selection.baseOffset, 0);

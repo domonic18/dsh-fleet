@@ -135,10 +135,7 @@ class PromptComposer extends StatelessWidget {
                   ),
                   onPressed: onAttach,
                 ),
-              if (leading != null) ...[
-                const SizedBox(width: 4),
-                leading!,
-              ],
+              if (leading != null) ...[const SizedBox(width: 4), leading!],
               Expanded(
                 child: Align(alignment: Alignment.centerRight, child: trailing ?? const SizedBox.shrink()),
               ),
@@ -154,7 +151,11 @@ class PromptComposer extends StatelessWidget {
               ],
               if (!running || queueOnRunning)
                 IconButton.filled(
-                  tooltip: running ? '发送（排队）' : enterSends ? '发送（Enter）' : '发送（Ctrl/⌘+Enter）',
+                  tooltip: running
+                      ? '发送（排队）'
+                      : enterSends
+                      ? '发送（Enter）'
+                      : '发送（Ctrl/⌘+Enter）',
                   icon: const Icon(Icons.arrow_upward_rounded, size: 16),
                   style: actionButton,
                   onPressed: _submit,
@@ -204,14 +205,14 @@ class _ComposerFieldState extends State<_ComposerField> {
 
   @override
   Widget build(BuildContext context) => TextField(
-        controller: widget.controller,
-        focusNode: _focus,
-        minLines: 1,
-        maxLines: 6,
-        style: widget.style,
-        decoration: widget.decoration,
-        onTap: () {
-          if (consumeFieldRefocus()) resyncFieldFocus(_focus);
-        },
-      );
+    controller: widget.controller,
+    focusNode: _focus,
+    minLines: 1,
+    maxLines: 6,
+    style: widget.style,
+    decoration: widget.decoration,
+    onTap: () {
+      if (consumeFieldRefocus()) resyncFieldFocus(_focus);
+    },
+  );
 }

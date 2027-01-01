@@ -50,7 +50,10 @@ class _ProbeBody extends StatelessWidget {
           children: [
             Icon(ok ? Icons.check_circle_outline : Icons.error_outline, size: 20, color: accent),
             const SizedBox(width: 8),
-            Text(ok ? '连接成功' : '连接失败', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+            Text(
+              ok ? '连接成功' : '连接失败',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface),
+            ),
           ],
         ),
         row('耗时', '${result.durationMs} ms'),
@@ -67,8 +70,14 @@ class _ProbeBody extends StatelessWidget {
                   for (final tool in result.toolNames)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(8)),
-                      child: Text(tool, style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: scheme.onSurface)),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        tool,
+                        style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: scheme.onSurface),
+                      ),
                     ),
                 ],
               ),

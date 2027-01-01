@@ -15,7 +15,10 @@ const _catalog = ModelsCatalog(
         ModelOption(
           id: 'chat',
           name: 'DeepSeek Chat',
-          efforts: [DshEffort(id: 'low', name: '低'), DshEffort(id: 'high', name: '高')],
+          efforts: [
+            DshEffort(id: 'low', name: '低'),
+            DshEffort(id: 'high', name: '高'),
+          ],
           defaultEffort: 'low',
         ),
         ModelOption(id: 'reasoner', name: 'DeepSeek Reasoner'),
@@ -89,7 +92,10 @@ void main() {
               onPressed: () => showDshEffortPicker(
                 context,
                 anchor: const Rect.fromLTWH(20, 20, 120, 36),
-                efforts: const [DshEffort(id: 'low', name: '低'), DshEffort(id: 'high', name: '高')],
+                efforts: const [
+                  DshEffort(id: 'low', name: '低'),
+                  DshEffort(id: 'high', name: '高'),
+                ],
                 current: 'low',
                 subtitle: 'DeepSeek Chat',
               ).then((value) => picked = value),

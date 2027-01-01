@@ -14,7 +14,11 @@ List<Widget> _rows(int count) => [
 Widget _host(List<Widget> rows, {int snap = 0}) => MaterialApp(
   home: Scaffold(
     body: Center(
-      child: SizedBox(width: 400, height: 400, child: TimelineList(rows: rows, empty: const Text('空时间线'), snap: snap)),
+      child: SizedBox(
+        width: 400,
+        height: 400,
+        child: TimelineList(rows: rows, empty: const Text('空时间线'), snap: snap),
+      ),
     ),
   ),
 );
@@ -23,7 +27,8 @@ ScrollPosition _position(WidgetTester tester) => tester.state<ScrollableState>(f
 
 Matcher _atBottom(ScrollPosition position) => isCloseTo(position.maxScrollExtent, 1);
 
-Matcher isCloseTo(double value, double epsilon) => predicate<double>((pixels) => (pixels - value).abs() <= epsilon, '接近 $value');
+Matcher isCloseTo(double value, double epsilon) =>
+    predicate<double>((pixels) => (pixels - value).abs() <= epsilon, '接近 $value');
 
 void main() {
   testWidgets('打开长对话：连续几帧核对后停在真正的底部，最后一行在视口内', (tester) async {
@@ -90,7 +95,11 @@ void main() {
     timeline.apply({'type': 'item-start', 'itemId': 't1', 'kind': 'tool', 'toolName': 'Bash', 'title': 'Bash'});
     timeline.apply({'type': 'item-start', 'itemId': 't2', 'kind': 'tool', 'toolName': 'Read', 'title': '/w/a.ts'});
     final items = timeline.items.values.toList();
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Column(children: [ToolCard(items[0]), ToolCard(items[1])]))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: Column(children: [ToolCard(items[0]), ToolCard(items[1])])),
+      ),
+    );
     expect(find.text('Bash'), findsOneWidget);
     expect(find.text('Bash：Bash'), findsNothing);
     expect(find.text('Read：/w/a.ts'), findsOneWidget);

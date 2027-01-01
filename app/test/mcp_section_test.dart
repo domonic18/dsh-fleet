@@ -37,10 +37,14 @@ class _FakeMcpConfig extends McpConfigController {
     removed.add(name);
     final current = state.value!;
     state = AsyncData(
-      McpState(writable: current.writable, revision: current.revision + 1, servers: [
-        for (final server in current.servers)
-          if (server.name != name) server,
-      ]),
+      McpState(
+        writable: current.writable,
+        revision: current.revision + 1,
+        servers: [
+          for (final server in current.servers)
+            if (server.name != name) server,
+        ],
+      ),
     );
   }
 
@@ -79,10 +83,16 @@ Future<void> _openMenu(WidgetTester tester, String name) async {
 void main() {
   test('状态文案：各宿主状态与「已移除」标注', () {
     expect(mcpServerStatus(null), '未连接');
-    expect(mcpServerStatus(const McpRunningServer(name: 'a', configured: true, state: 'connected', toolCount: 3)), '已连接 · 3 个工具');
+    expect(
+      mcpServerStatus(const McpRunningServer(name: 'a', configured: true, state: 'connected', toolCount: 3)),
+      '已连接 · 3 个工具',
+    );
     expect(mcpServerStatus(const McpRunningServer(name: 'a', configured: true, state: 'connecting')), '连接中');
     expect(mcpServerStatus(const McpRunningServer(name: 'a', configured: true, state: 'reconnecting')), '连接中');
-    expect(mcpServerStatus(const McpRunningServer(name: 'a', configured: true, state: 'waiting-authorization')), '等待授权');
+    expect(
+      mcpServerStatus(const McpRunningServer(name: 'a', configured: true, state: 'waiting-authorization')),
+      '等待授权',
+    );
     expect(mcpServerStatus(const McpRunningServer(name: 'a', configured: true, state: 'waiting-credentials')), '等待凭据');
     expect(mcpServerStatus(const McpRunningServer(name: 'a', configured: true, state: 'failed')), '失败');
     expect(mcpServerStatus(const McpRunningServer(name: 'a', configured: true, state: 'disabled')), '已停');
@@ -132,10 +142,17 @@ void main() {
 
   testWidgets('开关调用 setEnabled；菜单含测试连接/重启，删除需确认', (tester) async {
     final config = _FakeMcpConfig(
-      const McpState(writable: true, revision: 1, servers: [McpServerRecord(name: 'demo', entry: _stdioEntry, own: true)]),
+      const McpState(
+        writable: true,
+        revision: 1,
+        servers: [McpServerRecord(name: 'demo', entry: _stdioEntry, own: true)],
+      ),
     );
     await tester.pumpWidget(
-      _host(config, running: const [McpRunningServer(name: 'demo', configured: true, state: 'connected', toolCount: 2)]),
+      _host(
+        config,
+        running: const [McpRunningServer(name: 'demo', configured: true, state: 'connected', toolCount: 2)],
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -172,7 +189,11 @@ void main() {
 
   testWidgets('测试连接失败：弹窗展示阶段与原因', (tester) async {
     final config = _FakeMcpConfig(
-      const McpState(writable: true, revision: 1, servers: [McpServerRecord(name: 'demo', entry: _stdioEntry, own: true)]),
+      const McpState(
+        writable: true,
+        revision: 1,
+        servers: [McpServerRecord(name: 'demo', entry: _stdioEntry, own: true)],
+      ),
     )..probeResult = const McpProbeResult(ok: false, stage: 'connect', message: 'spawn ENOENT', durationMs: 5);
     await tester.pumpWidget(_host(config));
     await tester.pumpAndSettle();

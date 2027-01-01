@@ -30,7 +30,9 @@ const _edited = DeviceView(
 void main() {
   test('拉取成功填目录并可 byId 查询', () async {
     final container = ProviderContainer(
-      overrides: [devicesProvider.overrideWith(() => DevicesController(fetcher: () async => const [_device]))],
+      overrides: [
+        devicesProvider.overrideWith(() => DevicesController(fetcher: () async => const [_device])),
+      ],
     );
     addTearDown(container.dispose);
     container.read(devicesProvider);

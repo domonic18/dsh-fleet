@@ -60,7 +60,9 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           final model = request.dshModel;
           if (model != null) await notifier.selectModel(session.sessionId, model);
           if (!mounted) return;
-          ref.read(sessionSelectionProvider.notifier).selectSession(session.sessionId, workspaceId: request.workspaceId);
+          ref
+              .read(sessionSelectionProvider.notifier)
+              .selectSession(session.sessionId, workspaceId: request.workspaceId);
         case AgentTarget(:final agentId):
           final conversation = await ref
               .read(appStateProvider.notifier)
@@ -72,7 +74,9 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
                 effort: request.effort,
               );
           if (!mounted) return;
-          ref.read(sessionSelectionProvider.notifier).selectConversation(conversation.id, workspaceId: conversation.workspaceId);
+          ref
+              .read(sessionSelectionProvider.notifier)
+              .selectConversation(conversation.id, workspaceId: conversation.workspaceId);
       }
     });
   }
@@ -80,13 +84,21 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen<NewChatRequest>(newChatRequestProvider, (previous, next) {
-      if (previous?.seq != next.seq) NewChatPage.open(context, initialWorkspaceId: ref.read(effectiveSelectionProvider).workspaceId, dshAgent: next.dshAgent);
+      if (previous?.seq != next.seq) {
+        NewChatPage.open(
+          context,
+          initialWorkspaceId: ref.read(effectiveSelectionProvider).workspaceId,
+          dshAgent: next.dshAgent,
+        );
+      }
     });
-    return ref.watch(appStateProvider).when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => EmptyView('工作台加载失败：$error', icon: Icons.cloud_off),
-      data: _buildPage,
-    );
+    return ref
+        .watch(appStateProvider)
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => EmptyView('工作台加载失败：$error', icon: Icons.cloud_off),
+          data: _buildPage,
+        );
   }
 
   Widget _buildPage(AgentsState appState) {
@@ -107,9 +119,15 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         );
         final workspace = appState.workspaces.byId(selection.workspaceId);
         final Widget session = switch (selection) {
-          ConversationSelection(:final conversationId) => ConversationView(key: ValueKey(conversationId), conversationId: conversationId),
+          ConversationSelection(:final conversationId) => ConversationView(
+            key: ValueKey(conversationId),
+            conversationId: conversationId,
+          ),
           DshSessionSelection(:final sessionId) => DshSessionView(key: ValueKey(sessionId), sessionId: sessionId),
-          BotSelection() when workspace != null => EmptyChat(workspace: workspace, onCreate: () => _createConversation(workspace.id)),
+          BotSelection() when workspace != null => EmptyChat(
+            workspace: workspace,
+            onCreate: () => _createConversation(workspace.id),
+          ),
           // 选中的机器人已不在快照里（刚被移除）：与还没有机器人同态
           BotSelection() || NoSelection() => const EmptyView('还没有机器人，点击左侧 + 创建', icon: Icons.smart_toy_outlined),
         };
@@ -127,7 +145,14 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
               if (conversationShown) const VerticalDivider(width: shellDividerWidth),
               SizedBox(
                 width: columns.previewWidth,
-                child: conversationShown ? const FilePreviewPane() : Stack(children: [Positioned.fill(child: session), const Positioned.fill(child: FilePreviewPane())]),
+                child: conversationShown
+                    ? const FilePreviewPane()
+                    : Stack(
+                        children: [
+                          Positioned.fill(child: session),
+                          const Positioned.fill(child: FilePreviewPane()),
+                        ],
+                      ),
               ),
             ],
             if (columns.panelDocked) ...[

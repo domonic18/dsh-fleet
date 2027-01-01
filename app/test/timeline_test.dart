@@ -16,7 +16,13 @@ void main() {
         'type': 'user-message',
         'text': '修一下',
         'origin': 'im',
-        'originDetail': {'channel': 'feishu', 'senderId': 'ou_1', 'senderName': '张三', 'chatId': 'oc_1', 'messageId': 'om_1'},
+        'originDetail': {
+          'channel': 'feishu',
+          'senderId': 'ou_1',
+          'senderName': '张三',
+          'chatId': 'oc_1',
+          'messageId': 'om_1',
+        },
       });
       timeline.apply({'type': 'user-message', 'text': 'web 消息', 'origin': 'web'});
       timeline.apply({
@@ -85,7 +91,10 @@ void main() {
       });
       final withAttachments = timeline.entries.last as UserEntry;
       expect(withAttachments.text, '');
-      expect(withAttachments.attachments.map((a) => '${a.id}:${a.kind}:${a.isImage}'), ['a1:image:true', 'a2:file:false']);
+      expect(withAttachments.attachments.map((a) => '${a.id}:${a.kind}:${a.isImage}'), [
+        'a1:image:true',
+        'a2:file:false',
+      ]);
       expect(formatByteSize(withAttachments.attachments[1].size), '2 B');
       final item = byId(timeline, 'a1');
       expect(item?.kind, ItemKind.assistant);
@@ -242,7 +251,11 @@ void main() {
       expect(byId(timeline, 'p1')?.finished, isFalse);
       expect(byId(timeline, 'q1')?.status, ItemStatus.pending);
       // 服务端补 item-final 后照常收敛
-      timeline.apply({'type': 'item-final', 'itemId': 'p1', 'patch': {'status': 'cancelled'}});
+      timeline.apply({
+        'type': 'item-final',
+        'itemId': 'p1',
+        'patch': {'status': 'cancelled'},
+      });
       expect(byId(timeline, 'p1')?.status, ItemStatus.cancelled);
       expect(byId(timeline, 'p1')?.finished, isTrue);
     });
@@ -278,7 +291,11 @@ void main() {
       timeline.apply({'type': 'item-start', 'itemId': 'x1', 'kind': 'mystery', 'status': 'stuck'});
       expect(byId(timeline, 'x1')?.kind, ItemKind.notice);
       expect(byId(timeline, 'x1')?.status, ItemStatus.unknown);
-      timeline.apply({'type': 'item-update', 'itemId': 'x1', 'patch': {'status': 'running'}});
+      timeline.apply({
+        'type': 'item-update',
+        'itemId': 'x1',
+        'patch': {'status': 'running'},
+      });
       expect(byId(timeline, 'x1')?.status, ItemStatus.running);
     });
   });

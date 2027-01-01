@@ -33,8 +33,18 @@ Widget modeWithNote(String mode, Color error) => Builder(
 );
 
 // 返回 null = 取消，'' = 恢复默认，其余 = 模式 id
-Future<String?> showModePicker(BuildContext context, {required Rect anchor, required CatalogItem agent, required String? current}) {
-  return showAnchoredPicker<String>(context, anchor: anchor, title: '权限模式', children: [_ModeOptions(agent: agent, current: current)]);
+Future<String?> showModePicker(
+  BuildContext context, {
+  required Rect anchor,
+  required CatalogItem agent,
+  required String? current,
+}) {
+  return showAnchoredPicker<String>(
+    context,
+    anchor: anchor,
+    title: '权限模式',
+    children: [_ModeOptions(agent: agent, current: current)],
+  );
 }
 
 Future<bool> confirmDangerousMode(BuildContext context, String mode) async {
@@ -43,9 +53,7 @@ Future<bool> confirmDangerousMode(BuildContext context, String mode) async {
     builder: (context) => AlertDialog(
       icon: Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.error),
       title: const Text('启用高风险模式'),
-      content: Text(
-        '${modeNotes[mode] ?? mode}\n该模式会绕过权限确认，Agent 的操作将无法被拦截，可能造成不可逆的修改。确定启用？',
-      ),
+      content: Text('${modeNotes[mode] ?? mode}\n该模式会绕过权限确认，Agent 的操作将无法被拦截，可能造成不可逆的修改。确定启用？'),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
         FilledButton(
@@ -88,7 +96,10 @@ class _ModeOptions extends StatelessWidget {
             ),
             title: Text(
               mode,
-              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, color: dangerousModes.contains(mode) ? error : null),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontSize: 13,
+                color: dangerousModes.contains(mode) ? error : null,
+              ),
             ),
             subtitle: Text(modeNotes[mode] ?? '', style: theme.textTheme.labelSmall),
             trailing: current == mode ? Icon(Icons.check, size: 16, color: theme.colorScheme.primary) : null,

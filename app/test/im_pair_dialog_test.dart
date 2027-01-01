@@ -34,7 +34,9 @@ const _online = ImChannel(id: 'feishu', label: '飞书', state: ImChannelState.o
 
 void main() {
   testWidgets('通道已连接：自动给配对码与复制按钮', (tester) async {
-    await tester.pumpWidget(wrap(const ImPairDialog(conversation: _conversation, channel: 'feishu'), FakeImApi(channelList: const [_online])));
+    await tester.pumpWidget(
+      wrap(const ImPairDialog(conversation: _conversation, channel: 'feishu'), FakeImApi(channelList: const [_online])),
+    );
     await settle(tester);
     expect(find.text('pair 123456'), findsOneWidget);
     expect(find.textContaining('等待绑定'), findsOneWidget);
@@ -61,7 +63,9 @@ void main() {
       status: ConversationStatus.idle,
       permissionMode: 'bypassPermissions',
     );
-    await tester.pumpWidget(wrap(const ImPairDialog(conversation: bypass, channel: 'feishu'), FakeImApi(channelList: const [_online])));
+    await tester.pumpWidget(
+      wrap(const ImPairDialog(conversation: bypass, channel: 'feishu'), FakeImApi(channelList: const [_online])),
+    );
     await settle(tester);
     expect(find.textContaining('IM 通道不允许绑定或发指令'), findsOneWidget);
     expect(find.text('pair 123456'), findsNothing);
@@ -70,7 +74,16 @@ void main() {
   testWidgets('已绑定：显示绑定信息并可解绑', (tester) async {
     final api = FakeImApi(
       channelList: const [_online],
-      bindingList: const [ImBinding(channel: 'feishu', chatId: 'oc_1', conversationId: 'c1', boundAt: 'now', title: '修 bug', missing: false)],
+      bindingList: const [
+        ImBinding(
+          channel: 'feishu',
+          chatId: 'oc_1',
+          conversationId: 'c1',
+          boundAt: 'now',
+          title: '修 bug',
+          missing: false,
+        ),
+      ],
     );
     await tester.pumpWidget(wrap(const ImPairDialog(conversation: _conversation, channel: 'feishu'), api));
     await settle(tester);

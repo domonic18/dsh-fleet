@@ -14,8 +14,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _localBot = WorkspaceRecord(id: 'w1', path: '/Users/me/alpha', name: 'alpha', addedAt: '2026-12-01T00:00:00.000Z');
-const _remoteBot = WorkspaceRecord(id: 'w2', path: '/srv/gamma', name: 'gamma', addedAt: '2026-12-02T00:00:00.000Z', deviceId: 'dev1', deviceName: 'GPU 盒子');
+const _localBot = WorkspaceRecord(
+  id: 'w1',
+  path: '/Users/me/alpha',
+  name: 'alpha',
+  addedAt: '2026-12-01T00:00:00.000Z',
+);
+const _remoteBot = WorkspaceRecord(
+  id: 'w2',
+  path: '/srv/gamma',
+  name: 'gamma',
+  addedAt: '2026-12-02T00:00:00.000Z',
+  deviceId: 'dev1',
+  deviceName: 'GPU 盒子',
+);
 
 const _created = ConversationRecord(
   id: 'c1',
@@ -37,14 +49,35 @@ class _FakeApp extends AppStateController {
     workspaces: [_localBot, _remoteBot],
     conversations: [],
     catalog: [
-      CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: [], efforts: []),
-      CatalogItem(id: 'dev1:codex', kind: 'codex', label: 'Codex 远端', available: true, permissionModes: [], efforts: [], deviceId: 'dev1'),
+      CatalogItem(
+        id: 'claude-code',
+        kind: 'claude-code',
+        label: 'Claude Code',
+        available: true,
+        permissionModes: [],
+        efforts: [],
+      ),
+      CatalogItem(
+        id: 'dev1:codex',
+        kind: 'codex',
+        label: 'Codex 远端',
+        available: true,
+        permissionModes: [],
+        efforts: [],
+        deviceId: 'dev1',
+      ),
     ],
     home: '/Users/me',
   );
 
   @override
-  Future<ConversationRecord> createConversation({required String workspaceId, required String agentId, String? model, String? permissionMode, String? effort}) async {
+  Future<ConversationRecord> createConversation({
+    required String workspaceId,
+    required String agentId,
+    String? model,
+    String? permissionMode,
+    String? effort,
+  }) async {
     created.add('$workspaceId/$agentId');
     if (failCreate) throw const ApiException(409, '设备不在线');
     return _created;
@@ -55,11 +88,35 @@ class _FakeDevices extends DevicesController {
   static final reconnected = <String>[];
 
   @override
-  DevicesState build() => const DevicesState(devices: [
-    DeviceView(id: 'dev1', name: 'GPU 盒子', sshHost: 'gpu-box', remoteDir: '/srv', addedAt: '2026-12-01T00:00:00.000Z', status: DeviceStatus.online),
-    DeviceView(id: 'dev2', name: '旧机器', sshHost: 'old-box', remoteDir: '/srv', addedAt: '2026-12-02T00:00:00.000Z', status: DeviceStatus.offline),
-    DeviceView(id: 'dev3', name: '空机器', sshHost: 'empty-box', remoteDir: '/srv', addedAt: '2026-12-03T00:00:00.000Z', status: DeviceStatus.online),
-  ], loaded: true);
+  DevicesState build() => const DevicesState(
+    devices: [
+      DeviceView(
+        id: 'dev1',
+        name: 'GPU 盒子',
+        sshHost: 'gpu-box',
+        remoteDir: '/srv',
+        addedAt: '2026-12-01T00:00:00.000Z',
+        status: DeviceStatus.online,
+      ),
+      DeviceView(
+        id: 'dev2',
+        name: '旧机器',
+        sshHost: 'old-box',
+        remoteDir: '/srv',
+        addedAt: '2026-12-02T00:00:00.000Z',
+        status: DeviceStatus.offline,
+      ),
+      DeviceView(
+        id: 'dev3',
+        name: '空机器',
+        sshHost: 'empty-box',
+        remoteDir: '/srv',
+        addedAt: '2026-12-03T00:00:00.000Z',
+        status: DeviceStatus.online,
+      ),
+    ],
+    loaded: true,
+  );
 
   @override
   Future<void> reconnect(String id) async {
@@ -78,7 +135,8 @@ class _FakeConversation extends ConversationController {
   static final prompts = <String>[];
 
   @override
-  ConversationState? build() => ConversationState(conversation: null, timeline: Timeline(), sseStatus: SseStatus.online);
+  ConversationState? build() =>
+      ConversationState(conversation: null, timeline: Timeline(), sseStatus: SseStatus.online);
 
   @override
   Future<void> prompt(String text, {List<String> attachmentIds = const []}) async {
@@ -103,7 +161,10 @@ Future<_FakeApp> _pump(WidgetTester tester, {String? initialWorkspaceId, bool fa
       child: MaterialApp(
         home: Builder(
           builder: (context) => Scaffold(
-            body: TextButton(onPressed: () => NewChatPage.open(context, initialWorkspaceId: initialWorkspaceId), child: const Text('open')),
+            body: TextButton(
+              onPressed: () => NewChatPage.open(context, initialWorkspaceId: initialWorkspaceId),
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
@@ -146,7 +207,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(_FakeDevices.reconnected, ['dev2']);
     // 旧机器下没有机器人：发送钮禁用
-    expect(tester.widget<IconButton>(find.ancestor(of: find.byTooltip('创建对话'), matching: find.byType(IconButton))).onPressed, isNull);
+    expect(
+      tester.widget<IconButton>(find.ancestor(of: find.byTooltip('创建对话'), matching: find.byType(IconButton))).onPressed,
+      isNull,
+    );
   });
 
   testWidgets('远程主机只用该主机的 Agent 建对话', (tester) async {
@@ -167,7 +231,10 @@ void main() {
     await tester.tap(find.text('空机器'));
     await tester.pumpAndSettle();
     expect(find.textContaining('「空机器」上没有可用的 Agent'), findsOneWidget);
-    expect(tester.widget<IconButton>(find.ancestor(of: find.byTooltip('创建对话'), matching: find.byType(IconButton))).onPressed, isNull);
+    expect(
+      tester.widget<IconButton>(find.ancestor(of: find.byTooltip('创建对话'), matching: find.byType(IconButton))).onPressed,
+      isNull,
+    );
   });
 
   testWidgets('创建失败：留在本页、输入不丢，不选会话也不发消息', (tester) async {

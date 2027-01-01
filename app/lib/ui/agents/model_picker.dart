@@ -8,8 +8,18 @@ import 'anchored_picker.dart';
 import 'model_labels.dart';
 
 // 返回 null = 取消，'' = 恢复默认，其余 = 模型 id 或自定义名
-Future<String?> showModelPicker(BuildContext context, {required Rect anchor, required CatalogItem agent, required String? current}) {
-  return showAnchoredPicker<String>(context, anchor: anchor, title: '模型', children: [_ModelOptions(agent: agent, current: current)]);
+Future<String?> showModelPicker(
+  BuildContext context, {
+  required Rect anchor,
+  required CatalogItem agent,
+  required String? current,
+}) {
+  return showAnchoredPicker<String>(
+    context,
+    anchor: anchor,
+    title: '模型',
+    children: [_ModelOptions(agent: agent, current: current)],
+  );
 }
 
 Future<String?> _showCustomModelDialog(BuildContext context, String? current) async {

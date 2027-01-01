@@ -89,7 +89,10 @@ String _itemBlock(TimelineItem item) {
       // 与 DiffCard 一致：有 diff 时它就是输入的可读形态，不再重复贴原始 input
       final detail = switch (item.diff) {
         // 补丁自带结尾换行，围栏内会多出空行
-        final diff? => _fence('diff', toUnifiedPatch(diff.path, computeDiff(diff.oldText, diff.newText)).replaceFirst(RegExp(r'\n$'), '')),
+        final diff? => _fence(
+          'diff',
+          toUnifiedPatch(diff.path, computeDiff(diff.oldText, diff.newText)).replaceFirst(RegExp(r'\n$'), ''),
+        ),
         _ when item.input != null && item.input!.isNotEmpty => _fence('json', _truncate(item.input!)),
         _ => null,
       };
@@ -98,7 +101,9 @@ String _itemBlock(TimelineItem item) {
           '${detail == null ? '' : '\n$detail\n'}'
           '${item.output == null || item.output!.isEmpty ? '' : '\n${_fence('', _truncate(item.output!))}\n'}\n';
     case ItemKind.approval:
-      final options = (item.options ?? const []).map((option) => option['label'] ?? option['id'] ?? '').where((label) => label.isNotEmpty);
+      final options = (item.options ?? const [])
+          .map((option) => option['label'] ?? option['id'] ?? '')
+          .where((label) => label.isNotEmpty);
       final decision = item.decision;
       return '### 审批 · ${item.title ?? ''}\n\n'
           '- 状态：${item.status.name}\n'
@@ -106,9 +111,12 @@ String _itemBlock(TimelineItem item) {
           '- 决定：${decision == null ? '未决定' : (decision['label'] ?? decision['optionId'] ?? '')}\n\n';
     case ItemKind.question:
       final questions = item.questions ?? const [];
-      final buffer = StringBuffer('### 提问 · ${questions.firstOrNull?['header'] ?? questions.firstOrNull?['question'] ?? ''}\n\n');
+      final buffer = StringBuffer(
+        '### 提问 · ${questions.firstOrNull?['header'] ?? questions.firstOrNull?['question'] ?? ''}\n\n',
+      );
       for (final question in questions) {
-        final answers = (item.answers?[question['id'] as String? ?? '']?['answers'] as List?)?.cast<String>() ?? const [];
+        final answers =
+            (item.answers?[question['id'] as String? ?? '']?['answers'] as List?)?.cast<String>() ?? const [];
         buffer.writeln('- ${question['question'] ?? ''}：${answers.isEmpty ? '未回答' : answers.join('、')}');
       }
       return '$buffer\n';
@@ -119,13 +127,17 @@ String _itemBlock(TimelineItem item) {
   }
 }
 
-String _oneLine(String text) => text.length > 200 ? '${text.substring(0, 200).replaceAll('\n', ' ')}…' : text.replaceAll('\n', ' ');
+String _oneLine(String text) =>
+    text.length > 200 ? '${text.substring(0, 200).replaceAll('\n', ' ')}…' : text.replaceAll('\n', ' ');
 
 String _truncate(String text) => text.length > 4000 ? '${text.substring(0, 4000)}\n…（已截断）' : text;
 
 // 围栏要长于内容里最长的反引号串，否则会把代码块截断
 String _fence(String lang, String body) {
-  final longest = RegExp(r'`+').allMatches(body).map((match) => match.group(0)!.length).fold(2, (a, b) => a > b ? a : b);
+  final longest = RegExp(r'`+')
+      .allMatches(body)
+      .map((match) => match.group(0)!.length)
+      .fold(2, (a, b) => a > b ? a : b);
   final fence = '`' * (longest + 1);
   return '$fence$lang\n$body\n$fence';
 }
@@ -141,10 +153,7 @@ String exportJson(Map<String, dynamic> snapshot) {
 
 // 文件名只留安全字符：中英文、数字、- _ 空格；空标题回落 conversation
 String exportFileName(String title, String extension) {
-  final base = title
-      .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+  final base = title.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_').replaceAll(RegExp(r'\s+'), ' ').trim();
   final stamp = DateTime.now().toIso8601String().substring(0, 16).replaceAll(RegExp(r'[-:]'), '');
   return '${base.isEmpty ? 'conversation' : base.substring(0, base.length > 60 ? 60 : base.length)}-$stamp.$extension';
 }

@@ -68,6 +68,9 @@ void main() {
       'outcome': {'kind': 'abandoned'},
     });
     expect(dshItems(timeline, ItemKind.assistant).length, 1);
-    expect(timeline.projection.entries.whereType<ItemEntry>().any((entry) => entry.item.itemId == 'stream-a-a2'), isFalse);
+    expect(
+      timeline.projection.entries.whereType<ItemEntry>().any((entry) => entry.item.itemId == 'stream-a-a2'),
+      isFalse,
+    );
   });
 }

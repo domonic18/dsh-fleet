@@ -31,7 +31,8 @@ Future<void> selectDshModel(String sessionId, DshModelRef selection) => postJson
   'sessionId': sessionId,
   'provider': selection.provider,
   'model': selection.model,
-  if (selection.reasoningEffort != null && selection.reasoningEffort!.isNotEmpty) 'reasoningEffort': selection.reasoningEffort,
+  if (selection.reasoningEffort != null && selection.reasoningEffort!.isNotEmpty)
+    'reasoningEffort': selection.reasoningEffort,
 });
 
 // 行内管理走宿主 RPC（归档 = dsh-Go 的删除语义，可撤销）

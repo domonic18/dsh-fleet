@@ -51,22 +51,52 @@ void main() {
 
   testWidgets('草稿按会话留着：切走再回来文字还在，发送后丢弃', (tester) async {
     var sent = 0;
-    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: _Host(key: const ValueKey('a'), id: 'a', onSend: () async {
-      sent++;
-    }))));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: _Host(
+            key: const ValueKey('a'),
+            id: 'a',
+            onSend: () async {
+              sent++;
+            },
+          ),
+        ),
+      ),
+    );
     await tester.enterText(find.byType(TextField), '未发送的文字');
     await tester.pump();
 
     // 切到另一个会话：输入框是空的
-    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: _Host(key: const ValueKey('b'), id: 'b', onSend: () async {
-      sent++;
-    }))));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: _Host(
+            key: const ValueKey('b'),
+            id: 'b',
+            onSend: () async {
+              sent++;
+            },
+          ),
+        ),
+      ),
+    );
     expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '');
 
     // 切回来：草稿还在
-    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: _Host(key: const ValueKey('a'), id: 'a', onSend: () async {
-      sent++;
-    }))));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: _Host(
+            key: const ValueKey('a'),
+            id: 'a',
+            onSend: () async {
+              sent++;
+            },
+          ),
+        ),
+      ),
+    );
     expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '未发送的文字');
 
     // 发送：清框并丢弃草稿
@@ -74,9 +104,19 @@ void main() {
     await tester.pump();
     expect(sent, 1);
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: _Host(key: const ValueKey('a'), id: 'a', onSend: () async {
-      sent++;
-    }))));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: _Host(
+            key: const ValueKey('a'),
+            id: 'a',
+            onSend: () async {
+              sent++;
+            },
+          ),
+        ),
+      ),
+    );
     expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '');
   });
 
@@ -84,7 +124,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
-          home: _Host(key: const ValueKey('a'), id: 'a', onSend: () async => throw const ApiException(409, 'Agent 不可用')),
+          home: _Host(
+            key: const ValueKey('a'),
+            id: 'a',
+            onSend: () async => throw const ApiException(409, 'Agent 不可用'),
+          ),
         ),
       ),
     );
@@ -93,8 +137,20 @@ void main() {
     await tester.pump();
     expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '没发出去的话');
     // 切走再回来还在（同一容器内换 key）
-    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: _Host(key: const ValueKey('b'), id: 'b', onSend: () async {}))));
-    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: _Host(key: const ValueKey('a'), id: 'a', onSend: () async {}))));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: _Host(key: const ValueKey('b'), id: 'b', onSend: () async {}),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: _Host(key: const ValueKey('a'), id: 'a', onSend: () async {}),
+        ),
+      ),
+    );
     expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '没发出去的话');
   });
 }

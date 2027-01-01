@@ -11,7 +11,13 @@ import 'model_picker.dart';
 
 /// 对话级配置的三条选择流程（头部胶囊 / 详情面板 / 输入区胶囊共用）。
 /// 弹层返回值三态：null = 取消、'' = 恢复默认、其余 = 值；与当前值相同不下发；服务端杀进程惰性重建，下条消息生效
-Future<void> pickConversationModel(BuildContext context, WidgetRef ref, ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
+Future<void> pickConversationModel(
+  BuildContext context,
+  WidgetRef ref,
+  ConversationRecord conversation,
+  CatalogItem agent,
+  Rect anchor,
+) async {
   final selection = await showModelPicker(context, anchor: anchor, agent: agent, current: conversation.model);
   if (!context.mounted) return;
   await _configure(context, selection, conversation.model, (value) {
@@ -19,7 +25,13 @@ Future<void> pickConversationModel(BuildContext context, WidgetRef ref, Conversa
   });
 }
 
-Future<void> pickConversationMode(BuildContext context, WidgetRef ref, ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
+Future<void> pickConversationMode(
+  BuildContext context,
+  WidgetRef ref,
+  ConversationRecord conversation,
+  CatalogItem agent,
+  Rect anchor,
+) async {
   final selection = await showModePicker(context, anchor: anchor, agent: agent, current: conversation.permissionMode);
   if (!context.mounted) return;
   await _configure(context, selection, conversation.permissionMode, (value) {
@@ -27,7 +39,13 @@ Future<void> pickConversationMode(BuildContext context, WidgetRef ref, Conversat
   });
 }
 
-Future<void> pickConversationEffort(BuildContext context, WidgetRef ref, ConversationRecord conversation, CatalogItem agent, Rect anchor) async {
+Future<void> pickConversationEffort(
+  BuildContext context,
+  WidgetRef ref,
+  ConversationRecord conversation,
+  CatalogItem agent,
+  Rect anchor,
+) async {
   final selection = await showEffortPicker(
     context,
     anchor: anchor,

@@ -14,9 +14,15 @@ class SessionTitleStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return switch (ref.watch(effectiveSelectionProvider)) {
-      ConversationSelection(:final conversationId) => ConversationStrip(conversationId: conversationId, panelFits: panelFits),
+      ConversationSelection(:final conversationId) => ConversationStrip(
+        conversationId: conversationId,
+        panelFits: panelFits,
+      ),
       DshSessionSelection(:final sessionId) => DshStrip(sessionId: sessionId, panelFits: panelFits),
-      BotSelection(:final workspaceId) => StripFrame(actions: const [], tab: BotTab(workspaceId: workspaceId)),
+      BotSelection(:final workspaceId) => StripFrame(
+        actions: const [],
+        tab: BotTab(workspaceId: workspaceId),
+      ),
       NoSelection() => const StripFrame(actions: [], tab: SizedBox.shrink()),
     };
   }
@@ -27,7 +33,10 @@ class DevicesTitleStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Align(alignment: Alignment.centerLeft, child: SessionTitleTab(title: '设备'));
+    return const Align(
+      alignment: Alignment.centerLeft,
+      child: SessionTitleTab(title: '设备'),
+    );
   }
 }
 
@@ -36,6 +45,9 @@ class SettingsTitleStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Align(alignment: Alignment.centerLeft, child: SessionTitleTab(title: '设置'));
+    return const Align(
+      alignment: Alignment.centerLeft,
+      child: SessionTitleTab(title: '设置'),
+    );
   }
 }

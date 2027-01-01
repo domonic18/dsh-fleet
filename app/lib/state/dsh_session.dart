@@ -74,12 +74,14 @@ class DshSessionController extends SseSessionController<DshSessionState> {
   void _notifyTurnEnd(DshProjection projection) {
     final title = projection.title;
     final lastTurn = groupTurns(projection.entries, conversationRunning: false).lastOrNull;
-    ref.read(appNotificationsProvider).deliver(
-      TransitionNotice(
-        title: title == null || title.isEmpty ? shortSessionId(sessionId) : title,
-        body: lastTurn?.status == TurnStatus.error ? '回合出错' : '回合完成',
-      ),
-    );
+    ref
+        .read(appNotificationsProvider)
+        .deliver(
+          TransitionNotice(
+            title: title == null || title.isEmpty ? shortSessionId(sessionId) : title,
+            body: lastTurn?.status == TurnStatus.error ? '回合出错' : '回合完成',
+          ),
+        );
   }
 
   Future<void> prompt(String text) => dsh_api.promptDshSession(sessionId, text);
@@ -104,5 +106,6 @@ class DshSessionController extends SseSessionController<DshSessionState> {
 }
 
 // autoDispose：只保持当前打开会话的 SSE，切走即断，切回由 snapshot 重建
-final dshSessionProvider = NotifierProvider.autoDispose
-    .family<DshSessionController, DshSessionState?, String>(DshSessionController.new);
+final dshSessionProvider = NotifierProvider.autoDispose.family<DshSessionController, DshSessionState?, String>(
+  DshSessionController.new,
+);

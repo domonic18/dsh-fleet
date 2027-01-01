@@ -43,10 +43,16 @@ class TimelineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = entry;
     final toolItem = current is ItemEntry ? current.item : null;
-    final todos = toolItem?.kind == ItemKind.tool && toolItem?.toolName == 'TodoWrite' ? parseTodos(toolItem?.input) : null;
+    final todos = toolItem?.kind == ItemKind.tool && toolItem?.toolName == 'TodoWrite'
+        ? parseTodos(toolItem?.input)
+        : null;
     return switch (entry) {
-      UserEntry(:final text, :final attachments, :final fromIm, :final originDetail) =>
-        _UserBubble(text, attachments, conversationId: conversationId, origin: fromIm ? originDetail : null),
+      UserEntry(:final text, :final attachments, :final fromIm, :final originDetail) => _UserBubble(
+        text,
+        attachments,
+        conversationId: conversationId,
+        origin: fromIm ? originDetail : null,
+      ),
       TurnEndEntry() => const SizedBox.shrink(),
       ItemEntry(:final item) => switch (item.kind) {
         ItemKind.assistant => _AssistantText(
@@ -128,7 +134,10 @@ class _UserBubbleState extends State<_UserBubble> {
                 AnimatedOpacity(
                   opacity: _hovered ? 1 : 0,
                   duration: const Duration(milliseconds: 120),
-                  child: IgnorePointer(ignoring: !_hovered, child: CopyButton(widget.text, tooltip: '复制消息')),
+                  child: IgnorePointer(
+                    ignoring: !_hovered,
+                    child: CopyButton(widget.text, tooltip: '复制消息'),
+                  ),
                 ),
                 const SizedBox(width: 2),
               ],
@@ -176,18 +185,32 @@ class _AssistantText extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (running && text.isEmpty)
-            Text('思考中…', style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline, fontStyle: FontStyle.italic))
+            Text(
+              '思考中…',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.outline,
+                fontStyle: FontStyle.italic,
+              ),
+            )
           else
             MarkdownText(text, streaming: running),
-          if (running && text.isNotEmpty) Text('▌', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary)),
+          if (running && text.isNotEmpty)
+            Text('▌', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary)),
           if (hasActions || failed || hasUsage)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Row(
                 children: [
                   if (hasActions) ...[
-                    Transform.translate(offset: const Offset(-6, 0), child: CopyButton(text, tooltip: '复制回复')),
-                    if (endedAt != null) Padding(padding: const EdgeInsets.only(left: 2), child: Text(formatMessageTime(endedAt!), style: muted)),
+                    Transform.translate(
+                      offset: const Offset(-6, 0),
+                      child: CopyButton(text, tooltip: '复制回复'),
+                    ),
+                    if (endedAt != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 2),
+                        child: Text(formatMessageTime(endedAt!), style: muted),
+                      ),
                   ],
                   const Spacer(),
                   if (hasUsage) ...[

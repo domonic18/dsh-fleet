@@ -213,7 +213,13 @@ class _EffortSliderTrack extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: scheme.onSurface,
                         shape: BoxShape.circle,
-                        boxShadow: [BoxShadow(color: scheme.shadow.withValues(alpha: 0.4), blurRadius: 6, offset: const Offset(0, 2))],
+                        boxShadow: [
+                          BoxShadow(
+                            color: scheme.shadow.withValues(alpha: 0.4),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                     ),
                   ),

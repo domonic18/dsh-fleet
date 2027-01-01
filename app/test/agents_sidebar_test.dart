@@ -8,6 +8,7 @@ import 'package:fleet/ui/agents/conversation_rows.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'agents_sidebar_fixture.dart';
 
 void main() {
@@ -108,7 +109,13 @@ void main() {
 
   testWidgets('会话列：头部机器人名 + 新建对话；空态「还没有对话」；无机器人时两列空态', (tester) async {
     String? createdFor;
-    await pumpSidebar(tester, workspaces: const [bot], conversations: const [], dshSessions: const [], onCreateConversation: (id) => createdFor = id);
+    await pumpSidebar(
+      tester,
+      workspaces: const [bot],
+      conversations: const [],
+      dshSessions: const [],
+      onCreateConversation: (id) => createdFor = id,
+    );
     expect(inConversations('alpha'), findsOneWidget);
     expect(inConversations('还没有对话'), findsOneWidget);
     final create = find.descendant(of: find.byType(AgentsSidebar), matching: find.byTooltip('新建对话'));
@@ -116,7 +123,13 @@ void main() {
     await tester.tap(create);
     expect(createdFor, 'w1');
 
-    await pumpSidebar(tester, workspaces: const [], conversations: const [], dshSessions: const [], selectedWorkspaceId: null);
+    await pumpSidebar(
+      tester,
+      workspaces: const [],
+      conversations: const [],
+      dshSessions: const [],
+      selectedWorkspaceId: null,
+    );
     expect(find.text('还没有机器人'), findsOneWidget);
     expect(find.text('机器人 · 0'), findsOneWidget);
     expect(inConversations('会话'), findsOneWidget);
@@ -206,5 +219,4 @@ void main() {
     expect(readPref('fleet.conversationColumnCollapsed'), '1');
     expect(find.byType(ConversationListColumn), findsNothing);
   });
-
 }

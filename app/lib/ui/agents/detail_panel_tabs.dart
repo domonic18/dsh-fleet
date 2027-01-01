@@ -15,7 +15,11 @@ import 'diff_card.dart';
 import 'todo_card.dart';
 
 /// 详情面板可用 tab 与回落后的当前 tab（无对应数据的 tab 隐藏并回落到信息页）；files = 会话有工作目录才给文件树
-({List<DetailPanelTab> tabs, DetailTab active}) buildDetailTabs(DetailData data, DetailTab requested, {bool files = false}) {
+({List<DetailPanelTab> tabs, DetailTab active}) buildDetailTabs(
+  DetailData data,
+  DetailTab requested, {
+  bool files = false,
+}) {
   final available = [
     DetailTab.info,
     if (data.latestTodo != null) DetailTab.todo,
@@ -126,7 +130,9 @@ class UsageTab extends StatelessWidget {
           message: total.describe(),
           child: Row(
             children: [
-              Expanded(child: Text('合计', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text('合计', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
+              ),
               Text(total.formatSummary(totalSteps), style: muted),
             ],
           ),

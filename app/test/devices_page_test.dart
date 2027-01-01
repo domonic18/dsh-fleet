@@ -12,7 +12,14 @@ class _FakeApp extends AppStateController {
   Future<AgentsState> build() async => const AgentsState(
     workspaces: [
       WorkspaceRecord(id: 'w1', path: '/Users/me/alpha', name: 'alpha', addedAt: '2026-12-01T00:00:00.000Z'),
-      WorkspaceRecord(id: 'w2', path: '/srv/gamma', name: 'gamma', addedAt: '2026-12-02T00:00:00.000Z', deviceId: 'dev1', deviceName: 'GPU 盒子'),
+      WorkspaceRecord(
+        id: 'w2',
+        path: '/srv/gamma',
+        name: 'gamma',
+        addedAt: '2026-12-02T00:00:00.000Z',
+        deviceId: 'dev1',
+        deviceName: 'GPU 盒子',
+      ),
     ],
     conversations: [],
     catalog: [],
@@ -26,26 +33,63 @@ class _FakeDevices extends DevicesController {
   @override
   Future<DeviceView> update(String id, Map<String, dynamic> fields) async {
     updates.add({'id': id, ...fields});
-    return DeviceView.fromJson({'id': id, ...fields, 'sshHost': 'gpu-box', 'remoteDir': '/srv', 'addedAt': '2026-12-01T00:00:00.000Z', 'status': 'online'});
+    return DeviceView.fromJson({
+      'id': id,
+      ...fields,
+      'sshHost': 'gpu-box',
+      'remoteDir': '/srv',
+      'addedAt': '2026-12-01T00:00:00.000Z',
+      'status': 'online',
+    });
   }
 
   @override
-  DevicesState build() => const DevicesState(devices: [
-    DeviceView(id: 'dev1', name: 'GPU 盒子', sshHost: 'gpu-box', remoteDir: '/srv', addedAt: '2026-12-01T00:00:00.000Z', status: DeviceStatus.online),
-    DeviceView(id: 'dev2', name: '旧机器', sshHost: 'old-box', remoteDir: '/srv', addedAt: '2026-12-02T00:00:00.000Z', status: DeviceStatus.error, detail: 'SSH 连接失败'),
-  ], loaded: true);
+  DevicesState build() => const DevicesState(
+    devices: [
+      DeviceView(
+        id: 'dev1',
+        name: 'GPU 盒子',
+        sshHost: 'gpu-box',
+        remoteDir: '/srv',
+        addedAt: '2026-12-01T00:00:00.000Z',
+        status: DeviceStatus.online,
+      ),
+      DeviceView(
+        id: 'dev2',
+        name: '旧机器',
+        sshHost: 'old-box',
+        remoteDir: '/srv',
+        addedAt: '2026-12-02T00:00:00.000Z',
+        status: DeviceStatus.error,
+        detail: 'SSH 连接失败',
+      ),
+    ],
+    loaded: true,
+  );
 }
 
 class _FakePasswordDevice extends DevicesController {
   @override
-  DevicesState build() => const DevicesState(devices: [
-    DeviceView(id: 'dev9', name: 'NAS', sshHost: 'nas', remoteDir: '~/work', addedAt: '2026-12-01T00:00:00.000Z', status: DeviceStatus.online, username: 'deploy', port: 22, authMethod: 'password'),
-  ], loaded: true);
+  DevicesState build() => const DevicesState(
+    devices: [
+      DeviceView(
+        id: 'dev9',
+        name: 'NAS',
+        sshHost: 'nas',
+        remoteDir: '~/work',
+        addedAt: '2026-12-01T00:00:00.000Z',
+        status: DeviceStatus.online,
+        username: 'deploy',
+        port: 22,
+        authMethod: 'password',
+      ),
+    ],
+    loaded: true,
+  );
 
   @override
-  Future<DeviceView> update(String id, Map<String, dynamic> fields) => _FakeDevices.updates.isEmpty
-      ? _FakeDevices().update(id, fields)
-      : throw StateError('unexpected');
+  Future<DeviceView> update(String id, Map<String, dynamic> fields) =>
+      _FakeDevices.updates.isEmpty ? _FakeDevices().update(id, fields) : throw StateError('unexpected');
 }
 
 void main() {
@@ -60,10 +104,19 @@ void main() {
         overrides: [
           appStateProvider.overrideWith(() => _FakeApp()),
           devicesProvider.overrideWith(() => _FakeDevices()),
-          sshConfigProvider.overrideWith((ref) async => const [
-            SshConfigEntry(alias: 'nas', host: 'nas.lan', username: 'deploy', port: 2222, added: true),
-            SshConfigEntry(alias: 'gpu-box', host: 'gpu-box.lan', username: 'admin', port: 2222, identityFile: '~/.ssh/id_ed25519', added: false),
-          ]),
+          sshConfigProvider.overrideWith(
+            (ref) async => const [
+              SshConfigEntry(alias: 'nas', host: 'nas.lan', username: 'deploy', port: 2222, added: true),
+              SshConfigEntry(
+                alias: 'gpu-box',
+                host: 'gpu-box.lan',
+                username: 'admin',
+                port: 2222,
+                identityFile: '~/.ssh/id_ed25519',
+                added: false,
+              ),
+            ],
+          ),
         ],
         child: const MaterialApp(home: Scaffold(body: DevicesPage())),
       ),
@@ -96,10 +149,19 @@ void main() {
         overrides: [
           appStateProvider.overrideWith(() => _FakeApp()),
           devicesProvider.overrideWith(() => _FakeDevices()),
-          sshConfigProvider.overrideWith((ref) async => const [
-            SshConfigEntry(alias: 'nas', host: 'nas.lan', username: 'deploy', port: 2222, added: true),
-            SshConfigEntry(alias: 'gpu-box', host: 'gpu-box.lan', username: 'admin', port: 2222, identityFile: '~/.ssh/id_ed25519', added: false),
-          ]),
+          sshConfigProvider.overrideWith(
+            (ref) async => const [
+              SshConfigEntry(alias: 'nas', host: 'nas.lan', username: 'deploy', port: 2222, added: true),
+              SshConfigEntry(
+                alias: 'gpu-box',
+                host: 'gpu-box.lan',
+                username: 'admin',
+                port: 2222,
+                identityFile: '~/.ssh/id_ed25519',
+                added: false,
+              ),
+            ],
+          ),
         ],
         child: const MaterialApp(home: Scaffold(body: DevicesPage())),
       ),
@@ -124,10 +186,19 @@ void main() {
         overrides: [
           appStateProvider.overrideWith(() => _FakeApp()),
           devicesProvider.overrideWith(() => _FakeDevices()),
-          sshConfigProvider.overrideWith((ref) async => const [
-            SshConfigEntry(alias: 'nas', host: 'nas.lan', username: 'deploy', port: 2222, added: true),
-            SshConfigEntry(alias: 'gpu-box', host: 'gpu-box.lan', username: 'admin', port: 2222, identityFile: '~/.ssh/id_ed25519', added: false),
-          ]),
+          sshConfigProvider.overrideWith(
+            (ref) async => const [
+              SshConfigEntry(alias: 'nas', host: 'nas.lan', username: 'deploy', port: 2222, added: true),
+              SshConfigEntry(
+                alias: 'gpu-box',
+                host: 'gpu-box.lan',
+                username: 'admin',
+                port: 2222,
+                identityFile: '~/.ssh/id_ed25519',
+                added: false,
+              ),
+            ],
+          ),
         ],
         child: const MaterialApp(home: Scaffold(body: DevicesPage())),
       ),
@@ -161,7 +232,10 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appStateProvider.overrideWith(() => _FakeApp()), devicesProvider.overrideWith(() => _FakeDevices())],
+        overrides: [
+          appStateProvider.overrideWith(() => _FakeApp()),
+          devicesProvider.overrideWith(() => _FakeDevices()),
+        ],
         child: const MaterialApp(home: Scaffold(body: DevicesPage())),
       ),
     );
@@ -192,7 +266,10 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appStateProvider.overrideWith(() => _FakeApp()), devicesProvider.overrideWith(() => _FakePasswordDevice())],
+        overrides: [
+          appStateProvider.overrideWith(() => _FakeApp()),
+          devicesProvider.overrideWith(() => _FakePasswordDevice()),
+        ],
         child: const MaterialApp(home: Scaffold(body: DevicesPage())),
       ),
     );
@@ -207,7 +284,17 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(_FakeDevices.updates, [
-      {'id': 'dev9', 'name': 'NAS', 'sshHost': 'nas', 'remoteDir': '~/work', 'username': 'deploy', 'port': 2222, 'authMethod': 'password', 'identityFile': null, 'password': ''},
+      {
+        'id': 'dev9',
+        'name': 'NAS',
+        'sshHost': 'nas',
+        'remoteDir': '~/work',
+        'username': 'deploy',
+        'port': 2222,
+        'authMethod': 'password',
+        'identityFile': null,
+        'password': '',
+      },
     ]);
   });
 }

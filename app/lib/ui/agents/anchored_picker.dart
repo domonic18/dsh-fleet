@@ -35,13 +35,21 @@ class PickerMenu extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Align(alignment: Alignment.centerLeft, child: Text(title, style: theme.textTheme.titleSmall)),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(title, style: theme.textTheme.titleSmall),
+          ),
         ),
-        Flexible(child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: children)),
+        Flexible(
+          child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: children),
+        ),
         if (footnote != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            child: Text(footnote, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            child: Text(
+              footnote,
+              style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
           ),
       ],
     );

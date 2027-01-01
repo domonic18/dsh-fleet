@@ -143,7 +143,11 @@ class _AgentTile extends StatelessWidget {
                       const SizedBox(width: 6),
                       Tooltip(
                         message: available ? '可用' : '未检测到 CLI',
-                        child: Icon(Icons.circle, size: 8, color: available ? AppStatusColors.of(context).ok : scheme.error),
+                        child: Icon(
+                          Icons.circle,
+                          size: 8,
+                          color: available ? AppStatusColors.of(context).ok : scheme.error,
+                        ),
                       ),
                     ],
                   ),

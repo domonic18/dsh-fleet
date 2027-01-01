@@ -21,10 +21,11 @@ FileTreeDirState Function(String) stateOf(Map<String, FileTreeDirState> states, 
 };
 
 List<String> names(List<FileTreeLine> lines) => [
-  for (final line in lines) switch (line) {
-    FileTreeEntryLine(:final entry) => entry.name,
-    FileTreeMessageLine(:final kind) => kind.name,
-  },
+  for (final line in lines)
+    switch (line) {
+      FileTreeEntryLine(:final entry) => entry.name,
+      FileTreeMessageLine(:final kind) => kind.name,
+    },
 ];
 
 void main() {
@@ -35,7 +36,9 @@ void main() {
         root: '/w',
         expanded: {'/w/alpha'},
         stateOf: stateOf({
-          '/w': FileTreeDirState.ready(listing('/w', [dir('/w/alpha'), dir('/w/beta'), file('/w/a.md'), file('/w/b.txt', size: 5)])),
+          '/w': FileTreeDirState.ready(
+            listing('/w', [dir('/w/alpha'), dir('/w/beta'), file('/w/a.md'), file('/w/b.txt', size: 5)]),
+          ),
           '/w/alpha': FileTreeDirState.ready(listing('/w/alpha', [file('/w/alpha/x.ts')])),
         }, calls),
         gitByPath: const {},
@@ -55,7 +58,9 @@ void main() {
         root: '/w',
         expanded: {'/w/alpha', '/w/beta', '/w/gamma', '/w/delta'},
         stateOf: stateOf({
-          '/w': FileTreeDirState.ready(listing('/w', [dir('/w/alpha'), dir('/w/beta'), dir('/w/gamma'), dir('/w/delta')])),
+          '/w': FileTreeDirState.ready(
+            listing('/w', [dir('/w/alpha'), dir('/w/beta'), dir('/w/gamma'), dir('/w/delta')]),
+          ),
           '/w/alpha': const FileTreeDirState.loading(),
           '/w/beta': const FileTreeDirState.failed('路径不存在或无法访问'),
           '/w/gamma': FileTreeDirState.ready(listing('/w/gamma', [file('/w/gamma/g.txt')], truncated: true)),
@@ -268,7 +273,11 @@ void main() {
   group('gitHintLabel / GitStatusDto.fromJson', () {
     test('仓库：有变更报工作区内数量，无变更不提示，截断提示', () {
       expect(gitHintLabel(null), isNull);
-      const repo = GitRepository(root: '/r', entries: [GitStatusEntry(path: 'a', code: 'M')], truncated: false);
+      const repo = GitRepository(
+        root: '/r',
+        entries: [GitStatusEntry(path: 'a', code: 'M')],
+        truncated: false,
+      );
       expect(gitHintLabel(repo, changed: 1), '1 处变更');
       expect(gitHintLabel(repo), isNull);
       expect(gitHintLabel(const GitRepository(root: '/r', entries: [], truncated: true)), '变更过多');
@@ -295,7 +304,11 @@ void main() {
       expect(repo, isA<GitRepository>());
       final entries = (repo as GitRepository).entries;
       expect(entries[1].from, 'old.ts');
-      final unavailable = GitStatusDto.fromJson({'kind': 'unavailable', 'reason': 'not-repository', 'detail': 'fatal: not a git repository'});
+      final unavailable = GitStatusDto.fromJson({
+        'kind': 'unavailable',
+        'reason': 'not-repository',
+        'detail': 'fatal: not a git repository',
+      });
       expect(unavailable, isA<GitUnavailable>());
       expect((unavailable as GitUnavailable).detail, 'fatal: not a git repository');
       expect(GitStatusDto.fromJson({'kind': 'unavailable'}), isA<GitUnavailable>());

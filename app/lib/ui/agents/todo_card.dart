@@ -29,7 +29,10 @@ class TodoCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text('任务进度', style: theme.textTheme.titleSmall?.copyWith(fontSize: 13)),
                 const SizedBox(width: 8),
-                Text('$done/${todos.length}', style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(
+                  '$done/${todos.length}',
+                  style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
                 const Spacer(),
                 SizedBox(
                   width: 56,

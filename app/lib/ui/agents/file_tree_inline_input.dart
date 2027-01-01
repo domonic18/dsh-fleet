@@ -30,7 +30,9 @@ class FileTreeInlineInput extends StatefulWidget {
 class _FileTreeInlineInputState extends State<FileTreeInlineInput> {
   final _focusNode = FocusNode();
   // 重命名默认只选中主文件名：改扩展名的机会少
-  late final _controller = TextEditingController.fromValue(TextEditingValue(text: widget.initialName, selection: _initialSelection));
+  late final _controller = TextEditingController.fromValue(
+    TextEditingValue(text: widget.initialName, selection: _initialSelection),
+  );
   bool _settled = false;
 
   TextSelection get _initialSelection {

@@ -13,7 +13,13 @@ void _write(DshTimeline timeline, {String result = '已创建', bool failed = fa
     'type': 'tool/result',
     'seq': 2,
     'data': {
-      'message': {'toolCallId': 'c1', 'isError': failed, 'content': [{'type': 'text', 'text': result}]},
+      'message': {
+        'toolCallId': 'c1',
+        'isError': failed,
+        'content': [
+          {'type': 'text', 'text': result},
+        ],
+      },
       'meta': {'operation': 'create', 'path': '/w/a.md', 'diffs': []},
     },
   });
@@ -51,7 +57,10 @@ void main() {
     timeline.applyEvent({
       'type': 'tool/result',
       'seq': 2,
-      'data': {'message': {'toolCallId': 'c1'}, 'meta': {'operation': 'overwrite', 'path': '/w/a.md', 'diffs': []}},
+      'data': {
+        'message': {'toolCallId': 'c1'},
+        'meta': {'operation': 'overwrite', 'path': '/w/a.md', 'diffs': []},
+      },
     });
     expect(_tool(timeline).diff, isNull);
 

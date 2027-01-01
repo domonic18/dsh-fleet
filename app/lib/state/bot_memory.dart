@@ -16,5 +16,6 @@ class BotMemoryController extends AsyncNotifier<BotMemory> {
   }
 }
 
-final botMemoryProvider = AsyncNotifierProvider.autoDispose
-    .family<BotMemoryController, BotMemory, String>(BotMemoryController.new);
+final botMemoryProvider = AsyncNotifierProvider.autoDispose.family<BotMemoryController, BotMemory, String>(
+  BotMemoryController.new,
+);

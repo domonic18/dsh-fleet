@@ -49,13 +49,8 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> with SessionInp
   }
 
   // 回合 → 行：与外部 Agent 对话页同构（用户气泡、可见条目、过程摘要折叠、统计脚注、操作行只挂最后一条回复、失败重试）
-  List<Widget> _rows(List<TurnGroup> groups, bool running) => buildTurnRows(
-    groups,
-    conversationId: widget.sessionId,
-    running: running,
-    onRespond: (_, _) {},
-    onRetry: _retry,
-  );
+  List<Widget> _rows(List<TurnGroup> groups, bool running) =>
+      buildTurnRows(groups, conversationId: widget.sessionId, running: running, onRespond: (_, _) {}, onRetry: _retry);
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +89,8 @@ class _DshSessionViewState extends ConsumerState<DshSessionView> with SessionInp
         onSkill: (anchor) => pickDshSkillFlow(context, widget.sessionId, anchor, inputController),
         effortLabel: efforts.isEmpty ? null : dshEffortLabel(modelCatalog, projection.modelRef),
         onEffort: efforts.isEmpty ? null : (anchor) => pickDshEffortFlow(context, ref, widget.sessionId, anchor),
-        onWithdrawQueue: () => guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).clearQueue()),
+        onWithdrawQueue: () =>
+            guardApi(context, () => ref.read(dshSessionProvider(widget.sessionId).notifier).clearQueue()),
       ),
     );
   }
@@ -139,31 +135,31 @@ class _ComposerArea extends StatelessWidget {
     return ComposerShell(
       above: [if (projection.queue.isNotEmpty) QueueChip(count: projection.queue.length, onWithdraw: onWithdrawQueue)],
       child: PromptComposer(
-              controller: controller,
-              running: running,
-              enterSends: enterSends,
-              onSend: onSend,
-              onCancel: onCancel,
-              leading: showPermission
-                  ? SessionCapsule(
-                      icon: Icons.shield_outlined,
-                      label: dshPermissionLabel(permissionCatalog, projection.permissionPreset),
-                      onPressed: running || permissionCatalog == null ? null : onPermission,
-                      dangerous: dshDangerousPresets.contains(preset),
-                    )
-                  : null,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SessionCapsule(icon: Icons.auto_awesome_outlined, label: '技能', onPressed: onSkill),
-                  if (effortLabel != null && onEffort != null) ...[
-                    const SizedBox(width: 6),
-                    SessionCapsule(icon: Icons.psychology_outlined, label: effortLabel, onPressed: running ? null : onEffort),
-                  ],
-                ],
-              ),
-              hint: '给 DSH 发消息…',
-            ),
+        controller: controller,
+        running: running,
+        enterSends: enterSends,
+        onSend: onSend,
+        onCancel: onCancel,
+        leading: showPermission
+            ? SessionCapsule(
+                icon: Icons.shield_outlined,
+                label: dshPermissionLabel(permissionCatalog, projection.permissionPreset),
+                onPressed: running || permissionCatalog == null ? null : onPermission,
+                dangerous: dshDangerousPresets.contains(preset),
+              )
+            : null,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SessionCapsule(icon: Icons.auto_awesome_outlined, label: '技能', onPressed: onSkill),
+            if (effortLabel != null && onEffort != null) ...[
+              const SizedBox(width: 6),
+              SessionCapsule(icon: Icons.psychology_outlined, label: effortLabel, onPressed: running ? null : onEffort),
+            ],
+          ],
+        ),
+        hint: '给 DSH 发消息…',
+      ),
     );
   }
 }

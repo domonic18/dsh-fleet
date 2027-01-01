@@ -22,7 +22,8 @@ sealed class SessionRef {
   bool get isSession => this is ConversationSelection || this is DshSessionSelection;
 
   /// 选中的是不是这个对话 / 这个 DSH 会话
-  bool selectsConversation(String id) => this is ConversationSelection && (this as ConversationSelection).conversationId == id;
+  bool selectsConversation(String id) =>
+      this is ConversationSelection && (this as ConversationSelection).conversationId == id;
 
   bool selectsSession(String id) => this is DshSessionSelection && (this as DshSessionSelection).sessionId == id;
 }
@@ -76,7 +77,8 @@ final class DshSessionSelection extends SessionRef {
   final String sessionId;
 
   @override
-  bool operator ==(Object other) => other is DshSessionSelection && other.workspaceId == workspaceId && other.sessionId == sessionId;
+  bool operator ==(Object other) =>
+      other is DshSessionSelection && other.workspaceId == workspaceId && other.sessionId == sessionId;
 
   @override
   int get hashCode => Object.hash(workspaceId, sessionId);
@@ -199,7 +201,9 @@ class SessionSelectionController extends Notifier<SessionRef> {
     final draft = ref.read(appStateProvider).value?.conversations.byId(id);
     if (draft == null || !isEmptyDraft(draft)) return;
     final live = ref.read(conversationProvider(id));
-    if (live?.conversation?.status == ConversationStatus.running || (live?.timeline?.entries.isNotEmpty ?? false)) return;
+    if (live?.conversation?.status == ConversationStatus.running || (live?.timeline?.entries.isNotEmpty ?? false)) {
+      return;
+    }
     unawaited(_discard(id));
   }
 
@@ -212,10 +216,14 @@ class SessionSelectionController extends Notifier<SessionRef> {
   }
 }
 
-final sessionSelectionProvider = NotifierProvider<SessionSelectionController, SessionRef>(SessionSelectionController.new);
+final sessionSelectionProvider = NotifierProvider<SessionSelectionController, SessionRef>(
+  SessionSelectionController.new,
+);
 
-final effectiveSelectionProvider = Provider<SessionRef>((ref) => resolveSelection(
-      ref.watch(appStateProvider).value,
-      ref.watch(dshStateProvider).value?.sessions ?? const <SessionSummary>[],
-      ref.watch(sessionSelectionProvider),
-    ));
+final effectiveSelectionProvider = Provider<SessionRef>(
+  (ref) => resolveSelection(
+    ref.watch(appStateProvider).value,
+    ref.watch(dshStateProvider).value?.sessions ?? const <SessionSummary>[],
+    ref.watch(sessionSelectionProvider),
+  ),
+);

@@ -15,7 +15,10 @@ Future<void> _pumpView(WidgetTester tester, FakeSseFactory sse, Widget view) => 
 );
 
 void main() {
-  for (final (label, view) in [('外部对话', const ConversationView(conversationId: 'c1')), ('DSH 会话', const DshSessionView(sessionId: 's1'))]) {
+  for (final (label, view) in [
+    ('外部对话', const ConversationView(conversationId: 'c1')),
+    ('DSH 会话', const DshSessionView(sessionId: 's1')),
+  ]) {
     testWidgets('$label：事件流进终态显示原因与重试，重试停旧流重建', (tester) async {
       final sse = FakeSseFactory();
       await _pumpView(tester, sse, view);

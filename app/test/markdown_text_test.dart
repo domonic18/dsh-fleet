@@ -5,7 +5,9 @@ import 'package:fleet/ui/common/code_block.dart';
 import 'package:fleet/ui/common/copy_button.dart';
 import 'package:fleet/ui/common/markdown_text.dart';
 
-Widget _host(Widget child) => MaterialApp(home: Scaffold(body: SingleChildScrollView(child: child)));
+Widget _host(Widget child) => MaterialApp(
+  home: Scaffold(body: SingleChildScrollView(child: child)),
+);
 
 void main() {
   test('isOpenableLink 只放行 http/https/mailto', () {

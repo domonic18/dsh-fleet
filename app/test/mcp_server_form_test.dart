@@ -73,7 +73,8 @@ Future<void> _save(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-List<TextFormField> _fields(WidgetTester tester) => tester.widgetList<TextFormField>(find.byType(TextFormField)).toList();
+List<TextFormField> _fields(WidgetTester tester) =>
+    tester.widgetList<TextFormField>(find.byType(TextFormField)).toList();
 
 void main() {
   test('toPayload 按传输方式只带本组键，oauth/reconnect/超时原样带回', () {
@@ -147,9 +148,7 @@ void main() {
 
   testWidgets('新建重名被拦截；http 校验 URL 且模板 URL 放行，请求头按冒号拆分', (tester) async {
     _useTallViewport(tester);
-    final config = _FakeMcpConfig(
-      const McpState(writable: true, revision: 0, servers: [_existingRecord]),
-    );
+    final config = _FakeMcpConfig(const McpState(writable: true, revision: 0, servers: [_existingRecord]));
     await tester.pumpWidget(_host(config));
     await _open(tester);
 

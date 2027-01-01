@@ -55,11 +55,21 @@ class _DiffCardState extends State<DiffCard> {
         title: Row(
           children: [
             Expanded(
-              child: Text(widget.diff.path, style: const TextStyle(fontSize: 13, fontFamily: 'monospace'), overflow: TextOverflow.ellipsis),
+              child: Text(
+                widget.diff.path,
+                style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            Text('+${_result.added}', style: TextStyle(fontSize: 12, color: addColor, fontFamily: 'monospace')),
+            Text(
+              '+${_result.added}',
+              style: TextStyle(fontSize: 12, color: addColor, fontFamily: 'monospace'),
+            ),
             const SizedBox(width: 6),
-            Text('−${_result.removed}', style: TextStyle(fontSize: 12, color: removeColor, fontFamily: 'monospace')),
+            Text(
+              '−${_result.removed}',
+              style: TextStyle(fontSize: 12, color: removeColor, fontFamily: 'monospace'),
+            ),
             const SizedBox(width: 4),
             CopyButton(toUnifiedPatch(widget.diff.path, _result), tooltip: '复制补丁'),
           ],

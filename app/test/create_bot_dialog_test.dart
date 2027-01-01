@@ -20,7 +20,11 @@ ProviderScope _scope({String? deviceId, String? deviceName}) => ProviderScope(
         return const DirListing(path: '/srv/proj', parent: '/srv', dirs: []);
       }
       if (path == '/srv') {
-        return const DirListing(path: '/srv', parent: '/', dirs: [DirEntry(name: 'proj', path: '/srv/proj')]);
+        return const DirListing(
+          path: '/srv',
+          parent: '/',
+          dirs: [DirEntry(name: 'proj', path: '/srv/proj')],
+        );
       }
       if (path == '/Users/me') {
         return const DirListing(
@@ -39,7 +43,13 @@ ProviderScope _scope({String? deviceId, String? deviceName}) => ProviderScope(
     home: Builder(
       builder: (context) => TextButton(
         onPressed: () async {
-          _result = await showCreateBotDialog(context, deviceName == null ? '/Users/me' : '/srv', recentPaths: const ['/Users/me/other'], deviceId: deviceId, deviceName: deviceName);
+          _result = await showCreateBotDialog(
+            context,
+            deviceName == null ? '/Users/me' : '/srv',
+            recentPaths: const ['/Users/me/other'],
+            deviceId: deviceId,
+            deviceName: deviceName,
+          );
         },
         child: const Text('open'),
       ),
@@ -113,7 +123,12 @@ void main() {
             onPressed: () async {
               result = await confirmRemoveBot(
                 context,
-                const WorkspaceRecord(id: 'w1', path: '/Users/me/proj', name: 'myproj', addedAt: '2026-12-01T00:00:00.000Z'),
+                const WorkspaceRecord(
+                  id: 'w1',
+                  path: '/Users/me/proj',
+                  name: 'myproj',
+                  addedAt: '2026-12-01T00:00:00.000Z',
+                ),
               );
             },
             child: const Text('open'),

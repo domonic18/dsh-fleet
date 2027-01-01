@@ -26,7 +26,12 @@ void main() {
 
     // 离线设备机器人置灰不可选；在线的照常
     final offlineRow = tester.widget<BotRow>(find.ancestor(of: inBots('delta'), matching: find.byType(BotRow)));
-    expect(tester.widget<Opacity>(find.ancestor(of: find.byWidget(offlineRow), matching: find.byType(Opacity)).first).opacity, 0.45);
+    expect(
+      tester
+          .widget<Opacity>(find.ancestor(of: find.byWidget(offlineRow), matching: find.byType(Opacity)).first)
+          .opacity,
+      0.45,
+    );
     await tester.tap(inBots('delta'), warnIfMissed: false);
     expect(container.read(sessionSelectionProvider), isNot(const BotSelection('w4')));
     await tester.tap(inBots('gamma'));
@@ -43,14 +48,27 @@ void main() {
       devices: devices,
       onAddBot: added.add,
     );
-    await tester.tap(find.descendant(of: find.ancestor(of: find.text('GPU 盒子 · SSH'), matching: find.byType(Row)).first, matching: find.byTooltip('设备操作')));
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(of: find.text('GPU 盒子 · SSH'), matching: find.byType(Row)).first,
+        matching: find.byTooltip('设备操作'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('在此设备添加机器人'));
     await tester.pumpAndSettle();
     expect(added, ['dev1']);
 
-    await tester.tap(find.descendant(of: find.ancestor(of: find.text('旧机器 · SSH'), matching: find.byType(Row)).first, matching: find.byTooltip('设备操作')));
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(of: find.text('旧机器 · SSH'), matching: find.byType(Row)).first,
+        matching: find.byTooltip('设备操作'),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(tester.widget<PopupMenuItem<String>>(find.widgetWithText(PopupMenuItem<String>, '在此设备添加机器人')).enabled, isFalse);
+    expect(
+      tester.widget<PopupMenuItem<String>>(find.widgetWithText(PopupMenuItem<String>, '在此设备添加机器人')).enabled,
+      isFalse,
+    );
   });
 }

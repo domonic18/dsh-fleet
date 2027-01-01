@@ -5,7 +5,8 @@ bool isEmptyDraft(ConversationRecord conversation) =>
     conversation.title.isEmpty && conversation.status == ConversationStatus.idle && conversation.pinned != true;
 
 // 目录路径归一去尾斜杠（根 / 除外）
-String normalizeDirPath(String path) => path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+String normalizeDirPath(String path) =>
+    path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
 
 bool sameDirPath(String? a, String? b) => a != null && b != null && normalizeDirPath(a) == normalizeDirPath(b);
 

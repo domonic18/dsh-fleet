@@ -35,7 +35,8 @@ class ImApi {
 
   Future<List<ImChannel>> channels() => fetchImChannels();
   Future<List<ImBinding>> bindings() => fetchImBindings();
-  Future<ImPairTicket> beginPair(String conversationId, String channel) => beginImPair(conversationId, channel: channel);
+  Future<ImPairTicket> beginPair(String conversationId, String channel) =>
+      beginImPair(conversationId, channel: channel);
   Future<void> unbind(String conversationId, String channel) => removeImBinding(conversationId, channel: channel);
   Future<void> disconnect() => disconnectFeishu();
 }
@@ -66,7 +67,12 @@ class ImController extends Notifier<ImState> {
       // 慢到的旧轮询不能把状态改回去
       if (requested < _applied) return;
       _applied = requested;
-      if (state.loaded && state.error == null && _sameChannels(state.channels, channels) && _sameBindings(state.bindings, bindings)) return;
+      if (state.loaded &&
+          state.error == null &&
+          _sameChannels(state.channels, channels) &&
+          _sameBindings(state.bindings, bindings)) {
+        return;
+      }
       state = ImState(channels: channels, bindings: bindings, loaded: true);
     } catch (error) {
       if (requested < _applied) return;
@@ -114,7 +120,13 @@ bool _sameBindings(List<ImBinding> a, List<ImBinding> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {
     final (x, y) = (a[i], b[i]);
-    if (x.channel != y.channel || x.chatId != y.chatId || x.conversationId != y.conversationId || x.title != y.title || x.missing != y.missing) return false;
+    if (x.channel != y.channel ||
+        x.chatId != y.chatId ||
+        x.conversationId != y.conversationId ||
+        x.title != y.title ||
+        x.missing != y.missing) {
+      return false;
+    }
   }
   return true;
 }

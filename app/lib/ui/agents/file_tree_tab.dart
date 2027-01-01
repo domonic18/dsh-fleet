@@ -23,7 +23,13 @@ const _refreshDebounce = Duration(milliseconds: 180);
 /// 详情面板「文件」tab：工作区目录的懒加载树 + git 着色 + 本会话改动标记。
 /// 点文件在预览列打开；右键给新建 / 复制路径 / 重命名 / 删除；工具收尾 / 回合结束后防抖自动刷新
 class FileTreeTab extends ConsumerStatefulWidget {
-  const FileTreeTab({required this.rootPath, required this.diffs, required this.finishedTools, required this.running, super.key});
+  const FileTreeTab({
+    required this.rootPath,
+    required this.diffs,
+    required this.finishedTools,
+    required this.running,
+    super.key,
+  });
 
   final String rootPath;
   final List<DiffInfo> diffs;
@@ -104,7 +110,8 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
     if (mounted) ref.read(fileOpsProvider).refresh(widget.rootPath);
   }
 
-  void _open(FileTreeEntry entry) => ref.read(filePreviewProvider.notifier).open(workspacePath: widget.rootPath, path: entry.path);
+  void _open(FileTreeEntry entry) =>
+      ref.read(filePreviewProvider.notifier).open(workspacePath: widget.rootPath, path: entry.path);
 
   void _toggle(String path) => setState(() {
     if (!_expanded.remove(path)) _expanded.add(path);
@@ -127,7 +134,13 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
 
   void _startRename(FileTreeEntryLine line) => setState(() {
     _inputAutofocus = true;
-    _input = FileTreeInput(kind: FileTreeInputKind.rename, parentPath: parentDir(line.entry.path), depth: line.depth, path: line.entry.path, text: line.entry.name);
+    _input = FileTreeInput(
+      kind: FileTreeInputKind.rename,
+      parentPath: parentDir(line.entry.path),
+      depth: line.depth,
+      path: line.entry.path,
+      text: line.entry.name,
+    );
   });
 
   void _closeInput() => setState(() => _input = null);
@@ -146,7 +159,12 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
     setState(() => _input = null);
     try {
       if (path == null) {
-        await ops.create(root: widget.rootPath, parentPath: input.parentPath, name: value, dir: input.kind == FileTreeInputKind.folder);
+        await ops.create(
+          root: widget.rootPath,
+          parentPath: input.parentPath,
+          name: value,
+          dir: input.kind == FileTreeInputKind.folder,
+        );
       } else {
         final target = await ops.rename(root: widget.rootPath, path: path, name: value);
         if (mounted) {
@@ -212,7 +230,9 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
   Widget build(BuildContext context) {
     final gitAsync = ref.watch(gitStatusProvider(widget.rootPath));
     final git = gitAsync.value;
-    final gitCodes = git is GitRepository ? gitCodesByPath(git, widget.rootPath) : (codes: const <String, String>{}, changed: 0);
+    final gitCodes = git is GitRepository
+        ? gitCodesByPath(git, widget.rootPath)
+        : (codes: const <String, String>{}, changed: 0);
     final changedPaths = {for (final diff in widget.diffs) resolveTreePath(widget.rootPath, diff.path)};
     final changedDirs = {for (final path in changedPaths) ...ancestorDirs(widget.rootPath, path)};
     final lines = buildFileTreeLines(
@@ -244,7 +264,13 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
         FileTreeFilterField(controller: _filter, onChanged: _onFilterChanged, onSubmitted: _openFirstMatch),
         Expanded(
           child: _query.isEmpty
-              ? _tree(lines, insertIndex: insertIndex, renamePath: renamePath, latestDiff: latestDiff, selectedPath: selectedPath)
+              ? _tree(
+                  lines,
+                  insertIndex: insertIndex,
+                  renamePath: renamePath,
+                  latestDiff: latestDiff,
+                  selectedPath: selectedPath,
+                )
               : FileTreeMatchList(
                   root: _root,
                   query: _query,
@@ -280,7 +306,9 @@ class _FileTreeTabState extends ConsumerState<FileTreeTab> {
             FileTreeEntryLine() => _entryRow(line, latestDiff, selectedPath),
             final FileTreeMessageLine message => FileTreeMessageRow(
               line: message,
-              onRetry: message.kind == FileTreeMessageKind.failed ? () => ref.invalidate(fileTreeProvider(message.path)) : null,
+              onRetry: message.kind == FileTreeMessageKind.failed
+                  ? () => ref.invalidate(fileTreeProvider(message.path))
+                  : null,
             ),
           };
         },

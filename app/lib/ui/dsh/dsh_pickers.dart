@@ -9,7 +9,8 @@ import '../agents/effort_slider.dart';
 import '../common/guard.dart';
 import 'dsh_picker_labels.dart';
 
-bool _sameModel(DshModelRef? a, DshModelRef? b) => a != null && b != null && a.provider == b.provider && a.model == b.model;
+bool _sameModel(DshModelRef? a, DshModelRef? b) =>
+    a != null && b != null && a.provider == b.provider && a.model == b.model;
 
 class DshModelChoice {
   const DshModelChoice(this.ref);
@@ -17,8 +18,17 @@ class DshModelChoice {
   final DshModelRef ref;
 }
 
-Future<DshModelChoice?> showDshModelPicker(BuildContext context, {required Rect anchor, required DshModelRef? current}) {
-  return showAnchoredPicker<DshModelChoice>(context, anchor: anchor, title: '模型', children: [_DshModelOptions(current: current)]);
+Future<DshModelChoice?> showDshModelPicker(
+  BuildContext context, {
+  required Rect anchor,
+  required DshModelRef? current,
+}) {
+  return showAnchoredPicker<DshModelChoice>(
+    context,
+    anchor: anchor,
+    title: '模型',
+    children: [_DshModelOptions(current: current)],
+  );
 }
 
 class _DshModelOptions extends ConsumerWidget {

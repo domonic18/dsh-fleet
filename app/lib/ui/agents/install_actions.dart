@@ -12,6 +12,7 @@ Future<bool> installAgentWithNotice(BuildContext context, WidgetRef ref, Catalog
   void notice(String text) {
     if (messenger != null && messenger.mounted) messenger.showNotice(text);
   }
+
   final notifier = ref.read(agentInstallsProvider.notifier);
   if (notifier.isRunning(item.id)) {
     notice('「${item.label}」正在安装中…');

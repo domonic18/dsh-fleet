@@ -52,11 +52,7 @@ class AppearanceSection extends ConsumerWidget {
         const SettingsGroupTitle('文字'),
         SettingsGroupCard(
           children: [
-            const SettingsRow(
-              icon: Icons.text_fields,
-              title: '字号',
-              subtitle: 'S / M / L / XL，作用于全部文本与 Markdown',
-            ),
+            const SettingsRow(icon: Icons.text_fields, title: '字号', subtitle: 'S / M / L / XL，作用于全部文本与 Markdown'),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: SegmentedButton<FontSizeOption>(

@@ -79,7 +79,8 @@ Makefile               唯一质量闸门 make check；PORT ?= 8899；start / tu
 ## 3. 通用编码规范与 AI 指令
 
 - 你最重要的工作是管理自己的上下文。规划变更前，务必先阅读相关文件。
-- KISS、YAGNI、DRY；单文件不超过 350 行，超限即拆分。
+- KISS、YAGNI、DRY；单文件不超过 350 行，超限即拆分（`server/`、`scripts/` 的 ESLint `max-lines` 与 `app/lib`、`app/test` 的 `scripts/check-dart-lines.ts` 在 `make check` 卡口强制）。
+- 代码风格卡口：`server/`、`scripts/` ESLint 走类型感知规则（`no-floating-promises`、`no-misused-promises`、`await-thenable` 等）+ `agents`/`im` 禁父级相对导入 `dsh-client`/`engine`；Dart 统一 `analysis_options.yaml` `page_width: 120`，`dart format --set-exit-if-changed lib test` 在 `make app-check` 强制。
 - 未经用户批准不要提交到 git。不要主动创建 *.md / README（计划里点名的文档除外）。
 - 永远不要模拟、不要占位符、不要省略代码；对想法的好坏坦率诚实。
 - 默认不写注释：只在 WHY 不显然时写一行（隐藏约束、易踩的坑、surprising 行为）。

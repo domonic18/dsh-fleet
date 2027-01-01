@@ -14,7 +14,33 @@ Color gitCodeColor(AppStatusColors colors, String code) => switch (code) {
   _ => colors.gitModified,
 };
 
-const _codeExts = {'dart', 'ts', 'tsx', 'js', 'jsx', 'mjs', 'py', 'rs', 'go', 'java', 'kt', 'c', 'h', 'cc', 'cpp', 'hpp', 'cs', 'rb', 'php', 'swift', 'css', 'scss', 'html', 'vue', 'svelte'};
+const _codeExts = {
+  'dart',
+  'ts',
+  'tsx',
+  'js',
+  'jsx',
+  'mjs',
+  'py',
+  'rs',
+  'go',
+  'java',
+  'kt',
+  'c',
+  'h',
+  'cc',
+  'cpp',
+  'hpp',
+  'cs',
+  'rb',
+  'php',
+  'swift',
+  'css',
+  'scss',
+  'html',
+  'vue',
+  'svelte',
+};
 const _dataExts = {'json', 'jsonc', 'yaml', 'yml', 'toml', 'xml', 'ini', 'lock', 'env', 'cfg'};
 const _imageExts = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico', 'bmp'};
 const _shellExts = {'sh', 'bash', 'zsh', 'fish'};
@@ -81,7 +107,11 @@ class FileTreeRow extends StatelessWidget {
                       width: 18,
                       child: Center(
                         child: entry.isDir
-                            ? Icon(expanded ? Icons.expand_more : Icons.chevron_right, size: 16, color: gitColor ?? colors.muted)
+                            ? Icon(
+                                expanded ? Icons.expand_more : Icons.chevron_right,
+                                size: 16,
+                                color: gitColor ?? colors.muted,
+                              )
                             : Icon(treeFileIcon(entry.name), size: 15, color: gitColor ?? scheme.onSurfaceVariant),
                       ),
                     ),
@@ -103,13 +133,20 @@ class FileTreeRow extends StatelessWidget {
                       Semantics(
                         label: '本会话改动',
                         container: true,
-                        child: Container(width: 6, height: 6, decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle)),
+                        child: Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+                        ),
                       ),
                     if (code != null) ...[
                       const SizedBox(width: 6),
                       SizedBox(
                         width: 12,
-                        child: Text(code, style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: gitColor)),
+                        child: Text(
+                          code,
+                          style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: gitColor),
+                        ),
                       ),
                     ],
                   ],
@@ -147,7 +184,9 @@ class FileTreeMessageRow extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: theme.textTheme.bodySmall?.copyWith(color: failed ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: failed ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
+              ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -155,7 +194,10 @@ class FileTreeMessageRow extends StatelessWidget {
           if (failed && onRetry != null)
             TextButton(
               onPressed: onRetry,
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
               child: const Text('重试'),
             ),
         ],
@@ -200,7 +242,10 @@ class FileTreeToolbar extends StatelessWidget {
           if (hint != null)
             hintDetail == null
                 ? Text(hint, style: hintStyle)
-                : Tooltip(message: hintDetail, child: Text(hint, style: hintStyle)),
+                : Tooltip(
+                    message: hintDetail,
+                    child: Text(hint, style: hintStyle),
+                  ),
           IconButton(
             onPressed: onRefresh,
             icon: const Icon(Icons.refresh, size: 16),

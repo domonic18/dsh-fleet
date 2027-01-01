@@ -63,7 +63,13 @@ class ToolCard extends StatelessWidget {
         leading: Icon(toolIcon(item.toolName), size: 18, color: theme.colorScheme.onSurfaceVariant),
         title: Row(
           children: [
-            Expanded(child: Text(title, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13), overflow: TextOverflow.ellipsis)),
+            Expanded(
+              child: Text(
+                title,
+                style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             const SizedBox(width: 6),
             StatusChip.item(item.status),
           ],

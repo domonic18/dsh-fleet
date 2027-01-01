@@ -7,7 +7,13 @@ import 'server_launcher.dart';
 
 // 桌面原生启动根组件：拉内置 Node 服务端 → 注入 token/基地址 → 进入与 Web 共用的 FleetApp
 class DesktopRoot extends StatefulWidget {
-  const DesktopRoot({required this.serverOptions, required this.prefsFilePath, this.launcherFactory, this.home = const FleetApp(), super.key});
+  const DesktopRoot({
+    required this.serverOptions,
+    required this.prefsFilePath,
+    this.launcherFactory,
+    this.home = const FleetApp(),
+    super.key,
+  });
 
   final DesktopServerOptions serverOptions;
   final String prefsFilePath;
@@ -55,7 +61,8 @@ class _DesktopRootState extends State<DesktopRoot> with WidgetsBindingObserver {
       _error = null;
     });
     try {
-      final launcher = widget.launcherFactory?.call(widget.serverOptions) ?? DesktopServerLauncher(options: widget.serverOptions);
+      final launcher =
+          widget.launcherFactory?.call(widget.serverOptions) ?? DesktopServerLauncher(options: widget.serverOptions);
       final handle = await launcher.start();
       if (!mounted || attempt != _attempt) {
         await handle.stop();

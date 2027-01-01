@@ -18,7 +18,11 @@ Future<void> showFeishuConnectDialog(BuildContext context) {
 
 /// 扫码连接飞书（新建或选择已有应用）：二维码 + 倒计时 + 按服务端间隔轮询；Lark 国际版自动改轮询域名
 class FeishuConnectDialog extends ConsumerStatefulWidget {
-  const FeishuConnectDialog({super.key, this.beginRegister = beginFeishuRegister, this.pollRegister = pollFeishuRegister});
+  const FeishuConnectDialog({
+    super.key,
+    this.beginRegister = beginFeishuRegister,
+    this.pollRegister = pollFeishuRegister,
+  });
 
   // 单测注入假注册流程，避免走 HTTP
   final Future<ImRegisterBegin> Function() beginRegister;
@@ -121,7 +125,10 @@ class _FeishuConnectDialogState extends ConsumerState<FeishuConnectDialog> {
               ],
             ),
             const SizedBox(height: 10),
-            Text('扫码账号：${done.ownerName ?? '未知'}${done.tenantName == null ? '' : ' · ${done.tenantName}'}', style: theme.textTheme.bodySmall),
+            Text(
+              '扫码账号：${done.ownerName ?? '未知'}${done.tenantName == null ? '' : ' · ${done.tenantName}'}',
+              style: theme.textTheme.bodySmall,
+            ),
             const SizedBox(height: 14),
             Text(
               '下一步：绑定一个对话。在对话右上角 ⋯ 菜单里点「绑定飞书」，把配对码 pair NNNNNN 发到机器人的私聊里，就可以直接发指令了。',
@@ -145,12 +152,17 @@ class _FeishuConnectDialogState extends ConsumerState<FeishuConnectDialog> {
                     await Clipboard.setData(ClipboardData(text: begin.verificationUrl));
                     if (context.mounted) showNotice(context, '验证链接已复制');
                   },
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(46),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
             child: const Text('复制链接'),
           ),
           DialogPrimaryButton(
             label: '在浏览器中打开',
-            onPressed: begin == null ? null : () => launchUrl(Uri.parse(begin.verificationUrl), mode: LaunchMode.externalApplication),
+            onPressed: begin == null
+                ? null
+                : () => launchUrl(Uri.parse(begin.verificationUrl), mode: LaunchMode.externalApplication),
           ),
         ],
       ],
@@ -170,7 +182,10 @@ class _FeishuConnectDialogState extends ConsumerState<FeishuConnectDialog> {
                       size: 156,
                       backgroundColor: scheme.inverseSurface,
                       eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: scheme.surface),
-                      dataModuleStyle: QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: scheme.surface),
+                      dataModuleStyle: QrDataModuleStyle(
+                        dataModuleShape: QrDataModuleShape.square,
+                        color: scheme.surface,
+                      ),
                     ),
             ),
           ),
@@ -178,8 +193,13 @@ class _FeishuConnectDialogState extends ConsumerState<FeishuConnectDialog> {
           Text(
             _expired
                 ? '二维码已过期，点「重新开始」换一张'
-                : done?.message ?? (_begin == null ? '正在获取二维码…' : '等待扫码 · ${_remainSec ~/ 60}:${(_remainSec % 60).toString().padLeft(2, '0')} 后过期'),
-            style: theme.textTheme.bodySmall?.copyWith(color: _expired || done != null ? scheme.error : scheme.onSurfaceVariant),
+                : done?.message ??
+                      (_begin == null
+                          ? '正在获取二维码…'
+                          : '等待扫码 · ${_remainSec ~/ 60}:${(_remainSec % 60).toString().padLeft(2, '0')} 后过期'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: _expired || done != null ? scheme.error : scheme.onSurfaceVariant,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),

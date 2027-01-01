@@ -28,13 +28,21 @@ class CodeView extends StatelessWidget {
             children: [
               SizedBox(
                 width: gutterWidth,
-                child: Text('${index + 1}', style: style.copyWith(color: scheme.outline), textAlign: TextAlign.right),
+                child: Text(
+                  '${index + 1}',
+                  style: style.copyWith(color: scheme.outline),
+                  textAlign: TextAlign.right,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Text.rich(
                   // 空行给一个空格占住行高
-                  TextSpan(children: lines[index].isEmpty ? const [TextSpan(text: ' ')] : [for (final span in lines[index]) TextSpan(text: span.text, style: span.style)]),
+                  TextSpan(
+                    children: lines[index].isEmpty
+                        ? const [TextSpan(text: ' ')]
+                        : [for (final span in lines[index]) TextSpan(text: span.text, style: span.style)],
+                  ),
                   style: style,
                 ),
               ),
@@ -47,7 +55,10 @@ class CodeView extends StatelessWidget {
 }
 
 double _measure(String text, TextStyle style) {
-  final painter = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr)..layout();
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+  )..layout();
   final width = painter.width;
   painter.dispose();
   return width;

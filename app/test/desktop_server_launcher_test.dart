@@ -20,7 +20,11 @@ String? findNode() {
 void main() {
   group('PATH 工具函数', () {
     test('mergePathWithFallbacks 不覆盖已有项并把缺失目录补在末尾，内置 node bin 放在最末位兜底', () {
-      final merged = mergePathWithFallbacks('/usr/bin:/opt/homebrew/bin', home: '/home/x', bundledNodeBinDir: '/App/Contents/Resources/node/bin').split(':');
+      final merged = mergePathWithFallbacks(
+        '/usr/bin:/opt/homebrew/bin',
+        home: '/home/x',
+        bundledNodeBinDir: '/App/Contents/Resources/node/bin',
+      ).split(':');
       expect(merged.take(2), ['/usr/bin', '/opt/homebrew/bin']);
       expect(merged.where((e) => e == '/opt/homebrew/bin'), hasLength(1));
       expect(merged, contains('/usr/local/bin'));
@@ -45,7 +49,10 @@ void main() {
         executablePath: '/Applications/dsh-fleet.app/Contents/MacOS/dsh-fleet',
       );
       expect(paths.serverOptions.nodePath, '/Applications/dsh-fleet.app/Contents/Resources/node/bin/node');
-      expect(paths.serverOptions.serverBundlePath, '/Applications/dsh-fleet.app/Contents/Resources/server/fleet-server.mjs');
+      expect(
+        paths.serverOptions.serverBundlePath,
+        '/Applications/dsh-fleet.app/Contents/Resources/server/fleet-server.mjs',
+      );
       expect(paths.dataRoot, '/Users/tester/Library/Application Support/dsh-fleet');
       expect(paths.serverOptions.staticDir, isNull);
     });
@@ -116,10 +123,7 @@ setInterval(() => {}, 1000);
           hostFilePath: '${dir.path}/missing-host.json',
         ),
       );
-      await expectLater(
-        launcher.start(readyTimeout: const Duration(milliseconds: 800)),
-        throwsA(anything),
-      );
+      await expectLater(launcher.start(readyTimeout: const Duration(milliseconds: 800)), throwsA(anything));
     });
   });
 }

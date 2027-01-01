@@ -18,18 +18,25 @@ Future<void> _openPicker(WidgetTester tester, {String initialPath = '', List<Str
     ProviderScope(
       overrides: [
         fsListProvider.overrideWith((ref, query) async {
-      final path = query.path;
+          final path = query.path;
           switch (path) {
             case '/Users/me':
               return const DirListing(
                 path: '/Users/me',
                 parent: '/Users',
-                dirs: [DirEntry(name: 'proj', path: '/Users/me/proj'), DirEntry(name: 'docs', path: '/Users/me/docs')],
+                dirs: [
+                  DirEntry(name: 'proj', path: '/Users/me/proj'),
+                  DirEntry(name: 'docs', path: '/Users/me/docs'),
+                ],
               );
             case '/Users/me/proj':
               return const DirListing(path: '/Users/me/proj', parent: '/Users/me', dirs: []);
             case '/Users':
-              return const DirListing(path: '/Users', parent: '/', dirs: [DirEntry(name: 'me', path: '/Users/me')]);
+              return const DirListing(
+                path: '/Users',
+                parent: '/',
+                dirs: [DirEntry(name: 'me', path: '/Users/me')],
+              );
             default:
               throw Exception('路径不存在或无法访问');
           }

@@ -76,7 +76,10 @@ class _DshSettingsBody extends ConsumerWidget {
                   ),
                 ],
               ),
-              trailing: FilledButton(onPressed: dsh.hasError ? null : () => _chatWithDsh(context, ref), child: const Text('用它聊天')),
+              trailing: FilledButton(
+                onPressed: dsh.hasError ? null : () => _chatWithDsh(context, ref),
+                child: const Text('用它聊天'),
+              ),
             ),
             if (engine == 'error')
               Padding(
@@ -108,7 +111,9 @@ class _DshSettingsBody extends ConsumerWidget {
             ),
             const SizedBox(height: settingsSectionGap),
             if (version != null) ...[
-              SettingsGroupCard(children: [SettingsRow(icon: Icons.info_outline, title: '版本', value: version)]),
+              SettingsGroupCard(
+                children: [SettingsRow(icon: Icons.info_outline, title: '版本', value: version)],
+              ),
               const SizedBox(height: settingsSectionGap),
             ],
             const SettingsGroupTitle('CLI 与路径'),

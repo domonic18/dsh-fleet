@@ -7,7 +7,10 @@ Widget _list() => MaterialApp(
   home: Scaffold(
     body: ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      children: const [ReadingRow(SizedBox(height: 24, key: Key('a'))), ReadingRow(SizedBox(height: 24))],
+      children: const [
+        ReadingRow(SizedBox(height: 24, key: Key('a'))),
+        ReadingRow(SizedBox(height: 24)),
+      ],
     ),
   ),
 );

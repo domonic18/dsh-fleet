@@ -17,7 +17,10 @@ class FileTreeFilterField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: scheme.outlineVariant));
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: scheme.outlineVariant),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
       child: TextField(
@@ -93,7 +96,11 @@ class FileTreeMatchList extends ConsumerWidget {
         onRetry: error == null ? null : () => ref.invalidate(fileFindProvider(args)),
       );
     }
-    if (listing.paths.isEmpty) return const FileTreeMessageRow(line: FileTreeMessageLine(kind: FileTreeMessageKind.empty, depth: 0, path: ''));
+    if (listing.paths.isEmpty) {
+      return const FileTreeMessageRow(
+        line: FileTreeMessageLine(kind: FileTreeMessageKind.empty, depth: 0, path: ''),
+      );
+    }
     final base = root.length > 1 && root.endsWith('/') ? root.substring(0, root.length - 1) : root;
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
@@ -120,7 +127,13 @@ class FileTreeMatchList extends ConsumerWidget {
 }
 
 class _MatchRow extends StatelessWidget {
-  const _MatchRow({required this.relative, required this.path, required this.code, required this.selected, required this.onTap});
+  const _MatchRow({
+    required this.relative,
+    required this.path,
+    required this.code,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String relative;
   final String path;
@@ -152,15 +165,23 @@ class _MatchRow extends StatelessWidget {
                 children: [
                   SizedBox(
                     width: 18,
-                    child: Center(child: Icon(treeFileIcon(name), size: 15, color: gitColor ?? scheme.onSurfaceVariant)),
+                    child: Center(
+                      child: Icon(treeFileIcon(name), size: 15, color: gitColor ?? scheme.onSurfaceVariant),
+                    ),
                   ),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text.rich(
                       TextSpan(
                         children: [
-                          TextSpan(text: dir, style: TextStyle(color: colors.muted)),
-                          TextSpan(text: name, style: TextStyle(color: gitColor)),
+                          TextSpan(
+                            text: dir,
+                            style: TextStyle(color: colors.muted),
+                          ),
+                          TextSpan(
+                            text: name,
+                            style: TextStyle(color: gitColor),
+                          ),
                         ],
                       ),
                       maxLines: 1,
@@ -170,7 +191,10 @@ class _MatchRow extends StatelessWidget {
                   ),
                   if (code != null) ...[
                     const SizedBox(width: 6),
-                    Text(code, style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: gitColor)),
+                    Text(
+                      code,
+                      style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: gitColor),
+                    ),
                   ],
                 ],
               ),

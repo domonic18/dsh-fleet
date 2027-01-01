@@ -55,7 +55,11 @@ class _TextFieldDialogState extends State<TextFieldDialog> {
               width: widget.contentWidth,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: [field, const SizedBox(height: 8), Flexible(child: below)],
+                children: [
+                  field,
+                  const SizedBox(height: 8),
+                  Flexible(child: below),
+                ],
               ),
             ),
       actions: [

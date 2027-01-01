@@ -56,7 +56,10 @@ class McpRunningController extends Notifier<List<McpRunningServer>> {
     if (frame['kind'] != 'snapshot') return;
     final servers = frame['servers'];
     if (servers is! List) return;
-    state = [for (final item in servers) if (item is Map<String, dynamic>) McpRunningServer.fromJson(item)];
+    state = [
+      for (final item in servers)
+        if (item is Map<String, dynamic>) McpRunningServer.fromJson(item),
+    ];
   }
 }
 

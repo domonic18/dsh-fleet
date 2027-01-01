@@ -213,7 +213,9 @@ class DshTimeline {
     final errorText = error == null ? null : describeError(error);
     final combined = [if (output.isNotEmpty) output, ?errorText].join('\n');
     final meta = asMap(data['meta']);
-    final diff = diffFromMeta(meta) ?? (isError ? null : createdFileDiff(meta, parseArgs(_timeline.items['tool:$callId']?.input)));
+    final diff =
+        diffFromMeta(meta) ??
+        (isError ? null : createdFileDiff(meta, parseArgs(_timeline.items['tool:$callId']?.input)));
     _timeline.finishItem(
       'tool:$callId',
       ItemPatch(
@@ -246,7 +248,9 @@ class DshTimeline {
   }
 
   void _applySplice(Map<String, dynamic> data) {
-    final target = data['target'] is String && _inbox.containsKey(data['target']) ? data['target'] as String : 'next-turn';
+    final target = data['target'] is String && _inbox.containsKey(data['target'])
+        ? data['target'] as String
+        : 'next-turn';
     final list = _inbox[target]!;
     final start = intOf(data['start']) ?? list.length;
     final removed = intOf(data['removedCount']) ?? 0;

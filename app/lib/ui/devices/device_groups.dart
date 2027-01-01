@@ -15,25 +15,47 @@ class DeviceBotGroup {
 
 List<DeviceBotGroup> groupBotsByDevice(List<BotSummary> summaries, List<DeviceView> devices) {
   final groups = <DeviceBotGroup>[
-    DeviceBotGroup(device: null, name: '这台电脑', bots: [for (final summary in summaries) if (summary.workspace.deviceId == null) summary]),
+    DeviceBotGroup(
+      device: null,
+      name: '这台电脑',
+      bots: [
+        for (final summary in summaries)
+          if (summary.workspace.deviceId == null) summary,
+      ],
+    ),
   ];
   final covered = <String>{};
   for (final device in devices) {
     covered.add(device.id);
-    groups.add(DeviceBotGroup(device: device, name: device.name, bots: [for (final summary in summaries) if (summary.workspace.deviceId == device.id) summary]));
+    groups.add(
+      DeviceBotGroup(
+        device: device,
+        name: device.name,
+        bots: [
+          for (final summary in summaries)
+            if (summary.workspace.deviceId == device.id) summary,
+        ],
+      ),
+    );
   }
   // 状态目录还没加载 / 设备刚被移除时，按机器人自带的设备名兜底分组
   for (final summary in summaries) {
     final deviceId = summary.workspace.deviceId;
     if (deviceId == null || covered.contains(deviceId)) continue;
     covered.add(deviceId);
-    groups.add(DeviceBotGroup(
-      device: null,
-      name: summary.workspace.deviceName ?? deviceId,
-      bots: [for (final other in summaries) if (other.workspace.deviceId == deviceId) other],
-    ));
+    groups.add(
+      DeviceBotGroup(
+        device: null,
+        name: summary.workspace.deviceName ?? deviceId,
+        bots: [
+          for (final other in summaries)
+            if (other.workspace.deviceId == deviceId) other,
+        ],
+      ),
+    );
   }
   return groups;
 }
 
-bool showDeviceGroupHeaders(List<DeviceBotGroup> groups) => groups.any((group) => group.device != null) || groups.length > 1;
+bool showDeviceGroupHeaders(List<DeviceBotGroup> groups) =>
+    groups.any((group) => group.device != null) || groups.length > 1;

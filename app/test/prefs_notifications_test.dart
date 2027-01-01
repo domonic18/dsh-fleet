@@ -21,8 +21,14 @@ ConversationRecord _conv(String id, ConversationStatus status, {String title = '
   status: status,
 );
 
-AgentsState _state(List<ConversationRecord> conversations, Map<String, int> pending) =>
-    AgentsState(workspaces: const [], conversations: conversations, pendingRequests: pending, catalog: const [], home: '/h', dataDir: '/d');
+AgentsState _state(List<ConversationRecord> conversations, Map<String, int> pending) => AgentsState(
+  workspaces: const [],
+  conversations: conversations,
+  pendingRequests: pending,
+  catalog: const [],
+  home: '/h',
+  dataDir: '/d',
+);
 
 class _FakePermission extends NotificationPermissionController {
   _FakePermission(this.initial, {this.result = 'granted'});
@@ -70,7 +76,10 @@ void main() {
     });
 
     test('空标题回落「新对话」', () {
-      final notices = notifyTransitions(_state([_conv('c', ConversationStatus.running, title: '')], {}), _state([_conv('c', ConversationStatus.idle, title: '')], {}));
+      final notices = notifyTransitions(
+        _state([_conv('c', ConversationStatus.running, title: '')], {}),
+        _state([_conv('c', ConversationStatus.idle, title: '')], {}),
+      );
       expect(notices.single.title, '新对话');
     });
 
@@ -91,9 +100,27 @@ void main() {
 
     test('新建对话、状态未变、待审批未增加不发通知', () {
       expect(notifyTransitions(_state([], {}), _state([_conv('c', ConversationStatus.running)], {})), isEmpty);
-      expect(notifyTransitions(_state([_conv('c', ConversationStatus.idle)], {}), _state([_conv('c', ConversationStatus.idle)], {})), isEmpty);
-      expect(notifyTransitions(_state([_conv('c', ConversationStatus.running)], {'c': 2}), _state([_conv('c', ConversationStatus.running)], {'c': 2})), isEmpty);
-      expect(notifyTransitions(_state([_conv('c', ConversationStatus.running)], {'c': 2}), _state([_conv('c', ConversationStatus.running)], {'c': 1})), isEmpty);
+      expect(
+        notifyTransitions(
+          _state([_conv('c', ConversationStatus.idle)], {}),
+          _state([_conv('c', ConversationStatus.idle)], {}),
+        ),
+        isEmpty,
+      );
+      expect(
+        notifyTransitions(
+          _state([_conv('c', ConversationStatus.running)], {'c': 2}),
+          _state([_conv('c', ConversationStatus.running)], {'c': 2}),
+        ),
+        isEmpty,
+      );
+      expect(
+        notifyTransitions(
+          _state([_conv('c', ConversationStatus.running)], {'c': 2}),
+          _state([_conv('c', ConversationStatus.running)], {'c': 1}),
+        ),
+        isEmpty,
+      );
     });
   });
 
@@ -212,7 +239,11 @@ void main() {
 
   testWidgets('FleetApp 按字号档位设置全局 textScaler，改档即时生效', (tester) async {
     writePref('fleet.fontSize', 'large');
-    await tester.pumpWidget(const ProviderScope(child: FleetApp(home: Scaffold(body: Text('示例')))));
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: FleetApp(home: Scaffold(body: Text('示例'))),
+      ),
+    );
     var scaler = MediaQuery.textScalerOf(tester.element(find.text('示例')));
     expect(scaler.scale(10), closeTo(11.5, 1e-9));
     final container = ProviderScope.containerOf(tester.element(find.text('示例')));

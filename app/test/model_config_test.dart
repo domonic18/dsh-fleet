@@ -61,7 +61,9 @@ class _FakeDsh extends DshStateController {
 Widget _host() => ProviderScope(
   overrides: [
     agentDirectoryProvider.overrideWith(
-      () => _FakeDirectory(const AgentDirectory(agents: [_builtin, _acp, _codexWithEffort], userIds: [], builtinIds: ['claude-code'])),
+      () => _FakeDirectory(
+        const AgentDirectory(agents: [_builtin, _acp, _codexWithEffort], userIds: [], builtinIds: ['claude-code']),
+      ),
     ),
     agentModelsProvider.overrideWith((ref, agentId) async => const [AgentModel(id: 'opus'), AgentModel(id: 'sonnet')]),
     dshStateProvider.overrideWith(_FakeDsh.new),
@@ -70,11 +72,17 @@ Widget _host() => ProviderScope(
         defaultRef: DshModelRef(provider: 'gateway', model: 'DeepSeek-Flash'),
         routableProviders: ['gateway'],
         groups: [
-          ProviderGroup(id: 'gateway', name: '演示网关', models: [ModelOption(id: 'DeepSeek-Flash', name: 'DeepSeek Flash')]),
+          ProviderGroup(
+            id: 'gateway',
+            name: '演示网关',
+            models: [ModelOption(id: 'DeepSeek-Flash', name: 'DeepSeek Flash')],
+          ),
         ],
       ),
     ),
-    dshPermissionsProvider.overrideWith((ref) async => const DshPermissionCatalog(options: [], defaultPreset: 'default')),
+    dshPermissionsProvider.overrideWith(
+      (ref) async => const DshPermissionCatalog(options: [], defaultPreset: 'default'),
+    ),
   ],
   child: const MaterialApp(home: Scaffold(body: ModelConfigSection())),
 );
@@ -100,18 +108,19 @@ void main() {
 
   test('agentDefaultModelPayload 保留已有默认思考深度，传空串清除', () {
     expect(agentDefaultModelPayload(_codexWithEffort, 'gpt'), containsPair('defaultEffort', 'high'));
-    expect(agentDefaultModelPayload(_codexWithEffort, 'gpt', defaultEffort: 'low'), containsPair('defaultEffort', 'low'));
+    expect(
+      agentDefaultModelPayload(_codexWithEffort, 'gpt', defaultEffort: 'low'),
+      containsPair('defaultEffort', 'low'),
+    );
     expect(agentDefaultModelPayload(_codexWithEffort, 'gpt', defaultEffort: '').containsKey('defaultEffort'), isFalse);
   });
 
   testWidgets('模型配置页列出非 ACP Agent 默认模型与 DSH 默认路由，可改/清默认模型与思考深度', (tester) async {
     await tester.pumpWidget(_host());
     await tester.pumpAndSettle();
-    final heading = Theme.of(tester.element(find.byType(ModelConfigSection))).textTheme.headlineSmall?.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3);
-    expect(
-      find.byWidgetPredicate((w) => w is Text && w.data == '模型与 API' && w.style == heading),
-      findsOneWidget,
-    );
+    final heading = Theme.of(tester.element(find.byType(ModelConfigSection))).textTheme.headlineSmall
+        ?.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3);
+    expect(find.byWidgetPredicate((w) => w is Text && w.data == '模型与 API' && w.style == heading), findsOneWidget);
     expect(find.text('外部 Agent 默认模型'), findsOneWidget);
     expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('默认模型：sonnet'), findsOneWidget);

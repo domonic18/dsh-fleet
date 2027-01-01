@@ -31,7 +31,9 @@ class ApprovalCard extends StatelessWidget {
     final requestId = item.requestId;
     if (!pending || requestId == null) {
       final decision = item.decision;
-      final label = decision == null ? itemStatusLabel(item.status) : (decision['label'] as String? ?? itemStatusLabel(item.status));
+      final label = decision == null
+          ? itemStatusLabel(item.status)
+          : (decision['label'] as String? ?? itemStatusLabel(item.status));
       final note = _resolvedNote(item);
       return BannerCard(
         icon: Icons.verified_user_outlined,
@@ -66,7 +68,10 @@ class ApprovalCard extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 6),
                 child: SelectableText(
                   item.input!,
-                  style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace', color: theme.colorScheme.onSurface),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFamily: 'monospace',
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
               ),
             const SizedBox(height: 10),
@@ -171,10 +176,7 @@ class _QuestionCardState extends State<QuestionCard> {
             for (final question in questions)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: _QuestionField(
-                  question: question,
-                  controller: _controllerFor(question['id'] as String),
-                ),
+                child: _QuestionField(question: question, controller: _controllerFor(question['id'] as String)),
               ),
             const SizedBox(height: 10),
             FilledButton(onPressed: _allAnswered ? _submit : null, child: const Text('提交回答')),
@@ -211,7 +213,11 @@ class _QuestionFieldState extends State<_QuestionField> {
           Text(header, style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600)),
         Text(text, style: theme.textTheme.bodySmall),
         if (options == null || options.isEmpty)
-          TextField(controller: widget.controller, style: theme.textTheme.bodySmall, decoration: const InputDecoration(isDense: true))
+          TextField(
+            controller: widget.controller,
+            style: theme.textTheme.bodySmall,
+            decoration: const InputDecoration(isDense: true),
+          )
         else
           Wrap(
             spacing: 6,

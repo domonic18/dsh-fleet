@@ -9,10 +9,18 @@ const _outside = Offset(20, 20);
 const _outerOnly = Offset(320, 300);
 const _testView = 0;
 
-Widget _host(Widget child) => MaterialApp(home: Scaffold(body: Center(child: SizedBox(width: 200, height: 40, child: child))));
+Widget _host(Widget child) => MaterialApp(
+  home: Scaffold(
+    body: Center(child: SizedBox(width: 200, height: 40, child: child)),
+  ),
+);
 
-Widget _customRegion(Key? key, void Function(Offset position) onContextMenu, Widget child, {HitTestBehavior behavior = HitTestBehavior.deferToChild}) =>
-    ContextMenuRegion(key: key, behavior: behavior, onContextMenu: onContextMenu, child: child);
+Widget _customRegion(
+  Key? key,
+  void Function(Offset position) onContextMenu,
+  Widget child, {
+  HitTestBehavior behavior = HitTestBehavior.deferToChild,
+}) => ContextMenuRegion(key: key, behavior: behavior, onContextMenu: onContextMenu, child: child);
 
 // 屏蔽原生菜单的判定 = 浏览器 contextmenu 到来时按坐标做的命中测试
 bool _handledAt(WidgetTester tester, Finder finder) => contextMenuHandledAt(tester.getCenter(finder), _testView);
@@ -100,7 +108,10 @@ void main() {
             child: SizedBox(
               width: 100,
               height: 20,
-              child: ContextMenuRegion(key: _inner, child: InkWell(onTap: () => taps++, child: const Text('输入框'))),
+              child: ContextMenuRegion(
+                key: _inner,
+                child: InkWell(onTap: () => taps++, child: const Text('输入框')),
+              ),
             ),
           ),
           behavior: HitTestBehavior.translucent,

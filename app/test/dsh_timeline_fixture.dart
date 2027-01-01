@@ -6,5 +6,8 @@ Map<String, dynamic> dshEvent(String type, {int seq = 0, int time = 0, Map<Strin
   'event': {'type': type, 'seq': seq, 'time': time, 'data': data},
 };
 
-List<TimelineItem> dshItems(DshTimeline timeline, ItemKind kind) =>
-    timeline.projection.entries.whereType<ItemEntry>().map((entry) => entry.item).where((item) => item.kind == kind).toList();
+List<TimelineItem> dshItems(DshTimeline timeline, ItemKind kind) => timeline.projection.entries
+    .whereType<ItemEntry>()
+    .map((entry) => entry.item)
+    .where((item) => item.kind == kind)
+    .toList();

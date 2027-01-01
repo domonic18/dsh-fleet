@@ -18,7 +18,11 @@ class DetailPanelHeader extends ConsumerWidget {
         children: [
           Text(detailPanelTitle, style: Theme.of(context).textTheme.titleSmall),
           const Spacer(),
-          PanelToggleButton(side: PanelSide.right, tooltip: '关闭详情面板', onPressed: () => ref.read(detailPanelProvider.notifier).close()),
+          PanelToggleButton(
+            side: PanelSide.right,
+            tooltip: '关闭详情面板',
+            onPressed: () => ref.read(detailPanelProvider.notifier).close(),
+          ),
         ],
       ),
     );
@@ -119,7 +123,9 @@ class _PanelChip extends StatelessWidget {
     final foreground = selected ? scheme.onSurface : scheme.onSurfaceVariant;
     return Material(
       color: selected ? scheme.surfaceContainerHigh : scheme.surface.withValues(alpha: 0),
-      shape: StadiumBorder(side: selected ? BorderSide(color: scheme.primary.withValues(alpha: 0.22), width: 0.5) : BorderSide.none),
+      shape: StadiumBorder(
+        side: selected ? BorderSide(color: scheme.primary.withValues(alpha: 0.22), width: 0.5) : BorderSide.none,
+      ),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
