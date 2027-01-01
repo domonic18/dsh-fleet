@@ -32,6 +32,7 @@ engine-smoke: ## 引擎装载冒烟(需本机 dsh 0.3.0-rc.4;隔离 DSH_HOME,不
 
 app-check: ## Flutter 静态检查与单测(app/;需要 Flutter SDK)
 	cd app && flutter analyze && flutter test
+	pnpm exec tsx scripts/check-dart-lines.ts
 
 app-build: ## 构建 Flutter Web 产物(app/build/web;server 静态下发的就是它)
 	cd app && flutter build web

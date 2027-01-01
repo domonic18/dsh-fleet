@@ -1,4 +1,4 @@
-// server/src/agents/conversation.ts 的 Dart 镜像：客户端用 snapshot+实时帧增量重建时间线
+// server/src/agents/timeline.ts 的 Dart 镜像：客户端用 snapshot+实时帧增量重建时间线
 // 改动须与 server 侧同步（META_KEYS、switch 分支、finalize 语义）
 import '../client/dto.dart';
 import '../client/text_sanitize.dart';

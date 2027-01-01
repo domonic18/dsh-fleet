@@ -42,11 +42,11 @@ interface Rig {
 
 function fakeFetch(responses: unknown[]): typeof globalThis.fetch {
   let index = 0;
-  return (async (): Promise<Response> => {
+  return async (): Promise<Response> => {
     const body = responses[Math.min(index, responses.length - 1)];
     index += 1;
     return new Response(JSON.stringify(body), { status: 200 });
-  }) as unknown as typeof globalThis.fetch;
+  };
 }
 
 async function rig(input: { registration?: unknown[]; withIm?: boolean } = {}): Promise<Rig> {

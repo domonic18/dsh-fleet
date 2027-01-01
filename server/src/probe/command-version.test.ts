@@ -26,7 +26,7 @@ class FakeProcess implements ProbeProcess {
   on(event: "error", listener: (error: Error) => void): unknown;
   on(event: "close", listener: () => void): unknown;
   on(event: string, listener: ((error: Error) => void) | (() => void)): unknown {
-    if (event === "error") this.errorListeners.push(listener as (error: Error) => void);
+    if (event === "error") this.errorListeners.push(listener);
     else this.closeListeners.push(listener as () => void);
     return undefined;
   }

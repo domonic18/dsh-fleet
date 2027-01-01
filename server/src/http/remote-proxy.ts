@@ -243,7 +243,7 @@ export function createRemoteProxy(options: RemoteProxyOptions): RouteHandler {
           if (resolved !== undefined) {
             if (READONLY_DIRECTORY.has(pathname)) throw new HttpError(400, "远程 Agent 目录只读");
             const result = await forwardJson(resolved, "GET", `${pathname}?${params.toString()}`);
-            sendJson(response, result.status, result.payload as Record<string, unknown>);
+            sendJson(response, result.status, result.payload);
             return;
           }
         }
@@ -261,7 +261,7 @@ export function createRemoteProxy(options: RemoteProxyOptions): RouteHandler {
       if (resolved === undefined) return localRoutes.handle(replayRequest(raw, request), response, pathname, query);
       if (READONLY_DIRECTORY.has(pathname)) throw new HttpError(400, "远程 Agent 目录只读");
       const result = await forwardJson(resolved, "POST", pathname, unscoped.changed ? JSON.stringify(unscoped.body) : raw);
-      sendJson(response, result.status, result.payload as Record<string, unknown>);
+      sendJson(response, result.status, result.payload);
     },
   };
 }

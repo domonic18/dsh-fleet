@@ -15,7 +15,7 @@ async function main(): Promise<number> {
     const workspace = await ensureWorkspace(api);
     await rig.page.reload({ waitUntil: "load" });
     await sleep(2500);
-    await rig.page.evaluate(() => (document.querySelector("flt-semantics-placeholder") as HTMLElement | null)?.click());
+    await rig.page.evaluate(() => document.querySelector<HTMLElement>("flt-semantics-placeholder")?.click());
     await sleep(1500);
 
     // 语义树随路由重建，标题栏按钮出现后再点

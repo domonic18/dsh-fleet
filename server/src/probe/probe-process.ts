@@ -14,7 +14,7 @@ export interface ProbeProcess {
 export type SpawnFn = (command: string, args: string[]) => ProbeProcess;
 
 export function defaultProbeSpawn(command: string, args: string[]): ProbeProcess {
-  return nodeSpawn(command, args, { env: process.env, stdio: ["pipe", "pipe", "ignore"] }) as unknown as ProbeProcess;
+  return nodeSpawn(command, args, { env: process.env, stdio: ["pipe", "pipe", "ignore"] });
 }
 
 // stdin 先关等自然退出；还活着就 SIGTERM，宽限后 SIGKILL，定时器 unref 不挡进程退出

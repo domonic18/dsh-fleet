@@ -36,7 +36,7 @@ function makeTables() {
   return { workspaces: memoryTable<WorkspaceRecord>(), conversations: memoryTable<ConversationRecord>(), transcript: memoryTable<TranscriptRecord>() };
 }
 
-function setup(): Env {
+async function setup(): Promise<Env> {
   const root = mkdtempSync(join(tmpdir(), "native-svc-"));
   dirs.push(root);
   const workspaceDir = join(root, "ws");
@@ -49,7 +49,7 @@ function setup(): Env {
   writeFileSync(file, `${JSON.stringify({ type: "custom-title", customTitle: "测试原生会话" })}\n${turn("p1", "第一问", "第一答", AT1)}`);
   const tables = makeTables();
   const store = createAgentsStore(tables);
-  store.putWorkspace({ id: "a".repeat(64), path: workspaceDir, name: "ws", addedAt: AT1 });
+  await store.putWorkspace({ id: "a".repeat(64), path: workspaceDir, name: "ws", addedAt: AT1 });
   const log = createEventLog({ store, iso: () => new Date().toISOString() });
   let seqId = 0;
   const service = createNativeSessionService({
@@ -66,7 +66,7 @@ function setup(): Env {
 
 describe("native-sessions 严格导入与并发安全", () => {
   it("同 sessionId 并发 import 走单飞：返回同一对话、事件不重复", async () => {
-    const env = setup();
+    const env = await setup();
     const [a, b] = await Promise.all([
       env.service.importSession({ workspaceId: "a".repeat(64), sessionId: SID }),
       env.service.importSession({ workspaceId: "a".repeat(64), sessionId: SID }),
@@ -83,7 +83,7 @@ describe("native-sessions 严格导入与并发安全", () => {
   });
 
   it("初始导入中途写盘失败：全或无回滚，不建对话记录、不留半截事件", async () => {
-    const env = setup();
+    const env = await setup();
     let calls = 0;
     const origPut = env.tables.transcript.put;
     env.tables.transcript.put = async (key, value) => {
@@ -98,7 +98,7 @@ describe("native-sessions 严格导入与并发安全", () => {
   });
 
   it("增量 sync 写失败：回滚本批新事件且不推进 offset，修复存储后重试不漏不重", async () => {
-    const env = setup();
+    const env = await setup();
     const imported = await env.service.importSession({ workspaceId: "a".repeat(64), sessionId: SID });
     if (!imported.ok) throw new Error(imported.error);
     const id = imported.conversation.id;
@@ -130,7 +130,7 @@ describe("native-sessions 严格导入与并发安全", () => {
   });
 
   it("并发触发多次 sync 同一外部增量只导入一次；水位不被旧快照回退", async () => {
-    const env = setup();
+    const env = await setup();
     const imported = await env.service.importSession({ workspaceId: "a".repeat(64), sessionId: SID });
     if (!imported.ok) throw new Error(imported.error);
     appendFileSync(env.file, turn("p2", "外部追问", "外部回答", AT2));
