@@ -125,7 +125,7 @@ describe("IM 路由", () => {
     const polled = await post(fx.base, "/api/im/feishu/register/poll", {});
     expect(json(polled.text).outcome).toMatchObject({ status: "completed", appId: "cli_app1", ownerName: "张三" });
     const channels = (await (await fetch(new URL("/api/im/channels", fx.base))).json()) as { channels: Record<string, unknown>[] };
-    expect(channels.channels[1]).toMatchObject({ id: "feishu", ownerId: "ou_owner", ownerName: "张三", botName: "DSH Fleet" });
+    expect(channels.channels[1]).toMatchObject({ id: "feishu", ownerId: "ou_owner", ownerName: "张三", botName: "飞书机器人" });
 
     const log = existsSync(process.env.LARK_FX_LOG ?? "")
       ? readFileSync(process.env.LARK_FX_LOG ?? "", "utf8")

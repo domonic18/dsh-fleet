@@ -1,6 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
-import { beginRegistration, BOT_NAME, pollRegistration, switchToLark } from "./register.js";
+import { beginRegistration, pollRegistration, switchToLark } from "./register.js";
 import type { RegistrationSession } from "./register.js";
 
 function fakeFetch(responses: { status?: number; body: unknown }[]): { calls: { url: string; params: URLSearchParams }[]; fetch: typeof globalThis.fetch } {
@@ -25,7 +25,7 @@ const SESSION: RegistrationSession = {
 };
 
 describe("扫码创建", () => {
-  it("begin：拿设备码，验证链接带应用名与权限事件，且不传 createOnly（允许新建或选已有应用）", async () => {
+  it("begin：拿设备码，验证链接带权限事件且不预填 name/desc、不传 createOnly（允许新建或选已有）", async () => {
     const { calls, fetch } = fakeFetch([
       { body: {} },
       { body: { device_code: "dc-1", verification_uri: "https://open.feishu.cn/page/launcher", user_code: "ABCD", expires_in: 600, interval: 5 } },
@@ -40,7 +40,8 @@ describe("扫码创建", () => {
     const url = new URL(session.verificationUrl);
     expect(url.searchParams.get("user_code")).toBe("ABCD");
     expect(url.searchParams.get("createOnly")).toBeNull();
-    expect(url.searchParams.get("name")).toBe(BOT_NAME);
+    expect(url.searchParams.get("name")).toBeNull();
+    expect(url.searchParams.get("desc")).toBeNull();
     expect(session.expiresAt).toBe(601000);
     expect(session.intervalSec).toBe(5);
     const addons = JSON.parse(gunzipSync(Buffer.from(url.searchParams.get("addons") ?? "", "base64url")).toString("utf8")) as {

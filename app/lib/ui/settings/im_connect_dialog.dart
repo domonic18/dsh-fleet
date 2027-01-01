@@ -157,7 +157,7 @@ class _FeishuConnectDialogState extends ConsumerState<FeishuConnectDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text('用飞书 App 扫码：可新建 DSH Fleet 机器人，也可选择已有应用', style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+          Text('用飞书 App 扫码：可新建机器人，也可选择已有应用', style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
           const SizedBox(height: 16),
           Center(
             child: Container(

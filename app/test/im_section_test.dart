@@ -116,7 +116,7 @@ void main() {
     await settle(tester);
     expect(find.text('连接飞书'), findsOneWidget);
     expect(find.textContaining('等待扫码'), findsOneWidget);
-    expect(find.textContaining('可新建 DSH Fleet 机器人，也可选择已有应用'), findsOneWidget);
+    expect(find.textContaining('可新建机器人，也可选择已有应用'), findsOneWidget);
     expect(find.text('在浏览器中打开'), findsOneWidget);
     expect(find.text('复制链接'), findsOneWidget);
 

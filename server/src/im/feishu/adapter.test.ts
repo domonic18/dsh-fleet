@@ -108,7 +108,7 @@ describe("飞书适配器", () => {
   it("扫码完成：密钥只走 stdin，状态文件不含密钥，所有者与机器人名进状态", async () => {
     const fx = setup();
     const outcome = await fx.beginPoll();
-    expect(outcome).toMatchObject({ status: "completed", appId: "cli_app1", ownerName: "张三", tenantName: "测试租户", botName: "DSH Fleet" });
+    expect(outcome).toMatchObject({ status: "completed", appId: "cli_app1", ownerName: "张三", tenantName: "测试租户", botName: "飞书机器人" });
 
     const calls = fx.log();
     const add = calls.find((call) => call.args[1] === "add");
@@ -117,9 +117,9 @@ describe("飞书适配器", () => {
     expect(fx.log().some((call) => call.args.includes("--use"))).toBe(false);
 
     const state = readState(fx.dir);
-    expect(state).toMatchObject({ appId: "cli_app1", profileName: "fleet-cli_app1", ownerOpenId: "ou_owner", ownerName: "张三", botName: "DSH Fleet" });
+    expect(state).toMatchObject({ appId: "cli_app1", profileName: "fleet-cli_app1", ownerOpenId: "ou_owner", ownerName: "张三", botName: "飞书机器人" });
     expect(readFileSync(join(fx.dir, "feishu.json"), "utf8")).not.toContain("sec-1");
-    expect(fx.adapter.status()).toMatchObject({ ownerId: "ou_owner", ownerName: "张三", botName: "DSH Fleet" });
+    expect(fx.adapter.status()).toMatchObject({ ownerId: "ou_owner", ownerName: "张三", botName: "飞书机器人" });
     await fx.adapter.stop();
   });
 
