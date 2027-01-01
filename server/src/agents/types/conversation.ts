@@ -11,6 +11,15 @@ export interface QueuedPrompt {
   originDetail?: UserMessageOriginDetail;
 }
 
+// 已导入的 Claude 原生会话来源与增量同步水位（offset 字节偏移 + 最近源 uuid 环防重复导入）
+export interface NativeSourceMeta {
+  path: string;
+  offset: number;
+  uuids: string[];
+  openTurn?: boolean;
+  openTools?: string[];
+}
+
 export interface ConversationRecord {
   id: string;
   workspaceId: string;
@@ -33,6 +42,7 @@ export interface ConversationRecord {
   queued?: QueuedPrompt[];
   // 列表预览：最近一条消息折叠空白截断后的文本（user-message 写入用户消息，turn-end 取回合最新正文）
   preview?: string;
+  nativeSource?: NativeSourceMeta;
 }
 
 export interface CreateConversationInput {

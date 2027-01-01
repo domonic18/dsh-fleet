@@ -25,7 +25,7 @@
 
 | 主题页 | 内容 |
 | --- | --- |
-| [docs/arch/01-外部Agent.md](docs/arch/01-外部Agent.md) | 子进程与事件链细节、kind 表规格字段、模型 / 权限模式 / 思考深度（effort）、Agent 目录与默认值、一键安装、版本探测与 CLI 路径、消息排队、续跑与删除安全、附件、工具卡标题、diff 卡、agents/ 依赖方向 |
+| [docs/arch/01-外部Agent.md](docs/arch/01-外部Agent.md) | Claude 原生历史会话只读发现与方案 B 物化导入、子进程与事件链细节、kind 表规格字段、模型 / 权限模式 / 思考深度（effort）、Agent 目录与默认值、一键安装、版本探测与 CLI 路径、消息排队、续跑与删除安全、附件、工具卡标题、diff 卡、agents/ 依赖方向 |
 | [docs/arch/02-DSH引擎与会话.md](docs/arch/02-DSH引擎与会话.md) | dsh web 客户端协议约束（共享 WS / `{request}` 包装 / cookie 生命周期）、DSH 引擎设置页、MCP 与技能管理、DSH 会话视图对齐外部 Agent |
 | [docs/arch/03-客户端UI.md](docs/arch/03-客户端UI.md) | 机器人（工作区）与会话列表、机器人记忆、文件树 / 右键菜单 / 文件预览列、列表管理（搜索 / 筛选 / 未读 / 置顶）、输入外观与桌面通知、Markdown 安全、秘钥打码与 ANSI 剥除、主题与视觉约定、布局 / 侧栏 / 标题栏 / 详情面板、回合统计、时间线滚动与无界高度坑位、语义树焦点坑位、pending 投影规则 |
 | [docs/arch/04-工程结构.md](docs/arch/04-工程结构.md) | 逐文件职责与坑位（`app/lib`、`server/src`、`scripts/` 全量注释树） |
