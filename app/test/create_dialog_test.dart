@@ -2,6 +2,7 @@ import 'package:fleet/client/dto.dart';
 import 'package:fleet/ui/agents/create_dialog.dart';
 import 'package:fleet/ui/agents/create_dialog_dsh.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'create_dialog_pump_fixture.dart';
 
@@ -102,5 +103,43 @@ void main() {
       const DshModelRef(provider: 'mm', model: 'default-m', reasoningEffort: 'high'),
     );
     expect(resolveDshModelRef(cdModels, 'mm/chat', ''), const DshModelRef(provider: 'mm', model: 'chat'));
+  });
+
+  testWidgets('高危权限模式确认取消后受控下拉回滚显示默认项', (tester) async {
+    final catalog = [
+      CatalogItem(
+        id: 'claude-code',
+        kind: 'claude-code',
+        label: 'Claude Code',
+        available: true,
+        permissionModes: ['default', 'bypassPermissions'],
+      ),
+      ...cdInstallCatalog.where((item) => item.id != 'claude-code'),
+    ];
+    await tester.pumpWidget(
+      cdHost(
+        (_) {},
+        app: DialogFakeApp(
+          AgentsState(workspaces: const [cdWorkspace], conversations: const [], catalog: catalog, home: '/'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('默认').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('bypassPermissions').last);
+    await tester.pumpAndSettle();
+    expect(find.text('启用高风险模式'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, '取消').last);
+    await tester.pumpAndSettle();
+    expect(find.text('启用高风险模式'), findsNothing);
+    final values = tester
+        .widgetList<DropdownButton<String>>(find.byType(DropdownButton<String>))
+        .map((d) => d.value)
+        .toList();
+    expect(values, containsAll(['claude-code', '']));
+    expect(find.text('bypassPermissions'), findsNothing);
   });
 }
