@@ -16,14 +16,14 @@ import '../dsh/dsh_detail_panel.dart';
 import '../shell/columns.dart';
 import '../dsh/session_view.dart';
 import '../shell/sidebar_frame.dart';
-import 'agents_sidebar.dart';
+import 'list/agents_sidebar.dart';
 import 'conversation_view.dart';
-import 'create_dialog.dart';
-import 'detail_panel.dart';
-import 'bot_actions.dart';
-import 'new_chat_page.dart';
+import 'create/create_dialog.dart';
+import 'detail/detail_panel.dart';
+import 'list/bot_actions.dart';
+import 'create/new_chat_page.dart';
 import 'empty_chat.dart';
-import 'file_preview_pane.dart';
+import 'files/file_preview_pane.dart';
 
 /// 工作台：左侧机器人分组侧栏，中间会话视图（选中态在 sessionSelectionProvider），
 /// 打开文件时在它与右侧详情面板之间多一列文件预览；各列宽度由 shellColumnsLayout 统一算（标题栏同口径）

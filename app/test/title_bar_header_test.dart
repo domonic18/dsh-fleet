@@ -2,7 +2,7 @@ import 'package:fleet/client/dto_file_tree.dart';
 import 'package:fleet/client/prefs.dart';
 import 'package:fleet/state/file_preview.dart';
 import 'package:fleet/state/shell_nav.dart';
-import 'package:fleet/ui/agents/detail_panel_frame.dart' show DetailPanelHeader;
+import 'package:fleet/ui/agents/detail/detail_panel_frame.dart' show DetailPanelHeader;
 import 'package:fleet/ui/shell/app_rail.dart' show railWidth;
 import 'package:fleet/ui/shell/columns.dart' show detailPanelMinWidth;
 import 'package:fleet/ui/shell/sidebar_frame.dart' show agentsSidebarWidth, botColumnWidth;

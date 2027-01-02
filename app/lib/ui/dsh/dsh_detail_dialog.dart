@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../client/dto.dart';
 import '../../state/detail_data.dart';
 import '../../state/dsh_projection.dart';
-import '../agents/detail_rows.dart';
+import '../agents/detail/detail_rows.dart';
 import '../agents/list_groups.dart';
 import '../common/widgets.dart';
 import 'dsh_picker_labels.dart';

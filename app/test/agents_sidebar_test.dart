@@ -1,10 +1,10 @@
 import 'package:fleet/client/dto.dart';
 import 'package:fleet/client/prefs.dart';
 import 'package:fleet/state/session_selection.dart';
-import 'package:fleet/ui/agents/agents_sidebar.dart';
-import 'package:fleet/ui/agents/bot_row.dart';
-import 'package:fleet/ui/agents/conversation_list_column.dart';
-import 'package:fleet/ui/agents/conversation_rows.dart';
+import 'package:fleet/ui/agents/list/agents_sidebar.dart';
+import 'package:fleet/ui/agents/list/bot_row.dart';
+import 'package:fleet/ui/agents/list/conversation_list_column.dart';
+import 'package:fleet/ui/agents/list/conversation_rows.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

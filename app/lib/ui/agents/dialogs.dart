@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
 import '../common/text_field_dialog.dart';
-import 'bot_avatar.dart';
-import 'bot_avatar_picker.dart';
-import 'directory_picker.dart';
+import 'list/bot_avatar.dart';
+import 'list/bot_avatar_picker.dart';
+import 'create/directory_picker.dart';
 import 'list_groups.dart';
 
 class CreateBotRequest {

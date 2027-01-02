@@ -4,7 +4,7 @@ import '../../client/dto.dart';
 import '../common/page_frame.dart';
 import '../common/settings_kit.dart';
 import 'agent_icons.dart';
-import 'agent_labels.dart';
+import 'settings/agent_labels.dart';
 
 /// 远程主机上的 Agent：目录只读（代理拒绝远端目录写操作），只展示合并状态里的目录项
 class RemoteAgentView extends StatelessWidget {

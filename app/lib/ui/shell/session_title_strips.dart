@@ -10,7 +10,7 @@ import '../../state/session_selection.dart';
 import '../agents/capsules.dart';
 import '../agents/conversation_actions.dart';
 import '../agents/conversation_config.dart';
-import '../agents/detail_dialog.dart';
+import '../agents/detail/detail_dialog.dart';
 import '../agents/im_pair_dialog.dart';
 import '../agents/list_groups.dart';
 import '../agents/session_actions.dart';

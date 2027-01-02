@@ -1,6 +1,6 @@
 import 'package:fleet/client/dto.dart';
 import 'package:fleet/client/dto_devices.dart';
-import 'package:fleet/ui/agents/bot_overview.dart';
+import 'package:fleet/ui/agents/list/bot_overview.dart';
 import 'package:fleet/ui/devices/device_groups.dart';
 import 'package:flutter_test/flutter_test.dart';
 

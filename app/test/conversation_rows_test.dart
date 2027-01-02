@@ -3,7 +3,7 @@ import 'package:fleet/client/sse.dart';
 import 'package:fleet/state/conversation.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agent_icons.dart';
-import 'package:fleet/ui/agents/conversation_rows.dart';
+import 'package:fleet/ui/agents/list/conversation_rows.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';

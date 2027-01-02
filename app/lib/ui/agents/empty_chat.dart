@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../client/dto.dart';
-import 'bot_actions.dart';
-import 'bot_avatar.dart';
+import 'list/bot_actions.dart';
+import 'list/bot_avatar.dart';
 
 // 机器人还没有对话时的空态：名称 + 新建对话 + 机器人操作菜单
 class EmptyChat extends ConsumerWidget {

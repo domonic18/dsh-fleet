@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:fleet/client/dto.dart';
-import 'package:fleet/ui/agents/agent_settings_page.dart';
+import 'package:fleet/ui/agents/settings/agent_settings_page.dart';
 
 import 'agent_settings_fixture.dart';
 

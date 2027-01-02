@@ -2,7 +2,7 @@ import 'package:fleet/client/api.dart';
 import 'package:fleet/client/dto_file_tree.dart';
 import 'package:fleet/state/file_ops.dart';
 import 'package:fleet/state/file_tree.dart';
-import 'package:fleet/ui/agents/file_tree_tab.dart';
+import 'package:fleet/ui/agents/files/file_tree_tab.dart';
 import 'package:fleet/ui/theme/fleet_theme.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
