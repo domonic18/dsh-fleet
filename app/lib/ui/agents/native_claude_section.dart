@@ -28,8 +28,7 @@ class NativeClaudeSection extends ConsumerStatefulWidget {
   final NativeSessionImporter importer;
 
   @override
-  ConsumerState<NativeClaudeSection> createState() =>
-      _NativeClaudeSectionState();
+  ConsumerState<NativeClaudeSection> createState() => _NativeClaudeSectionState();
 }
 
 class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
@@ -62,10 +61,7 @@ class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
     setState(() => _busyId = item.sessionId);
     ConversationRecord? imported;
     final ok = await guardApi(context, () async {
-      imported = await widget.importer(
-        workspaceId: widget.workspace.id,
-        sessionId: item.sessionId,
-      );
+      imported = await widget.importer(workspaceId: widget.workspace.id, sessionId: item.sessionId);
     });
     if (ok && imported != null && mounted) {
       await _load();
@@ -81,10 +77,7 @@ class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
     if (_items.isEmpty && !_loading) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final muted = theme.textTheme.labelSmall?.copyWith(
-      fontSize: 11,
-      color: scheme.onSurfaceVariant,
-    );
+    final muted = theme.textTheme.labelSmall?.copyWith(fontSize: 11, color: scheme.onSurfaceVariant);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -99,18 +92,14 @@ class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
                   child: Row(
                     children: [
                       Icon(
-                        _expanded
-                            ? Icons.expand_more_rounded
-                            : Icons.chevron_right_rounded,
+                        _expanded ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
                         size: 16,
                         color: scheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          _items.isEmpty
-                              ? 'Claude Code 历史'
-                              : 'Claude Code 历史 · ${_items.length}',
+                          _items.isEmpty ? 'Claude Code 历史' : 'Claude Code 历史 · ${_items.length}',
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -129,10 +118,7 @@ class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
                 icon: const Icon(Icons.refresh_rounded, size: 15),
                 color: scheme.onSurfaceVariant,
                 visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 28,
-                  height: 28,
-                ),
+                constraints: const BoxConstraints.tightFor(width: 28, height: 28),
                 padding: EdgeInsets.zero,
               ),
             ],
@@ -147,17 +133,10 @@ class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
                 borderRadius: BorderRadius.circular(6),
                 onTap: _busyId == null ? () => _import(item) : null,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.history_rounded,
-                        size: 15,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      Icon(Icons.history_rounded, size: 15, color: scheme.onSurfaceVariant),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Column(
@@ -167,33 +146,18 @@ class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
                               item.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 12,
-                              ),
+                              style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
                             ),
                             if (item.preview.isNotEmpty)
-                              Text(
-                                item.preview,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: muted,
-                              ),
+                              Text(item.preview, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
                           ],
                         ),
                       ),
                       const SizedBox(width: 6),
                       if (_busyId == item.sessionId)
-                        const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                        const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                       else
-                        Icon(
-                          Icons.download_rounded,
-                          size: 14,
-                          color: scheme.onSurfaceVariant,
-                        ),
+                        Icon(Icons.download_rounded, size: 14, color: scheme.onSurfaceVariant),
                     ],
                   ),
                 ),

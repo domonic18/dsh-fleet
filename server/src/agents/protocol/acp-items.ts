@@ -109,7 +109,7 @@ export function createAcpItems(hooks: { emit(event: TranscriptEvent): void; delt
         openItems.delete(toolCallId);
         emit({ type: "item-final", itemId: toolCallId, patch: { ...(patch as ItemPatch), status } });
       } else {
-        emit({ type: "item-update", itemId: toolCallId, patch: patch as ItemPatch });
+        emit({ type: "item-update", itemId: toolCallId, patch: patch });
       }
     }
   }

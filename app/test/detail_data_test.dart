@@ -16,7 +16,11 @@ List<TimelineEntry> _entries({bool withUsage = true}) => projectEvents([
     'title': 'Edit',
     'diff': {'path': 'lib/a.ts', 'oldText': 'a', 'newText': 'b'},
   },
-  {'type': 'item-final', 'itemId': 't1', 'patch': {'status': 'done'}},
+  {
+    'type': 'item-final',
+    'itemId': 't1',
+    'patch': {'status': 'done'},
+  },
   {
     'type': 'item-start',
     'itemId': 'td',
@@ -24,13 +28,29 @@ List<TimelineEntry> _entries({bool withUsage = true}) => projectEvents([
     'toolName': 'TodoWrite',
     'input': '{"todos":[{"content":"读代码","status":"completed"},{"content":"改测试","status":"in_progress"}]}',
   },
-  {'type': 'item-final', 'itemId': 'td', 'patch': {'status': 'done'}},
+  {
+    'type': 'item-final',
+    'itemId': 'td',
+    'patch': {'status': 'done'},
+  },
   {'type': 'item-start', 'itemId': 'ap', 'kind': 'approval', 'title': '审批'},
-  {'type': 'item-final', 'itemId': 'ap', 'patch': {'status': 'resolved'}},
+  {
+    'type': 'item-final',
+    'itemId': 'ap',
+    'patch': {'status': 'resolved'},
+  },
   {'type': 'item-start', 'itemId': 'q1', 'kind': 'question'},
-  {'type': 'item-final', 'itemId': 'q1', 'patch': {'status': 'answered'}},
+  {
+    'type': 'item-final',
+    'itemId': 'q1',
+    'patch': {'status': 'answered'},
+  },
   {'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant'},
-  {'type': 'item-final', 'itemId': 'a1', 'patch': {'text': '好了'}},
+  {
+    'type': 'item-final',
+    'itemId': 'a1',
+    'patch': {'text': '好了'},
+  },
   {
     'type': 'turn-end',
     'status': 'ok',
@@ -61,8 +81,16 @@ void main() {
         {'type': 'user-message', 'text': '再来'},
         {'type': 'turn-start'},
         {'type': 'item-start', 'itemId': 't2', 'kind': 'tool', 'toolName': 'Bash'},
-        {'type': 'item-final', 'itemId': 't2', 'patch': {'status': 'done'}},
-        {'type': 'turn-end', 'status': 'ok', 'usage': {'durationMs': 3000, 'inputTokens': 1000, 'outputTokens': 500}},
+        {
+          'type': 'item-final',
+          'itemId': 't2',
+          'patch': {'status': 'done'},
+        },
+        {
+          'type': 'turn-end',
+          'status': 'ok',
+          'usage': {'durationMs': 3000, 'inputTokens': 1000, 'outputTokens': 500},
+        },
       ]).entries,
     ];
     final data = DetailData.from(entries, conversationRunning: false);

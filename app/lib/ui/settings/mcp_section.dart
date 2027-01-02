@@ -62,7 +62,10 @@ class McpSection extends ConsumerWidget {
       subtitle: '管理 DSH 会话可用的 MCP 服务器；配置写入 user 层，运行状态由引擎实时推送',
       children: [
         config.when(
-          loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+          loading: () => const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
           error: (error, _) => EmptyView('MCP 配置加载失败：$error', icon: Icons.cloud_off),
           data: (state) => _ServersGroup(
             state: state,
@@ -106,7 +109,10 @@ class _ServersGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final configuredNames = {for (final server in state.servers) server.name};
-    final lingering = [for (final server in running.values) if (!configuredNames.contains(server.name)) server];
+    final lingering = [
+      for (final server in running.values)
+        if (!configuredNames.contains(server.name)) server,
+    ];
     final rows = <Widget>[
       for (final record in state.servers)
         _McpServerTile(
@@ -164,10 +170,7 @@ class _ServersGroup extends StatelessWidget {
             ],
           )
         else
-          SettingsGroupCard(
-            footnote: state.writable ? '保存后即时生效；运行状态由宿主实时推送' : '当前配置为只读',
-            children: rows,
-          ),
+          SettingsGroupCard(footnote: state.writable ? '保存后即时生效；运行状态由宿主实时推送' : '当前配置为只读', children: rows),
       ],
     );
   }
@@ -223,7 +226,11 @@ class _McpServerTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(name, style: TextStyle(fontSize: 15, height: 1.4, color: scheme.onSurface), overflow: TextOverflow.ellipsis),
+                  Text(
+                    name,
+                    style: TextStyle(fontSize: 15, height: 1.4, color: scheme.onSurface),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     target.isEmpty ? status : '$status · $target',

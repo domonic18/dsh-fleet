@@ -21,12 +21,18 @@ Future<void> showConversationDetailDialog(
   final load = loadSnapshot ?? (() => agents_api.fetchConversationSnapshot(conversation.id));
   return showDialog<void>(
     context: context,
-    builder: (context) => _DetailDialog(conversation: conversation, agent: agent, workspaceName: workspaceName, load: load),
+    builder: (context) =>
+        _DetailDialog(conversation: conversation, agent: agent, workspaceName: workspaceName, load: load),
   );
 }
 
 class _DetailDialog extends StatefulWidget {
-  const _DetailDialog({required this.conversation, required this.agent, required this.workspaceName, required this.load});
+  const _DetailDialog({
+    required this.conversation,
+    required this.agent,
+    required this.workspaceName,
+    required this.load,
+  });
 
   final ConversationRecord conversation;
   final CatalogItem? agent;
@@ -62,10 +68,16 @@ class _DetailDialogState extends State<_DetailDialog> {
           future: _snapshot,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator()));
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
+              );
             }
             if (snapshot.hasError) {
-              return Text('快照拉取失败：${snapshot.error}', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.error));
+              return Text(
+                '快照拉取失败：${snapshot.error}',
+                style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.error),
+              );
             }
             return _buildBody(context, snapshot.data!);
           },
@@ -74,14 +86,18 @@ class _DetailDialogState extends State<_DetailDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('关闭')),
         TextButton.icon(
-          onPressed: () => _export('md', 'text/markdown;charset=utf-8', (data) => exportMarkdown(
-            conversation: conversation,
-            entries: projectEvents(_events(data).map((record) => record['event'])).entries,
-            agentLabel: agent?.label,
-            workspaceName: widget.workspaceName,
-            defaultModel: agent?.defaultModel,
-            defaultPermissionMode: agent?.defaultPermissionMode,
-          )),
+          onPressed: () => _export(
+            'md',
+            'text/markdown;charset=utf-8',
+            (data) => exportMarkdown(
+              conversation: conversation,
+              entries: projectEvents(_events(data).map((record) => record['event'])).entries,
+              agentLabel: agent?.label,
+              workspaceName: widget.workspaceName,
+              defaultModel: agent?.defaultModel,
+              defaultPermissionMode: agent?.defaultPermissionMode,
+            ),
+          ),
           icon: const Icon(Icons.description_outlined, size: 18),
           label: const Text('导出 Markdown'),
         ),

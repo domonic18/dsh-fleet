@@ -20,7 +20,10 @@ class FeishuDetailDialog extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final im = ref.watch(imProvider);
     final channel = im.byId('feishu');
-    final bindings = [for (final binding in im.bindings) if (binding.channel == 'feishu') binding];
+    final bindings = [
+      for (final binding in im.bindings)
+        if (binding.channel == 'feishu') binding,
+    ];
     return FleetDialog(
       title: '飞书连接器',
       actions: [
@@ -39,13 +42,21 @@ class FeishuDetailDialog extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _InfoRow(label: '状态', value: _statusText(channel), color: channel?.state == ImChannelState.error ? scheme.error : scheme.primary),
+          _InfoRow(
+            label: '状态',
+            value: _statusText(channel),
+            color: channel?.state == ImChannelState.error ? scheme.error : scheme.primary,
+          ),
           _InfoRow(label: '机器人', value: channel?.botName ?? '—'),
           _InfoRow(label: '扫码账号', value: channel?.ownerName ?? channel?.ownerId ?? '—'),
           const SizedBox(height: 18),
           Text('已绑定的对话', style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
-          if (bindings.isEmpty) Text('还没有绑定：在对话右上角 ⋯ 菜单里点「绑定飞书」。', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+          if (bindings.isEmpty)
+            Text(
+              '还没有绑定：在对话右上角 ⋯ 菜单里点「绑定飞书」。',
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
           for (final binding in bindings)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -53,12 +64,18 @@ class FeishuDetailDialog extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      binding.missing ? '${binding.title.isEmpty ? '未命名对话' : binding.title}（对话已删除）' : (binding.title.isEmpty ? '未命名对话' : binding.title),
+                      binding.missing
+                          ? '${binding.title.isEmpty ? '未命名对话' : binding.title}（对话已删除）'
+                          : (binding.title.isEmpty ? '未命名对话' : binding.title),
                       style: theme.textTheme.bodySmall,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  TextButton(onPressed: () => guardApi(context, () => ref.read(imProvider.notifier).unbind(binding.conversationId)), child: const Text('解绑')),
+                  TextButton(
+                    onPressed: () =>
+                        guardApi(context, () => ref.read(imProvider.notifier).unbind(binding.conversationId)),
+                    child: const Text('解绑'),
+                  ),
                 ],
               ),
             ),
@@ -113,8 +130,13 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 84, child: Text(label, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
-          Expanded(child: SelectableText(value, style: theme.textTheme.bodySmall?.copyWith(color: color))),
+          SizedBox(
+            width: 84,
+            child: Text(label, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          ),
+          Expanded(
+            child: SelectableText(value, style: theme.textTheme.bodySmall?.copyWith(color: color)),
+          ),
         ],
       ),
     );

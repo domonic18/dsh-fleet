@@ -12,15 +12,21 @@ Future<List<PickedFile>> pickFiles() {
     ..multiple = true;
   final completer = Completer<List<PickedFile>>();
   web.document.body?.append(input);
-  input.addEventListener('change', (web.Event _) {
-    final files = input.files;
-    if (files == null) return;
-    Future.wait([for (var index = 0; index < files.length; index += 1) readPickedFile(files.item(index))])
-        .then(completer.complete, onError: completer.completeError);
-  }.toJS);
-  input.addEventListener('cancel', (web.Event _) {
-    completer.complete(const []);
-  }.toJS);
+  input.addEventListener(
+    'change',
+    (web.Event _) {
+      final files = input.files;
+      if (files == null) return;
+      Future.wait([for (var index = 0; index < files.length; index += 1) readPickedFile(files.item(index))])
+          .then(completer.complete, onError: completer.completeError);
+    }.toJS,
+  );
+  input.addEventListener(
+    'cancel',
+    (web.Event _) {
+      completer.complete(const []);
+    }.toJS,
+  );
   input.click();
   return completer.future.whenComplete(() {
     input.remove();

@@ -26,7 +26,9 @@ Future<T?> showAnchoredMenu<T>(
     pageBuilder: (context, _, _) {
       final theme = Theme.of(context);
       final media = MediaQuery.sizeOf(context);
-      final width = (anchor.width < minWidth ? minWidth : anchor.width).clamp(8.0, (media.width - 16).clamp(8.0, double.infinity)).toDouble();
+      final width = (anchor.width < minWidth ? minWidth : anchor.width)
+          .clamp(8.0, (media.width - 16).clamp(8.0, double.infinity))
+          .toDouble();
       final left = anchor.left.clamp(8.0, (media.width - width - 8).clamp(8.0, double.infinity)).toDouble();
       final below = media.height - anchor.bottom - 16;
       final above = anchor.top - 16;
@@ -44,7 +46,10 @@ Future<T?> showAnchoredMenu<T>(
               elevation: 8,
               borderRadius: BorderRadius.circular(12),
               clipBehavior: Clip.antiAlias,
-              child: ConstrainedBox(constraints: BoxConstraints(maxHeight: maxHeight), child: child),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: child,
+              ),
             ),
           ),
         ],

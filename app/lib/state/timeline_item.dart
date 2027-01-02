@@ -92,7 +92,13 @@ class DiffInfo {
 
 /// 用户消息的 IM 出处（镜像服务端 UserMessageOriginDetail）：通道、发送者、会话与平台消息 id
 class MessageOrigin {
-  const MessageOrigin({required this.channel, required this.senderId, required this.chatId, required this.messageId, this.senderName});
+  const MessageOrigin({
+    required this.channel,
+    required this.senderId,
+    required this.chatId,
+    required this.messageId,
+    this.senderName,
+  });
 
   final String channel;
   final String senderId;
@@ -119,7 +125,10 @@ class MessageOrigin {
 }
 
 /// IM 通道 id 的显示名：设置页的通道列表给出正式 label，这里是时间线与导出里的兜底
-String imChannelLabel(String channel) => switch (channel) { 'feishu' => '飞书', _ => channel };
+String imChannelLabel(String channel) => switch (channel) {
+  'feishu' => '飞书',
+  _ => channel,
+};
 
 class TimelineItem {
   TimelineItem({required this.itemId, required this.kind, required this.status});

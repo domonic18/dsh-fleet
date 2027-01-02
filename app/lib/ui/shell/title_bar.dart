@@ -20,7 +20,11 @@ const double titleBarHeight = 36;
 
 // 左段的宽 = 图标栏 + 分隔线 + 侧栏（工作台两列、会话列可收起 / 设置页单列），侧栏收起时只剩图标栏
 double _leftHeaderWidth(bool sidebarCollapsed, ShellPage page, bool conversationCollapsed) {
-  final sidebar = switch (page) { ShellPage.settings => sidebarWidth, ShellPage.agents => agentsSidebarWidth(conversationCollapsed), ShellPage.devices => 0.0 };
+  final sidebar = switch (page) {
+    ShellPage.settings => sidebarWidth,
+    ShellPage.agents => agentsSidebarWidth(conversationCollapsed),
+    ShellPage.devices => 0.0,
+  };
   return railWidth + (sidebarCollapsed ? 0.0 : shellDividerWidth + sidebar);
 }
 
@@ -56,20 +60,33 @@ class TitleBar extends ConsumerWidget {
               width: columns.conversationWidth,
               child: _Segment(
                 padding: const EdgeInsets.only(left: 8, right: 6),
-                child: switch (page) { ShellPage.settings => const SettingsTitleStrip(), ShellPage.devices => const DevicesTitleStrip(), ShellPage.agents => SessionTitleStrip(panelFits: columns.panelFits) },
+                child: switch (page) {
+                  ShellPage.settings => const SettingsTitleStrip(),
+                  ShellPage.devices => const DevicesTitleStrip(),
+                  ShellPage.agents => SessionTitleStrip(panelFits: columns.panelFits),
+                },
               ),
             ),
           if (columns.previewWidth > 0)
-            (width: columns.previewWidth, child: _Segment(padding: const EdgeInsets.only(left: 8, right: 6), child: const FilePreviewStrip())),
+            (
+              width: columns.previewWidth,
+              child: _Segment(padding: const EdgeInsets.only(left: 8, right: 6), child: const FilePreviewStrip()),
+            ),
           if (page == ShellPage.agents && columns.panelDocked)
-            (width: columns.panelWidth, child: _Segment(color: scheme.surfaceContainerLowest, child: const DetailPanelHeader())),
+            (
+              width: columns.panelWidth,
+              child: _Segment(color: scheme.surfaceContainerLowest, child: const DetailPanelHeader()),
+            ),
         ];
         return SizedBox(
           height: titleBarHeight,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: _leftHeaderWidth(collapsed, page, conversationCollapsed), child: _LeftHeader(collapsed: collapsed)),
+              SizedBox(
+                width: _leftHeaderWidth(collapsed, page, conversationCollapsed),
+                child: _LeftHeader(collapsed: collapsed),
+              ),
               // 第一段吃掉余量（与算出的宽度一致，Expanded 只为兜住浮点误差），其余按算好的宽
               for (final (index, segment) in segments.indexed) ...[
                 const VerticalDivider(width: shellDividerWidth),
@@ -101,7 +118,14 @@ class _LeftHeader extends StatelessWidget {
           const SidebarToggleButton(),
           if (!collapsed) ...[
             const SizedBox(width: 8),
-            Text('dsh-fleet', style: theme.textTheme.bodySmall?.copyWith(fontSize: 12, color: theme.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+            Text(
+              'dsh-fleet',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 12,
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ],
       ),
@@ -125,7 +149,12 @@ class _Segment extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: Material(color: surface, child: Padding(padding: padding, child: child))),
+        Expanded(
+          child: Material(
+            color: surface,
+            child: Padding(padding: padding, child: child),
+          ),
+        ),
         ColoredBox(color: bottomLine ? scheme.outlineVariant : surface, child: const SizedBox(height: 1)),
       ],
     );
@@ -191,7 +220,11 @@ class HeaderPill extends StatelessWidget {
             children: [
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 160),
-                child: Text(label, style: TextStyle(fontSize: 12.5, color: scheme.onSurface), overflow: TextOverflow.ellipsis),
+                child: Text(
+                  label,
+                  style: TextStyle(fontSize: 12.5, color: scheme.onSurface),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               const SizedBox(width: 2),
               Icon(Icons.expand_more_rounded, size: 16, color: scheme.onSurfaceVariant),

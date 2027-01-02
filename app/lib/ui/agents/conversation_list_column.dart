@@ -46,10 +46,7 @@ class ConversationListColumn extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final workspace = summary?.workspace;
-    final draft =
-        selectedDraft != null && selectedDraft!.workspaceId == workspace?.id
-        ? selectedDraft
-        : null;
+    final draft = selectedDraft != null && selectedDraft!.workspaceId == workspace?.id ? selectedDraft : null;
     final entries = summary?.entries ?? const <SessionEntry>[];
     final count = entries.length + (draft == null ? 0 : 1);
     return Column(
@@ -77,10 +74,7 @@ class ConversationListColumn extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 workspace.name,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -98,16 +92,8 @@ class ConversationListColumn extends StatelessWidget {
                         ),
                 ),
                 if (workspace != null && onCreateConversation != null)
-                  SidebarIconButton(
-                    icon: Icons.add_rounded,
-                    tooltip: '新建对话',
-                    onPressed: onCreateConversation!,
-                  ),
-                PanelToggleButton(
-                  side: PanelSide.right,
-                  tooltip: '收起会话列表',
-                  onPressed: onCollapse,
-                ),
+                  SidebarIconButton(icon: Icons.add_rounded, tooltip: '新建对话', onPressed: onCreateConversation!),
+                PanelToggleButton(side: PanelSide.right, tooltip: '收起会话列表', onPressed: onCollapse),
               ],
             ),
           ),
@@ -133,16 +119,12 @@ class ConversationListColumn extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
                         child: Text(
                           '还没有对话',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                       ),
                     for (final entry in entries)
                       switch (entry) {
-                        ConversationEntry(:final record) => _conversationRow(
-                          record,
-                        ),
+                        ConversationEntry(:final record) => _conversationRow(record),
                         DshEntry(:final session) => _sessionRow(session),
                       },
                     NativeClaudeSection(

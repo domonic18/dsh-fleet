@@ -54,15 +54,31 @@ const _betaTalk = ConversationRecord(
   status: ConversationStatus.idle,
 );
 
-const _agent = CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: [], efforts: []);
+const _agent = CatalogItem(
+  id: 'claude-code',
+  kind: 'claude-code',
+  label: 'Claude Code',
+  available: true,
+  permissionModes: [],
+  efforts: [],
+);
 
-const _state = AgentsState(workspaces: [_alpha, _beta], conversations: [_old, _latest, _draft, _betaTalk], catalog: [_agent], home: '/Users/me');
+const _state = AgentsState(
+  workspaces: [_alpha, _beta],
+  conversations: [_old, _latest, _draft, _betaTalk],
+  catalog: [_agent],
+  home: '/Users/me',
+);
 // 尾斜杠与工作区路径归一后相等
 const _betaSession = SessionSummary(sessionId: 's-beta', cwd: '/Users/me/beta/', title: 'Beta 会话');
 const _nowhereSession = SessionSummary(sessionId: 's-nowhere', cwd: '/tmp');
 
 // 覆盖 build() 不起 SSE；按用例改写 live 态（改完要 invalidate，provider 缓存旧值）
-ConversationState? liveDraft = ConversationState(conversation: _draft, timeline: Timeline(), sseStatus: SseStatus.online);
+ConversationState? liveDraft = ConversationState(
+  conversation: _draft,
+  timeline: Timeline(),
+  sseStatus: SseStatus.online,
+);
 
 class _FakeConversation extends ConversationController {
   _FakeConversation(super.conversationId);
@@ -75,7 +91,12 @@ class _FakeApp extends AppStateController {
   List<ConversationRecord> conversations = _state.conversations;
   final deleted = <String>[];
 
-  AgentsState get data => AgentsState(workspaces: _state.workspaces, conversations: conversations, catalog: _state.catalog, home: _state.home);
+  AgentsState get data => AgentsState(
+    workspaces: _state.workspaces,
+    conversations: conversations,
+    catalog: _state.catalog,
+    home: _state.home,
+  );
 
   @override
   Future<AgentsState> build() async => data;
@@ -88,7 +109,10 @@ class _FakeApp extends AppStateController {
   @override
   Future<void> deleteConversation(String conversationId) async {
     deleted.add(conversationId);
-    conversations = [for (final item in conversations) if (item.id != conversationId) item];
+    conversations = [
+      for (final item in conversations)
+        if (item.id != conversationId) item,
+    ];
     state = AsyncData(data);
   }
 }
@@ -108,7 +132,10 @@ void main() {
   group('resolveSelection', () {
     test('无数据 / 无机器人全空', () {
       expect(resolveSelection(null, const [], _none), _none);
-      expect(resolveSelection(const AgentsState(workspaces: [], conversations: [], catalog: [], home: '/'), const [], _none), _none);
+      expect(
+        resolveSelection(const AgentsState(workspaces: [], conversations: [], catalog: [], home: '/'), const [], _none),
+        _none,
+      );
     });
 
     test('无显式选中：首个机器人 + 最近对话，跳过更新的空草稿', () {
@@ -140,7 +167,10 @@ void main() {
         const ConversationSelection('w2', 'c-beta'),
       );
       const noTalk = AgentsState(workspaces: [_beta], conversations: [], catalog: [], home: '/Users/me');
-      expect(resolveSelection(noTalk, const [_nowhereSession, _betaSession], _none), const DshSessionSelection('w2', 's-beta'));
+      expect(
+        resolveSelection(noTalk, const [_nowhereSession, _betaSession], _none),
+        const DshSessionSelection('w2', 's-beta'),
+      );
       expect(
         resolveSelection(noTalk, const [_betaSession], const DshSessionSelection('w2', 's-beta')),
         const DshSessionSelection('w2', 's-beta'),
@@ -168,7 +198,12 @@ void main() {
       );
       expect(resolveSelection(state, const [session], _none), const DshSessionSelection('w3', 's-linked'));
       // 没有真实路径（目录已不可达）时只认原路径
-      const gone = WorkspaceRecord(id: 'w3', path: '/tmp/scratch', name: 'scratch', addedAt: '2026-12-03T00:00:00.000Z');
+      const gone = WorkspaceRecord(
+        id: 'w3',
+        path: '/tmp/scratch',
+        name: 'scratch',
+        addedAt: '2026-12-03T00:00:00.000Z',
+      );
       const goneState = AgentsState(workspaces: [gone], conversations: [], catalog: [], home: '/Users/me');
       expect(resolveSelection(goneState, const [session], _none), const BotSelection('w3'));
     });
@@ -185,11 +220,13 @@ void main() {
       writePref('fleet.selection', '');
       liveDraft = ConversationState(conversation: _draft, timeline: Timeline(), sseStatus: SseStatus.online);
       app = _FakeApp();
-      container = ProviderContainer(overrides: [
-        appStateProvider.overrideWith(() => app),
-        dshStateProvider.overrideWith(() => _FakeDsh(const [_betaSession, _nowhereSession])),
-        conversationProvider.overrideWith2(_FakeConversation.new),
-      ]);
+      container = ProviderContainer(
+        overrides: [
+          appStateProvider.overrideWith(() => app),
+          dshStateProvider.overrideWith(() => _FakeDsh(const [_betaSession, _nowhereSession])),
+          conversationProvider.overrideWith2(_FakeConversation.new),
+        ],
+      );
       addTearDown(container.dispose);
       await container.read(appStateProvider.future);
       await container.read(dshStateProvider.future);
@@ -213,11 +250,13 @@ void main() {
     test('切换选中写入偏好；新容器读回上次选中（刷新后经 resolveSelection 校验回位）', () async {
       controller().selectConversation(_betaTalk.id);
       expect(readPref('fleet.selection'), encodeSelection(const ConversationSelection('w2', 'c-beta')));
-      final next = ProviderContainer(overrides: [
-        appStateProvider.overrideWith(() => app),
-        dshStateProvider.overrideWith(() => _FakeDsh(const [_betaSession, _nowhereSession])),
-        conversationProvider.overrideWith2(_FakeConversation.new),
-      ]);
+      final next = ProviderContainer(
+        overrides: [
+          appStateProvider.overrideWith(() => app),
+          dshStateProvider.overrideWith(() => _FakeDsh(const [_betaSession, _nowhereSession])),
+          conversationProvider.overrideWith2(_FakeConversation.new),
+        ],
+      );
       addTearDown(next.dispose);
       final restored = next.read(sessionSelectionProvider);
       expect(restored, const ConversationSelection('w2', 'c-beta'));

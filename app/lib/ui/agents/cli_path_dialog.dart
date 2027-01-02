@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../common/fleet_dialog.dart';
 
 /// 自定义 CLI 路径单字段弹窗；返回 null = 取消，其余 = 去空白后的命令名或绝对路径
-Future<String?> showCliPathDialog(BuildContext context, {required String initial}) =>
-    showDialog<String>(context: context, builder: (_) => _CliPathDialog(initial: initial));
+Future<String?> showCliPathDialog(BuildContext context, {required String initial}) => showDialog<String>(
+  context: context,
+  builder: (_) => _CliPathDialog(initial: initial),
+);
 
 class _CliPathDialog extends StatefulWidget {
   const _CliPathDialog({required this.initial});

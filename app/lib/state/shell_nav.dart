@@ -22,7 +22,9 @@ class SettingsSectionController extends Notifier<SettingsSection> {
   void select(SettingsSection section) => state = section;
 }
 
-final settingsSectionProvider = NotifierProvider<SettingsSectionController, SettingsSection>(SettingsSectionController.new);
+final settingsSectionProvider = NotifierProvider<SettingsSectionController, SettingsSection>(
+  SettingsSectionController.new,
+);
 
 // 侧栏「新建对话」按钮跨页触发：对话页监听计数器自增后打开新建对话框；dshAgent 让 DSH 设置页「用它聊天」预选 DSH
 typedef NewChatRequest = ({int seq, bool dshAgent});

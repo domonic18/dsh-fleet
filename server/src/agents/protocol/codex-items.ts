@@ -1,4 +1,4 @@
-import type { DeltaField, ItemPatch, TranscriptEvent } from "../types.js";
+import type { DeltaField, TranscriptEvent } from "../types.js";
 import { truncate } from "../text.js";
 import { reasoningText, toolPatch, toolStartMeta } from "./codex-helpers.js";
 import { createItemTracker, MAX_TEXT } from "./shared.js";
@@ -20,7 +20,7 @@ export function createCodexItems(hooks: { emit(event: TranscriptEvent): void; de
   function finishItem(itemId: string, patch: Record<string, unknown>): void {
     startedItems.markStarted(itemId);
     openItems.delete(itemId);
-    emit({ type: "item-final", itemId, patch: patch as ItemPatch });
+    emit({ type: "item-final", itemId, patch: patch });
   }
 
   function toolStart(item: Record<string, unknown>, itemId: string): void {

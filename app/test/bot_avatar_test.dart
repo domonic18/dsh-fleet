@@ -24,7 +24,13 @@ void main() {
           body: Row(
             children: [
               BotAvatar(key: ValueKey('default')),
-              BotAvatar(key: ValueKey('custom'), iconId: 'code', colorHex: '#22c55e', size: 48, tone: StatusTone.running),
+              BotAvatar(
+                key: ValueKey('custom'),
+                iconId: 'code',
+                colorHex: '#22c55e',
+                size: 48,
+                tone: StatusTone.running,
+              ),
             ],
           ),
         ),
@@ -35,12 +41,16 @@ void main() {
     expect(find.byIcon(defaultBotAvatarGlyph), findsOneWidget);
 
     final customDecorations = tester
-        .widgetList<Container>(find.descendant(of: find.byKey(const ValueKey('custom')), matching: find.byType(Container)))
+        .widgetList<Container>(
+          find.descendant(of: find.byKey(const ValueKey('custom')), matching: find.byType(Container)),
+        )
         .map((c) => c.decoration)
         .whereType<BoxDecoration>()
         .toList();
     expect(customDecorations.any((d) => d.color == const Color(0xFF22C55E) && d.shape == BoxShape.circle), isTrue);
-    final icon = tester.widget<Icon>(find.descendant(of: find.byKey(const ValueKey('custom')), matching: find.byIcon(Icons.code)));
+    final icon = tester.widget<Icon>(
+      find.descendant(of: find.byKey(const ValueKey('custom')), matching: find.byIcon(Icons.code)),
+    );
     expect(icon.size, 24);
     expect(icon.color, const Color(0xFFFFFFFF));
     expect(find.byType(StatusDot), findsOneWidget);

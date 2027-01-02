@@ -29,7 +29,12 @@ class StripFrame extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // 段被压窄（窗口小 + 两列侧栏）时胶囊跟着收短截断，别撑出段外
-                Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: tabMaxWidth), child: tab)),
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: tabMaxWidth),
+                    child: tab,
+                  ),
+                ),
                 const SizedBox(width: 8),
                 const NewChatButton(),
               ],
@@ -47,7 +52,11 @@ class NewChatButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return SidebarIconButton(icon: Icons.add_rounded, tooltip: '新建对话', onPressed: () => ref.read(newChatRequestProvider.notifier).request());
+    return SidebarIconButton(
+      icon: Icons.add_rounded,
+      tooltip: '新建对话',
+      onPressed: () => ref.read(newChatRequestProvider.notifier).request(),
+    );
   }
 }
 
@@ -75,6 +84,7 @@ class PanelToggle extends ConsumerWidget {
     );
   }
 }
+
 Widget sessionMenu({
   required String deleteLabel,
   required VoidCallback onRename,

@@ -7,13 +7,12 @@ class NativeClaudeSession {
     required this.updatedAt,
   });
 
-  factory NativeClaudeSession.fromJson(Map<String, dynamic> json) =>
-      NativeClaudeSession(
-        sessionId: json['sessionId'] as String,
-        title: json['title'] as String,
-        preview: (json['preview'] as String?) ?? '',
-        updatedAt: json['updatedAt'] as String,
-      );
+  factory NativeClaudeSession.fromJson(Map<String, dynamic> json) => NativeClaudeSession(
+    sessionId: json['sessionId'] as String,
+    title: json['title'] as String,
+    preview: (json['preview'] as String?) ?? '',
+    updatedAt: json['updatedAt'] as String,
+  );
 
   final String sessionId;
   final String title;

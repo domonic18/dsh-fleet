@@ -6,8 +6,10 @@ import '../common/panel_toggle.dart';
 
 /// 设置页侧栏 / 工作台会话列宽
 const double sidebarWidth = 264;
+
 /// 工作台机器人列宽（与右侧会话列之间隔 shellDividerWidth）
 const double botColumnWidth = 200;
+
 /// 工作台侧栏总宽：机器人列 +（会话列未收起时）分隔线 + 会话列；标题栏左段与 shellColumnsLayout 都按它算
 double agentsSidebarWidth(bool conversationCollapsed) =>
     botColumnWidth + (conversationCollapsed ? 0.0 : shellDividerWidth + sidebarWidth);
@@ -27,10 +29,7 @@ class SidePanel extends StatelessWidget {
     // Material 而非 Container(color:)：侧栏内的 ListTile 选中色/水波要画在这层上
     return SizedBox(
       width: width,
-      child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        child: child,
-      ),
+      child: Material(color: Theme.of(context).colorScheme.surfaceContainerLowest, child: child),
     );
   }
 }
@@ -77,7 +76,11 @@ class SidebarNavRow extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
-                    style: TextStyle(fontSize: 13, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: foreground),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: foreground,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -128,7 +131,14 @@ final compactMenuButtonStyle = IconButton.styleFrom(
 
 /// 侧栏 / 图标栏里 28×28 的轻量图标按钮
 class SidebarIconButton extends StatelessWidget {
-  const SidebarIconButton({required this.icon, required this.tooltip, required this.onPressed, this.highlighted = false, this.iconSize = 17, super.key});
+  const SidebarIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.highlighted = false,
+    this.iconSize = 17,
+    super.key,
+  });
 
   final IconData icon;
   final String tooltip;

@@ -10,7 +10,10 @@ class NativePlatformBridge {
 
   Future<List<String>> pickFilePaths() async {
     final list = await _channel.invokeMethod<List<dynamic>>('pickFiles');
-    return [for (final item in list ?? const []) if (item is String) item];
+    return [
+      for (final item in list ?? const [])
+        if (item is String) item,
+    ];
   }
 
   Future<String?> saveTextFile({required String name, required String text}) =>

@@ -16,14 +16,16 @@ class StatusBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final counts = ref.watch(appStateProvider.select((state) {
-      final data = state.value;
-      if (data == null) return (running: 0, pending: 0);
-      return (
-        running: data.conversations.where((item) => item.status == ConversationStatus.running).length,
-        pending: data.pendingRequests.values.fold(0, (sum, count) => sum + count),
-      );
-    }));
+    final counts = ref.watch(
+      appStateProvider.select((state) {
+        final data = state.value;
+        if (data == null) return (running: 0, pending: 0);
+        return (
+          running: data.conversations.where((item) => item.status == ConversationStatus.running).length,
+          pending: data.pendingRequests.values.fold(0, (sum, count) => sum + count),
+        );
+      }),
+    );
     final muted = theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     final divider = BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45), width: 0.5);
     return SizedBox(

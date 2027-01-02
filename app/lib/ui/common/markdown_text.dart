@@ -18,6 +18,7 @@ class MarkdownText extends StatelessWidget {
 
   final String text;
   final bool streaming;
+
   /// 图片地址 → 可加载的 URL（如解析到同源的工作区图片）；返回 null 仍显示占位
   final String? Function(String url)? resolveImage;
 
@@ -51,7 +52,11 @@ class MarkdownText extends StatelessWidget {
         imageBuilder: (context, url, width, height) {
           final src = resolveImage?.call(url);
           if (src == null) return placeholder();
-          return Image.network(src, headers: apiImageHeaders(), errorBuilder: (context, error, stackTrace) => placeholder());
+          return Image.network(
+            src,
+            headers: apiImageHeaders(),
+            errorBuilder: (context, error, stackTrace) => placeholder(),
+          );
         },
         onLinkTap: (url, _) => _openLink(url),
       ),

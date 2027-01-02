@@ -17,17 +17,22 @@ List<Widget> buildTurnRows(
   required RespondCallback onRespond,
   required void Function(TurnGroup group) onRetry,
 }) {
-  Widget card(TimelineEntry entry, {TurnUsage? usage, int toolCount = 0, DateTime? endedAt, bool showActions = false}) =>
-      TimelineCard(
-        entry,
-        conversationId: conversationId,
-        onRespond: onRespond,
-        conversationRunning: running,
-        usage: usage,
-        toolCount: toolCount,
-        endedAt: endedAt,
-        showActions: showActions,
-      );
+  Widget card(
+    TimelineEntry entry, {
+    TurnUsage? usage,
+    int toolCount = 0,
+    DateTime? endedAt,
+    bool showActions = false,
+  }) => TimelineCard(
+    entry,
+    conversationId: conversationId,
+    onRespond: onRespond,
+    conversationRunning: running,
+    usage: usage,
+    toolCount: toolCount,
+    endedAt: endedAt,
+    showActions: showActions,
+  );
   final rows = <Widget>[];
   for (final group in groups) {
     if (group.user case final user?) rows.add(card(user));
@@ -48,7 +53,9 @@ List<Widget> buildTurnRows(
       );
     }
     if (group.process.isNotEmpty) {
-      rows.add(TurnSummaryCard(group, conversationId: conversationId, onRespond: onRespond, conversationRunning: running));
+      rows.add(
+        TurnSummaryCard(group, conversationId: conversationId, onRespond: onRespond, conversationRunning: running),
+      );
     }
   }
   final retry = retryableGroup(groups, conversationRunning: running);

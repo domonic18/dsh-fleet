@@ -17,23 +17,23 @@ List<TimelineEntry> _live(List<Map<String, dynamic>> events) {
 }
 
 Map<String, dynamic> _start(String id, String kind, {String? status, String? toolName}) => {
-      'type': 'item-start',
-      'itemId': id,
-      'kind': kind,
-      'status': ?status,
-      'toolName': ?toolName,
-    };
+  'type': 'item-start',
+  'itemId': id,
+  'kind': kind,
+  'status': ?status,
+  'toolName': ?toolName,
+};
 
 Map<String, dynamic> _final(String id, {String status = 'done'}) => {
-      'type': 'item-final',
-      'itemId': id,
-      'patch': {'status': status},
-    };
+  'type': 'item-final',
+  'itemId': id,
+  'patch': {'status': status},
+};
 
 List<String> _kinds(List<TimelineEntry> entries) => [
-      for (final entry in entries)
-        if (entry is UserEntry) 'user' else (entry as ItemEntry).item.kind.name,
-    ];
+  for (final entry in entries)
+    if (entry is UserEntry) 'user' else (entry as ItemEntry).item.kind.name,
+];
 
 void main() {
   group('groupTurns', () {
@@ -132,19 +132,35 @@ void main() {
           groupTurns(_entries(events), conversationRunning: running).single;
 
       expect(
-        single([{'type': 'user-message', 'text': 'x'}, _start('e1', 'error', status: 'failed'), _final('e1')]).status,
+        single([
+          {'type': 'user-message', 'text': 'x'},
+          _start('e1', 'error', status: 'failed'),
+          _final('e1'),
+        ]).status,
         TurnStatus.error,
       );
       expect(
-        single([{'type': 'user-message', 'text': 'x'}, _start('t1', 'tool', toolName: 'Bash'), _final('t1', status: 'failed')]).status,
+        single([
+          {'type': 'user-message', 'text': 'x'},
+          _start('t1', 'tool', toolName: 'Bash'),
+          _final('t1', status: 'failed'),
+        ]).status,
         TurnStatus.error,
       );
       expect(
-        single([{'type': 'user-message', 'text': 'x'}, _start('a1', 'assistant'), _start('t1', 'tool', toolName: 'Bash')]).status,
+        single([
+          {'type': 'user-message', 'text': 'x'},
+          _start('a1', 'assistant'),
+          _start('t1', 'tool', toolName: 'Bash'),
+        ]).status,
         TurnStatus.interrupted,
       );
       expect(
-        single([{'type': 'user-message', 'text': 'x'}, _start('p1', 'approval', status: 'pending'), _final('p1', status: 'cancelled')]).status,
+        single([
+          {'type': 'user-message', 'text': 'x'},
+          _start('p1', 'approval', status: 'pending'),
+          _final('p1', status: 'cancelled'),
+        ]).status,
         TurnStatus.ok,
       );
     });
@@ -157,7 +173,11 @@ void main() {
           _final('t1'),
           _start('a1', 'assistant'),
           _final('a1'),
-          {'type': 'turn-end', 'status': 'ok', 'usage': {'durationMs': 12000, 'inputTokens': 100, 'outputTokens': 20}},
+          {
+            'type': 'turn-end',
+            'status': 'ok',
+            'usage': {'durationMs': 12000, 'inputTokens': 100, 'outputTokens': 20},
+          },
           {'type': 'user-message', 'text': '第二问'},
           _start('a2', 'assistant'),
           _final('a2'),
@@ -210,19 +230,66 @@ void main() {
 
   group('retryableGroup', () {
     TurnGroup? retryable(List<Map<String, dynamic>> events, {bool running = false, bool live = false}) =>
-        retryableGroup(groupTurns(live ? _live(events) : _entries(events), conversationRunning: running), conversationRunning: running);
+        retryableGroup(
+          groupTurns(live ? _live(events) : _entries(events), conversationRunning: running),
+          conversationRunning: running,
+        );
 
     test('最后一回合失败/取消/被中断且会话已停 → 可重试并带用户消息', () {
-      expect(retryable([{'type': 'user-message', 'text': 'x'}, _start('e1', 'error', status: 'failed'), _final('e1')])?.user?.text, 'x');
-      expect(retryable([{'type': 'user-message', 'text': 'x'}, {'type': 'turn-end', 'status': 'error'}]), isNotNull);
-      expect(retryable([{'type': 'user-message', 'text': 'x'}, {'type': 'turn-end', 'status': 'cancelled'}]), isNotNull);
-      expect(retryable([{'type': 'user-message', 'text': 'x'}, _start('t1', 'tool', toolName: 'Bash')]), isNotNull);
+      expect(
+        retryable([
+          {'type': 'user-message', 'text': 'x'},
+          _start('e1', 'error', status: 'failed'),
+          _final('e1'),
+        ])?.user?.text,
+        'x',
+      );
+      expect(
+        retryable([
+          {'type': 'user-message', 'text': 'x'},
+          {'type': 'turn-end', 'status': 'error'},
+        ]),
+        isNotNull,
+      );
+      expect(
+        retryable([
+          {'type': 'user-message', 'text': 'x'},
+          {'type': 'turn-end', 'status': 'cancelled'},
+        ]),
+        isNotNull,
+      );
+      expect(
+        retryable([
+          {'type': 'user-message', 'text': 'x'},
+          _start('t1', 'tool', toolName: 'Bash'),
+        ]),
+        isNotNull,
+      );
     });
 
     test('正常完成、运行中、没有用户消息（孤立条目回合）→ 不可重试；前面回合失败不算', () {
-      expect(retryable([{'type': 'user-message', 'text': 'x'}, {'type': 'turn-end', 'status': 'ok'}]), isNull);
-      expect(retryable([{'type': 'user-message', 'text': 'x'}, _start('t1', 'tool', toolName: 'Bash'), _final('t1')]), isNull);
-      expect(retryable([{'type': 'user-message', 'text': 'x'}, {'type': 'turn-end', 'status': 'error'}], running: true), isNull);
+      expect(
+        retryable([
+          {'type': 'user-message', 'text': 'x'},
+          {'type': 'turn-end', 'status': 'ok'},
+        ]),
+        isNull,
+      );
+      expect(
+        retryable([
+          {'type': 'user-message', 'text': 'x'},
+          _start('t1', 'tool', toolName: 'Bash'),
+          _final('t1'),
+        ]),
+        isNull,
+      );
+      expect(
+        retryable([
+          {'type': 'user-message', 'text': 'x'},
+          {'type': 'turn-end', 'status': 'error'},
+        ], running: true),
+        isNull,
+      );
       expect(retryable([_start('e1', 'error', status: 'failed')]), isNull);
       expect(
         retryable([
@@ -233,7 +300,13 @@ void main() {
         ]),
         isNull,
       );
-      expect(retryable([{'type': 'user-message', 'text': 'x'}, _start('t1', 'tool', toolName: 'Bash')], live: true), isNull);
+      expect(
+        retryable([
+          {'type': 'user-message', 'text': 'x'},
+          _start('t1', 'tool', toolName: 'Bash'),
+        ], live: true),
+        isNull,
+      );
     });
   });
 }

@@ -36,7 +36,9 @@ String redactSecrets(String text) {
   result = result.replaceAllMapped(_privateKey, (match) => '${match.group(1)} $_mask ${match.group(2)}');
   return result.replaceAllMapped(_assignment, (match) {
     final value = match.group(2)!;
-    return _hasLetter.hasMatch(value) && _hasDigit.hasMatch(value) ? '${match.group(1)}$_mask${match.group(3)}' : match.group(0)!;
+    return _hasLetter.hasMatch(value) && _hasDigit.hasMatch(value)
+        ? '${match.group(1)}$_mask${match.group(3)}'
+        : match.group(0)!;
   });
 }
 

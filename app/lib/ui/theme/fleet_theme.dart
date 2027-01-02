@@ -59,7 +59,12 @@ ThemeData fleetTheme() {
   return base.copyWith(
     textTheme: text,
     scaffoldBackgroundColor: scheme.surface,
-    cardTheme: CardThemeData(color: scheme.surfaceContainerLow, elevation: 0, margin: EdgeInsets.zero, shape: cardShape),
+    cardTheme: CardThemeData(
+      color: scheme.surfaceContainerLow,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: cardShape,
+    ),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1, space: 1),
     listTileTheme: ListTileThemeData(
       shape: flatBorder,

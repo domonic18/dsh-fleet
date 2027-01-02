@@ -34,7 +34,9 @@ class _SkillSectionState extends ConsumerState<SkillSection> {
             dense: true,
             leading: const Icon(Icons.chat_bubble_outline, size: 18),
             title: Text(sessionTitle(session), style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis),
-            subtitle: session.cwd == null ? null : Text(session.cwd!, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
+            subtitle: session.cwd == null
+                ? null
+                : Text(session.cwd!, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
             trailing: session.sessionId == current ? const Icon(Icons.check, size: 16) : null,
             onTap: () => Navigator.of(context).pop(session.sessionId),
           ),
@@ -71,7 +73,9 @@ class _SkillSectionState extends ConsumerState<SkillSection> {
         const SizedBox(height: settingsSectionGap),
         const SettingsGroupTitle('技能目录'),
         selected == null
-            ? const SettingsGroupCard(children: [SettingsRow(icon: Icons.auto_awesome_outlined, title: '选择会话后查看技能')])
+            ? const SettingsGroupCard(
+                children: [SettingsRow(icon: Icons.auto_awesome_outlined, title: '选择会话后查看技能')],
+              )
             : _SkillList(sessionId: selected.sessionId),
       ],
     );
@@ -87,7 +91,10 @@ class _SkillList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final skills = ref.watch(skillsProvider(sessionId));
     return skills.when(
-      loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+      loading: () => const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: CircularProgressIndicator()),
+      ),
       error: (error, _) => SettingsGroupCard(
         children: [
           SettingsRow(
@@ -100,7 +107,9 @@ class _SkillList extends ConsumerWidget {
       ),
       data: (list) {
         if (list.isEmpty) {
-          return const SettingsGroupCard(children: [SettingsRow(icon: Icons.auto_awesome_outlined, title: '该会话没有可用技能')]);
+          return const SettingsGroupCard(
+            children: [SettingsRow(icon: Icons.auto_awesome_outlined, title: '该会话没有可用技能')],
+          );
         }
         return SettingsGroupCard(
           children: [
@@ -155,7 +164,10 @@ Future<void> showSkillDetailDialog(BuildContext context, SkillInfo skill) {
               children: [
                 Text('路径', style: labelStyle),
                 const SizedBox(height: 2),
-                SelectableText(path, style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: scheme.onSurfaceVariant)),
+                SelectableText(
+                  path,
+                  style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: scheme.onSurfaceVariant),
+                ),
               ],
             ),
         ],

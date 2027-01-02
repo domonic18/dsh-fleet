@@ -78,7 +78,13 @@ sealed class FileContent {
         truncated: map['truncated'] == true,
       ),
       'image' => ImageFileContent(path: base.path, name: base.name, size: base.size, mtime: base.mtime),
-      _ => UnsupportedFileContent(path: base.path, name: base.name, size: base.size, mtime: base.mtime, reason: map['reason'] as String? ?? 'binary'),
+      _ => UnsupportedFileContent(
+        path: base.path,
+        name: base.name,
+        size: base.size,
+        mtime: base.mtime,
+        reason: map['reason'] as String? ?? 'binary',
+      ),
     };
   }
 }
@@ -93,7 +99,14 @@ class _FileBase {
 }
 
 class TextFileContent extends FileContent {
-  const TextFileContent({required super.path, required super.name, required super.size, required super.mtime, required this.text, required this.truncated});
+  const TextFileContent({
+    required super.path,
+    required super.name,
+    required super.size,
+    required super.mtime,
+    required this.text,
+    required this.truncated,
+  });
 
   final String text;
   // 超出预览上限只给了开头
@@ -106,7 +119,13 @@ class ImageFileContent extends FileContent {
 
 /// reason：binary（二进制）/ not-utf8（不是 UTF-8 文本）
 class UnsupportedFileContent extends FileContent {
-  const UnsupportedFileContent({required super.path, required super.name, required super.size, required super.mtime, required this.reason});
+  const UnsupportedFileContent({
+    required super.path,
+    required super.name,
+    required super.size,
+    required super.mtime,
+    required this.reason,
+  });
 
   final String reason;
 }
@@ -125,10 +144,7 @@ sealed class GitStatusDto {
     }
     final map = raw is Map<String, dynamic> ? raw : const <String, dynamic>{};
     final detail = map['detail'];
-    return GitUnavailable(
-      reason: map['reason'] as String? ?? 'failed',
-      detail: detail is String ? detail : null,
-    );
+    return GitUnavailable(reason: map['reason'] as String? ?? 'failed', detail: detail is String ? detail : null);
   }
 }
 
@@ -155,11 +171,8 @@ class GitStatusEntry {
   final String code;
   final String? from;
 
-  factory GitStatusEntry.fromJson(Map<String, dynamic> raw) => GitStatusEntry(
-    path: raw['path'] as String,
-    code: raw['code'] as String,
-    from: raw['from'] as String?,
-  );
+  factory GitStatusEntry.fromJson(Map<String, dynamic> raw) =>
+      GitStatusEntry(path: raw['path'] as String, code: raw['code'] as String, from: raw['from'] as String?);
 }
 
 class GitRepository extends GitStatusDto {

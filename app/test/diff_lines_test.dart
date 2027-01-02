@@ -29,9 +29,6 @@ void main() {
 
   test('unified 补丁带文件头与 hunk 范围', () {
     final patch = toUnifiedPatch('a.ts', computeDiff('a\nb\nc', 'a\nB\nc'));
-    expect(
-      patch,
-      '--- a/a.ts\n+++ b/a.ts\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n',
-    );
+    expect(patch, '--- a/a.ts\n+++ b/a.ts\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n');
   });
 }

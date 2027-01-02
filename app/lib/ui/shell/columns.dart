@@ -29,13 +29,21 @@ ShellColumns shellColumnsLayout(
   bool hasSession = false,
 }) {
   final panelWidth = (pageWidth * 0.3).clamp(detailPanelLeastWidth, 420.0).toDouble();
-  final sidebarWidthTaken = sidebarCollapsed ? 0.0 : shellDividerWidth + agentsSidebarWidth(conversationColumnCollapsed);
+  final sidebarWidthTaken = sidebarCollapsed
+      ? 0.0
+      : shellDividerWidth + agentsSidebarWidth(conversationColumnCollapsed);
   if (!previewOpen) {
     final fits = pageWidth >= detailPanelMinWidth;
     final docked = panelOpen && fits && hasSession;
     // 面板停靠时对话列让出分隔线与面板宽；剩下的都归对话列
     final conversation = math.max(0.0, pageWidth - sidebarWidthTaken - (docked ? shellDividerWidth + panelWidth : 0.0));
-    return (panelFits: fits, panelDocked: docked, panelWidth: panelWidth, previewWidth: 0, conversationWidth: conversation);
+    return (
+      panelFits: fits,
+      panelDocked: docked,
+      panelWidth: panelWidth,
+      previewWidth: 0,
+      conversationWidth: conversation,
+    );
   }
   final base = math.max(0.0, pageWidth - sidebarWidthTaken);
   final bothMin = conversationMinWidth + shellDividerWidth + previewMinWidth;
@@ -44,8 +52,18 @@ ShellColumns shellColumnsLayout(
   // 三列并排时面板必要时收窄，先保对话与预览各自的最小宽
   final dockedWidth = panelDocked ? math.min(panelWidth, base - bothMin - shellDividerWidth) : 0.0;
   final rest = base - (panelDocked ? shellDividerWidth + dockedWidth : 0.0);
-  if (rest < bothMin) return (panelFits: fitsWithPreview, panelDocked: panelDocked, panelWidth: dockedWidth, previewWidth: base, conversationWidth: 0);
-  final preview = ((rest - shellDividerWidth) / 2).clamp(previewMinWidth, rest - shellDividerWidth - conversationMinWidth).toDouble();
+  if (rest < bothMin) {
+    return (
+      panelFits: fitsWithPreview,
+      panelDocked: panelDocked,
+      panelWidth: dockedWidth,
+      previewWidth: base,
+      conversationWidth: 0,
+    );
+  }
+  final preview = ((rest - shellDividerWidth) / 2)
+      .clamp(previewMinWidth, rest - shellDividerWidth - conversationMinWidth)
+      .toDouble();
   return (
     panelFits: fitsWithPreview,
     panelDocked: panelDocked,

@@ -22,7 +22,8 @@ class TurnGroup {
   // 本回合最后一次 TodoWrite 解析出的清单；新回合没有 TodoWrite 时为 null（TODO 条随之收起）
   final List<TodoItem>? todos;
 
-  int get toolCount => [...visible.whereType<ItemEntry>(), ...process].where((entry) => entry.item.kind == ItemKind.tool).length;
+  int get toolCount =>
+      [...visible.whereType<ItemEntry>(), ...process].where((entry) => entry.item.kind == ItemKind.tool).length;
   int get messageCount => visible.whereType<ItemEntry>().where((entry) => entry.item.kind == ItemKind.assistant).length;
   int get approvalCount => process.where((entry) => entry.item.kind == ItemKind.approval).length;
   TurnUsage? get usage => end?.usage;
@@ -74,7 +75,9 @@ List<TurnGroup> groupTurns(List<TimelineEntry> entries, {required bool conversat
   for (var i = 0; i < turns.length; i++) {
     final (turnUser, items) = turns[i];
     final end = items.whereType<TurnEndEntry>().lastOrNull;
-    final pendingRequest = items.whereType<ItemEntry>().any((entry) => entry.item.kind.isRequest && entry.item.status == ItemStatus.pending);
+    final pendingRequest = items.whereType<ItemEntry>().any(
+      (entry) => entry.item.kind.isRequest && entry.item.status == ItemStatus.pending,
+    );
     final finished = end != null || i < turns.length - 1 || (!conversationRunning && !pendingRequest);
     final visible = <TimelineEntry>[];
     final process = <ItemEntry>[];
@@ -91,7 +94,9 @@ List<TurnGroup> groupTurns(List<TimelineEntry> entries, {required bool conversat
         visible.add(entry);
       }
     }
-    groups.add(TurnGroup(user: turnUser, visible: visible, process: process, finished: finished, end: end, todos: todos));
+    groups.add(
+      TurnGroup(user: turnUser, visible: visible, process: process, finished: finished, end: end, todos: todos),
+    );
   }
   return groups;
 }

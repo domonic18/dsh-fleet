@@ -88,7 +88,11 @@ class BotAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(color: fill ?? scheme.primaryContainer, shape: BoxShape.circle),
-      child: Icon(botAvatarGlyph(iconId), size: size * 0.5, color: fill == null ? scheme.onPrimaryContainer : _avatarGlyphColor),
+      child: Icon(
+        botAvatarGlyph(iconId),
+        size: size * 0.5,
+        color: fill == null ? scheme.onPrimaryContainer : _avatarGlyphColor,
+      ),
     );
     final tone = this.tone;
     if (tone == null) return avatar;

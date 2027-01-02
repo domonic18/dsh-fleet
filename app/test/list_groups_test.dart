@@ -77,10 +77,24 @@ void main() {
 
     test('seen 落后于 updatedAt 且空闲才算未读；从未看过、运行中都不算', () {
       expect(conversation('never', now).unread, isFalse);
-      expect(conversation('stale', now, lastSeenAt: DateTime(2026, 12, 23, 11).toUtc().toIso8601String()).unread, isTrue);
+      expect(
+        conversation('stale', now, lastSeenAt: DateTime(2026, 12, 23, 11).toUtc().toIso8601String()).unread,
+        isTrue,
+      );
       expect(conversation('fresh', now, lastSeenAt: updated).unread, isFalse);
-      expect(conversation('ahead', now, lastSeenAt: DateTime(2026, 12, 23, 13).toUtc().toIso8601String()).unread, isFalse);
-      expect(conversation('live', now, status: ConversationStatus.running, lastSeenAt: DateTime(2026, 12, 23, 11).toUtc().toIso8601String()).unread, isFalse);
+      expect(
+        conversation('ahead', now, lastSeenAt: DateTime(2026, 12, 23, 13).toUtc().toIso8601String()).unread,
+        isFalse,
+      );
+      expect(
+        conversation(
+          'live',
+          now,
+          status: ConversationStatus.running,
+          lastSeenAt: DateTime(2026, 12, 23, 11).toUtc().toIso8601String(),
+        ).unread,
+        isFalse,
+      );
     });
 
     test('fromJson 读 lastSeenAt，缺省为 null', () {
@@ -115,7 +129,14 @@ void main() {
     test('全部放行；运行中看 status；待确认看 pendingRequests', () {
       const requests = {'c': 2};
       expect(matchesConversationFilter(conversation('a', now), ConversationFilter.all, requests), isTrue);
-      expect(matchesConversationFilter(conversation('b', now, status: ConversationStatus.running), ConversationFilter.running, requests), isTrue);
+      expect(
+        matchesConversationFilter(
+          conversation('b', now, status: ConversationStatus.running),
+          ConversationFilter.running,
+          requests,
+        ),
+        isTrue,
+      );
       expect(matchesConversationFilter(conversation('a', now), ConversationFilter.running, requests), isFalse);
       expect(matchesConversationFilter(conversation('c', now), ConversationFilter.pending, requests), isTrue);
       expect(matchesConversationFilter(conversation('a', now), ConversationFilter.pending, requests), isFalse);
@@ -135,7 +156,13 @@ void main() {
 
   group('captionLocation', () {
     test('DSH 底注按真实路径认领经符号链接登记的机器人，认领不到缩写路径；外部对话按所属机器人取名', () {
-      const linked = WorkspaceRecord(id: 'w1', path: '/tmp/scratch', name: 'scratch', addedAt: '', realPath: '/private/tmp/scratch');
+      const linked = WorkspaceRecord(
+        id: 'w1',
+        path: '/tmp/scratch',
+        name: 'scratch',
+        addedAt: '',
+        realPath: '/private/tmp/scratch',
+      );
       const state = AgentsState(workspaces: [linked], conversations: [], catalog: [], home: '/Users/me');
       expect(captionLocation(state, workingDirectory: '/private/tmp/scratch'), 'scratch');
       expect(captionLocation(state, workingDirectory: '/tmp/scratch/'), 'scratch');

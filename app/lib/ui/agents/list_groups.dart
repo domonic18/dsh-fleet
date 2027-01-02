@@ -27,7 +27,11 @@ const conversationFilterLabels = {
   ConversationFilter.pending: '待确认',
 };
 
-bool matchesConversationFilter(ConversationRecord conversation, ConversationFilter filter, Map<String, int> pendingRequests) {
+bool matchesConversationFilter(
+  ConversationRecord conversation,
+  ConversationFilter filter,
+  Map<String, int> pendingRequests,
+) {
   return switch (filter) {
     ConversationFilter.all => true,
     ConversationFilter.running => conversation.status == ConversationStatus.running,
@@ -35,8 +39,7 @@ bool matchesConversationFilter(ConversationRecord conversation, ConversationFilt
   };
 }
 
-String conversationTitle(ConversationRecord conversation) =>
-    conversation.title.isEmpty ? '新对话' : conversation.title;
+String conversationTitle(ConversationRecord conversation) => conversation.title.isEmpty ? '新对话' : conversation.title;
 
 // 侧栏副标题用的本地时刻；非法时间串回空串
 String formatClock(String iso) {

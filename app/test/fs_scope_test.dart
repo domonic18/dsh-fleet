@@ -15,7 +15,14 @@ class _FakeApp extends AppStateController {
   Future<AgentsState> build() async => const AgentsState(
     workspaces: [
       WorkspaceRecord(id: 'w1', path: '/Users/me/alpha', name: 'alpha', addedAt: '2026-12-01T00:00:00.000Z'),
-      WorkspaceRecord(id: 'w2', path: '/Users/me/alpha', name: 'alpha-remote', addedAt: '2026-12-02T00:00:00.000Z', deviceId: 'dev1', deviceName: 'GPU 盒子'),
+      WorkspaceRecord(
+        id: 'w2',
+        path: '/Users/me/alpha',
+        name: 'alpha-remote',
+        addedAt: '2026-12-02T00:00:00.000Z',
+        deviceId: 'dev1',
+        deviceName: 'GPU 盒子',
+      ),
     ],
     conversations: [],
     catalog: [],
@@ -29,27 +36,39 @@ class _FakeDevices extends DevicesController {
   final int count;
 
   @override
-  DevicesState build() => DevicesState(devices: [
-    for (var i = 0; i < count; i++)
-      DeviceView(id: 'dev$i', name: '设备 $i', sshHost: 'host$i', remoteDir: '/srv', addedAt: '2026-12-01T00:00:00.000Z', status: DeviceStatus.online),
-  ], loaded: true);
+  DevicesState build() => DevicesState(
+    devices: [
+      for (var i = 0; i < count; i++)
+        DeviceView(
+          id: 'dev$i',
+          name: '设备 $i',
+          sshHost: 'host$i',
+          remoteDir: '/srv',
+          addedAt: '2026-12-01T00:00:00.000Z',
+          status: DeviceStatus.online,
+        ),
+    ],
+    loaded: true,
+  );
 }
 
 Future<ProviderContainer> _container(int devices, {List<(String, Map<String, dynamic>)> calls = const []}) async {
   writePref('fleet.selection', '');
-  final container = ProviderContainer(overrides: [
-    appStateProvider.overrideWith(() => _FakeApp()),
-    devicesProvider.overrideWith(() => _FakeDevices(devices)),
-    fileOpsProvider.overrideWith(
-      (ref) => FileOps(
-        ref,
-        post: (path, body) async {
-          calls.add((path, body));
-          return const {};
-        },
+  final container = ProviderContainer(
+    overrides: [
+      appStateProvider.overrideWith(() => _FakeApp()),
+      devicesProvider.overrideWith(() => _FakeDevices(devices)),
+      fileOpsProvider.overrideWith(
+        (ref) => FileOps(
+          ref,
+          post: (path, body) async {
+            calls.add((path, body));
+            return const {};
+          },
+        ),
       ),
-    ),
-  ]);
+    ],
+  );
   await container.read(appStateProvider.future);
   return container;
 }
@@ -74,8 +93,14 @@ void main() {
 
   test('fileUrl 按归属带参数', () {
     expect(fileUrl('/a/b.png'), '/api/agents/fs/file?path=%2Fa%2Fb.png');
-    expect(fileUrl('/a/b.png', scope: (deviceId: 'dev1', local: false)), '/api/agents/fs/file?path=%2Fa%2Fb.png&deviceId=dev1');
-    expect(fileUrl('/a/b.png', scope: (deviceId: null, local: true)), '/api/agents/fs/file?path=%2Fa%2Fb.png&localOnly=1');
+    expect(
+      fileUrl('/a/b.png', scope: (deviceId: 'dev1', local: false)),
+      '/api/agents/fs/file?path=%2Fa%2Fb.png&deviceId=dev1',
+    );
+    expect(
+      fileUrl('/a/b.png', scope: (deviceId: null, local: true)),
+      '/api/agents/fs/file?path=%2Fa%2Fb.png&localOnly=1',
+    );
   });
 
   test('文件变更动作带归属：撤销删除（restore）也按选中机器人带上', () async {

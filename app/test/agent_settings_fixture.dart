@@ -23,11 +23,32 @@ const agentSettingsClaude = AgentEntry(
   defaultEffort: 'high',
 );
 
-const agentSettingsMine = AgentEntry(id: 'mine', kind: 'acp', label: 'Mine', command: 'mine', args: ['acp'], preset: false);
+const agentSettingsMine = AgentEntry(
+  id: 'mine',
+  kind: 'acp',
+  label: 'Mine',
+  command: 'mine',
+  args: ['acp'],
+  preset: false,
+);
 
-const agentSettingsCodex = AgentEntry(id: 'codex', kind: 'codex', label: 'Codex', command: 'codex', args: [], preset: false);
+const agentSettingsCodex = AgentEntry(
+  id: 'codex',
+  kind: 'codex',
+  label: 'Codex',
+  command: 'codex',
+  args: [],
+  preset: false,
+);
 
-const agentSettingsLonely = AgentEntry(id: 'lonely', kind: 'claude-code', label: 'Lonely', command: 'lonely', args: [], preset: false);
+const agentSettingsLonely = AgentEntry(
+  id: 'lonely',
+  kind: 'claude-code',
+  label: 'Lonely',
+  command: 'lonely',
+  args: [],
+  preset: false,
+);
 
 const agentSettingsCatalog = [
   CatalogItem(
@@ -44,9 +65,21 @@ const agentSettingsCatalog = [
   CatalogItem(id: 'mine', kind: 'acp', label: 'Mine', available: true, permissionModes: []),
 ];
 
-const agentSettingsCodexInstallable = [CatalogItem(id: 'codex', kind: 'codex', label: 'Codex', available: false, installable: true, permissionModes: [], efforts: ['minimal', 'low'])];
+const agentSettingsCodexInstallable = [
+  CatalogItem(
+    id: 'codex',
+    kind: 'codex',
+    label: 'Codex',
+    available: false,
+    installable: true,
+    permissionModes: [],
+    efforts: ['minimal', 'low'],
+  ),
+];
 
-const agentSettingsLonelyMissing = [CatalogItem(id: 'lonely', kind: 'claude-code', label: 'Lonely', available: false, permissionModes: [])];
+const agentSettingsLonelyMissing = [
+  CatalogItem(id: 'lonely', kind: 'claude-code', label: 'Lonely', available: false, permissionModes: []),
+];
 
 class FakeAgentSettingsDirectory extends AgentDirectoryController {
   FakeAgentSettingsDirectory(this.data);
@@ -75,7 +108,8 @@ class FakeAgentSettingsApp extends AppStateController {
   List<CatalogItem> _items;
   final List<ConversationRecord> _conversations;
 
-  AgentsState get _state => AgentsState(workspaces: [], conversations: _conversations, catalog: _items, home: '/home', dataDir: '/data');
+  AgentsState get _state =>
+      AgentsState(workspaces: [], conversations: _conversations, catalog: _items, home: '/home', dataDir: '/data');
 
   @override
   Future<AgentsState> build() async => _state;
@@ -83,7 +117,16 @@ class FakeAgentSettingsApp extends AppStateController {
   void markAvailable(String id) {
     _items = [
       for (final item in _items)
-        if (item.id == id) CatalogItem(id: item.id, kind: item.kind, label: item.label, available: true, permissionModes: item.permissionModes) else item,
+        if (item.id == id)
+          CatalogItem(
+            id: item.id,
+            kind: item.kind,
+            label: item.label,
+            available: true,
+            permissionModes: item.permissionModes,
+          )
+        else
+          item,
     ];
     state = AsyncData(_state);
   }
@@ -102,7 +145,14 @@ class FakeAgentSettingsInstalls extends AgentInstallsController {
   @override
   Future<String?> install(String agentId) async {
     calls.add(agentId);
-    state = {...state, agentId: const AgentInstallProgress(running: true, stage: 'installing', lines: ['npm install @openai/codex@0.180.0'])};
+    state = {
+      ...state,
+      agentId: const AgentInstallProgress(
+        running: true,
+        stage: 'installing',
+        lines: ['npm install @openai/codex@0.180.0'],
+      ),
+    };
     await pending.future;
     state = {...state}..remove(agentId);
     _app.markAvailable(agentId);
@@ -110,7 +160,12 @@ class FakeAgentSettingsInstalls extends AgentInstallsController {
   }
 }
 
-Widget agentSettingsScope({required FakeAgentSettingsDirectory dir, FakeAgentSettingsApp? app, FakeAgentSettingsInstalls? installs, required Widget child}) {
+Widget agentSettingsScope({
+  required FakeAgentSettingsDirectory dir,
+  FakeAgentSettingsApp? app,
+  FakeAgentSettingsInstalls? installs,
+  required Widget child,
+}) {
   final state = app ?? FakeAgentSettingsApp();
   return ProviderScope(
     // 同一测试里多次 pumpWidget：不带 key 会复用旧容器，override 的假目录不生效
@@ -119,16 +174,26 @@ Widget agentSettingsScope({required FakeAgentSettingsDirectory dir, FakeAgentSet
       agentDirectoryProvider.overrideWith(() => dir),
       appStateProvider.overrideWith(() => state),
       agentInstallsProvider.overrideWith(() => installs ?? FakeAgentSettingsInstalls(state)),
-      agentModelsProvider.overrideWith((ref, agentId) async => const [AgentModel(id: 'sonnet'), AgentModel(id: 'opus')]),
+      agentModelsProvider.overrideWith(
+        (ref, agentId) async => const [AgentModel(id: 'sonnet'), AgentModel(id: 'opus')],
+      ),
     ],
     child: child,
   );
 }
 
-AgentDirectory agentSettingsDirectory({List<String> userIds = const []}) =>
-    AgentDirectory(agents: const [agentSettingsClaude, agentSettingsMine], userIds: userIds, builtinIds: const ['claude-code', 'codex']);
+AgentDirectory agentSettingsDirectory({List<String> userIds = const []}) => AgentDirectory(
+  agents: const [agentSettingsClaude, agentSettingsMine],
+  userIds: userIds,
+  builtinIds: const ['claude-code', 'codex'],
+);
 
-Widget agentSettingsHost(String agentId, AgentDirectory data, {FakeAgentSettingsApp? app, FakeAgentSettingsInstalls? installs}) => agentSettingsScope(
+Widget agentSettingsHost(
+  String agentId,
+  AgentDirectory data, {
+  FakeAgentSettingsApp? app,
+  FakeAgentSettingsInstalls? installs,
+}) => agentSettingsScope(
   dir: FakeAgentSettingsDirectory(data),
   app: app,
   installs: installs,
@@ -141,4 +206,3 @@ void agentSettingsTallViewport(WidgetTester tester) {
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 }
-

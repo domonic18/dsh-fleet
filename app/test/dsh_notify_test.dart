@@ -5,7 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'sse_fixture.dart';
 
-Map<String, dynamic> _event(String type, {Map<String, dynamic> data = const {}}) => {'type': type, 'seq': 0, 'time': 0, 'data': data};
+Map<String, dynamic> _event(String type, {Map<String, dynamic> data = const {}}) => {
+  'type': type,
+  'seq': 0,
+  'time': 0,
+  'data': data,
+};
 
 Map<String, dynamic> _userMessage(String text) => _event(
   'user/message',
@@ -42,7 +47,9 @@ void main() {
       'kind': 'snapshot',
       'snapshot': {
         'header': {'cwd': '/repo'},
-        'projections': {'values': {'title': 'DSH 标题'}},
+        'projections': {
+          'values': {'title': 'DSH 标题'},
+        },
         'records': <dynamic>[],
       },
     });
@@ -53,12 +60,28 @@ void main() {
     stream.emit({'kind': 'event', 'event': _userMessage('你好')});
     stream.emit({'kind': 'event', 'event': _event('turn/start')});
     expect(container.read(dshSessionProvider(sessionId))?.projection?.running, isTrue);
-    stream.emit({'kind': 'event', 'event': _event('turn/end', data: {'reason': {'kind': 'completed'}})});
+    stream.emit({
+      'kind': 'event',
+      'event': _event(
+        'turn/end',
+        data: {
+          'reason': {'kind': 'completed'},
+        },
+      ),
+    });
     expect(shown, [('DSH 标题', '回合完成')]);
 
     stream.emit({'kind': 'event', 'event': _userMessage('再来')});
     stream.emit({'kind': 'event', 'event': _event('turn/start')});
-    stream.emit({'kind': 'event', 'event': _event('turn/end', data: {'reason': {'kind': 'error', 'message': '挂了'}})});
+    stream.emit({
+      'kind': 'event',
+      'event': _event(
+        'turn/end',
+        data: {
+          'reason': {'kind': 'error', 'message': '挂了'},
+        },
+      ),
+    });
     expect(shown, [('DSH 标题', '回合完成'), ('DSH 标题', '回合出错')]);
   });
 }

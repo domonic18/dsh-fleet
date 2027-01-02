@@ -15,7 +15,10 @@ import '../common/notices.dart';
 const _bypassModes = {'bypassPermissions', 'full-access'};
 
 Future<void> showImPairDialog(BuildContext context, ConversationRecord conversation, {String channel = 'feishu'}) {
-  return showDialog<void>(context: context, builder: (_) => ImPairDialog(conversation: conversation, channel: channel));
+  return showDialog<void>(
+    context: context,
+    builder: (_) => ImPairDialog(conversation: conversation, channel: channel),
+  );
 }
 
 /// 对话 ↔ 飞书私聊的配对：给配对码、倒计时、轮询绑定结果；已绑定则展示绑定信息并可解绑。
@@ -117,10 +120,13 @@ class _ImPairDialogState extends ConsumerState<ImPairDialog> {
         title: '绑定${widget.channel == 'feishu' ? '飞书' : widget.channel}',
         actions: [
           DialogCancelButton(label: '关闭'),
-          DialogPrimaryButton(label: '解绑', onPressed: () async {
-            await ref.read(imProvider.notifier).unbind(widget.conversation.id, channel: widget.channel);
-            if (context.mounted) Navigator.of(context).pop();
-          }),
+          DialogPrimaryButton(
+            label: '解绑',
+            onPressed: () async {
+              await ref.read(imProvider.notifier).unbind(widget.conversation.id, channel: widget.channel);
+              if (context.mounted) Navigator.of(context).pop();
+            },
+          ),
         ],
         child: Text(
           '这个对话已绑定到飞书私聊。在飞书里直接发指令即可；要换绑到别的对话，先在飞书里发新的配对码，或在这里解绑。',
@@ -156,7 +162,9 @@ class _ImPairDialogState extends ConsumerState<ImPairDialog> {
       ],
       child: blocked
           ? Text(
-              modeBlocked ? '这个对话的权限模式是 $bypass，会跳过全部审批，IM 通道不允许绑定或发指令。请先在对话配置里改成其它模式。' : '飞书通道还没连接。先到「设置 › IM 通道」扫码创建应用并连接，再来绑定对话。',
+              modeBlocked
+                  ? '这个对话的权限模式是 $bypass，会跳过全部审批，IM 通道不允许绑定或发指令。请先在对话配置里改成其它模式。'
+                  : '飞书通道还没连接。先到「设置 › IM 通道」扫码创建应用并连接，再来绑定对话。',
               style: theme.textTheme.bodySmall?.copyWith(height: 1.6),
             )
           : _ticket == null
@@ -176,11 +184,22 @@ class _ImPairDialogState extends ConsumerState<ImPairDialog> {
               children: [
                 Text('在飞书里打开与 ${channel?.botName ?? '机器人'} 的私聊，发送：', style: theme.textTheme.bodySmall),
                 const SizedBox(height: 12),
-                SelectableText('pair ${_ticket?.code}', style: theme.textTheme.headlineSmall?.copyWith(fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: 1.2)),
+                SelectableText(
+                  'pair ${_ticket?.code}',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.2,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Text(
-                  _remainSec <= 0 ? '配对码已过期，点「重新生成配对码」换一枚' : '等待绑定 · ${_remainSec ~/ 60}:${(_remainSec % 60).toString().padLeft(2, '0')} 后过期，每 3 秒自动检查',
-                  style: theme.textTheme.labelSmall?.copyWith(color: _remainSec <= 0 ? scheme.error : scheme.onSurfaceVariant),
+                  _remainSec <= 0
+                      ? '配对码已过期，点「重新生成配对码」换一枚'
+                      : '等待绑定 · ${_remainSec ~/ 60}:${(_remainSec % 60).toString().padLeft(2, '0')} 后过期，每 3 秒自动检查',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: _remainSec <= 0 ? scheme.error : scheme.onSurfaceVariant,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],

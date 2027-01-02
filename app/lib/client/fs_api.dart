@@ -19,9 +19,10 @@ Map<String, dynamic> _scoped(Map<String, dynamic> body, FsScope scope) => {
 
 /// 图片字节经 GET 路由按路径回取（Web 同源；原生桌面拼上本机服务基地址）
 String fileUrl(String path, {FsScope scope = noFsScope}) => absoluteApiUrl(
-    '/api/agents/fs/file?path=${Uri.encodeQueryComponent(path)}'
-    '${scope.deviceId == null ? '' : '&deviceId=${Uri.encodeQueryComponent(scope.deviceId!)}'}'
-    '${scope.local ? '&localOnly=1' : ''}');
+  '/api/agents/fs/file?path=${Uri.encodeQueryComponent(path)}'
+  '${scope.deviceId == null ? '' : '&deviceId=${Uri.encodeQueryComponent(scope.deviceId!)}'}'
+  '${scope.local ? '&localOnly=1' : ''}',
+);
 
 // —— 读取 ——
 
@@ -34,7 +35,9 @@ Future<DirListing> fetchDirListing(String path, {FsScope scope = noFsScope}) asy
   return DirListing(
     path: map['path'] as String,
     parent: map['parent'] as String?,
-    dirs: [for (final item in map['dirs'] as List) DirEntry(name: item['name'] as String, path: item['path'] as String)],
+    dirs: [
+      for (final item in map['dirs'] as List) DirEntry(name: item['name'] as String, path: item['path'] as String),
+    ],
   );
 }
 
@@ -54,18 +57,32 @@ Future<FileContent> fetchFileContent(String path, {FsScope scope = noFsScope}) a
 // —— 变更 ——
 // 变更动作经参数给定的 post 走：FileOps 靠它注入假服务端，生产传默认 postJson
 
-Future<String> createEntry(JsonPost post, {required String parentPath, required String name, required bool dir, FsScope scope = noFsScope}) async {
+Future<String> createEntry(
+  JsonPost post, {
+  required String parentPath,
+  required String name,
+  required bool dir,
+  FsScope scope = noFsScope,
+}) async {
   final parent = parentPath == '/' ? '' : parentPath;
-  final map = await post('/api/agents/fs/create', _scoped({'path': '$parent/$name', 'kind': dir ? 'dir' : 'file'}, scope));
+  final map = await post(
+    '/api/agents/fs/create',
+    _scoped({'path': '$parent/$name', 'kind': dir ? 'dir' : 'file'}, scope),
+  );
   return map['path'] as String;
 }
 
-Future<String> renameEntry(JsonPost post, {required String path, required String name, FsScope scope = noFsScope}) async =>
-    (await post('/api/agents/fs/rename', _scoped({'path': path, 'name': name}, scope)))['path'] as String;
+Future<String> renameEntry(
+  JsonPost post, {
+  required String path,
+  required String name,
+  FsScope scope = noFsScope,
+}) async => (await post('/api/agents/fs/rename', _scoped({'path': path, 'name': name}, scope)))['path'] as String;
 
 Future<TrashTicket> deleteEntry(JsonPost post, String path, {FsScope scope = noFsScope}) async {
   final map = await post('/api/agents/fs/delete', _scoped({'path': path}, scope));
   return (token: map['token'] as String, path: map['path'] as String);
 }
 
-Future<void> restoreEntry(JsonPost post, String token, {FsScope scope = noFsScope}) => post('/api/agents/fs/restore', _scoped({'token': token}, scope));
+Future<void> restoreEntry(JsonPost post, String token, {FsScope scope = noFsScope}) =>
+    post('/api/agents/fs/restore', _scoped({'token': token}, scope));

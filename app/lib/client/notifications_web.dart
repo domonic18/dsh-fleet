@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+
 import 'package:web/web.dart' as web;
 
 // 与 VM 桩同名的降级哨兵：极老浏览器没有 Notification 构造器时按不支持处理

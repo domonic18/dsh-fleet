@@ -29,4 +29,6 @@ class AgentDirectoryController extends AsyncNotifier<AgentDirectory> {
   }
 }
 
-final agentDirectoryProvider = AsyncNotifierProvider<AgentDirectoryController, AgentDirectory>(AgentDirectoryController.new);
+final agentDirectoryProvider = AsyncNotifierProvider<AgentDirectoryController, AgentDirectory>(
+  AgentDirectoryController.new,
+);

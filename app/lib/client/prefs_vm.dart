@@ -41,11 +41,13 @@ void _schedulePersist() {
   final path = _prefsFile;
   if (path == null) return;
   final snapshot = jsonEncode(_store);
-  _writeChain = _writeChain.then((_) async {
-    final file = File(path);
-    await file.parent.create(recursive: true);
-    final tmp = File('$path.tmp');
-    await tmp.writeAsString(snapshot, flush: true);
-    await tmp.rename(path);
-  }).catchError((Object _) {});
+  _writeChain = _writeChain
+      .then((_) async {
+        final file = File(path);
+        await file.parent.create(recursive: true);
+        final tmp = File('$path.tmp');
+        await tmp.writeAsString(snapshot, flush: true);
+        await tmp.rename(path);
+      })
+      .catchError((Object _) {});
 }

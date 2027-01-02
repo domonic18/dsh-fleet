@@ -21,10 +21,10 @@ String? parseMarkedPath(String output) {
 Future<String?> probeLoginShellPath({Duration timeout = const Duration(seconds: 5)}) async {
   final shell = Platform.environment['SHELL'] ?? '/bin/zsh';
   try {
-    final result = await Process.run(
-      shell,
-      ['-ilc', 'printf "__FLEET_PATH_START__\\n%s\\n__FLEET_PATH_END__\\n" "\$PATH"'],
-    ).timeout(timeout);
+    final result = await Process.run(shell, [
+      '-ilc',
+      'printf "__FLEET_PATH_START__\\n%s\\n__FLEET_PATH_END__\\n" "\$PATH"',
+    ]).timeout(timeout);
     if (result.exitCode != 0) return null;
     return parseMarkedPath(result.stdout.toString());
   } on ProcessException {
@@ -96,7 +96,12 @@ class DesktopServerLauncher {
       'FLEET_PARENT_PID': pid.toString(),
       if (options.staticDir != null) 'FLEET_STATIC_DIR': options.staticDir!,
     };
-    final child = await Process.start(options.nodePath, [options.serverBundlePath], workingDirectory: options.dataDir, environment: env);
+    final child = await Process.start(
+      options.nodePath,
+      [options.serverBundlePath],
+      workingDirectory: options.dataDir,
+      environment: env,
+    );
     _childExited = false;
     unawaited(child.exitCode.then((_) => _childExited = true));
     final logBuffer = StringBuffer();
@@ -107,12 +112,7 @@ class DesktopServerLauncher {
       final record = await _awaitOwnHostFile(child, readyTimeout, logBuffer);
       final port = record['port'] as int;
       final token = record['token'] as String;
-      return DesktopServerHandle(
-        Uri.parse('http://127.0.0.1:$port/'),
-        token,
-        child.pid,
-        () => _stopChild(child),
-      );
+      return DesktopServerHandle(Uri.parse('http://127.0.0.1:$port/'), token, child.pid, () => _stopChild(child));
     } catch (error) {
       await _killUnresponsive(child);
       rethrow;
@@ -129,7 +129,10 @@ class DesktopServerLauncher {
         final file = File(options.hostFilePath);
         if (await file.exists()) {
           final decoded = jsonDecode(await file.readAsString());
-          if (decoded is Map<String, dynamic> && decoded['pid'] == child.pid && decoded['token'] is String && decoded['port'] is int) {
+          if (decoded is Map<String, dynamic> &&
+              decoded['pid'] == child.pid &&
+              decoded['token'] is String &&
+              decoded['port'] is int) {
             return decoded;
           }
         }

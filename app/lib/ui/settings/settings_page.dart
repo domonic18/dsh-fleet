@@ -32,15 +32,15 @@ class SettingsPage extends ConsumerWidget {
       children: [
         if (!sidebarCollapsed) ...[
           SidePanel(
-            child: _SettingsNav(selected: section, onSelect: (section) => ref.read(settingsSectionProvider.notifier).select(section)),
+            child: _SettingsNav(
+              selected: section,
+              onSelect: (section) => ref.read(settingsSectionProvider.notifier).select(section),
+            ),
           ),
           const VerticalDivider(width: shellDividerWidth),
         ],
         Expanded(
-          child: IndexedStack(
-            index: section.index,
-            children: [for (final (_, _, _, _, child) in _sections) child],
-          ),
+          child: IndexedStack(index: section.index, children: [for (final (_, _, _, _, child) in _sections) child]),
         ),
       ],
     );
@@ -100,7 +100,12 @@ class _AboutSection extends ConsumerWidget {
         SettingsGroupCard(
           children: [
             SettingsRow(icon: Icons.badge_outlined, title: '应用版本', subtitle: appInfo?.label ?? '—'),
-            SettingsRow(icon: Icons.memory_outlined, title: 'DSH 引擎', subtitle: engineLabel, onTap: () => Navigator.of(context).push(DshSettingsPage.route())),
+            SettingsRow(
+              icon: Icons.memory_outlined,
+              title: 'DSH 引擎',
+              subtitle: engineLabel,
+              onTap: () => Navigator.of(context).push(DshSettingsPage.route()),
+            ),
             SettingsRow(
               icon: Icons.folder_outlined,
               title: 'Agent 数据目录',

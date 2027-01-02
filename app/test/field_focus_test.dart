@@ -11,16 +11,24 @@ class _FocusLog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: node,
-        builder: (context, _) {
-          frames.add(node.hasFocus);
-          return const SizedBox.shrink();
-        },
-      );
+    listenable: node,
+    builder: (context, _) {
+      frames.add(node.hasFocus);
+      return const SizedBox.shrink();
+    },
+  );
 }
 
-Widget _host(FocusNode node, List<bool> frames) =>
-    MaterialApp(home: Scaffold(body: Column(children: [TextField(focusNode: node), _FocusLog(node: node, frames: frames)])));
+Widget _host(FocusNode node, List<bool> frames) => MaterialApp(
+  home: Scaffold(
+    body: Column(
+      children: [
+        TextField(focusNode: node),
+        _FocusLog(node: node, frames: frames),
+      ],
+    ),
+  ),
+);
 
 void main() {
   testWidgets('失焦一帧后再聚焦：两帧里先后是未聚焦、已聚焦', (tester) async {

@@ -46,7 +46,13 @@ class PermissionCapsule extends StatelessWidget {
 
 /// 输入区胶囊：点击在胶囊下方弹出锚定选择菜单（回调带胶囊锚点矩形）
 class SessionCapsule extends StatelessWidget {
-  const SessionCapsule({required this.icon, required this.label, required this.onPressed, this.dangerous = false, super.key});
+  const SessionCapsule({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.dangerous = false,
+    super.key,
+  });
 
   final IconData icon;
   final String label;
@@ -79,7 +85,13 @@ class SessionCapsule extends StatelessWidget {
               children: [
                 Icon(icon, size: 14, color: soft),
                 const SizedBox(width: 6),
-                Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: foreground))),
+                Flexible(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: foreground),
+                  ),
+                ),
                 const SizedBox(width: 2),
                 Icon(Icons.expand_more_rounded, size: 14, color: soft),
               ],

@@ -32,7 +32,8 @@ class ConversationState extends SessionStreamState<ConversationState> {
   }
 
   @override
-  ConversationState withStream({SseStatus? sseStatus, String? notice}) => copyWith(sseStatus: sseStatus, notice: notice);
+  ConversationState withStream({SseStatus? sseStatus, String? notice}) =>
+      copyWith(sseStatus: sseStatus, notice: notice);
 }
 
 class ConversationController extends SseSessionController<ConversationState> {
@@ -100,5 +101,6 @@ class ConversationController extends SseSessionController<ConversationState> {
 }
 
 // autoDispose：只保持当前打开对话的 SSE，切走即断，切回快照重建
-final conversationProvider = NotifierProvider.autoDispose
-    .family<ConversationController, ConversationState?, String>(ConversationController.new);
+final conversationProvider = NotifierProvider.autoDispose.family<ConversationController, ConversationState?, String>(
+  ConversationController.new,
+);

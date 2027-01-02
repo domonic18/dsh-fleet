@@ -23,7 +23,9 @@ class BotMemoryPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return PushedPage(child: _Body(bot: bot, memory: ref.watch(botMemoryProvider(bot.id))));
+    return PushedPage(
+      child: _Body(bot: bot, memory: ref.watch(botMemoryProvider(bot.id))),
+    );
   }
 }
 
@@ -49,7 +51,9 @@ class _Body extends ConsumerWidget {
     if (current == null) return;
     final result = await showMemoryEntryDialog(context, initial: entry.text, editing: true);
     if (result == null || !context.mounted) return;
-    final content = result.delete ? removeMemoryEntry(current.content, entry) : replaceMemoryEntry(current.content, entry, result.text);
+    final content = result.delete
+        ? removeMemoryEntry(current.content, entry)
+        : replaceMemoryEntry(current.content, entry, result.text);
     await _save(context, ref, content);
   }
 
@@ -67,11 +71,17 @@ class _Body extends ConsumerWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: settingsContentMaxWidth),
         child: memory.when(
-          loading: () => const Padding(padding: EdgeInsets.only(top: 120), child: Center(child: CircularProgressIndicator())),
+          loading: () => const Padding(
+            padding: EdgeInsets.only(top: 120),
+            child: Center(child: CircularProgressIndicator()),
+          ),
           error: (error, _) => ListView(
             padding: const EdgeInsets.fromLTRB(24, 64, 24, 40),
             children: [
-              PageHero(leading: HeroTile(child: BotAvatar.forBot(bot, size: 44)), title: bot.name),
+              PageHero(
+                leading: HeroTile(child: BotAvatar.forBot(bot, size: 44)),
+                title: bot.name,
+              ),
               SettingsGroupCard(
                 children: [
                   SettingsRow(

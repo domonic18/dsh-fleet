@@ -68,7 +68,16 @@ class DevicesController extends Notifier<DevicesState> {
     String? identityFile,
     String? password,
   }) async {
-    final device = await addDevice(sshHost: sshHost, name: name, remoteDir: remoteDir, username: username, port: port, authMethod: authMethod, identityFile: identityFile, password: password);
+    final device = await addDevice(
+      sshHost: sshHost,
+      name: name,
+      remoteDir: remoteDir,
+      username: username,
+      port: port,
+      authMethod: authMethod,
+      identityFile: identityFile,
+      password: password,
+    );
     await refresh();
     return device;
   }

@@ -18,7 +18,8 @@ import 'package:material_ui/material_ui.dart';
 
 String _name(String path) => path.substring(path.lastIndexOf('/') + 1);
 FileTreeEntry _dir(String path) => FileTreeEntry(name: _name(path), path: path, kind: 'dir');
-FileTreeEntry _file(String path) => FileTreeEntry(name: _name(path), path: path, kind: 'file', size: 5, mtime: 1_700_000_000_000);
+FileTreeEntry _file(String path) =>
+    FileTreeEntry(name: _name(path), path: path, kind: 'file', size: 5, mtime: 1_700_000_000_000);
 
 typedef _Props = ({int finishedTools, bool running, List<DiffInfo> diffs});
 
@@ -31,7 +32,10 @@ class _Fake {
   GitStatusDto git = const GitRepository(
     root: '/w',
     truncated: false,
-    entries: [GitStatusEntry(path: 'a.ts', code: 'M'), GitStatusEntry(path: 'src/b.ts', code: 'A')],
+    entries: [
+      GitStatusEntry(path: 'a.ts', code: 'M'),
+      GitStatusEntry(path: 'src/b.ts', code: 'A'),
+    ],
   );
   int treeBuilds = 0;
   int gitBuilds = 0;
@@ -79,8 +83,12 @@ Future<ValueNotifier<_Props>> _mount(WidgetTester tester, _Fake fake, {_Props? i
               height: 600,
               child: ValueListenableBuilder(
                 valueListenable: props,
-                builder: (context, value, _) =>
-                    FileTreeTab(rootPath: '/w', diffs: value.diffs, finishedTools: value.finishedTools, running: value.running),
+                builder: (context, value, _) => FileTreeTab(
+                  rootPath: '/w',
+                  diffs: value.diffs,
+                  finishedTools: value.finishedTools,
+                  running: value.running,
+                ),
               ),
             ),
           ),
@@ -135,11 +143,7 @@ void main() {
     await _mount(
       tester,
       fake,
-      initial: (
-        finishedTools: 0,
-        running: false,
-        diffs: const [DiffInfo(path: 'a.ts', oldText: 'a', newText: 'b')],
-      ),
+      initial: (finishedTools: 0, running: false, diffs: const [DiffInfo(path: 'a.ts', oldText: 'a', newText: 'b')]),
     );
     await _settle(tester);
     expect(find.bySemanticsLabel('本会话改动'), findsOneWidget);
@@ -265,7 +269,12 @@ void main() {
     expect(find.text('非 git 仓库'), findsOneWidget);
     expect(find.text('M'), findsNothing);
     expect(tester.widget<Text>(find.text('a.ts')).style?.color, isNull);
-    expect(find.byWidgetPredicate((widget) => widget is Tooltip && widget.message == '/w/a.ts\n5 B · ${formatFileMtime(1_700_000_000_000)}'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Tooltip && widget.message == '/w/a.ts\n5 B · ${formatFileMtime(1_700_000_000_000)}',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('根目录读取失败显示错误与重试，重试后恢复', (tester) async {
@@ -296,10 +305,10 @@ void main() {
         ProviderScope(
           key: UniqueKey(),
           overrides: [
-        fileTreeProvider.overrideWith((ref, path) => fake.tree(path)),
-        gitStatusProvider.overrideWith((ref, path) => fake.status(path)),
-        fileFindProvider.overrideWith((ref, args) => fake.find(args.$1, args.$2)),
-      ],
+            fileTreeProvider.overrideWith((ref, path) => fake.tree(path)),
+            gitStatusProvider.overrideWith((ref, path) => fake.status(path)),
+            fileFindProvider.overrideWith((ref, args) => fake.find(args.$1, args.$2)),
+          ],
           child: MaterialApp(
             theme: fleetTheme(),
             home: Scaffold(

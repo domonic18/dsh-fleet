@@ -121,14 +121,14 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     const conversation = store.getConversation(conversationId);
     if (conversation === undefined || conversation.status !== "running") return;
     if (runtime.cancelling) {
-      log.emitEvent(conversationId, { type: "turn-end", status: "cancelled" });
+      void log.emitEvent(conversationId, { type: "turn-end", status: "cancelled" });
       return;
     }
     const reason = describeExit(info);
     const detail = info.stderrTail ? `${reason}\n${truncate(info.stderrTail, 2000)}` : reason;
     const itemId = `error-${newId()}`;
-    log.emitEvent(conversationId, { type: "item-start", itemId, kind: "error", text: truncate(detail, 4000), status: "failed" });
-    log.emitEvent(conversationId, { type: "turn-end", status: "error", error: truncate(firstLine(reason), 500) });
+    void log.emitEvent(conversationId, { type: "item-start", itemId, kind: "error", text: truncate(detail, 4000), status: "failed" });
+    void log.emitEvent(conversationId, { type: "turn-end", status: "error", error: truncate(firstLine(reason), 500) });
   }
 
   function startRuntime(conversation: ConversationRecord, workspace: WorkspaceRecord, entry: AgentEntry): Runtime {
@@ -145,13 +145,13 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     };
     const hooks = {
       emit: (event: TranscriptEvent) => {
-        log.emitEvent(conversationId, event);
+        void log.emitEvent(conversationId, event);
       },
       delta: (itemId: string, field: DeltaField, delta: string) => {
-        log.delta(conversationId, { kind: "delta", itemId, field, delta });
+        void log.delta(conversationId, { kind: "delta", itemId, field, delta });
       },
       meta: (patch: MetaPatch) => {
-        log.applyMeta(conversationId, patch);
+        void log.applyMeta(conversationId, patch);
       },
     };
     runtimes.set(conversationId, runtime);
@@ -209,7 +209,7 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
     if (conversation.status !== "running") return { ok: false, error: "当前没有运行中的回合" };
     const runtime = runtimes.get(conversationId);
     if (runtime === undefined || !runtime.alive || runtime.protocol === undefined) {
-      log.emitEvent(conversationId, { type: "turn-end", status: "cancelled" });
+      void log.emitEvent(conversationId, { type: "turn-end", status: "cancelled" });
       return { ok: true };
     }
     runtime.cancelling = true;
@@ -221,7 +221,7 @@ export function createAgentsManager(deps: ManagerDeps): AgentsManager {
         const current = store.getConversation(conversationId);
         if (current === undefined || current.status !== "running") return;
         log.notice(conversationId, "Agent 未响应取消，已终止进程");
-        log.emitEvent(conversationId, { type: "turn-end", status: "cancelled" });
+        void log.emitEvent(conversationId, { type: "turn-end", status: "cancelled" });
         killRuntime(conversationId);
       }, cancelGraceMs);
       runtime.cancelTimer.unref();

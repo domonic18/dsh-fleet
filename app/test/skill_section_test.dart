@@ -14,7 +14,13 @@ const _sessions = [
 
 const _skills = [
   SkillInfo(name: 'manual-only', description: '只能手动调用的技能', modelInvocable: false),
-  SkillInfo(name: 'demo-skill', description: '演示技能', whenToUse: '演示时用', path: '/skills/demo/SKILL.md', modelInvocable: true),
+  SkillInfo(
+    name: 'demo-skill',
+    description: '演示技能',
+    whenToUse: '演示时用',
+    path: '/skills/demo/SKILL.md',
+    modelInvocable: true,
+  ),
 ];
 
 class _FakeDsh extends DshStateController {

@@ -51,7 +51,8 @@ StatusTone _itemTone(ItemStatus status) => switch (status) {
 class StatusChip extends StatelessWidget {
   const StatusChip._(this._label, this._tone, {super.key});
 
-  factory StatusChip.item(ItemStatus status, {Key? key}) => StatusChip._(itemStatusLabel(status), _itemTone(status), key: key);
+  factory StatusChip.item(ItemStatus status, {Key? key}) =>
+      StatusChip._(itemStatusLabel(status), _itemTone(status), key: key);
 
   factory StatusChip.conversation(ConversationStatus status, {Key? key}) =>
       StatusChip._(statusLabel(status), _conversationTone(status), key: key);
@@ -75,7 +76,8 @@ class StatusDot extends StatelessWidget {
 
   factory StatusDot.item(ItemStatus status, {Key? key}) => StatusDot.tone(_itemTone(status), key: key);
 
-  factory StatusDot.conversation(ConversationStatus status, {Key? key}) => StatusDot.tone(_conversationTone(status), key: key);
+  factory StatusDot.conversation(ConversationStatus status, {Key? key}) =>
+      StatusDot.tone(_conversationTone(status), key: key);
 
   final StatusTone _tone;
 
@@ -140,7 +142,12 @@ class BannerCard extends StatelessWidget {
 
 /// 左侧强调条的卡片：审批/提问等需要视觉上「凸出」的条目
 class AccentCard extends StatelessWidget {
-  const AccentCard({required this.accent, required this.child, this.margin = const EdgeInsets.symmetric(vertical: 6), super.key});
+  const AccentCard({
+    required this.accent,
+    required this.child,
+    this.margin = const EdgeInsets.symmetric(vertical: 6),
+    super.key,
+  });
 
   final Color accent;
   final Widget child;
@@ -235,7 +242,10 @@ class EmptyView extends StatelessWidget {
           Icon(icon, size: 48, color: theme.colorScheme.outline),
           const SizedBox(height: 8),
           Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline)),
-          if (onRetry != null) ...[const SizedBox(height: 12), OutlinedButton(onPressed: onRetry, child: const Text('重试'))],
+          if (onRetry != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: onRetry, child: const Text('重试')),
+          ],
         ],
       ),
     );

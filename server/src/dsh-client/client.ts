@@ -88,7 +88,7 @@ export class DshClient {
     if (!response.ok) {
       throw new DshRpcError("client/http-error", `${method} 返回 HTTP ${response.status}`, await response.text());
     }
-    return (await decodeResponse(await response.text())).value;
+    return decodeResponse(await response.text()).value;
   }
 
   async createSession(options: { cwd?: string } = {}): Promise<SessionRef> {

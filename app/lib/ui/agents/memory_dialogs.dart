@@ -7,12 +7,18 @@ import '../common/fleet_dialog.dart';
 typedef MemoryEntryEdit = ({String text, bool delete});
 
 Future<MemoryEntryEdit?> showMemoryEntryDialog(BuildContext context, {String initial = '', bool editing = false}) {
-  return showDialog<MemoryEntryEdit>(context: context, builder: (_) => _EntryDialog(initial: initial, editing: editing));
+  return showDialog<MemoryEntryEdit>(
+    context: context,
+    builder: (_) => _EntryDialog(initial: initial, editing: editing),
+  );
 }
 
 /// 原文弹窗：整份 AGENTS.md，返回新内容；null = 取消
 Future<String?> showMemorySourceDialog(BuildContext context, {required String initial}) {
-  return showDialog<String>(context: context, builder: (_) => _SourceDialog(initial: initial));
+  return showDialog<String>(
+    context: context,
+    builder: (_) => _SourceDialog(initial: initial),
+  );
 }
 
 // 控制器归对话框 State 所有：showDialog 返回时退场动画仍在重建 TextField

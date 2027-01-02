@@ -13,7 +13,12 @@ class PanelIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox.square(
       dimension: size,
-      child: CustomPaint(painter: PanelIconPainter(side: side, color: IconTheme.of(context).color ?? Theme.of(context).colorScheme.onSurfaceVariant)),
+      child: CustomPaint(
+        painter: PanelIconPainter(
+          side: side,
+          color: IconTheme.of(context).color ?? Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 }
@@ -29,8 +34,16 @@ class PanelIconPainter extends CustomPainter {
     canvas.scale(size.width / 16, size.height / 16);
     final paint = Paint()..color = color;
     final column = side == PanelSide.left
-        ? RRect.fromRectAndCorners(const Rect.fromLTWH(1.5, 3.5, 4.5, 9), topLeft: const Radius.circular(2.2), bottomLeft: const Radius.circular(2.2))
-        : RRect.fromRectAndCorners(const Rect.fromLTWH(10, 3.5, 4.5, 9), topRight: const Radius.circular(2.2), bottomRight: const Radius.circular(2.2));
+        ? RRect.fromRectAndCorners(
+            const Rect.fromLTWH(1.5, 3.5, 4.5, 9),
+            topLeft: const Radius.circular(2.2),
+            bottomLeft: const Radius.circular(2.2),
+          )
+        : RRect.fromRectAndCorners(
+            const Rect.fromLTWH(10, 3.5, 4.5, 9),
+            topRight: const Radius.circular(2.2),
+            bottomRight: const Radius.circular(2.2),
+          );
     canvas.drawRRect(column, paint);
     paint
       ..style = PaintingStyle.stroke
@@ -62,7 +75,9 @@ class PanelToggleButton extends StatelessWidget {
       constraints: const BoxConstraints.tightFor(width: 28, height: 28),
       // styleFrom 只收纯色（会把 WidgetStateColor 包成忽略状态的属性），hover 提亮须直接给 ButtonStyle
       style: ButtonStyle(
-        foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? scheme.onSurface : scheme.onSurfaceVariant),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.hovered) ? scheme.onSurface : scheme.onSurfaceVariant,
+        ),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(7))),
         // 布局尺寸就是 28：移动平台默认 padded 会把热区撑到 48，放不进 40 宽的图标栏
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,

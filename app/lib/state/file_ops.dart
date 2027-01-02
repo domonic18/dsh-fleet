@@ -20,8 +20,19 @@ class FileOps {
   /// 手动刷新 / 工具收尾后的重读：目录与 git 状态一起失效
   void refresh(String root) => _refresh(root);
 
-  Future<String> create({required String root, required String parentPath, required String name, required bool dir}) async {
-    final path = await createEntry(_post, parentPath: parentPath, name: name, dir: dir, scope: ref.read(fsScopeProvider));
+  Future<String> create({
+    required String root,
+    required String parentPath,
+    required String name,
+    required bool dir,
+  }) async {
+    final path = await createEntry(
+      _post,
+      parentPath: parentPath,
+      name: name,
+      dir: dir,
+      scope: ref.read(fsScopeProvider),
+    );
     _refresh(root);
     return path;
   }

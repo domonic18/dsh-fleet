@@ -82,7 +82,12 @@ Future<void> copyToClipboard(BuildContext context, String text, String notice) a
 }
 
 /// 删除 = 移进回收站并给撤销窗（对齐 orca：进回收站不弹确认）
-Future<void> deleteFileEntryFlow(BuildContext context, WidgetRef ref, {required String root, required String path}) async {
+Future<void> deleteFileEntryFlow(
+  BuildContext context,
+  WidgetRef ref, {
+  required String root,
+  required String path,
+}) async {
   try {
     final ticket = await ref.read(fileOpsProvider).delete(root: root, path: path);
     if (!context.mounted) return;

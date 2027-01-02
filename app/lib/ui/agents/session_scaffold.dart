@@ -40,7 +40,11 @@ class SessionScaffold extends StatelessWidget {
         if (offline) const _Banner('连接已断开，正在重连…', Icons.wifi_off),
         if (notice != null) _Banner(notice!, Icons.campaign_outlined),
         Expanded(
-          child: TimelineList(rows: rows, empty: const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline), snap: snap),
+          child: TimelineList(
+            rows: rows,
+            empty: const EmptyView('发一条消息开始对话', icon: Icons.chat_bubble_outline),
+            snap: snap,
+          ),
         ),
         if (todos != null)
           Center(
@@ -73,8 +77,9 @@ class _Banner extends StatelessWidget {
 }
 
 /// 流终态（握手 / 帧处理失败）或加载中：终态给「重试」= 重建流
-Widget sessionLoadingOrFatal(String? fatal, VoidCallback onRetry) =>
-    fatal != null ? EmptyView(fatal, icon: Icons.cloud_off, onRetry: onRetry) : const Center(child: CircularProgressIndicator());
+Widget sessionLoadingOrFatal(String? fatal, VoidCallback onRetry) => fatal != null
+    ? EmptyView(fatal, icon: Icons.cloud_off, onRetry: onRetry)
+    : const Center(child: CircularProgressIndicator());
 
 /// 会话视图共用的输入态：输入框控制器 + 贴底信号（发消息 / 重试时让时间线回到底）
 mixin SessionInput<T extends ConsumerStatefulWidget> on ConsumerState<T> {

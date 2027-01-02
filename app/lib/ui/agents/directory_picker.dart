@@ -19,12 +19,24 @@ Future<String?> showDirectoryPickerDialog(
 }) {
   return showDialog<String>(
     context: context,
-    builder: (context) => _DirectoryPickerDialog(home: home, initialPath: initialPath, recentPaths: recentPaths, title: title, deviceId: deviceId),
+    builder: (context) => _DirectoryPickerDialog(
+      home: home,
+      initialPath: initialPath,
+      recentPaths: recentPaths,
+      title: title,
+      deviceId: deviceId,
+    ),
   );
 }
 
 class _DirectoryPickerDialog extends ConsumerStatefulWidget {
-  const _DirectoryPickerDialog({required this.home, required this.initialPath, required this.recentPaths, required this.title, this.deviceId});
+  const _DirectoryPickerDialog({
+    required this.home,
+    required this.initialPath,
+    required this.recentPaths,
+    required this.title,
+    this.deviceId,
+  });
 
   final String home;
   final String initialPath;
@@ -69,7 +81,10 @@ class _DirectoryPickerDialogState extends ConsumerState<_DirectoryPickerDialog> 
     if (next.isEmpty) return;
     setState(() {
       _path = next;
-      _pathController.value = TextEditingValue(text: next, selection: TextSelection.collapsed(offset: next.length));
+      _pathController.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
     });
   }
 
@@ -149,7 +164,10 @@ class _DirectoryPickerDialogState extends ConsumerState<_DirectoryPickerDialog> 
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
                 ),
-                TextButton(onPressed: () => ref.invalidate(fsListProvider((path: _path, deviceId: widget.deviceId))), child: const Text('重试')),
+                TextButton(
+                  onPressed: () => ref.invalidate(fsListProvider((path: _path, deviceId: widget.deviceId))),
+                  child: const Text('重试'),
+                ),
               ],
             ),
           ),
@@ -178,7 +196,9 @@ class _DirectoryPickerDialogState extends ConsumerState<_DirectoryPickerDialog> 
             ),
             Expanded(
               child: data.dirs.isEmpty
-                  ? Center(child: Text('没有子目录', style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)))
+                  ? Center(
+                      child: Text('没有子目录', style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+                    )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
                       children: [
@@ -186,7 +206,11 @@ class _DirectoryPickerDialogState extends ConsumerState<_DirectoryPickerDialog> 
                           ListTile(
                             dense: true,
                             leading: const Icon(Icons.folder_outlined, size: 18),
-                            title: Text(dir.name, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis),
+                            title: Text(
+                              dir.name,
+                              style: const TextStyle(fontSize: 13),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                             onTap: () => _go(dir.path),
                           ),
                       ],

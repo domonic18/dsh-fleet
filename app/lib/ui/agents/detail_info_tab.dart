@@ -157,7 +157,12 @@ class SessionInfoTab extends StatelessWidget {
                   onTap: actionsEnabled ? onPickMode : null,
                 ),
               if (onOpenAgentSettings != null)
-                DetailActionRow(icon: Icons.settings_outlined, label: 'Agent 设置', value: '', onTap: onOpenAgentSettings),
+                DetailActionRow(
+                  icon: Icons.settings_outlined,
+                  label: 'Agent 设置',
+                  value: '',
+                  onTap: onOpenAgentSettings,
+                ),
             ],
           ),
         ),
@@ -175,7 +180,12 @@ class SessionInfoTab extends StatelessWidget {
                 if (version != null && version!.isNotEmpty) DetailRow('版本', version!),
                 DetailRow(idLabel, sessionId, selectable: true),
                 const Divider(height: 16),
-                DetailCounts(turns: data.turns, tools: data.tools, approvals: data.approvals, questions: data.questions),
+                DetailCounts(
+                  turns: data.turns,
+                  tools: data.tools,
+                  approvals: data.approvals,
+                  questions: data.questions,
+                ),
               ],
             ),
           ),

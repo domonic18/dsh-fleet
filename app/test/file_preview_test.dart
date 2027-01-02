@@ -16,7 +16,14 @@ import 'package:material_ui/material_ui.dart';
 
 TextFileContent _text(String path, String text, {bool truncated = false}) {
   final name = path.substring(path.lastIndexOf('/') + 1);
-  return TextFileContent(path: path, name: name, size: text.length, mtime: 1_700_000_000_000, text: text, truncated: truncated);
+  return TextFileContent(
+    path: path,
+    name: name,
+    size: text.length,
+    mtime: 1_700_000_000_000,
+    text: text,
+    truncated: truncated,
+  );
 }
 
 class _Session extends Notifier<SessionWorkspace?> {
@@ -59,7 +66,10 @@ Future<ProviderContainer> _pump(
           return read(path);
         }),
       ],
-      child: MaterialApp(theme: fleetTheme(), home: const Scaffold(body: _Host())),
+      child: MaterialApp(
+        theme: fleetTheme(),
+        home: const Scaffold(body: _Host()),
+      ),
     ),
   );
   await tester.pump();
@@ -75,8 +85,14 @@ Future<void> _open(WidgetTester tester, ProviderContainer container, String path
 void main() {
   group('路径与语言工具', () {
     test('fileImageUrl 只解析相对地址为同源工作区图片接口', () {
-      expect(fileImageUrl('/w/docs', 'img/a.png'), '/api/agents/fs/file?path=${Uri.encodeQueryComponent('/w/docs/img/a.png')}');
-      expect(fileImageUrl('/w/docs', '../a%20b.png'), '/api/agents/fs/file?path=${Uri.encodeQueryComponent('/w/a b.png')}');
+      expect(
+        fileImageUrl('/w/docs', 'img/a.png'),
+        '/api/agents/fs/file?path=${Uri.encodeQueryComponent('/w/docs/img/a.png')}',
+      );
+      expect(
+        fileImageUrl('/w/docs', '../a%20b.png'),
+        '/api/agents/fs/file?path=${Uri.encodeQueryComponent('/w/a b.png')}',
+      );
       expect(fileImageUrl('/w', 'https://example.com/a.png'), isNull);
       expect(fileImageUrl('/w', '/abs/a.png'), isNull);
       expect(fileImageUrl('/w', 'data:image/png;base64,AA'), isNull);
@@ -110,7 +126,14 @@ void main() {
   });
 
   testWidgets('CodeView：带行号逐行渲染，空行占位不塌行', (tester) async {
-    await tester.pumpWidget(MaterialApp(theme: fleetTheme(), home: const Scaffold(body: SizedBox(height: 500, child: CodeView(code: 'a\n\nb\n', language: null)))));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: fleetTheme(),
+        home: const Scaffold(
+          body: SizedBox(height: 500, child: CodeView(code: 'a\n\nb\n', language: null)),
+        ),
+      ),
+    );
     expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
@@ -125,13 +148,18 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           theme: fleetTheme(),
-          home: Scaffold(body: FilePreviewBody(content: content, source: source)),
+          home: Scaffold(
+            body: FilePreviewBody(content: content, source: source),
+          ),
         ),
       ),
     );
 
     testWidgets('markdown 默认渲染视图，相对图片经 resolveImage 换成同源地址，外链不给', (tester) async {
-      await pumpBody(tester, _text('/w/docs/notes.md', '# 标题\n\n正文\n\n![图](img/a.png)\n\n![外链](https://example.com/a.png)\n'));
+      await pumpBody(
+        tester,
+        _text('/w/docs/notes.md', '# 标题\n\n正文\n\n![图](img/a.png)\n\n![外链](https://example.com/a.png)\n'),
+      );
       final markdown = tester.widget<MarkdownText>(find.byType(MarkdownText));
       expect(markdown.resolveImage!('img/a.png'), startsWith('/api/agents/fs/file?path='));
       expect(markdown.resolveImage!('https://example.com/a.png'), isNull);
@@ -158,11 +186,17 @@ void main() {
       await pumpBody(tester, const ImageFileContent(path: '/w/a.png', name: 'a.png', size: 100, mtime: 0));
       expect(find.byType(ImageFileView), findsOneWidget);
 
-      await pumpBody(tester, const UnsupportedFileContent(path: '/w/bin', name: 'bin', size: 2048, mtime: 0, reason: 'binary'));
+      await pumpBody(
+        tester,
+        const UnsupportedFileContent(path: '/w/bin', name: 'bin', size: 2048, mtime: 0, reason: 'binary'),
+      );
       expect(find.text('二进制文件，无法预览'), findsOneWidget);
       expect(find.text('2.0 KB · bin'), findsOneWidget);
 
-      await pumpBody(tester, const UnsupportedFileContent(path: '/w/gbk.txt', name: 'gbk.txt', size: 10, mtime: 0, reason: 'not-utf8'));
+      await pumpBody(
+        tester,
+        const UnsupportedFileContent(path: '/w/gbk.txt', name: 'gbk.txt', size: 10, mtime: 0, reason: 'not-utf8'),
+      );
       expect(find.text('不是 UTF-8 文本，无法预览'), findsOneWidget);
     });
   });
@@ -172,7 +206,10 @@ void main() {
       final container = await _pump(tester, read: (path) async => _text(path, '# 标题\n\n正文'));
       await _open(tester, container, '/w/docs/notes.md');
 
-      expect(find.descendant(of: find.byKey(const Key('file-preview-title')), matching: find.text('notes.md')), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const Key('file-preview-title')), matching: find.text('notes.md')),
+        findsOneWidget,
+      );
       expect(find.byTooltip('复制全文'), findsOneWidget);
       expect(find.text('源码'), findsOneWidget);
       expect(find.text('预览'), findsOneWidget);

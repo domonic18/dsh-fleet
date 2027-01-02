@@ -41,13 +41,14 @@ class _LiveController extends ConversationController {
 }
 
 Widget _row(Widget child) => ProviderScope(
-      child: MaterialApp(
-        home: Scaffold(body: SizedBox(width: 264, height: 600, child: child)),
-      ),
-    );
+  child: MaterialApp(
+    home: Scaffold(body: SizedBox(width: 264, height: 600, child: child)),
+  ),
+);
 
 // 选中行会 watch conversationProvider：没 override 的用例不要选中
-Widget _conversationRow(ConversationRecord conversation, {String? selectedId, String? agentLabel = 'Claude Code'}) => ConversationRow(
+Widget _conversationRow(ConversationRecord conversation, {String? selectedId, String? agentLabel = 'Claude Code'}) =>
+    ConversationRow(
       conversation: conversation,
       agentLabel: agentLabel,
       selected: conversation.id == selectedId,
@@ -71,10 +72,9 @@ void main() {
   });
 
   testWidgets('对话行：品牌图标 + 标题 +「时间 · Agent」单行副标题；Agent 查不到只剩时间', (tester) async {
-    await tester.pumpWidget(_row(Column(children: [
-      _conversationRow(_conversation),
-      _conversationRow(_running, agentLabel: null),
-    ])));
+    await tester.pumpWidget(
+      _row(Column(children: [_conversationRow(_conversation), _conversationRow(_running, agentLabel: null)])),
+    );
     await tester.pump();
     expect(find.byType(SvgPicture), findsNWidgets(2));
     expect(find.text('修一个 bug'), findsOneWidget);
@@ -109,14 +109,20 @@ void main() {
       status: ConversationStatus.idle,
       pinned: true,
     );
-    await tester.pumpWidget(ProviderScope(
-      overrides: [conversationProvider.overrideWith2(_LiveController.new)],
-      child: _row(Column(children: [
-        _conversationRow(unread),
-        _conversationRow(pinned),
-        _conversationRow(_running, selectedId: 'c2'),
-      ])),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [conversationProvider.overrideWith2(_LiveController.new)],
+        child: _row(
+          Column(
+            children: [
+              _conversationRow(unread),
+              _conversationRow(pinned),
+              _conversationRow(_running, selectedId: 'c2'),
+            ],
+          ),
+        ),
+      ),
+    );
     await tester.pump();
     // 标签并入整行的语义节点，按包含匹配
     expect(find.bySemanticsLabel(RegExp('未读')), findsOneWidget);
@@ -128,30 +134,40 @@ void main() {
   });
 
   testWidgets('选中对话快照空闲、实时运行中 → 图标动效', (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      overrides: [conversationProvider.overrideWith2(_LiveController.new)],
-      child: MaterialApp(
-        home: Scaffold(body: SizedBox(width: 264, height: 600, child: _conversationRow(_conversation, selectedId: 'c1'))),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [conversationProvider.overrideWith2(_LiveController.new)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(width: 264, height: 600, child: _conversationRow(_conversation, selectedId: 'c1')),
+          ),
+        ),
       ),
-    ));
+    );
     await tester.pump();
     expect(tester.widget<AgentIcon>(find.byType(AgentIcon)).running, isTrue);
   });
 
   testWidgets('DSH 会话行：标题缺省回落短 id、副标题 DSH、菜单可重命名、归档先确认', (tester) async {
     String? tapped;
-    await tester.pumpWidget(_row(Column(children: [
-      DshSessionRow(
-        session: const SessionSummary(sessionId: 'session-plain0000000'),
-        selected: false,
-        onTap: () => tapped = 'plain',
+    await tester.pumpWidget(
+      _row(
+        Column(
+          children: [
+            DshSessionRow(
+              session: const SessionSummary(sessionId: 'session-plain0000000'),
+              selected: false,
+              onTap: () => tapped = 'plain',
+            ),
+            DshSessionRow(
+              session: const SessionSummary(sessionId: 'session-named000000', title: '引擎会话', pinned: true),
+              selected: true,
+              onTap: () => tapped = 'named',
+            ),
+          ],
+        ),
       ),
-      DshSessionRow(
-        session: const SessionSummary(sessionId: 'session-named000000', title: '引擎会话', pinned: true),
-        selected: true,
-        onTap: () => tapped = 'named',
-      ),
-    ])));
+    );
     await tester.pumpAndSettle();
     expect(find.byType(SvgPicture), findsNWidgets(2));
     expect(find.text('引擎会话'), findsOneWidget);

@@ -8,6 +8,7 @@ import '../../state/agent_install.dart';
 import '../../state/agent_models.dart';
 import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
+import '../../state/new_session_request.dart';
 import '../common/segmented_pill.dart';
 import '../dsh/dsh_labels.dart';
 import 'create_dialog_dsh.dart';
@@ -16,49 +17,13 @@ import 'install_actions.dart';
 import 'mode_picker.dart' show confirmDangerousMode, dangerousModes, modeLabel, modeWithNote;
 import 'model_labels.dart';
 
+export '../../state/new_session_request.dart' show NewSessionTarget, AgentTarget, DshTarget, CreateConversationRequest;
+
 // 下拉里的哨兵值：'' = 默认，_customModelTag = 展开自由输入框，其余为禁用的状态占位项
 const _customModelTag = '__custom__';
 const _loadingTag = '__loading__';
 const _errorTag = '__error__';
 const _dshAgentTag = '__dsh__'; // 下拉项的值；提交时换成 DshTarget
-
-/// 新建会话发给谁：外部 Agent（走 Agent 服务）或 DSH 引擎
-sealed class NewSessionTarget {
-  const NewSessionTarget();
-}
-
-final class AgentTarget extends NewSessionTarget {
-  const AgentTarget(this.agentId);
-
-  final String agentId;
-
-  @override
-  bool operator ==(Object other) => other is AgentTarget && other.agentId == agentId;
-
-  @override
-  int get hashCode => agentId.hashCode;
-}
-
-final class DshTarget extends NewSessionTarget {
-  const DshTarget();
-
-  @override
-  bool operator ==(Object other) => other is DshTarget;
-
-  @override
-  int get hashCode => 0;
-}
-
-class CreateConversationRequest {
-  const CreateConversationRequest({required this.workspaceId, required this.target, this.model, this.permissionMode, this.effort, this.dshModel});
-
-  final String workspaceId;
-  final NewSessionTarget target;
-  final String? model;
-  final String? permissionMode;
-  final String? effort;
-  final DshModelRef? dshModel;
-}
 
 Future<CreateConversationRequest?> showCreateConversationDialog(
   BuildContext context, {
@@ -68,7 +33,8 @@ Future<CreateConversationRequest?> showCreateConversationDialog(
 }) {
   return showDialog<CreateConversationRequest>(
     context: context,
-    builder: (context) => _CreateDialog(workspaces: workspaces, initialWorkspaceId: initialWorkspaceId, initialDshAgent: initialDshAgent),
+    builder: (context) =>
+        _CreateDialog(workspaces: workspaces, initialWorkspaceId: initialWorkspaceId, initialDshAgent: initialDshAgent),
   );
 }
 
@@ -102,7 +68,10 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
   List<CatalogItem> get _catalog {
     final all = ref.watch(appStateProvider).value?.catalog ?? const <CatalogItem>[];
     final deviceId = widget.workspaces.byId(_workspaceId)?.deviceId;
-    return [for (final item in all) if (item.deviceId == deviceId) item];
+    return [
+      for (final item in all)
+        if (item.deviceId == deviceId) item,
+    ];
   }
 
   bool get _remote => widget.workspaces.byId(_workspaceId)?.deviceId != null;
@@ -135,8 +104,20 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
     final theme = Theme.of(context);
     final greyStyle = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final middle = models.when(
-      loading: () => [DropdownMenuItem(enabled: false, value: _loadingTag, child: Text('目录加载中…', style: greyStyle))],
-      error: (_, _) => [DropdownMenuItem(enabled: false, value: _errorTag, child: Text('目录拉取失败', style: greyStyle))],
+      loading: () => [
+        DropdownMenuItem(
+          enabled: false,
+          value: _loadingTag,
+          child: Text('目录加载中…', style: greyStyle),
+        ),
+      ],
+      error: (_, _) => [
+        DropdownMenuItem(
+          enabled: false,
+          value: _errorTag,
+          child: Text('目录拉取失败', style: greyStyle),
+        ),
+      ],
       data: (items) => [
         for (final model in items.where((model) => !isDefaultModelAlias(model.id)))
           DropdownMenuItem(value: model.id, child: Text(model.label ?? model.id)),
@@ -201,9 +182,11 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
         if (item != null && !item.available) {
           // 不改变选中 Agent；换 key 让下拉回滚到当前选中项
           setState(() => _agentFieldEpoch++);
-          unawaited(installAgentWithNotice(context, ref, item).then((ok) {
-            if (ok && mounted) _selectAgent(item.id);
-          }));
+          unawaited(
+            installAgentWithNotice(context, ref, item).then((ok) {
+              if (ok && mounted) _selectAgent(item.id);
+            }),
+          );
           return;
         }
         _selectAgent(value);
@@ -252,7 +235,10 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
               decoration: const InputDecoration(labelText: '机器人'),
               items: [
                 for (final workspace in widget.workspaces)
-                  DropdownMenuItem(value: workspace.id, child: Text(workspace.name, overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(
+                    value: workspace.id,
+                    child: Text(workspace.name, overflow: TextOverflow.ellipsis),
+                  ),
               ],
               onChanged: (value) => setState(() {
                 _workspaceId = value;
@@ -295,7 +281,8 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
               const SizedBox(height: 12),
               Text(
                 '思考深度（可选）',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 6),
               SegmentedPill<String>(

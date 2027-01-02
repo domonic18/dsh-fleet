@@ -2,7 +2,9 @@
 bool jsonEquals(Object? a, Object? b) {
   if (identical(a, b)) return true;
   return switch ((a, b)) {
-    (Map a, Map b) when a.length == b.length => a.entries.every((entry) => b.containsKey(entry.key) && jsonEquals(entry.value, b[entry.key])),
+    (Map a, Map b) when a.length == b.length => a.entries.every(
+      (entry) => b.containsKey(entry.key) && jsonEquals(entry.value, b[entry.key]),
+    ),
     (List a, List b) when a.length == b.length => _sameItems(a, b),
     _ => a == b,
   };

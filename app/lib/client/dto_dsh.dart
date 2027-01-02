@@ -49,7 +49,9 @@ class DshPermissionOption {
 
   factory DshPermissionOption.fromJson(Map<String, dynamic> json) => DshPermissionOption(
     value: json['value'] as String,
-    name: json['name'] is String && (json['name'] as String).isNotEmpty ? json['name'] as String : json['value'] as String,
+    name: json['name'] is String && (json['name'] as String).isNotEmpty
+        ? json['name'] as String
+        : json['value'] as String,
     description: json['description'] as String?,
   );
 
@@ -88,7 +90,10 @@ class DshModelRef {
 
   @override
   bool operator ==(Object other) =>
-      other is DshModelRef && other.provider == provider && other.model == model && other.reasoningEffort == reasoningEffort;
+      other is DshModelRef &&
+      other.provider == provider &&
+      other.model == model &&
+      other.reasoningEffort == reasoningEffort;
 
   @override
   int get hashCode => Object.hash(provider, model, reasoningEffort);
@@ -157,5 +162,6 @@ class ModelsCatalog {
 
 /// 按 sessionId 取会话
 extension SessionSummaries on List<SessionSummary> {
-  SessionSummary? byId(String? sessionId) => sessionId == null ? null : where((item) => item.sessionId == sessionId).firstOrNull;
+  SessionSummary? byId(String? sessionId) =>
+      sessionId == null ? null : where((item) => item.sessionId == sessionId).firstOrNull;
 }

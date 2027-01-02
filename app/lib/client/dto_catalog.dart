@@ -70,7 +70,13 @@ class CatalogItem {
 
 // 镜像 GET /api/agents/install/status：stage 为 idle/starting/output/retrying/complete/failed
 class AgentInstallStatus {
-  const AgentInstallStatus({required this.agentId, required this.running, required this.stage, required this.lines, this.result});
+  const AgentInstallStatus({
+    required this.agentId,
+    required this.running,
+    required this.stage,
+    required this.lines,
+    this.result,
+  });
 
   factory AgentInstallStatus.fromJson(Map<String, dynamic> json) => AgentInstallStatus(
     agentId: json['agentId'] as String,
@@ -100,7 +106,7 @@ class AgentInstallResult {
 // ACP 驱动不消费 model 与权限模式，相关 UI 一律隐藏
 const acpKind = 'acp';
 
-// 镜像 server config.ts PERMISSION_MODES，设置页新建 Agent 时没有目录项可查（类型名的展示文案在 ui/agents/agent_labels.dart）
+// 镜像 server/src/agents/kinds.ts PERMISSION_MODES，设置页新建 Agent 时没有目录项可查（类型名的展示文案在 ui/agents/agent_labels.dart）
 
 const permissionModesByKind = {
   'claude-code': ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
@@ -109,7 +115,7 @@ const permissionModesByKind = {
   'acp': <String>[],
 };
 
-// 镜像 server config.ts EFFORT_LEVELS，设置页新建 Agent 默认值下拉用
+// 镜像 server/src/agents/kinds.ts EFFORT_LEVELS，设置页新建 Agent 默认值下拉用
 const effortLevelsByKind = {
   'claude-code': ['low', 'medium', 'high', 'xhigh', 'max'],
   'workbuddy': <String>[],

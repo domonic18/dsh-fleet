@@ -23,16 +23,33 @@ const settingsBuiltin = AgentEntry(
   defaultPermissionMode: 'bypassPermissions',
 );
 
-const settingsCustom = AgentEntry(id: 'mine', kind: 'acp', label: 'Mine', command: 'mine', args: ['acp'], preset: false);
+const settingsCustom = AgentEntry(
+  id: 'mine',
+  kind: 'acp',
+  label: 'Mine',
+  command: 'mine',
+  args: ['acp'],
+  preset: false,
+);
 
 const settingsCodex = AgentEntry(id: 'codex', kind: 'codex', label: 'Codex', command: 'codex', args: [], preset: false);
 
 const settingsCatalog = [
-  CatalogItem(id: 'claude-code', kind: 'claude-code', label: 'Claude Code', available: true, permissionModes: ['default', 'plan', 'bypassPermissions'], defaultModel: 'sonnet', defaultPermissionMode: 'bypassPermissions'),
+  CatalogItem(
+    id: 'claude-code',
+    kind: 'claude-code',
+    label: 'Claude Code',
+    available: true,
+    permissionModes: ['default', 'plan', 'bypassPermissions'],
+    defaultModel: 'sonnet',
+    defaultPermissionMode: 'bypassPermissions',
+  ),
   CatalogItem(id: 'mine', kind: 'acp', label: 'Mine', available: false, permissionModes: []),
 ];
 
-const settingsCodexInstallable = [CatalogItem(id: 'codex', kind: 'codex', label: 'Codex', available: false, installable: true, permissionModes: [])];
+const settingsCodexInstallable = [
+  CatalogItem(id: 'codex', kind: 'codex', label: 'Codex', available: false, installable: true, permissionModes: []),
+];
 
 class FakeSettingsDirectory extends AgentDirectoryController {
   FakeSettingsDirectory(this.data);
@@ -60,7 +77,8 @@ class FakeSettingsApp extends AppStateController {
 
   List<CatalogItem> _items;
 
-  AgentsState get _state => AgentsState(workspaces: [], conversations: [], catalog: _items, home: '/home', dataDir: '/data');
+  AgentsState get _state =>
+      AgentsState(workspaces: [], conversations: [], catalog: _items, home: '/home', dataDir: '/data');
 
   @override
   Future<AgentsState> build() async => _state;
@@ -69,7 +87,16 @@ class FakeSettingsApp extends AppStateController {
   void markAvailable(String id) {
     _items = [
       for (final item in _items)
-        if (item.id == id) CatalogItem(id: item.id, kind: item.kind, label: item.label, available: true, permissionModes: item.permissionModes) else item,
+        if (item.id == id)
+          CatalogItem(
+            id: item.id,
+            kind: item.kind,
+            label: item.label,
+            available: true,
+            permissionModes: item.permissionModes,
+          )
+        else
+          item,
     ];
     state = AsyncData(_state);
   }
@@ -89,7 +116,14 @@ class FakeSettingsInstalls extends AgentInstallsController {
   @override
   Future<String?> install(String agentId) async {
     calls.add(agentId);
-    state = {...state, agentId: const AgentInstallProgress(running: true, stage: 'installing', lines: ['npm install @openai/codex@0.180.0'])};
+    state = {
+      ...state,
+      agentId: const AgentInstallProgress(
+        running: true,
+        stage: 'installing',
+        lines: ['npm install @openai/codex@0.180.0'],
+      ),
+    };
     await pending.future;
     state = {...state}..remove(agentId);
     _app.markAvailable(agentId);
@@ -107,22 +141,24 @@ class FakeSettingsDsh extends DshStateController {
   );
 }
 
-Widget settingsHost(Widget page, AgentDirectory data, {AppStateController? app, AgentInstallsController? installs}) => ProviderScope(
-  overrides: [
-    agentDirectoryProvider.overrideWith(() => FakeSettingsDirectory(data)),
-    appStateProvider.overrideWith(() => app ?? FakeSettingsApp()),
-    dshStateProvider.overrideWith(FakeSettingsDsh.new),
-    appInfoProvider.overrideWith((ref) async => const AppInfo(version: '0.1.0', commit: 'abc1234')),
-    if (installs != null) agentInstallsProvider.overrideWith(() => installs),
-  ],
-  child: MaterialApp(home: Scaffold(body: page)),
-);
+Widget settingsHost(Widget page, AgentDirectory data, {AppStateController? app, AgentInstallsController? installs}) =>
+    ProviderScope(
+      overrides: [
+        agentDirectoryProvider.overrideWith(() => FakeSettingsDirectory(data)),
+        appStateProvider.overrideWith(() => app ?? FakeSettingsApp()),
+        dshStateProvider.overrideWith(FakeSettingsDsh.new),
+        appInfoProvider.overrideWith((ref) async => const AppInfo(version: '0.1.0', commit: 'abc1234')),
+        if (installs != null) agentInstallsProvider.overrideWith(() => installs),
+      ],
+      child: MaterialApp(home: Scaffold(body: page)),
+    );
 
 AgentDirectory settingsDirectory({List<String> userIds = const []}) =>
     AgentDirectory(agents: [settingsBuiltin, settingsCustom], userIds: userIds, builtinIds: ['claude-code', 'codex']);
 
 Future<void> openAgentMenu(WidgetTester tester, String agentId) async {
-  await tester.tap(find.descendant(of: find.byKey(ValueKey('agent-row-$agentId')), matching: find.byTooltip('Agent 操作')));
+  await tester.tap(
+    find.descendant(of: find.byKey(ValueKey('agent-row-$agentId')), matching: find.byTooltip('Agent 操作')),
+  );
   await tester.pumpAndSettle();
 }
-

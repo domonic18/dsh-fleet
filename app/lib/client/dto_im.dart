@@ -13,7 +13,15 @@ ImChannelState imChannelStateOf(String? raw) => switch (raw) {
 };
 
 class ImChannel {
-  const ImChannel({required this.id, required this.label, required this.state, this.detail, this.ownerId, this.ownerName, this.botName});
+  const ImChannel({
+    required this.id,
+    required this.label,
+    required this.state,
+    this.detail,
+    this.ownerId,
+    this.ownerName,
+    this.botName,
+  });
 
   factory ImChannel.fromJson(Map<String, dynamic> json) => ImChannel(
     id: json['id'] as String,
@@ -102,7 +110,15 @@ ImRegisterStatus imRegisterStatusOf(String? raw) => switch (raw) {
 };
 
 class ImRegisterOutcome {
-  const ImRegisterOutcome({required this.status, this.intervalSec, this.message, this.appId, this.botName, this.ownerName, this.tenantName});
+  const ImRegisterOutcome({
+    required this.status,
+    this.intervalSec,
+    this.message,
+    this.appId,
+    this.botName,
+    this.ownerName,
+    this.tenantName,
+  });
 
   factory ImRegisterOutcome.fromJson(Map<String, dynamic> json) => ImRegisterOutcome(
     status: imRegisterStatusOf(json['status'] as String?),

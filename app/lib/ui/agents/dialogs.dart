@@ -18,14 +18,26 @@ class CreateBotRequest {
   final String? avatarColor;
 }
 
-Future<CreateBotRequest?> showCreateBotDialog(BuildContext context, String home, {List<String> recentPaths = const [], String? deviceId, String? deviceName}) {
+Future<CreateBotRequest?> showCreateBotDialog(
+  BuildContext context,
+  String home, {
+  List<String> recentPaths = const [],
+  String? deviceId,
+  String? deviceName,
+}) {
   return showDialog<CreateBotRequest>(
     context: context,
-    builder: (context) => _CreateBotDialog(home: home, recentPaths: recentPaths, deviceId: deviceId, deviceName: deviceName),
+    builder: (context) =>
+        _CreateBotDialog(home: home, recentPaths: recentPaths, deviceId: deviceId, deviceName: deviceName),
   );
 }
 
-Future<bool> _confirm(BuildContext context, {required String title, required String message, required String action}) async {
+Future<bool> _confirm(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String action,
+}) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -40,20 +52,12 @@ Future<bool> _confirm(BuildContext context, {required String title, required Str
   return confirmed == true;
 }
 
-Future<bool> confirmDeleteConversation(BuildContext context, ConversationRecord conversation) => _confirm(
-  context,
-  title: '删除对话',
-  message: '确定删除「${conversationTitle(conversation)}」？删除后可在提示条里撤销。',
-  action: '删除',
-);
+Future<bool> confirmDeleteConversation(BuildContext context, ConversationRecord conversation) =>
+    _confirm(context, title: '删除对话', message: '确定删除「${conversationTitle(conversation)}」？删除后可在提示条里撤销。', action: '删除');
 
 // 归档是 DSH 会话的删除语义：列表不再显示，撤销窗过期后没有回收站入口，所以同样先确认
-Future<bool> confirmArchiveSession(BuildContext context, SessionSummary session) => _confirm(
-  context,
-  title: '归档会话',
-  message: '确定归档「${sessionTitle(session)}」？归档后可在提示条里撤销。',
-  action: '归档',
-);
+Future<bool> confirmArchiveSession(BuildContext context, SessionSummary session) =>
+    _confirm(context, title: '归档会话', message: '确定归档「${sessionTitle(session)}」？归档后可在提示条里撤销。', action: '归档');
 
 Future<bool> confirmRemoveBot(BuildContext context, WorkspaceRecord workspace) async {
   final confirmed = await showDialog<bool>(
@@ -106,7 +110,10 @@ class _CreateBotDialogState extends State<_CreateBotDialog> {
       title: widget.deviceName == null ? '选择工作目录' : '选择工作目录 · ${widget.deviceName}',
     );
     if (picked == null || !mounted) return;
-    _pathController.value = TextEditingValue(text: picked, selection: TextSelection.collapsed(offset: picked.length));
+    _pathController.value = TextEditingValue(
+      text: picked,
+      selection: TextSelection.collapsed(offset: picked.length),
+    );
   }
 
   void _submit() {
@@ -114,7 +121,12 @@ class _CreateBotDialogState extends State<_CreateBotDialog> {
     if (path.isEmpty) return;
     final name = _nameController.text.trim();
     Navigator.of(context).pop(
-      CreateBotRequest(path: path, name: name.isEmpty ? null : name, avatarIcon: _avatarIcon, avatarColor: _avatarColor),
+      CreateBotRequest(
+        path: path,
+        name: name.isEmpty ? null : name,
+        avatarIcon: _avatarIcon,
+        avatarColor: _avatarColor,
+      ),
     );
   }
 

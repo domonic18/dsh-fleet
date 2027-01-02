@@ -72,7 +72,11 @@ String addMemoryEntry(String content, String text) {
   }
   final last = entries.last;
   final after = content.substring(last.end);
-  final rest = after.isEmpty ? '\n' : after.startsWith('\n') ? after : '\n$after';
+  final rest = after.isEmpty
+      ? '\n'
+      : after.startsWith('\n')
+      ? after
+      : '\n$after';
   return '${content.substring(0, last.end)}\n$item$rest';
 }
 
@@ -84,7 +88,9 @@ String replaceMemoryEntry(String content, MemoryEntry entry, String text) {
 // 连条目后的换行一起删，避免留下空行；最后一个条目删掉时「## 记忆」标题也不留
 String removeMemoryEntry(String content, MemoryEntry entry) {
   final after = content.substring(entry.end);
-  final next = _dropEmptyMemorySection('${content.substring(0, entry.start)}${after.startsWith('\n') ? after.substring(1) : after}');
+  final next = _dropEmptyMemorySection(
+    '${content.substring(0, entry.start)}${after.startsWith('\n') ? after.substring(1) : after}',
+  );
   return next.trim().isEmpty ? '' : next;
 }
 

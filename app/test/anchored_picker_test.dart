@@ -30,7 +30,10 @@ Widget _pickerHost({required Rect anchor, required void Function(String?) onResu
           anchor: anchor,
           title: '模型',
           children: [
-            Builder(builder: (context) => ListTile(dense: true, title: const Text('opus'), onTap: () => Navigator.of(context).pop('opus'))),
+            Builder(
+              builder: (context) =>
+                  ListTile(dense: true, title: const Text('opus'), onTap: () => Navigator.of(context).pop('opus')),
+            ),
           ],
         ).then(onResult),
         child: const Text('open'),
@@ -42,7 +45,9 @@ Widget _pickerHost({required Rect anchor, required void Function(String?) onResu
 void main() {
   testWidgets('锚定菜单在锚点下方展开，宽度取 minWidth，点选返回值并关闭', (tester) async {
     Object? picked;
-    await tester.pumpWidget(_pickerHost(anchor: const Rect.fromLTWH(20, 20, 120, 36), onResult: (value) => picked = value));
+    await tester.pumpWidget(
+      _pickerHost(anchor: const Rect.fromLTWH(20, 20, 120, 36), onResult: (value) => picked = value),
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     final rect = tester.getRect(find.byType(PickerMenu));
@@ -58,7 +63,9 @@ void main() {
 
   testWidgets('锚点贴底时菜单向上翻开，底边贴锚点上方；点遮罩关闭', (tester) async {
     Object? picked = 'sentinel';
-    await tester.pumpWidget(_pickerHost(anchor: const Rect.fromLTWH(20, 560, 120, 32), onResult: (value) => picked = value));
+    await tester.pumpWidget(
+      _pickerHost(anchor: const Rect.fromLTWH(20, 560, 120, 32), onResult: (value) => picked = value),
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     final rect = tester.getRect(find.byType(PickerMenu));
@@ -73,19 +80,26 @@ void main() {
 
   testWidgets('模型菜单：默认项打勾、目录项、自定义入口；点目录项返回模型 id', (tester) async {
     Object? picked;
-    await tester.pumpWidget(ProviderScope(
-      overrides: [_modelsOverride],
-      child: MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showModelPicker(context, anchor: const Rect.fromLTWH(20, 20, 120, 36), agent: _agent, current: null).then((value) => picked = value),
-              child: const Text('open'),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [_modelsOverride],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showModelPicker(
+                  context,
+                  anchor: const Rect.fromLTWH(20, 20, 120, 36),
+                  agent: _agent,
+                  current: null,
+                ).then((value) => picked = value),
+                child: const Text('open'),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('模型'), findsOneWidget);
@@ -101,16 +115,23 @@ void main() {
 
   testWidgets('权限菜单：带中文说明，高危模式二次确认后才返回', (tester) async {
     Object? picked;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showModePicker(context, anchor: const Rect.fromLTWH(20, 20, 120, 36), agent: _agent, current: 'plan').then((value) => picked = value),
-            child: const Text('open'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showModePicker(
+                context,
+                anchor: const Rect.fromLTWH(20, 20, 120, 36),
+                agent: _agent,
+                current: 'plan',
+              ).then((value) => picked = value),
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('权限模式'), findsOneWidget);

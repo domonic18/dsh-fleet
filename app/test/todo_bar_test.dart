@@ -41,15 +41,16 @@ void main() {
     await tester.pumpWidget(_app(_todos, running: false));
     expect(_headerText(tester), '1/3 · 下一步：改测试');
 
-    await tester.pumpWidget(
-      _app(const [TodoItem(content: '读代码', status: 'completed')], running: true),
-    );
+    await tester.pumpWidget(_app(const [TodoItem(content: '读代码', status: 'completed')], running: true));
     expect(_headerText(tester), '1/1 · 全部完成');
   });
 
   testWidgets('没有进行中项时回落到第一个未完成项', (tester) async {
     await tester.pumpWidget(
-      _app(const [TodoItem(content: '读代码', status: 'completed'), TodoItem(content: '跑测试', status: 'pending')], running: true),
+      _app(const [
+        TodoItem(content: '读代码', status: 'completed'),
+        TodoItem(content: '跑测试', status: 'pending'),
+      ], running: true),
     );
     expect(_headerText(tester), '1/2 · 下一步：跑测试');
   });

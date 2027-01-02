@@ -67,7 +67,9 @@ void main() {
 
       expect(
         () => getJson('/api/denied'),
-        throwsA(isA<ApiException>().having((e) => e.status, 'status', 403).having((e) => e.message, 'message', '提权模式禁止')),
+        throwsA(
+          isA<ApiException>().having((e) => e.status, 'status', 403).having((e) => e.message, 'message', '提权模式禁止'),
+        ),
       );
       expect(() => getJson('/api/bad-json'), throwsA(isA<ApiException>().having((e) => e.status, 'status', 502)));
       expect(absoluteApiUrl('/api/x'), '${baseUri}api/x');

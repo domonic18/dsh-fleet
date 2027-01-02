@@ -22,7 +22,10 @@ void main() {
     await pumpTitleBar(tester, width: 1400);
     expect(titleText(), findsOneWidget);
     expect(tester.widget<Text>(titleText()).data, '修一个 bug');
-    expect(find.descendant(of: find.byKey(const Key('session-title')), matching: find.byType(StatusDot)), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(const Key('session-title')), matching: find.byType(StatusDot)),
+      findsOneWidget,
+    );
     expect(find.text('sonnet'), findsOneWidget);
     expect(find.byTooltip('新建对话'), findsOneWidget);
     expect(find.byTooltip('对话操作'), findsOneWidget);
@@ -30,7 +33,16 @@ void main() {
   });
   testWidgets('实时标题优先于快照；ACP 对话不显示模型胶囊', (tester) async {
     LiveTitleBarController.live = ConversationState(
-      conversation: const ConversationRecord(id: 'c2', workspaceId: 'w1', agentId: 'mine', kind: 'acp', title: 'ACP 实时标题', createdAt: '', updatedAt: '', status: ConversationStatus.running),
+      conversation: const ConversationRecord(
+        id: 'c2',
+        workspaceId: 'w1',
+        agentId: 'mine',
+        kind: 'acp',
+        title: 'ACP 实时标题',
+        createdAt: '',
+        updatedAt: '',
+        status: ConversationStatus.running,
+      ),
       timeline: Timeline(),
       sseStatus: SseStatus.online,
     );
@@ -53,7 +65,9 @@ void main() {
     expect(find.text('opus'), findsOneWidget);
     await tester.tap(find.text('opus'));
     await tester.pumpAndSettle();
-    final app = ProviderScope.containerOf(tester.element(find.byType(TitleBar))).read(appStateProvider.notifier) as FakeTitleBarApp;
+    final app = ProviderScope.containerOf(
+      tester.element(find.byType(TitleBar)),
+    ).read(appStateProvider.notifier) as FakeTitleBarApp;
     expect(app.configured, ['opus']);
     expect(find.text('opus'), findsOneWidget);
   });

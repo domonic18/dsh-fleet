@@ -54,8 +54,9 @@ enum ConversationStatus {
   running,
   error;
 
-  static ConversationStatus parse(dynamic raw) =>
-      raw is String ? values.firstWhere((status) => status.name == raw, orElse: () => ConversationStatus.idle) : ConversationStatus.idle;
+  static ConversationStatus parse(dynamic raw) => raw is String
+      ? values.firstWhere((status) => status.name == raw, orElse: () => ConversationStatus.idle)
+      : ConversationStatus.idle;
 
   /// 只有「是否在跑」可读的会话（DSH 会话宿主不给状态字）按运行与否折算
   static ConversationStatus ofRunning(bool running) => running ? ConversationStatus.running : ConversationStatus.idle;
@@ -148,7 +149,13 @@ extension Conversations on List<ConversationRecord> {
 
 // 附件元数据：镜像 user-message.attachments 与 attachment/upload 响应（服务端不下发 path/data）
 class AttachmentMeta {
-  const AttachmentMeta({required this.id, required this.name, required this.kind, required this.mimeType, required this.size});
+  const AttachmentMeta({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.mimeType,
+    required this.size,
+  });
 
   factory AttachmentMeta.fromJson(Map<String, dynamic> json) => AttachmentMeta(
     id: json['id'] as String,

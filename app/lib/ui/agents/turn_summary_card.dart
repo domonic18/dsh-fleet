@@ -69,7 +69,10 @@ class _TurnSummaryCardState extends State<TurnSummaryCard> {
                       Icon(icon, size: 16, color: tint),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(parts.join(' · '), style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, color: muted)),
+                        child: Text(
+                          parts.join(' · '),
+                          style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, color: muted),
+                        ),
                       ),
                       Icon(_expanded ? Icons.expand_less : Icons.expand_more, size: 18, color: muted),
                     ],
@@ -82,7 +85,10 @@ class _TurnSummaryCardState extends State<TurnSummaryCard> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(usage.formatSummary(group.toolCount), style: theme.textTheme.labelSmall?.copyWith(color: muted)),
+                            Text(
+                              usage.formatSummary(group.toolCount),
+                              style: theme.textTheme.labelSmall?.copyWith(color: muted),
+                            ),
                             Icon(Icons.chevron_right_rounded, size: 14, color: muted),
                           ],
                         ),

@@ -2,7 +2,9 @@ import 'package:fleet/ui/shell/sidebar_frame.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget _host(Widget child) => MaterialApp(home: Scaffold(body: Center(child: child)));
+Widget _host(Widget child) => MaterialApp(
+  home: Scaffold(body: Center(child: child)),
+);
 
 // 点击区按 Material 默认撑到 48×48，28×28 是视觉尺寸：量 IconButton 里的 Material
 Finder _face(Finder button) => find.descendant(of: button, matching: find.byType(Material)).first;
@@ -48,7 +50,13 @@ void main() {
                 selected: true,
                 onTap: () => taps++,
               ),
-              const SidebarNavRow(icon: Icons.info_outlined, selectedIcon: Icons.info, label: '关于', selected: false, onTap: _noop),
+              const SidebarNavRow(
+                icon: Icons.info_outlined,
+                selectedIcon: Icons.info,
+                label: '关于',
+                selected: false,
+                onTap: _noop,
+              ),
             ],
           ),
         ),
@@ -88,7 +96,7 @@ void main() {
     String? selected;
     await tester.pumpWidget(
       _host(
-       PopupMenuButton<String>(
+        PopupMenuButton<String>(
           tooltip: '操作',
           iconSize: 18,
           padding: EdgeInsets.zero,

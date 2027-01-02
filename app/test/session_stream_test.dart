@@ -61,9 +61,8 @@ void main() {
     app = _RecordingApp();
   });
 
-  ProviderContainer create({required List<Override> extra}) => ProviderContainer(
-    overrides: [appStateProvider.overrideWith(() => app), sse.override, ...extra],
-  );
+  ProviderContainer create({required List<Override> extra}) =>
+      ProviderContainer(overrides: [appStateProvider.overrideWith(() => app), sse.override, ...extra]);
 
   group('ConversationController 帧处理', () {
     test('按对话 id 建流，订阅方走光即停流', () async {
@@ -87,7 +86,11 @@ void main() {
         'events': [
           _record({'type': 'user-message', 'text': '你好'}, seq: 1),
           _record({'type': 'item-start', 'itemId': 'a1', 'kind': 'assistant'}, seq: 2),
-          _record({'type': 'item-final', 'itemId': 'a1', 'patch': {'text': '你也好'}}, seq: 3),
+          _record({
+            'type': 'item-final',
+            'itemId': 'a1',
+            'patch': {'text': '你也好'},
+          }, seq: 3),
         ],
       });
       final state = container.read(conversationProvider('c1'))!;
@@ -183,9 +186,7 @@ void main() {
     const snapshot = {
       'kind': 'snapshot',
       'snapshot': {
-        'header': {
-          'cwd': '/repo',
-        },
+        'header': {'cwd': '/repo'},
         'records': <Object>[],
       },
     };
@@ -200,11 +201,7 @@ void main() {
       expect(state.sseStatus, SseStatus.online);
       expect(state.projection?.workingDirectory, '/repo');
       expect(state.projection?.running, isFalse);
-      connection.emit({
-        'kind': 'event',
-        'seq': 1,
-        'event': _dshEvent('turn/start', const {}),
-      });
+      connection.emit({'kind': 'event', 'seq': 1, 'event': _dshEvent('turn/start', const {})});
       connection.emit({
         'kind': 'event',
         'seq': 2,
@@ -233,12 +230,19 @@ void main() {
     sse.connections.single.emit({
       'kind': 'snapshot',
       'servers': [
-        {'name': 'a', 'configured': true, 'status': {'state': 'connected', 'toolCount': 3}},
+        {
+          'name': 'a',
+          'configured': true,
+          'status': {'state': 'connected', 'toolCount': 3},
+        },
         {'name': 'b', 'configured': false},
       ],
     });
     final servers = container.read(mcpRunningProvider);
-    expect(servers.map((server) => (server.name, server.state, server.toolCount)), [('a', 'connected', 3), ('b', 'closed', null)]);
+    expect(servers.map((server) => (server.name, server.state, server.toolCount)), [
+      ('a', 'connected', 3),
+      ('b', 'closed', null),
+    ]);
     container.dispose();
   });
 }

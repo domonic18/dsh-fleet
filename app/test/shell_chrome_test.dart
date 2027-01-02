@@ -106,7 +106,8 @@ class _FakeConversation extends ConversationController {
   _FakeConversation(super.conversationId);
 
   @override
-  ConversationState? build() => ConversationState(conversation: _records[conversationId], timeline: Timeline(), sseStatus: SseStatus.online);
+  ConversationState? build() =>
+      ConversationState(conversation: _records[conversationId], timeline: Timeline(), sseStatus: SseStatus.online);
 }
 
 Future<void> _pumpShell(WidgetTester tester, {_FakeApp? app, double width = 1400}) async {
@@ -125,7 +126,9 @@ Future<void> _pumpShell(WidgetTester tester, {_FakeApp? app, double width = 1400
         devicesProvider.overrideWith(_FakeDevices.new),
         agentDirectoryProvider.overrideWith(_FakeDirectory.new),
         conversationProvider.overrideWith2(_FakeConversation.new),
-        dshModelsProvider.overrideWith((ref) async => const ModelsCatalog(defaultRef: null, routableProviders: [], groups: [])),
+        dshModelsProvider.overrideWith(
+          (ref) async => const ModelsCatalog(defaultRef: null, routableProviders: [], groups: []),
+        ),
         dshPermissionsProvider.overrideWith((ref) async => const DshPermissionCatalog(options: [], defaultPreset: '')),
       ],
       child: const MaterialApp(home: WorkbenchShell()),
@@ -140,7 +143,8 @@ Finder inBarText(String text) => find.descendant(of: find.byType(TitleBar), matc
 
 Finder titleText() => find.descendant(of: find.byKey(const Key('session-title')), matching: find.byType(Text));
 
-ShellPage pageOf(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(WorkbenchShell))).read(shellPageProvider);
+ShellPage pageOf(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(WorkbenchShell))).read(shellPageProvider);
 
 void main() {
   testWidgets('图标栏「工作台」/「设置」切页：标题栏随之换胶囊，[+] 与操作菜单只在工作台', (tester) async {
@@ -225,7 +229,8 @@ void main() {
     expect(find.byTooltip('收起会话列表'), findsOneWidget);
     // 头部里的分隔线与下方侧栏分隔线在同一条 x 上（面板默认停靠时还多一道面板分隔线，只查必须包含的）
     final dividers = [
-      for (final element in tester.elementList(find.byType(VerticalDivider))) tester.getRect(find.byElementPredicate((candidate) => identical(candidate, element))).left,
+      for (final element in tester.elementList(find.byType(VerticalDivider)))
+        tester.getRect(find.byElementPredicate((candidate) => identical(candidate, element))).left,
     ];
     expect(dividers, containsAll([sidebar.right, sidebar.left - 1]));
 

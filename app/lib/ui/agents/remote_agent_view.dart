@@ -31,13 +31,20 @@ class RemoteAgentView extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(24, 64, 24, 40),
             children: [
               PageHero(
-                leading: HeroTile(child: AgentIcon(agentId: item.id, kind: item.kind, size: 40)),
+                leading: HeroTile(
+                  child: AgentIcon(agentId: item.id, kind: item.kind, size: 40),
+                ),
                 title: item.label,
                 subtitle: Text('远程主机「$deviceName」', style: theme.textTheme.bodySmall),
               ),
               SettingsGroupCard(
                 children: [
-                  for (final (label, value) in rows) ListTile(dense: true, title: Text(label, style: theme.textTheme.labelSmall), subtitle: Text(value)),
+                  for (final (label, value) in rows)
+                    ListTile(
+                      dense: true,
+                      title: Text(label, style: theme.textTheme.labelSmall),
+                      subtitle: Text(value),
+                    ),
                 ],
               ),
               const SizedBox(height: 12),

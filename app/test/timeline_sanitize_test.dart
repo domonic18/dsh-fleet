@@ -7,7 +7,11 @@ void main() {
     test('助手文本、工具标题 / 输入 / 输出与 diff 里的凭据打码；用户消息不动', () {
       final timeline = Timeline();
       timeline.addUserMessage('用 sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345 登录');
-      timeline.startItem(itemId: 'a1', kind: ItemKind.assistant, text: '好的，key 是 sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345');
+      timeline.startItem(
+        itemId: 'a1',
+        kind: ItemKind.assistant,
+        text: '好的，key 是 sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345',
+      );
       timeline.startItem(
         itemId: 't1',
         kind: ItemKind.tool,
@@ -38,7 +42,11 @@ void main() {
       expect(timeline.items['t1']?.output, 'ok');
       timeline.apply({'type': 'item-delta', 'itemId': 't1', 'field': 'output', 'delta': '\u001B[31mred\u001B[0m'});
       expect(timeline.items['t1']?.text, 'red');
-      timeline.apply({'type': 'item-update', 'itemId': 't1', 'patch': {'output': '\u001B[1mbold\u001B[0m'}});
+      timeline.apply({
+        'type': 'item-update',
+        'itemId': 't1',
+        'patch': {'output': '\u001B[1mbold\u001B[0m'},
+      });
       expect(timeline.items['t1']?.output, 'bold');
     });
   });

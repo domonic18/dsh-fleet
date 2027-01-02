@@ -3,7 +3,10 @@ import 'package:material_ui/material_ui.dart';
 /// 表单输入框统一外观：填充圆角 14 输入框（dsh-Go 表单风格），FleetDialog 与推入式表单页共用
 InputDecorationTheme fleetInputDecorationTheme(ColorScheme scheme) {
   final radius = BorderRadius.circular(14);
-  final border = OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.7)));
+  final border = OutlineInputBorder(
+    borderRadius: radius,
+    borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.7)),
+  );
   return InputDecorationTheme(
     filled: true,
     fillColor: scheme.surfaceContainerHigh,
@@ -16,10 +19,22 @@ InputDecorationTheme fleetInputDecorationTheme(ColorScheme scheme) {
     errorMaxLines: 2,
     border: border,
     enabledBorder: border,
-    focusedBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: scheme.primary, width: 1.6)),
-    errorBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: scheme.error)),
-    focusedErrorBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: scheme.error, width: 1.6)),
-    disabledBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: scheme.outlineVariant)),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(color: scheme.primary, width: 1.6),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(color: scheme.error),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(color: scheme.error, width: 1.6),
+    ),
+    disabledBorder: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(color: scheme.outlineVariant),
+    ),
   );
 }
 
@@ -46,7 +61,10 @@ class FleetDialog extends StatelessWidget {
           data: theme.copyWith(inputDecorationTheme: fleetInputDecorationTheme(scheme)),
           child: Material(
             color: scheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
             clipBehavior: Clip.antiAlias,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -117,7 +135,10 @@ class FieldBlock extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 6),
-          child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurface),
+          ),
         ),
         child,
       ],

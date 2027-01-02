@@ -154,7 +154,9 @@ class _IconChoice extends StatelessWidget {
         label: option.label,
         excludeSemantics: true,
         child: Material(
-          color: selected ? scheme.primary.withValues(alpha: 0.18) : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+          color: selected
+              ? scheme.primary.withValues(alpha: 0.18)
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),

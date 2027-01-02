@@ -45,7 +45,7 @@ export async function load(page: Page): Promise<void> {
   await page.goto(BASE, { waitUntil: "load" });
   await page.waitForSelector("flt-semantics-placeholder", { state: "attached", timeout: 60_000 });
   await sleep(1500);
-  await page.evaluate(() => (document.querySelector("flt-semantics-placeholder") as HTMLElement | null)?.click());
+  await page.evaluate(() => document.querySelector<HTMLElement>("flt-semantics-placeholder")?.click());
   await page.waitForFunction(() => document.querySelectorAll("flt-semantics").length > 10, undefined, { timeout: 60_000 });
   await sleep(1200);
 }
@@ -107,7 +107,7 @@ export async function typeIntoField(page: Page, box: Locator, text: string): Pro
           const rect = element.getBoundingClientRect();
           return {
             label: element.getAttribute("aria-label")?.slice(0, 14) ?? null,
-            value: (element as HTMLTextAreaElement).value.slice(0, 16),
+            value: (element).value.slice(0, 16),
             focused: document.activeElement === element,
             rect: [Math.round(rect.x), Math.round(rect.y), Math.round(rect.width), Math.round(rect.height)],
           };
@@ -120,7 +120,7 @@ export async function typeIntoField(page: Page, box: Locator, text: string): Pro
 
 // 页面上所有文本域在 DOM 里的值：只有浏览器端写进去的内容在这里，Flutter 自己改的文本不同步到 DOM（排障用）
 export const textareaValues = (page: Page): Promise<string[]> =>
-  page.evaluate(() => Array.from(document.querySelectorAll("textarea")).map((element) => (element as HTMLTextAreaElement).value));
+  page.evaluate(() => Array.from(document.querySelectorAll("textarea")).map((element) => (element).value));
 
 export const words = (node: SemNode): string => `${node.label}\n${node.text}`;
 export const has = (node: SemNode, fragment: string): boolean => words(node).includes(fragment);

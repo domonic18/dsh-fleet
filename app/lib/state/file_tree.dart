@@ -13,7 +13,11 @@ import 'session_selection.dart';
 /// 误判给同路径的远端机器人（本机与远端同路径只会在「远端就是本机」这种拓扑下出现）
 final fsScopeProvider = Provider<FsScope>((ref) {
   if (ref.watch(devicesProvider.select((state) => state.devices.isEmpty))) return noFsScope;
-  final workspace = ref.watch(appStateProvider).value?.workspaces.byId(ref.watch(effectiveSelectionProvider).workspaceId);
+  final workspace = ref
+      .watch(appStateProvider)
+      .value
+      ?.workspaces
+      .byId(ref.watch(effectiveSelectionProvider).workspaceId);
   if (workspace == null) return noFsScope;
   return (deviceId: workspace.deviceId, local: workspace.deviceId == null);
 });
@@ -30,7 +34,11 @@ typedef FsListQuery = ({String path, String? deviceId});
 final fsListProvider = FutureProvider.autoDispose.family<DirListing, FsListQuery>((ref, query) {
   final hasRemote = ref.watch(devicesProvider.select((state) => state.devices.isNotEmpty));
   // 选目录弹窗：远程设备显式归属；本机弹窗在有远程设备时声明 localOnly（远端可能同路径）
-  final scope = query.deviceId != null ? (deviceId: query.deviceId, local: false) : hasRemote ? (deviceId: null, local: true) : noFsScope;
+  final scope = query.deviceId != null
+      ? (deviceId: query.deviceId, local: false)
+      : hasRemote
+      ? (deviceId: null, local: true)
+      : noFsScope;
   return fetchDirListing(query.path, scope: scope);
 });
 
@@ -46,9 +54,7 @@ final gitStatusProvider = FutureProvider.autoDispose.family<GitStatusDto, String
 
 /// 展开目录的读取状态：listing 与 error 同空 = 加载中
 class FileTreeDirState {
-  const FileTreeDirState.loading()
-    : listing = null,
-      error = null;
+  const FileTreeDirState.loading() : listing = null, error = null;
   const FileTreeDirState.ready(this.listing) : error = null;
   const FileTreeDirState.failed(this.error) : listing = null;
 
@@ -65,7 +71,13 @@ sealed class FileTreeLine {
 }
 
 class FileTreeEntryLine extends FileTreeLine {
-  const FileTreeEntryLine({required this.entry, required this.depth, this.gitCode, this.absent = false, this.changed = false});
+  const FileTreeEntryLine({
+    required this.entry,
+    required this.depth,
+    this.gitCode,
+    this.absent = false,
+    this.changed = false,
+  });
 
   final FileTreeEntry entry;
   @override
@@ -104,7 +116,8 @@ class FileTreeInput {
   final String? path;
   final String text;
 
-  FileTreeInput withText(String value) => FileTreeInput(kind: kind, parentPath: parentPath, depth: depth, path: path, text: value);
+  FileTreeInput withText(String value) =>
+      FileTreeInput(kind: kind, parentPath: parentPath, depth: depth, path: path, text: value);
 }
 
 String parentDir(String path) {
@@ -117,7 +130,8 @@ bool _within(String path, String dir) => path == dir || path.startsWith(dir == '
 String baseName(String path) => path.substring(path.lastIndexOf('/') + 1);
 
 // 工具 diff 里的路径可能是相对工作区的写法，换成绝对路径
-String resolveTreePath(String root, String path) => path.startsWith('/') ? _stripSlash(path) : '${_stripSlash(root)}/$path';
+String resolveTreePath(String root, String path) =>
+    path.startsWith('/') ? _stripSlash(path) : '${_stripSlash(root)}/$path';
 
 /// path 在 root 之下时的相对路径；不在其下（或就是 root 本身）原样返回
 String relativePathTo(String root, String path) {
@@ -180,7 +194,15 @@ List<String> ancestorDirs(String root, String path) {
   return dirs;
 }
 
-int _rank(String code) => switch (code) { 'U' => 0, 'M' => 1, 'D' => 2, 'A' => 3, 'R' => 4, '?' => 5, _ => 9 };
+int _rank(String code) => switch (code) {
+  'U' => 0,
+  'M' => 1,
+  'D' => 2,
+  'A' => 3,
+  'R' => 4,
+  '?' => 5,
+  _ => 9,
+};
 
 /// git 条目按仓库根换成绝对路径，只留工作区内的；重命名原路径按删除计；目录继承子孙标记（冲突 > 修改 > 删除 > 新增 > 重命名 > 未跟踪）
 ({Map<String, String> codes, int changed}) gitCodesByPath(GitRepository git, String root) {
@@ -196,6 +218,7 @@ int _rank(String code) => switch (code) { 'U' => 0, 'M' => 1, 'D' => 2, 'A' => 3
       if (current == null || _rank(code) < _rank(current)) codes[dir] = code;
     }
   }
+
   for (final entry in git.entries) {
     final from = entry.from;
     if (from != null) {
@@ -255,10 +278,14 @@ List<FileTreeLine> buildFileTreeLines({
     for (final entry in listing.entries) {
       final gitCode = gitByPath[entry.path];
       if (entry.isDir) {
-        lines.add(FileTreeEntryLine(entry: entry, depth: depth, gitCode: gitCode, changed: changedDirs.contains(entry.path)));
+        lines.add(
+          FileTreeEntryLine(entry: entry, depth: depth, gitCode: gitCode, changed: changedDirs.contains(entry.path)),
+        );
         if (expanded.contains(entry.path)) walk(entry.path, depth + 1);
       } else {
-        files.add(FileTreeEntryLine(entry: entry, depth: depth, gitCode: gitCode, changed: changedPaths.contains(entry.path)));
+        files.add(
+          FileTreeEntryLine(entry: entry, depth: depth, gitCode: gitCode, changed: changedPaths.contains(entry.path)),
+        );
       }
     }
     final names = {for (final entry in listing.entries) entry.name};

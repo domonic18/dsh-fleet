@@ -131,7 +131,13 @@ void main() {
         'type': 'user-message',
         'text': '修一下登录页',
         'origin': 'im',
-        'originDetail': {'channel': 'feishu', 'senderId': 'ou_1', 'senderName': '张三', 'chatId': 'oc_1', 'messageId': 'om_1'},
+        'originDetail': {
+          'channel': 'feishu',
+          'senderId': 'ou_1',
+          'senderName': '张三',
+          'chatId': 'oc_1',
+          'messageId': 'om_1',
+        },
       },
       {'type': 'user-message', 'text': 'web 消息'},
       {'type': 'turn-start'},
@@ -273,7 +279,13 @@ void main() {
     ], turnLive: false);
     final groups = groupTurns(timeline.entries, conversationRunning: false);
     expect(groups, hasLength(1));
-    final rows = buildTurnRows(groups, conversationId: _conversationId, running: false, onRespond: (_, _) {}, onRetry: (_) {});
+    final rows = buildTurnRows(
+      groups,
+      conversationId: _conversationId,
+      running: false,
+      onRespond: (_, _) {},
+      onRetry: (_) {},
+    );
     await tester.pumpWidget(_list(rows, controller));
     await tester.pump();
     expect(controller.position.maxScrollExtent.isFinite, isTrue);
@@ -293,7 +305,13 @@ void main() {
       {'type': 'item-delta', 'itemId': 'a1', 'field': 'text', 'delta': '…'},
     ], turnLive: true);
     final groups = groupTurns(timeline.entries, conversationRunning: true);
-    final rows = buildTurnRows(groups, conversationId: _conversationId, running: true, onRespond: (_, _) {}, onRetry: (_) {});
+    final rows = buildTurnRows(
+      groups,
+      conversationId: _conversationId,
+      running: true,
+      onRespond: (_, _) {},
+      onRetry: (_) {},
+    );
     await tester.pumpWidget(_list(rows, controller));
     await tester.pump();
     expect(controller.position.maxScrollExtent.isFinite, isTrue);

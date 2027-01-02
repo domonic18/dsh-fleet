@@ -117,14 +117,14 @@ export function createPromptRunner(deps: PromptRunnerDeps): PromptRunner {
       }
       log.broadcast(conversationId, { kind: "status", conversation: updated });
       // 事件只落元数据；path/data 不进转录，回放时经 attachment 路由按 id 取
-      log.emitEvent(conversationId, {
+      void log.emitEvent(conversationId, {
         type: "user-message",
         text: parsed.text,
         origin: input.origin ?? "web",
         ...(input.originDetail === undefined ? {} : { originDetail: input.originDetail }),
         ...(attached.length > 0 ? { attachments: attached.map(({ id, name, kind, mimeType, size }) => ({ id, name, kind, mimeType, size })) } : {}),
       });
-      log.emitEvent(conversationId, { type: "turn-start" });
+      void log.emitEvent(conversationId, { type: "turn-start" });
       const protocol = deps.prepareProtocol(updated, target.workspace, target.resolved.entry);
       protocol?.prompt({ text: parsed.text, attachments: attached });
       return { ok: true };

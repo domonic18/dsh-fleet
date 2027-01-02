@@ -136,7 +136,7 @@ export function createTimeline(): Timeline {
         const item = items.get(event.itemId);
         if (item === undefined) return;
         const field = event.field === "input" ? "input" : "text";
-        const current = typeof item[field] === "string" ? (item[field] as string) : "";
+        const current = typeof item[field] === "string" ? (item[field]) : "";
         item[field] = `${current}${typeof event.delta === "string" ? event.delta : ""}`;
         return;
       }

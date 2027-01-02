@@ -30,7 +30,10 @@ class ImSection extends ConsumerWidget {
                 padding: const EdgeInsets.all(20),
                 child: Center(
                   child: im.loaded || im.error != null
-                      ? Text('通道目录加载失败：${im.error ?? '未知错误'}', style: theme.textTheme.bodySmall?.copyWith(color: scheme.error))
+                      ? Text(
+                          '通道目录加载失败：${im.error ?? '未知错误'}',
+                          style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+                        )
                       : const CircularProgressIndicator(),
                 ),
               ),

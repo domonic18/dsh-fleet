@@ -52,7 +52,10 @@ class _GatedApp extends AppStateController {
   }
 }
 
-Future<({ProviderContainer container, _FakeApp app, List<AgentsState> seen})> _pump(WidgetTester tester, List<Map<String, dynamic>> snapshots) async {
+Future<({ProviderContainer container, _FakeApp app, List<AgentsState> seen})> _pump(
+  WidgetTester tester,
+  List<Map<String, dynamic>> snapshots,
+) async {
   final app = _FakeApp(snapshots);
   final container = ProviderContainer(overrides: [appStateProvider.overrideWith(() => app)]);
   final seen = <AgentsState>[];

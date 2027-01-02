@@ -23,7 +23,11 @@ class SettingsPageBody extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: settingsContentMaxWidth),
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
-          children: [PageHeading(title, subtitle: subtitle), const SizedBox(height: 22), ...children],
+          children: [
+            PageHeading(title, subtitle: subtitle),
+            const SizedBox(height: 22),
+            ...children,
+          ],
         ),
       ),
     );
@@ -43,11 +47,17 @@ class PageHeading extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: theme.textTheme.headlineSmall?.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3)),
+        Text(
+          title,
+          style: theme.textTheme.headlineSmall?.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3),
+        ),
         if (subtitle != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(subtitle!, style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5, color: scheme.onSurfaceVariant, height: 1.5)),
+            child: Text(
+              subtitle!,
+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5, color: scheme.onSurfaceVariant, height: 1.5),
+            ),
           ),
       ],
     );
@@ -71,7 +81,12 @@ class SettingsGroupTitle extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: scheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
           ?trailing,
@@ -107,10 +122,7 @@ class SettingsGroupCard extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final (index, child) in children.indexed) ...[
-                  if (index > 0) const SizedBox(height: 2),
-                  child,
-                ],
+                for (final (index, child) in children.indexed) ...[if (index > 0) const SizedBox(height: 2), child],
               ],
             ),
           ),
@@ -186,7 +198,10 @@ class SettingsRow extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(16, 8, trailing != null ? 6 : (tappable ? 12 : 16), 8),
           child: Row(
             children: [
-              if (leadingWidget != null) ...[leadingWidget, const SizedBox(width: 12)] else if (iconWidget != null) ...[
+              if (leadingWidget != null) ...[
+                leadingWidget,
+                const SizedBox(width: 12),
+              ] else if (iconWidget != null) ...[
                 Icon(iconWidget, size: 20, color: destructive ? scheme.error : scheme.onSurfaceVariant),
                 const SizedBox(width: 12),
               ],

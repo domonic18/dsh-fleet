@@ -71,9 +71,15 @@ class UnsupportedFileView extends StatelessWidget {
         children: [
           Icon(Icons.insert_drive_file_outlined, size: 28, color: scheme.onSurfaceVariant),
           const SizedBox(height: 10),
-          Text(content.reason == 'not-utf8' ? '不是 UTF-8 文本，无法预览' : '二进制文件，无法预览', style: TextStyle(fontSize: 13, color: scheme.onSurface)),
+          Text(
+            content.reason == 'not-utf8' ? '不是 UTF-8 文本，无法预览' : '二进制文件，无法预览',
+            style: TextStyle(fontSize: 13, color: scheme.onSurface),
+          ),
           const SizedBox(height: 4),
-          Text('${formatByteSize(content.size)} · ${content.name}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+          Text(
+            '${formatByteSize(content.size)} · ${content.name}',
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
         ],
       ),
     );
@@ -93,7 +99,9 @@ class TruncatedNotice extends StatelessWidget {
         children: [
           Icon(Icons.info_outline, size: 14, color: scheme.onSurfaceVariant),
           const SizedBox(width: 8),
-          Expanded(child: Text('文件较大，仅显示开头部分', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
+          Expanded(
+            child: Text('文件较大，仅显示开头部分', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+          ),
         ],
       ),
     );

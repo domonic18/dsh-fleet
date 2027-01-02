@@ -64,7 +64,14 @@ class DeviceView {
 
 /// ~/.ssh/config 只读导入条目（`GET /api/devices/ssh-config`）；added = 已添加为受管设备
 class SshConfigEntry {
-  const SshConfigEntry({required this.alias, required this.host, required this.added, this.username, this.port, this.identityFile});
+  const SshConfigEntry({
+    required this.alias,
+    required this.host,
+    required this.added,
+    this.username,
+    this.port,
+    this.identityFile,
+  });
 
   factory SshConfigEntry.fromJson(Map<String, dynamic> json) => SshConfigEntry(
     alias: json['alias'] as String,

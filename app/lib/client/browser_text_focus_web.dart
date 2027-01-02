@@ -14,15 +14,19 @@ bool _refocusPending = false;
 void installBrowserTextFocusGuard() {
   if (_installed) return;
   _installed = true;
-  web.document.addEventListener('mousedown', (web.Event event) {
-    final mouse = event as web.MouseEvent;
-    if (mouse.button != 0) return;
-    final target = mouse.target;
-    final editable = target != null && target.isA<web.Element>()
-        ? (target as web.Element).closest('[data-semantics-role="text-field"]')
-        : null;
-    _refocusPending = editable != null && !identical(editable, web.document.activeElement);
-  }.toJS, web.AddEventListenerOptions(capture: true));
+  web.document.addEventListener(
+    'mousedown',
+    (web.Event event) {
+      final mouse = event as web.MouseEvent;
+      if (mouse.button != 0) return;
+      final target = mouse.target;
+      final editable = target != null && target.isA<web.Element>()
+          ? (target as web.Element).closest('[data-semantics-role="text-field"]')
+          : null;
+      _refocusPending = editable != null && !identical(editable, web.document.activeElement);
+    }.toJS,
+    web.AddEventListenerOptions(capture: true),
+  );
 }
 
 /// 最近一次鼠标按下是否把 DOM 焦点交给了一个此前没有焦点的输入框；读过即清

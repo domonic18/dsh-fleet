@@ -119,7 +119,15 @@ void main() {
           'usage': {'inputTokens': 50, 'outputTokens': 10},
         },
       ),
-      dshEvent('turn/end', seq: 8, time: 5000, data: {'turn': 1, 'reason': {'kind': 'completed'}}),
+      dshEvent(
+        'turn/end',
+        seq: 8,
+        time: 5000,
+        data: {
+          'turn': 1,
+          'reason': {'kind': 'completed'},
+        },
+      ),
     ],
   };
 
@@ -201,7 +209,15 @@ void main() {
       'records': [
         dshEvent('turn/start', seq: 1, time: 10, data: {'turn': 1}),
         dshEvent('approval/asked', seq: 2, time: 11, data: {'id': 'a2', 'toolName': 'bash'}),
-        dshEvent('turn/end', seq: 3, time: 12, data: {'turn': 1, 'reason': {'kind': 'completed'}}),
+        dshEvent(
+          'turn/end',
+          seq: 3,
+          time: 12,
+          data: {
+            'turn': 1,
+            'reason': {'kind': 'completed'},
+          },
+        ),
       ],
     });
     expect(dshItems(stale, ItemKind.approval).single.status, ItemStatus.cancelled);

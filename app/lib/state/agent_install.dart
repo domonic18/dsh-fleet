@@ -58,14 +58,20 @@ class AgentInstallsController extends Notifier<Map<String, AgentInstallProgress>
       if (!result.ok) return _fail(agentId, result.error ?? '安装失败');
       state = {...state}..remove(agentId);
       // 安装会改写 Agent 目录（command 指向新二进制），两份快照一起刷新
-      await Future.wait([ref.read(appStateProvider.notifier).refresh(), ref.read(agentDirectoryProvider.notifier).refresh()]);
+      await Future.wait([
+        ref.read(appStateProvider.notifier).refresh(),
+        ref.read(agentDirectoryProvider.notifier).refresh(),
+      ]);
       return null;
     }
     return state[agentId]?.error;
   }
 
   String? _fail(String agentId, String error) {
-    _set(agentId, AgentInstallProgress(running: false, stage: 'failed', lines: state[agentId]?.lines ?? const [], error: error));
+    _set(
+      agentId,
+      AgentInstallProgress(running: false, stage: 'failed', lines: state[agentId]?.lines ?? const [], error: error),
+    );
     return error;
   }
 
@@ -78,4 +84,6 @@ class AgentInstallsController extends Notifier<Map<String, AgentInstallProgress>
   }
 }
 
-final agentInstallsProvider = NotifierProvider<AgentInstallsController, Map<String, AgentInstallProgress>>(AgentInstallsController.new);
+final agentInstallsProvider = NotifierProvider<AgentInstallsController, Map<String, AgentInstallProgress>>(
+  AgentInstallsController.new,
+);

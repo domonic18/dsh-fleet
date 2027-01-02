@@ -10,8 +10,14 @@ void main() {
       expect(redactSecrets('AKIAIOSFODNN7EXAMPLE'), 'AKIA****');
       expect(redactSecrets('xoxb-123456789012-abcdefghijkl'), 'xoxb-****');
       expect(redactSecrets('AIzaSyA1234567890abcdefghijklmnopqrstuvw'), 'AIza****');
-      expect(redactSecrets('eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk'), 'eyJ****');
-      expect(redactSecrets('Authorization: Bearer abcdefghijklmnopqrstuvwxyz.0123456789'), 'Authorization: Bearer ****');
+      expect(
+        redactSecrets('eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
+        'eyJ****',
+      );
+      expect(
+        redactSecrets('Authorization: Bearer abcdefghijklmnopqrstuvwxyz.0123456789'),
+        'Authorization: Bearer ****',
+      );
     });
 
     test('PEM 私钥整块打码，保留头尾', () {

@@ -15,12 +15,7 @@ Map<String, dynamic> agentDefaultModelPayload(
   String? defaultEffort,
   String? defaultPermissionMode,
 }) {
-  final payload = <String, dynamic>{
-    'id': agent.id,
-    'label': agent.label,
-    'command': agent.command,
-    'args': agent.args,
-  };
+  final payload = <String, dynamic>{'id': agent.id, 'label': agent.label, 'command': agent.command, 'args': agent.args};
   final models = agent.models;
   if (models != null && models.isNotEmpty) payload['models'] = models;
   final permissionMode = (defaultPermissionMode ?? agent.defaultPermissionMode)?.trim() ?? '';
@@ -43,14 +38,16 @@ Future<void> saveAgentDefaults(
 }) async {
   await guardApi(
     context,
-    () => ref.read(agentDirectoryProvider.notifier).saveAgent(
-      agentDefaultModelPayload(
-        agent,
-        model ?? agent.defaultModel ?? '',
-        defaultEffort: effort ?? agent.defaultEffort,
-        defaultPermissionMode: mode ?? agent.defaultPermissionMode,
-      ),
-    ),
+    () => ref
+        .read(agentDirectoryProvider.notifier)
+        .saveAgent(
+          agentDefaultModelPayload(
+            agent,
+            model ?? agent.defaultModel ?? '',
+            defaultEffort: effort ?? agent.defaultEffort,
+            defaultPermissionMode: mode ?? agent.defaultPermissionMode,
+          ),
+        ),
   );
 }
 

@@ -28,9 +28,8 @@ Map<String, String> _parsePairs(String text, String separator, {required bool tr
   return out;
 }
 
-String _pairsText(Map<String, String> entries, String separator) => [
-  for (final entry in entries.entries) '${entry.key}$separator${entry.value}',
-].join('\n');
+String _pairsText(Map<String, String> entries, String separator) =>
+    [for (final entry in entries.entries) '${entry.key}$separator${entry.value}'].join('\n');
 
 /// MCP 服务器新建/编辑页：按传输方式（stdio / streamable-http）只展示该组字段，编辑时保留表单不编辑的 oauth/reconnect/超时
 class McpServerFormPage extends ConsumerStatefulWidget {
@@ -187,7 +186,10 @@ class _McpServerFormPageState extends ConsumerState<McpServerFormPage> {
                     label: '传输方式',
                     child: SegmentedPill<String>(
                       height: 40,
-                      segments: const [PillSegment('stdio', 'stdio 本地进程'), PillSegment('streamable-http', 'Streamable HTTP')],
+                      segments: const [
+                        PillSegment('stdio', 'stdio 本地进程'),
+                        PillSegment('streamable-http', 'Streamable HTTP'),
+                      ],
                       selected: _transport,
                       onChanged: (value) => setState(() => _transport = value),
                     ),
@@ -220,7 +222,10 @@ class _McpServerFormPageState extends ConsumerState<McpServerFormPage> {
                     const SizedBox(height: 16),
                     FieldBlock(
                       label: '工作目录（可选）',
-                      child: TextFormField(controller: _cwd, decoration: const InputDecoration(hintText: '/path/to/dir')),
+                      child: TextFormField(
+                        controller: _cwd,
+                        decoration: const InputDecoration(hintText: '/path/to/dir'),
+                      ),
                     ),
                   ] else ...[
                     FieldBlock(
@@ -243,7 +248,10 @@ class _McpServerFormPageState extends ConsumerState<McpServerFormPage> {
                     ),
                     if (hasOauth) ...[
                       const SizedBox(height: 8),
-                      Text('已配置 OAuth 授权，保存时保留原有 OAuth 设置。', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                      Text(
+                        '已配置 OAuth 授权，保存时保留原有 OAuth 设置。',
+                        style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                      ),
                     ],
                   ],
                   const SizedBox(height: 16),

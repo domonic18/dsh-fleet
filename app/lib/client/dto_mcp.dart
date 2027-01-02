@@ -20,7 +20,10 @@ class McpServerEntry {
   factory McpServerEntry.fromJson(Map<String, dynamic> json) => McpServerEntry(
     transport: json['transport'] as String? ?? 'stdio',
     command: json['command'] as String? ?? '',
-    args: [for (final item in json['args'] as List? ?? const []) if (item is String) item],
+    args: [
+      for (final item in json['args'] as List? ?? const [])
+        if (item is String) item,
+    ],
     env: _stringMap(json['env']),
     cwd: json['cwd'] as String? ?? '',
     url: json['url'] as String? ?? '',
@@ -77,7 +80,10 @@ class McpServerEntry {
 
 Map<String, String> _stringMap(Object? raw) {
   if (raw is! Map) return const {};
-  return {for (final entry in raw.entries) if (entry.value is String) entry.key.toString(): entry.value as String};
+  return {
+    for (final entry in raw.entries)
+      if (entry.value is String) entry.key.toString(): entry.value as String,
+  };
 }
 
 class McpServerRecord {
@@ -163,7 +169,10 @@ class McpProbeResult {
       stage: json['stage'] as String?,
       serverName: info?['name'] as String?,
       serverVersion: info?['version'] as String?,
-      toolNames: [for (final item in json['toolNames'] as List? ?? const []) if (item is String) item],
+      toolNames: [
+        for (final item in json['toolNames'] as List? ?? const [])
+          if (item is String) item,
+      ],
       truncated: json['truncated'] as bool? ?? false,
       message: json['message'] as String?,
       durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,

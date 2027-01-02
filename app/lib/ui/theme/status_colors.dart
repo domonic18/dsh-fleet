@@ -40,8 +40,7 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
   final Color gitRenamed;
   final Color gitConflict;
 
-  static AppStatusColors of(BuildContext context) =>
-      Theme.of(context).extension<AppStatusColors>() ?? fallback;
+  static AppStatusColors of(BuildContext context) => Theme.of(context).extension<AppStatusColors>() ?? fallback;
 
   @override
   AppStatusColors copyWith({

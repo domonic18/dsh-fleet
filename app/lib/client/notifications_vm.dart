@@ -39,7 +39,10 @@ class _NativeLifecycleObserver with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _pageHidden = switch (state) {
       AppLifecycleState.resumed => false,
-      AppLifecycleState.inactive || AppLifecycleState.paused || AppLifecycleState.hidden || AppLifecycleState.detached => true,
+      AppLifecycleState.inactive ||
+      AppLifecycleState.paused ||
+      AppLifecycleState.hidden ||
+      AppLifecycleState.detached => true,
     };
   }
 }

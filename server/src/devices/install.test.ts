@@ -112,7 +112,7 @@ describe("runner 自动安装", () => {
   });
 
   it("远端没有 Node 或版本过低：502，不进入上传", async () => {
-    const missing = createRunnerInstaller({ exec: (async () => result(1, "", "command not found")) as SshExec, version: "0.2.0" });
+    const missing = createRunnerInstaller({ exec: (async () => result(1, "", "command not found")), version: "0.2.0" });
     await expect(missing.ensure(device)).rejects.toMatchObject({ status: 502 });
     const { exec } = fakeExec([["node --version", () => result(0, "v18.9.0\n")]]);
     const old = createRunnerInstaller({ exec, version: "0.2.0" });

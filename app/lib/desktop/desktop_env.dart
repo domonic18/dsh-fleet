@@ -23,9 +23,13 @@ DesktopPaths resolveDesktopPaths({Map<String, String>? env, String? executablePa
   }
 
   final home = e['HOME'] ?? '';
-  final dataRoot = e['FLEET_DESKTOP_DATA_DIR'] ?? (home.isEmpty ? Directory.systemTemp.path : '$home/Library/Application Support/dsh-fleet');
+  final dataRoot =
+      e['FLEET_DESKTOP_DATA_DIR'] ??
+      (home.isEmpty ? Directory.systemTemp.path : '$home/Library/Application Support/dsh-fleet');
   final nodePath = e['FLEET_DESKTOP_NODE'] ?? (resourcesDir == null ? 'node' : '$resourcesDir/node/bin/node');
-  final bundlePath = e['FLEET_DESKTOP_SERVER_BUNDLE'] ?? (resourcesDir == null ? 'fleet-server.mjs' : '$resourcesDir/server/fleet-server.mjs');
+  final bundlePath =
+      e['FLEET_DESKTOP_SERVER_BUNDLE'] ??
+      (resourcesDir == null ? 'fleet-server.mjs' : '$resourcesDir/server/fleet-server.mjs');
   final webDir = resourcesDir == null ? null : '$resourcesDir/web';
 
   return DesktopPaths(

@@ -31,7 +31,7 @@ export type GitSpawnFn = (args: string[], cwd: string) => GitProcess;
 export function defaultGitSpawn(args: string[], cwd: string): GitProcess {
   // GIT_OPTIONAL_LOCKS：只读 status 不刷新索引，避免和 Agent 正在跑的 git 抢 index.lock
   const child = nodeSpawn("git", args, { cwd, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" }, stdio: ["ignore", "pipe", "pipe"] });
-  return child as unknown as GitProcess;
+  return child;
 }
 
 export interface GitStatus {
