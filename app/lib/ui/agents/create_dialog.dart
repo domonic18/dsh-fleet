@@ -9,6 +9,7 @@ import '../../state/agent_models.dart';
 import '../../state/app_state.dart';
 import '../../state/dsh_state.dart';
 import '../../state/new_session_request.dart';
+import '../common/labeled_dropdown.dart';
 import '../common/segmented_pill.dart';
 import '../dsh/dsh_labels.dart';
 import 'create_dialog_dsh.dart';
@@ -58,10 +59,6 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
   String _permissionMode = '';
   String _effort = '';
   DshModelRef? _dshRequest;
-  // 拒绝高危确认后 FormField 内部仍停在刚选项，须换 key 重建回滚显示
-  int _modeFieldEpoch = 0;
-  // 选中「点击安装」项不改变选中 Agent，同样换 key 让下拉回滚显示
-  int _agentFieldEpoch = 0;
   final _customModelController = TextEditingController();
 
   // 只列所选机器人所在主机上的 Agent：远端工作区配本机 Agent 会被代理 400 拦下；DSH 只在本机可用
@@ -85,6 +82,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
   }
 
   bool get _dsh => _agentId == _dshAgentTag;
+
   CatalogItem? get _agent => _catalog.byId(_agentId);
 
   // 换 Agent 后模型目录、可用权限模式与思考深度都变了，选择一律回落默认
@@ -157,10 +155,9 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
     final dshUnavailable = ref.watch(dshStateProvider).hasError;
     final installs = ref.watch(agentInstallsProvider);
     final catalog = _catalog;
-    return DropdownButtonFormField<String>(
-      key: ValueKey('agent-$_agentFieldEpoch'),
-      initialValue: _agentId,
-      decoration: const InputDecoration(labelText: 'Agent'),
+    return LabeledDropdown<String>(
+      label: 'Agent',
+      value: _agentId,
       items: [
         for (final item in catalog)
           DropdownMenuItem(
@@ -180,8 +177,7 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
         if (value == null) return;
         final item = catalog.byId(value);
         if (item != null && !item.available) {
-          // 不改变选中 Agent；换 key 让下拉回滚到当前选中项
-          setState(() => _agentFieldEpoch++);
+          // 不改变选中 Agent：受控 value 不变，菜单关闭后自动回滚显示
           unawaited(
             installAgentWithNotice(context, ref, item).then((ok) {
               if (ok && mounted) _selectAgent(item.id);
@@ -230,9 +226,9 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            DropdownButtonFormField<String>(
-              initialValue: _workspaceId,
-              decoration: const InputDecoration(labelText: '机器人'),
+            LabeledDropdown<String>(
+              label: '机器人',
+              value: _workspaceId,
               items: [
                 for (final workspace in widget.workspaces)
                   DropdownMenuItem(
@@ -262,10 +258,10 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
               if (dsh)
                 DshModelSection(onChanged: (selection) => _dshRequest = selection)
               else
-                DropdownButtonFormField<String>(
-                  initialValue: _model,
+                LabeledDropdown<String>(
+                  label: '模型（可选）',
+                  value: _model,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: '模型（可选）'),
                   items: _modelItems(agent!),
                   onChanged: (value) => setState(() => _model = value ?? ''),
                 ),
@@ -298,26 +294,21 @@ class _CreateDialogState extends ConsumerState<_CreateDialog> {
             ],
             if (showMode) ...[
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                key: ValueKey('mode-$_modeFieldEpoch'),
-                initialValue: _permissionMode,
+              LabeledDropdown<String>(
+                label: '权限模式（可选）',
+                value: _permissionMode,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: '权限模式（可选）'),
                 items: _permissionModeItems(agent, error),
-                selectedItemBuilder: (context) => [
+                selectedItemBuilder: (_) => [
                   Text(_defaultModeLabel(agent)),
                   for (final mode in agent.permissionModes) modeLabel(mode, error),
                 ],
                 onChanged: (value) async {
                   if (value == null) return;
-                  // 高危模式与弹层一致：选中前二次确认，拒绝则回滚选择
+                  // 高危模式与弹层一致：选中前二次确认；拒绝不改 _permissionMode，受控下拉自动回滚
                   if (dangerousModes.contains(value) && value != _permissionMode) {
                     final confirmed = await confirmDangerousMode(context, value);
-                    if (!mounted) return;
-                    if (!confirmed) {
-                      setState(() => _modeFieldEpoch++);
-                      return;
-                    }
+                    if (!mounted || !confirmed) return;
                   }
                   setState(() => _permissionMode = value);
                 },

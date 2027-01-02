@@ -1,37 +1,8 @@
 import '../../client/dto.dart';
+import '../../state/session_list_item.dart';
 import 'list_groups.dart';
 
-/// 机器人下的一种会话：外部对话或 DSH 会话。侧栏的预览 / 搜索 / 计数 / 排序只跟这个类型打交道
-sealed class SessionEntry {
-  const SessionEntry();
-
-  String get title;
-  bool get pinned;
-}
-
-final class ConversationEntry extends SessionEntry {
-  const ConversationEntry(this.record);
-
-  final ConversationRecord record;
-
-  @override
-  String get title => conversationTitle(record);
-
-  @override
-  bool get pinned => record.pinned == true;
-}
-
-final class DshEntry extends SessionEntry {
-  const DshEntry(this.session);
-
-  final SessionSummary session;
-
-  @override
-  String get title => sessionTitle(session);
-
-  @override
-  bool get pinned => session.pinned == true;
-}
+export '../../state/session_list_item.dart' show SessionEntry, ConversationEntry, DshEntry;
 
 // 机器人 = 工作区：消息列表一行的聚合视图（最近对话、预览、时间、运行/待确认/未读）
 class BotSummary {
@@ -101,14 +72,9 @@ BotSummary buildBotSummary(
   );
   return BotSummary(
     workspace: workspace,
-    entries: [
-      for (final item in botConversations.where((item) => item.pinned == true)) ConversationEntry(item),
-      for (final item in sessions.where((item) => item.pinned == true)) DshEntry(item),
-      for (final item in botConversations.where((item) => item.pinned != true)) ConversationEntry(item),
-      for (final item in sessions.where((item) => item.pinned != true)) DshEntry(item),
-    ],
+    entries: orderedWorkspaceEntries(workspace, conversations, dshSessions),
     latest: latest,
-    preview: _botPreview(latest, [for (final session in sessions) DshEntry(session)]),
+    preview: _botPreview(latest, [for (final session in sessions) DshEntry(session, workspaceId: workspace.id)]),
     timeLabel: latest == null ? '' : formatListTime(latest.updatedAt, now: now),
     running: running,
     pending: pending,

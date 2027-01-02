@@ -9,6 +9,7 @@ import 'app_state.dart';
 import 'conversation.dart';
 import 'dsh_state.dart';
 import 'list_rules.dart';
+import 'session_list_item.dart';
 
 /// 当前选中的东西：还没有机器人 / 只选中机器人 / 一个外部对话 / 一个 DSH 会话。
 /// 种类写在类型里，界面按穷举 switch 分派——以后多一种会话，漏一处就编译不过。
@@ -115,21 +116,22 @@ SessionRef resolveSelection(AgentsState? appState, List<SessionSummary> sessions
   final workspaces = appState?.workspaces ?? const <WorkspaceRecord>[];
   final workspace = workspaces.byId(selection.workspaceId) ?? workspaces.firstOrNull;
   if (workspace == null) return const NoSelection();
-  final botConversations = appState!.conversations.where((item) => item.workspaceId == workspace.id).toList()
-    ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  final botSessions = sessionsOfWorkspace(sessions, workspace);
+  final candidates = sessionCandidatesOfWorkspace(appState, sessions, workspace.id);
   switch (selection) {
-    case ConversationSelection(:final conversationId) when botConversations.any((item) => item.id == conversationId):
+    case ConversationSelection(:final conversationId)
+        when candidates.whereType<ConversationEntry>().any((item) => item.record.id == conversationId):
       return ConversationSelection(workspace.id, conversationId);
-    case DshSessionSelection(:final sessionId) when botSessions.any((item) => item.sessionId == sessionId):
+    case DshSessionSelection(:final sessionId)
+        when candidates.whereType<DshEntry>().any((item) => item.session.sessionId == sessionId):
       return DshSessionSelection(workspace.id, sessionId);
     case _:
   }
   // 选中机器人时默认显示最近对话；没有对话回落该机器人的第一个 DSH 会话
-  final latest = botConversations.where((item) => !isEmptyDraft(item)).firstOrNull;
-  if (latest != null) return ConversationSelection(workspace.id, latest.id);
-  final session = botSessions.firstOrNull;
-  return session == null ? BotSelection(workspace.id) : DshSessionSelection(workspace.id, session.sessionId);
+  return switch (defaultSessionCandidate(candidates)) {
+    ConversationEntry(:final record) => ConversationSelection(workspace.id, record.id),
+    DshEntry(:final session) => DshSessionSelection(workspace.id, session.sessionId),
+    null => BotSelection(workspace.id),
+  };
 }
 
 class SessionSelectionController extends Notifier<SessionRef> {
