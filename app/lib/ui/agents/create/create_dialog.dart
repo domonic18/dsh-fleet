@@ -3,22 +3,23 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../../state/agent_install.dart';
-import '../../state/agent_models.dart';
-import '../../state/app_state.dart';
-import '../../state/dsh_state.dart';
-import '../../state/new_session_request.dart';
-import '../common/labeled_dropdown.dart';
-import '../common/segmented_pill.dart';
-import '../dsh/dsh_labels.dart';
+import '../../../client/dto.dart';
+import '../../../state/agent_install.dart';
+import '../../../state/agent_models.dart';
+import '../../../state/app_state.dart';
+import '../../../state/dsh_state.dart';
+import '../../../state/new_session_request.dart';
+import '../../common/labeled_dropdown.dart';
+import '../../common/segmented_pill.dart';
+import '../../dsh/dsh_labels.dart';
 import 'create_dialog_dsh.dart';
-import 'effort_picker.dart';
-import 'install_actions.dart';
-import 'mode_picker.dart' show confirmDangerousMode, dangerousModes, modeLabel, modeWithNote;
-import 'model_labels.dart';
+import '../effort_picker.dart';
+import '../settings/install_actions.dart';
+import '../mode_picker.dart' show confirmDangerousMode, dangerousModes, modeLabel, modeWithNote;
+import '../model_labels.dart';
 
-export '../../state/new_session_request.dart' show NewSessionTarget, AgentTarget, DshTarget, CreateConversationRequest;
+export '../../../state/new_session_request.dart'
+    show NewSessionTarget, AgentTarget, DshTarget, CreateConversationRequest;
 
 // 下拉里的哨兵值：'' = 默认，_customModelTag = 展开自由输入框，其余为禁用的状态占位项
 const _customModelTag = '__custom__';

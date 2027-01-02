@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto_file_tree.dart';
-import '../../state/file_preview.dart';
-import '../../state/file_tree.dart';
-import '../common/copy_button.dart';
-import '../common/segmented_pill.dart';
+import '../../../client/dto_file_tree.dart';
+import '../../../state/file_preview.dart';
+import '../../../state/file_tree.dart';
+import '../../common/copy_button.dart';
+import '../../common/segmented_pill.dart';
 import 'file_tree_row.dart' show treeFileIcon;
 
 const _toggleWidth = 112.0;

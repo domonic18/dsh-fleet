@@ -1,5 +1,5 @@
 import '../../client/dto_devices.dart';
-import '../agents/bot_overview.dart';
+import '../agents/list/bot_overview.dart';
 
 /// 机器人列按设备分组：本机（device == null）在前，远程设备按注册顺序；只有本机时不渲染分组头
 class DeviceBotGroup {

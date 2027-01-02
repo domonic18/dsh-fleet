@@ -5,7 +5,7 @@ import 'package:fleet/state/agent_install.dart';
 import 'package:fleet/state/agent_models.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/settings_state.dart';
-import 'package:fleet/ui/agents/agent_settings_page.dart';
+import 'package:fleet/ui/agents/settings/agent_settings_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

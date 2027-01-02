@@ -1,5 +1,5 @@
-import 'package:fleet/ui/agents/bot_avatar.dart';
-import 'package:fleet/ui/agents/bot_avatar_picker.dart';
+import 'package:fleet/ui/agents/list/bot_avatar.dart';
+import 'package:fleet/ui/agents/list/bot_avatar_picker.dart';
 import 'package:fleet/ui/common/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

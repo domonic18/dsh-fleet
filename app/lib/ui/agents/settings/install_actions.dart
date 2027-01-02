@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../../client/api.dart';
-import '../../state/agent_install.dart';
-import '../common/notices.dart';
+import '../../../client/dto.dart';
+import '../../../client/api.dart';
+import '../../../state/agent_install.dart';
+import '../../common/notices.dart';
 
 // 一键安装无确认：只有钉版本 npm 包一种形态、从不跑脚本；结果走 snackbar，失败原因附在文案里
 Future<bool> installAgentWithNotice(BuildContext context, WidgetRef ref, CatalogItem item) async {

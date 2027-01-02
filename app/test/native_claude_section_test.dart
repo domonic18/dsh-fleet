@@ -1,7 +1,7 @@
 import 'package:fleet/client/dto.dart';
 import 'package:fleet/client/dto_native.dart';
 import 'package:fleet/state/app_state.dart';
-import 'package:fleet/ui/agents/native_claude_section.dart';
+import 'package:fleet/ui/agents/list/native_claude_section.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

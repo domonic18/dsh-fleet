@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../state/file_tree.dart';
-import '../common/context_menu_region.dart';
-import '../theme/status_colors.dart';
-import 'list_groups.dart';
-import '../common/format.dart';
+import '../../../state/file_tree.dart';
+import '../../common/context_menu_region.dart';
+import '../../theme/status_colors.dart';
+import '../list_groups.dart';
+import '../../common/format.dart';
 
 Color gitCodeColor(AppStatusColors colors, String code) => switch (code) {
   'A' || '?' => colors.gitAdded,

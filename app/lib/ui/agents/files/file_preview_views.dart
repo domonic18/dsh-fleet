@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/api.dart';
-import '../../client/dto_file_tree.dart';
-import '../../client/fs_api.dart';
-import '../../state/file_tree.dart';
-import '../common/code_view.dart';
-import '../common/format.dart';
-import '../common/highlight_lang.dart';
-import '../common/markdown_text.dart';
+import '../../../client/api.dart';
+import '../../../client/dto_file_tree.dart';
+import '../../../client/fs_api.dart';
+import '../../../state/file_tree.dart';
+import '../../common/code_view.dart';
+import '../../common/format.dart';
+import '../../common/highlight_lang.dart';
+import '../../common/markdown_text.dart';
 
 const _readingWidth = 800.0;
 

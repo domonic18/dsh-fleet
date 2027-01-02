@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../common/anchored_menu.dart';
+import '../../common/anchored_menu.dart';
 
 /// 详情弹窗与右侧详情面板共用的键值行
 class DetailRow extends StatelessWidget {

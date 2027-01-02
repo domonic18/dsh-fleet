@@ -1,8 +1,8 @@
-import '../../client/dto.dart';
-import '../../state/session_list_item.dart';
-import 'list_groups.dart';
+import '../../../client/dto.dart';
+import '../../../state/session_list_item.dart';
+import '../list_groups.dart';
 
-export '../../state/session_list_item.dart' show SessionEntry, ConversationEntry, DshEntry;
+export '../../../state/session_list_item.dart' show SessionEntry, ConversationEntry, DshEntry;
 
 // 机器人 = 工作区：消息列表一行的聚合视图（最近对话、预览、时间、运行/待确认/未读）
 class BotSummary {

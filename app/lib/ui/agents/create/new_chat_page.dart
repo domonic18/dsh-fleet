@@ -1,23 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../../client/dto_devices.dart';
-import '../../state/app_state.dart';
-import '../../state/conversation.dart';
-import '../../state/devices_state.dart';
-import '../../state/create_session_core.dart';
-import '../../state/new_session_request.dart';
-import '../../state/dsh_state.dart';
-import '../../state/session_selection.dart';
-import '../../state/shell_nav.dart';
-import '../common/guard.dart';
-import '../common/page_frame.dart';
-import '../devices/device_actions.dart';
-import '../devices/device_dialogs.dart';
-import 'bot_actions.dart';
+import '../../../client/dto.dart';
+import '../../../client/dto_devices.dart';
+import '../../../state/app_state.dart';
+import '../../../state/conversation.dart';
+import '../../../state/devices_state.dart';
+import '../../../state/create_session_core.dart';
+import '../../../state/new_session_request.dart';
+import '../../../state/dsh_state.dart';
+import '../../../state/session_selection.dart';
+import '../../../state/shell_nav.dart';
+import '../../common/guard.dart';
+import '../../common/page_frame.dart';
+import '../../devices/device_actions.dart';
+import '../../devices/device_dialogs.dart';
+import '../list/bot_actions.dart';
 import 'new_chat_capsule.dart';
-import 'list_groups.dart';
+import '../list_groups.dart';
 
 /// 全页新建对话（设计图 06，仿 orca）：首条任务输入 + Agent 胶囊 + 主机选择器 + 机器人 / 工作目录选择。
 /// 与现有「在选中机器人下新建对话」对话框并存；模型 / 权限 / 思考深度沿用 Agent 默认，进会话后可改

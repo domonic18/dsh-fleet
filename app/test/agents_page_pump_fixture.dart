@@ -10,7 +10,7 @@ import 'package:fleet/state/file_tree.dart';
 import 'package:fleet/state/dsh_state.dart';
 import 'package:fleet/state/timeline.dart';
 import 'package:fleet/ui/agents/agents_page.dart';
-import 'package:fleet/ui/agents/agents_sidebar.dart';
+import 'package:fleet/ui/agents/list/agents_sidebar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

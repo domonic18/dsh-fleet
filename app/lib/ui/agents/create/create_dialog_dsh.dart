@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../../state/dsh_state.dart';
-import '../common/segmented_pill.dart';
-import 'effort_picker.dart';
+import '../../../client/dto.dart';
+import '../../../state/dsh_state.dart';
+import '../../common/segmented_pill.dart';
+import '../effort_picker.dart';
 
 // 选中的模型与默认路由相同且未指定思考深度时返回 null（沿用引擎默认）
 DshModelRef? resolveDshModelRef(ModelsCatalog catalog, String modelKey, String effortId) {

@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../../state/app_state.dart';
-import '../../state/conversation.dart';
-import '../../state/dsh_state.dart';
-import '../common/guard.dart';
-import '../dsh/dsh_labels.dart';
-import 'agent_icons.dart';
-import 'conversation_actions.dart';
-import 'list_groups.dart';
-import 'session_actions.dart';
+import '../../../client/dto.dart';
+import '../../../state/app_state.dart';
+import '../../../state/conversation.dart';
+import '../../../state/dsh_state.dart';
+import '../../common/guard.dart';
+import '../../dsh/dsh_labels.dart';
+import '../agent_icons.dart';
+import '../conversation_actions.dart';
+import '../list_groups.dart';
+import '../session_actions.dart';
 
 /// 侧栏机器人分组里的对话行：Agent 图标 + 标题（未读点 / 置顶）+「时间 · Agent」+ 操作菜单
 class ConversationRow extends ConsumerWidget {

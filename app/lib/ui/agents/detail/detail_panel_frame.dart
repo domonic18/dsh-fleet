@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../state/detail_panel.dart';
-import '../common/panel_toggle.dart';
+import '../../../state/detail_panel.dart';
+import '../../common/panel_toggle.dart';
 
 const detailPanelTitle = '对话详情';
 

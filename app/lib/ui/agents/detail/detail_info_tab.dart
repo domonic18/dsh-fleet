@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../../state/detail_data.dart';
-import '../common/widgets.dart';
-import 'capsules.dart';
+import '../../../client/dto.dart';
+import '../../../state/detail_data.dart';
+import '../../common/widgets.dart';
+import '../capsules.dart';
 import 'detail_rows.dart';
 import 'detail_stats.dart';
-import 'effort_picker.dart';
-import 'list_groups.dart';
+import '../effort_picker.dart';
+import '../list_groups.dart';
 
 /// 信息页：把对话与 Agent 配置折算成通用字段后交给 SessionInfoTab
 class InfoTab extends StatelessWidget {

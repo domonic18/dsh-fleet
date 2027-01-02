@@ -2,7 +2,7 @@ import 'package:fleet/client/api.dart';
 import 'package:fleet/client/dto.dart';
 import 'package:fleet/client/dto_memory.dart';
 import 'package:fleet/state/bot_memory.dart';
-import 'package:fleet/ui/agents/bot_memory_page.dart';
+import 'package:fleet/ui/agents/list/bot_memory_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

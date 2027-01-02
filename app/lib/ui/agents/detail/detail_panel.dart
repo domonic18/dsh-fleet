@@ -1,20 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../../state/app_state.dart';
-import '../../state/conversation.dart';
-import '../../state/detail_data.dart';
-import '../../state/detail_panel.dart';
-import '../../state/timeline.dart';
-import 'agent_icons.dart';
-import 'agent_settings_page.dart';
-import 'conversation_actions.dart';
-import 'conversation_config.dart';
+import '../../../client/dto.dart';
+import '../../../state/app_state.dart';
+import '../../../state/conversation.dart';
+import '../../../state/detail_data.dart';
+import '../../../state/detail_panel.dart';
+import '../../../state/timeline.dart';
+import '../agent_icons.dart';
+import '../settings/agent_settings_page.dart';
+import '../conversation_actions.dart';
+import '../conversation_config.dart';
 import 'detail_info_tab.dart';
 import 'detail_panel_frame.dart';
 import 'detail_panel_tabs.dart';
-import 'file_tree_tab.dart';
+import '../files/file_tree_tab.dart';
 
 /// 右侧「对话详情」面板：接 Riverpod 取当前对话与 Agent 目录，渲染委托给纯 widget DetailPanelBody
 class DetailPanel extends ConsumerWidget {

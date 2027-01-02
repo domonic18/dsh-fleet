@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:fleet/client/dto.dart';
 import 'package:fleet/ui/agents/attachment_chips.dart';
 import 'package:fleet/ui/agents/cards.dart';
-import 'package:fleet/ui/agents/detail_dialog.dart';
+import 'package:fleet/ui/agents/detail/detail_dialog.dart';
 import 'package:fleet/ui/agents/diff_card.dart';
 import 'package:fleet/ui/agents/tool_cards.dart';
 import 'package:fleet/state/timeline.dart';

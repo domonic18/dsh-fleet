@@ -1,5 +1,5 @@
 import 'package:fleet/state/session_selection.dart';
-import 'package:fleet/ui/agents/bot_row.dart';
+import 'package:fleet/ui/agents/list/bot_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/agents_api.dart' as agents_api;
-import '../../client/dto.dart';
-import '../../client/download.dart';
-import '../../state/conversation_export.dart';
-import '../../state/timeline.dart';
-import '../common/notices.dart';
-import '../common/widgets.dart' show statusLabel;
+import '../../../client/agents_api.dart' as agents_api;
+import '../../../client/dto.dart';
+import '../../../client/download.dart';
+import '../../../state/conversation_export.dart';
+import '../../../state/timeline.dart';
+import '../../common/notices.dart';
+import '../../common/widgets.dart' show statusLabel;
 import 'detail_rows.dart';
-import 'list_groups.dart';
+import '../list_groups.dart';
 
 // 详情与导出都走 GET 快照而非内存时间线：导出的是完整落盘转录，不受流式中间态影响
 Future<void> showConversationDetailDialog(

@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/api.dart';
-import '../../client/dto_file_tree.dart';
-import '../../state/file_preview.dart';
-import '../../state/file_tree.dart';
-import '../../state/session_workspace.dart';
+import '../../../client/api.dart';
+import '../../../client/dto_file_tree.dart';
+import '../../../state/file_preview.dart';
+import '../../../state/file_tree.dart';
+import '../../../state/session_workspace.dart';
 import 'file_preview_views.dart';
 
 const _refreshDebounce = Duration(milliseconds: 180);

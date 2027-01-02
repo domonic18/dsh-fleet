@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../state/file_tree.dart';
+import '../../../state/file_tree.dart';
 
 /// 树内行内输入（新建文件 / 新建文件夹 / 重命名）：Enter 提交、Esc 取消、失焦时有改动才提交。
 /// onSubmit 的 fromBlur 区分两种提交：回车提交失败后要把输入框还回去，失焦提交失败只提示

@@ -1,21 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../../state/app_state.dart';
-import '../../state/dsh_state.dart';
-import '../../state/prefs.dart';
-import '../../state/session_selection.dart';
-import '../common/panel_toggle.dart';
-import '../common/widgets.dart';
-import '../devices/device_group_header.dart';
-import '../devices/device_groups.dart';
-import '../../state/devices_state.dart';
-import '../shell/sidebar_frame.dart';
+import '../../../client/dto.dart';
+import '../../../state/app_state.dart';
+import '../../../state/dsh_state.dart';
+import '../../../state/prefs.dart';
+import '../../../state/session_selection.dart';
+import '../../common/panel_toggle.dart';
+import '../../common/widgets.dart';
+import '../../devices/device_group_header.dart';
+import '../../devices/device_groups.dart';
+import '../../../state/devices_state.dart';
+import '../../shell/sidebar_frame.dart';
 import 'bot_overview.dart';
 import 'bot_row.dart';
 import 'conversation_list_column.dart';
-import 'list_groups.dart';
+import '../list_groups.dart';
 
 /// 对话页侧栏（两列并排）：左列机器人过滤列表（搜索 + 筛选 chips + 机器人行），右列选中机器人的会话列表。
 /// 数据与选中态直接读 Riverpod（目录快照、DSH 会话目录、生效选中、会话列收起偏好），只把两个弹窗流程留给页面

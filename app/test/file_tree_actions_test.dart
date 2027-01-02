@@ -1,5 +1,5 @@
 import 'package:fleet/state/file_preview.dart';
-import 'package:fleet/ui/agents/file_tree_row.dart';
+import 'package:fleet/ui/agents/files/file_tree_row.dart';
 import 'package:fleet/ui/common/context_menu_region.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/services.dart';

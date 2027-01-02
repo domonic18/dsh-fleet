@@ -5,7 +5,7 @@ import '../../client/dto.dart';
 import '../../state/agent_models.dart';
 import '../../state/dsh_state.dart';
 import '../../state/settings_state.dart';
-import '../agents/agent_actions.dart';
+import '../agents/settings/agent_actions.dart';
 import '../agents/agent_icons.dart';
 import '../agents/effort_picker.dart';
 import '../agents/model_labels.dart';

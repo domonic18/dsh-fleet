@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/agents_api.dart' as agents_api;
-import '../../client/dto.dart';
-import '../../client/dto_native.dart';
-import '../../state/native_claude_state.dart';
-import '../common/guard.dart';
+import '../../../client/agents_api.dart' as agents_api;
+import '../../../client/dto.dart';
+import '../../../client/dto_native.dart';
+import '../../../state/native_claude_state.dart';
+import '../../common/guard.dart';
 
-export '../../state/native_claude_state.dart' show NativeSessionImporter;
+export '../../../state/native_claude_state.dart' show NativeSessionImporter;
 
 /// 会话列表底部的「Claude Code 历史」区：只列尚未被本工作区对话持有的原生会话，点击物化导入后选中
 class NativeClaudeSection extends ConsumerStatefulWidget {

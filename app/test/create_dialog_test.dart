@@ -1,6 +1,6 @@
 import 'package:fleet/client/dto.dart';
-import 'package:fleet/ui/agents/create_dialog.dart';
-import 'package:fleet/ui/agents/create_dialog_dsh.dart';
+import 'package:fleet/ui/agents/create/create_dialog.dart';
+import 'package:fleet/ui/agents/create/create_dialog_dsh.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../../state/session_selection.dart';
-import '../common/panel_toggle.dart';
-import '../shell/sidebar_frame.dart';
+import '../../../client/dto.dart';
+import '../../../state/session_selection.dart';
+import '../../common/panel_toggle.dart';
+import '../../shell/sidebar_frame.dart';
 import 'bot_overview.dart';
 import 'conversation_rows.dart';
 import 'native_claude_section.dart';

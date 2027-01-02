@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../common/widgets.dart';
+import '../../../client/dto.dart';
+import '../../common/widgets.dart';
 
 class BotAvatarIconOption {
   const BotAvatarIconOption(this.id, this.label, this.icon);

@@ -1,25 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../../state/agent_install.dart';
-import '../../state/app_state.dart';
-import '../../state/devices_state.dart';
-import '../../state/settings_state.dart';
-import '../common/copy_button.dart';
-import '../common/page_frame.dart';
-import '../common/settings_kit.dart';
-import '../common/widgets.dart';
-import '../theme/status_colors.dart';
+import '../../../client/dto.dart';
+import '../../../state/agent_install.dart';
+import '../../../state/app_state.dart';
+import '../../../state/devices_state.dart';
+import '../../../state/settings_state.dart';
+import '../../common/copy_button.dart';
+import '../../common/page_frame.dart';
+import '../../common/settings_kit.dart';
+import '../../common/widgets.dart';
+import '../../theme/status_colors.dart';
 import 'agent_actions.dart';
-import 'agent_icons.dart';
+import '../agent_icons.dart';
 import 'agent_labels.dart';
 import 'cli_path_dialog.dart';
-import 'effort_picker.dart';
+import '../effort_picker.dart';
 import 'install_actions.dart';
-import 'mode_picker.dart';
-import 'model_picker.dart';
-import 'remote_agent_view.dart';
+import '../mode_picker.dart';
+import '../model_picker.dart';
+import '../remote_agent_view.dart';
 
 /// 单个 Agent 的设置页（对齐 dsh-Go AgentSettingsPage）：对话详情面板「Agent 设置」行与 Agent 目录行推入
 class AgentSettingsPage extends ConsumerWidget {

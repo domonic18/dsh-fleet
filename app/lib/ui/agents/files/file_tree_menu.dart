@@ -2,11 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/api.dart';
-import '../../state/file_ops.dart';
-import '../../state/file_tree.dart';
-import '../common/guard.dart';
-import '../common/notices.dart';
+import '../../../client/api.dart';
+import '../../../state/file_ops.dart';
+import '../../../state/file_tree.dart';
+import '../../common/guard.dart';
+import '../../common/notices.dart';
 
 /// 文件树右键菜单的动作（顺序与分组参考 orca 文件浏览器的行菜单）
 enum FileTreeAction { newFile, newFolder, copyPath, copyRelativePath, viewDiff, rename, delete }

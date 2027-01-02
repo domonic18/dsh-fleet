@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/api.dart';
-import '../../client/dto.dart';
-import '../../state/settings_state.dart';
-import '../common/guard.dart';
-import '../common/notices.dart';
+import '../../../client/api.dart';
+import '../../../client/dto.dart';
+import '../../../state/settings_state.dart';
+import '../../common/guard.dart';
+import '../../common/notices.dart';
 import 'agent_edit_dialog.dart';
 
 // directory/save 要求带全量条目字段；空串 = 清除对应默认值

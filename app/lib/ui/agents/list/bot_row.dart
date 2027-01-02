@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../common/widgets.dart';
-import '../shell/sidebar_frame.dart';
+import '../../common/widgets.dart';
+import '../../shell/sidebar_frame.dart';
 import 'bot_actions.dart';
 import 'bot_avatar.dart';
 import 'bot_overview.dart';

@@ -1,7 +1,7 @@
 import 'package:fleet/client/dto.dart';
 import 'package:fleet/state/detail_panel.dart';
 import 'package:fleet/state/timeline.dart';
-import 'package:fleet/ui/agents/detail_panel.dart';
+import 'package:fleet/ui/agents/detail/detail_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

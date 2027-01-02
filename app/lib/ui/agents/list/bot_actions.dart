@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/dto.dart';
-import '../../state/app_state.dart';
-import '../../state/devices_state.dart';
-import '../common/guard.dart';
+import '../../../client/dto.dart';
+import '../../../state/app_state.dart';
+import '../../../state/devices_state.dart';
+import '../../common/guard.dart';
 import 'bot_avatar_picker.dart';
 import 'bot_memory_page.dart';
-import 'dialogs.dart';
+import '../dialogs.dart';
 
 /// 创建机器人共用流程（侧栏 / 设备分组头 / 新建对话页）：deviceId 非空 = 在该远程设备上创建；
 /// 成功返回新机器人，取消或失败返回 null

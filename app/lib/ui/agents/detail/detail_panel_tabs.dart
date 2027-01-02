@@ -1,18 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/turn_usage.dart';
-import '../../state/detail_data.dart';
-import '../../state/detail_panel.dart';
-import '../../state/diff_lines.dart';
-import '../../state/timeline.dart';
-import '../../state/todo_list.dart';
-import '../../state/turn_groups.dart';
-import '../../state/usage_labels.dart';
-import '../common/widgets.dart';
-import '../theme/status_colors.dart';
+import '../../../client/turn_usage.dart';
+import '../../../state/detail_data.dart';
+import '../../../state/detail_panel.dart';
+import '../../../state/diff_lines.dart';
+import '../../../state/timeline.dart';
+import '../../../state/todo_list.dart';
+import '../../../state/turn_groups.dart';
+import '../../../state/usage_labels.dart';
+import '../../common/widgets.dart';
+import '../../theme/status_colors.dart';
 import 'detail_panel_frame.dart';
-import 'diff_card.dart';
-import 'todo_card.dart';
+import '../diff_card.dart';
+import '../todo_card.dart';
 
 /// 详情面板可用 tab 与回落后的当前 tab（无对应数据的 tab 隐藏并回落到信息页）；files = 会话有工作目录才给文件树
 ({List<DetailPanelTab> tabs, DetailTab active}) buildDetailTabs(

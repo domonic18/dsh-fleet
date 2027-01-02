@@ -2,7 +2,7 @@ import 'package:fleet/client/dto.dart';
 import 'package:fleet/state/agent_models.dart';
 import 'package:fleet/state/app_state.dart';
 import 'package:fleet/state/dsh_state.dart';
-import 'package:fleet/ui/agents/create_dialog.dart';
+import 'package:fleet/ui/agents/create/create_dialog.dart';
 import 'package:fleet/ui/common/segmented_pill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

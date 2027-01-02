@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/api.dart';
-import '../../client/dto.dart';
-import '../../client/dto_memory.dart';
-import '../../state/bot_memory.dart';
-import '../../state/memory_entries.dart';
-import '../common/guard.dart';
-import '../common/page_frame.dart';
-import '../common/settings_kit.dart';
+import '../../../client/api.dart';
+import '../../../client/dto.dart';
+import '../../../client/dto_memory.dart';
+import '../../../state/bot_memory.dart';
+import '../../../state/memory_entries.dart';
+import '../../common/guard.dart';
+import '../../common/page_frame.dart';
+import '../../common/settings_kit.dart';
 import 'bot_avatar.dart';
-import 'memory_dialogs.dart';
+import '../memory_dialogs.dart';
 
 /// 机器人记忆推入页：记忆 = 工作区根 AGENTS.md 的顶层列表项，DSH / Codex 新会话自动读取，
 /// Claude 经 CLAUDE.md 的 `@AGENTS.md` 导入；条目增删改，也可直接编辑原文
