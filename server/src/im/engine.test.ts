@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { eventsOf } from "../agents/manager-fixture.js";
 import type { TranscriptEvent } from "../agents/types.js";
 import { REFUSAL_TEXT } from "./admission.js";
-import { CHAT, flush, OWNER, setupIm } from "./im-fixture.js";
+import { CHAT, OWNER, setupIm } from "./im-fixture.js";
+import { waitUntil } from "../testing/wait-until.js";
 
 const APPROVAL: TranscriptEvent = {
   type: "item-start",
@@ -25,7 +26,7 @@ describe("IM 引擎入站", () => {
     expect(fx.service.listBindings()).toMatchObject([{ channel: "fake", chatId: CHAT, conversationId: fx.conversationId, missing: false }]);
 
     fx.adapter.emit("修一下登录页", { senderName: "张三" });
-    await flush();
+    await fx.flush();
     const user = eventsOf(fx.ctx, fx.conversationId).find((event) => event.type === "user-message");
     expect(user).toMatchObject({
       text: "修一下登录页",
@@ -38,7 +39,7 @@ describe("IM 引擎入站", () => {
     fx.emit({ type: "item-start", itemId: "a1", kind: "assistant" });
     fx.emit({ type: "item-final", itemId: "a1", patch: { text: "修好了" } });
     fx.emit({ type: "turn-end", status: "ok" });
-    await flush();
+    await fx.flush();
     expect(fx.adapter.answers).toEqual(["修好了"]);
     expect(fx.adapter.statuses[0]?.closed).toContain("已完成");
   });
@@ -46,7 +47,7 @@ describe("IM 引擎入站", () => {
   it("未绑定：提示配对，不产生回合", async () => {
     const fx = await setupIm();
     fx.adapter.emit("你好");
-    await flush();
+    await fx.flush();
     expect(fx.adapter.notices).toEqual([expect.stringContaining("还没有绑定对话")]);
     expect(fx.ctx.calls).toHaveLength(0);
   });
@@ -55,7 +56,7 @@ describe("IM 引擎入站", () => {
     const fx = await setupIm();
     await fx.pair();
     fx.adapter.emit("[图片]", { type: "image" });
-    await flush();
+    await fx.flush();
     expect(fx.adapter.notices.at(-1)).toBe("暂不支持该类型消息（目前只支持文字），请在 fleet 里发送。");
     expect(fx.ctx.calls).toHaveLength(0);
   });
@@ -63,7 +64,7 @@ describe("IM 引擎入站", () => {
   it("错误的配对码被拒", async () => {
     const fx = await setupIm();
     fx.adapter.emit("pair 000000");
-    await flush();
+    await fx.flush();
     expect(fx.adapter.notices).toEqual([expect.stringContaining("配对码无效或已过期")]);
     expect(fx.service.listBindings()).toEqual([]);
   });
@@ -73,7 +74,7 @@ describe("IM 引擎入站", () => {
     fx.adapter.emit("你好", { senderId: "ou_stranger" });
     fx.adapter.emit("你好", { senderId: "ou_stranger" });
     fx.adapter.emit("大家好", { chatType: "group" });
-    await flush();
+    await fx.flush();
     expect(fx.adapter.notices).toEqual([REFUSAL_TEXT]);
     expect(fx.ctx.calls).toHaveLength(0);
   });
@@ -98,7 +99,7 @@ describe("IM 引擎入站", () => {
     await fx.pair();
     await fx.setPermissionMode("bypassPermissions");
     fx.adapter.emit("修一下");
-    await flush();
+    await fx.flush();
     expect(fx.adapter.notices.at(-1)).toContain("bypassPermissions");
     expect(fx.ctx.calls).toHaveLength(0);
   });
@@ -116,14 +117,14 @@ describe("IM 引擎入站", () => {
     const fx = await setupIm();
     await fx.pair();
     fx.adapter.emit("第一条");
-    await flush();
+    await fx.flush();
     fx.adapter.emit("第二条");
-    await flush();
+    await fx.flush();
     expect(fx.adapter.notices.at(-1)).toBe("已排队，当前回合结束后执行。");
     expect(fx.ctx.calls).toHaveLength(1);
 
     fx.emit({ type: "turn-end", status: "ok" });
-    await flush();
+    await fx.flush();
     // 同一对话复用同一个驱动进程：续跑的消息进同一个协议
     expect(fx.ctx.calls).toHaveLength(1);
     expect(fx.ctx.calls.at(-1)?.driver.protocol.prompts).toEqual(["第一条", "第二条"]);
@@ -137,15 +138,15 @@ describe("IM 引擎入站", () => {
     const fx = await setupIm();
     await fx.pair();
     fx.adapter.emit("跑一下测试");
-    await flush();
+    await fx.flush();
     fx.emit(APPROVAL);
-    await flush();
+    await fx.flush();
     expect(fx.adapter.prompts).toEqual([
       { kind: "approval", title: "命令执行审批", options: [{ id: "allow", label: "允许" }, { id: "deny", label: "拒绝" }] },
     ]);
 
     fx.adapter.emit("1", { senderName: "张三" });
-    await flush();
+    await fx.flush();
     expect(fx.ctx.calls.at(-1)?.driver.protocol.responses).toEqual([{ id: "r1", decision: { optionId: "allow" } }]);
     expect(fx.adapter.notices.at(-1)).toBe("已应答：允许");
     expect(eventsOf(fx.ctx, fx.conversationId)).toContainEqual({
@@ -159,15 +160,15 @@ describe("IM 引擎入站", () => {
     const fx = await setupIm();
     await fx.pair();
     fx.adapter.emit("跑一下测试");
-    await flush();
+    await fx.flush();
     fx.emit(APPROVAL);
-    await flush();
+    await fx.flush();
     const protocol = fx.ctx.calls.at(-1)?.driver.protocol;
     if (protocol === undefined) throw new Error("没有回合");
     protocol.respond = () => ({ ok: false, error: "未知或已处理的审批请求" });
 
     fx.adapter.emit("2");
-    await flush();
+    await fx.flush();
     expect(fx.adapter.notices.at(-1)).toContain("已在 fleet 里处理");
     expect(eventsOf(fx.ctx, fx.conversationId).some((event) => event.type === "item-update")).toBe(false);
   });
@@ -176,12 +177,12 @@ describe("IM 引擎入站", () => {
     const fx = await setupIm();
     await fx.pair();
     fx.adapter.emit("跑一下测试");
-    await flush();
+    await fx.flush();
     fx.emit(APPROVAL);
-    await flush();
+    await fx.flush();
 
     fx.adapter.emit("顺便改个名");
-    await flush();
+    await fx.flush();
     expect(fx.adapter.notices.at(-1)).toContain("请按提示回复编号");
     expect(fx.adapter.prompts).toHaveLength(2);
     expect(fx.ctx.calls.at(-1)?.driver.protocol.prompts).toEqual(["跑一下测试"]);
@@ -191,7 +192,7 @@ describe("IM 引擎入站", () => {
     const fx = await setupIm();
     await fx.pair();
     fx.adapter.emit("跑一下测试");
-    await flush();
+    await fx.flush();
     fx.emit({
       type: "item-start",
       itemId: "q1",
@@ -200,9 +201,9 @@ describe("IM 引擎入站", () => {
       questions: [{ id: "a", question: "一" }, { id: "b", question: "二" }],
       status: "pending",
     });
-    await flush();
+    await fx.flush();
     fx.adapter.emit("1");
-    await flush();
+    await fx.flush();
     expect(fx.adapter.prompts).toEqual([]);
     expect(fx.adapter.notices.at(-1)).toContain("请到 fleet 里处理");
   });
@@ -211,13 +212,13 @@ describe("IM 引擎入站", () => {
     const fx = await setupIm();
     await fx.pair();
     fx.adapter.emit("停止");
-    await flush();
+    await fx.flush();
     expect(fx.adapter.notices.at(-1)).toBe("当前没有运行中的回合。");
 
     fx.adapter.emit("跑一下测试");
-    await flush();
+    await fx.flush();
     fx.adapter.emit("Stop");
-    await flush();
+    await fx.flush();
     expect(fx.ctx.calls.at(-1)?.driver.protocol.cancels).toBe(1);
     expect(fx.adapter.notices.at(-1)).toBe("已请求停止。");
   });
@@ -226,12 +227,12 @@ describe("IM 引擎入站", () => {
     const fx = await setupIm();
     await fx.pair();
     await fx.ctx.manager.prompt(fx.conversationId, { text: "web 消息" });
-    await flush();
+    await fx.flush();
     fx.emit(APPROVAL);
     fx.emit({ type: "item-start", itemId: "a1", kind: "assistant" });
     fx.emit({ type: "item-final", itemId: "a1", patch: { text: "答复" } });
     fx.emit({ type: "turn-end", status: "ok" });
-    await flush();
+    await fx.flush();
     expect(fx.adapter.prompts).toEqual([]);
     expect(fx.adapter.statuses).toEqual([]);
     expect(fx.adapter.answers).toEqual([]);
@@ -241,10 +242,10 @@ describe("IM 引擎入站", () => {
     const fx = await setupIm();
     await fx.pair();
     await fx.ctx.manager.deleteConversation(fx.conversationId);
-    await flush();
+    await fx.flush();
     expect(fx.service.listBindings()).toEqual([]);
     fx.adapter.emit("还在吗");
-    await flush();
+    await fx.flush();
     expect(fx.adapter.notices.at(-1)).toContain("还没有绑定对话");
   });
 
@@ -254,7 +255,7 @@ describe("IM 引擎入站", () => {
     expect(await fx.service.unbind("fake", fx.conversationId)).toBe(true);
     expect(await fx.service.unbind("fake", fx.conversationId)).toBe(false);
     fx.adapter.emit("你好");
-    await flush();
+    await fx.flush();
     expect(fx.adapter.notices.at(-1)).toContain("还没有绑定对话");
   });
 
@@ -268,11 +269,11 @@ describe("IM 引擎入站", () => {
     const ticket = await fx.service.beginPair("fake", created.conversation.id);
     if (!ticket.ok) throw new Error(ticket.error);
     fx.adapter.emit(`pair ${ticket.code}`);
-    await flush();
+    await fx.flush();
     expect(fx.service.listBindings()).toMatchObject([{ conversationId: created.conversation.id }]);
 
     fx.adapter.emit("改绑后的指令");
-    await flush();
+    await fx.flush();
     expect(fx.ctx.calls.at(-1)?.conversation.id).toBe(created.conversation.id);
     expect(fx.ctx.calls.at(-1)?.driver.protocol.prompts).toEqual(["改绑后的指令"]);
   });
@@ -284,7 +285,7 @@ describe("IM 引擎入站", () => {
     expect(fx.adapter.started).toBe(true);
     expect(fx.service.listBindings()).toHaveLength(1);
     fx.adapter.emit("重启后第一条");
-    await flush();
+    await waitUntil(() => fx.ctx.calls.some((call) => call.driver.protocol.prompts.includes("重启后第一条")), { description: "重启后首条 IM 指令进入对话" });
     expect(fx.ctx.calls.at(-1)?.driver.protocol.prompts).toEqual(["重启后第一条"]);
   });
 });

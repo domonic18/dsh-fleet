@@ -1,3 +1,4 @@
+export const SSH_CONNECT_TIMEOUT_S = "10";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

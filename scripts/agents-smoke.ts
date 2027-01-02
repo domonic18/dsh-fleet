@@ -86,7 +86,7 @@ async function main(): Promise<void> {
   const stateDir = join(root, "state");
   mkdirSync(stateDir);
   process.env.FAKE_CLAUDE_DIR = stateDir;
-  const fixture = fileURLToPath(new URL("./fixtures/fake-claude.mjs", import.meta.url));
+  const fixture = fileURLToPath(new URL("./fixtures/claude-fixture.mjs", import.meta.url));
   const service = createAgentsService({
     dataDir: join(root, "agents"),
     configAgents: [

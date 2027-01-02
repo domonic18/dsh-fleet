@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { writeJsonFileAtomicSync } from "../shared/json-file.js";
 import { PACKAGE_VERSION } from "../shared/version.js";
 
 export interface DesktopHostFile {
@@ -20,11 +21,8 @@ export function desktopHostFilePath(env: NodeJS.ProcessEnv = process.env): strin
 }
 
 export function writeDesktopHostFile(file: string, port: number, token: string, pid = process.pid): void {
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const payload: DesktopHostFile = { version: PACKAGE_VERSION, port, pid, token, startedAt: new Date().toISOString() };
-  const tmp = `${file}.${String(pid)}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(payload)}\n`, { mode: 0o600 });
-  renameSync(tmp, file);
+  writeJsonFileAtomicSync(file, payload, { mode: 0o600 });
 }
 
 // 只删自己写的那份（pid 对得上才删），防止旧进程退出时误删新实例已覆盖的 host.json

@@ -4,7 +4,7 @@ import type { EventLog } from "../event-log.js";
 import type { AgentsStore, ConversationRecord, ConversationResult, NativeSourceMeta, ResolvedAgent } from "../types.js";
 import { NATIVE_UUID_RING_MAX } from "../types/conversation.js";
 import type { MappedEvent, NativeSessionSummary } from "./claude-jsonl.js";
-import { SESSION_ID_RE, createTitleTracker, mapClaudeLines, previewFromEvents, trimMappedEvents } from "./claude-jsonl.js";
+import { SESSION_ID_RE, closeHistoryCursor, createTitleTracker, mapClaudeLines, previewFromEvents, trimMappedEvents } from "./claude-jsonl.js";
 import type { FoundNativeSession } from "./claude-fs.js";
 import { claudeProjectRoots, findWorkspaceSessionFile, isPathUnderRoots, readCompleteLinesFrom, scanWorkspaceSessions, streamCompleteLines } from "./claude-fs.js";
 import { firstLine } from "../text.js";
@@ -121,7 +121,7 @@ export function createNativeSessionService(deps: NativeServiceDeps): NativeSessi
     };
 
     const consumedOffset = await streamCompleteLines(file, STREAM_CHUNK_BYTES, (lines) => {
-      const slice = mapClaudeLines(lines, { cursor, fallbackAt, closeTail: false, tracker });
+      const slice = mapClaudeLines(lines, { cursor, fallbackAt, tracker });
       cursor = slice.cursor;
       ringUuids = mergeUuids(ringUuids, slice.uuids);
       lastIso = slice.lastAt ?? lastIso;
@@ -131,7 +131,7 @@ export function createNativeSessionService(deps: NativeServiceDeps): NativeSessi
       }
       prune();
     });
-    currentGroup.push(...mapClaudeLines([], { cursor, fallbackAt: lastIso, closeTail: true }).events);
+    currentGroup.push(...closeHistoryCursor(cursor, lastIso));
     endGroup();
     const all = groups.flat();
     const trimmed = trimMappedEvents(all, MAX_INITIAL_EVENTS);
@@ -191,7 +191,6 @@ export function createNativeSessionService(deps: NativeServiceDeps): NativeSessi
           cursor: { openTurn: meta.openTurn ?? false, openTools: new Set(meta.openTools ?? []) },
           skipUuids: new Set(meta.uuids),
           fallbackAt: deps.iso(),
-          closeTail: false,
         });
         const nextMeta: NativeSourceMeta = {
           ...meta,

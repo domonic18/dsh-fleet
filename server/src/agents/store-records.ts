@@ -3,6 +3,7 @@ import { AGENT_KINDS } from "./config.js";
 import { isSafeId } from "./ids.js";
 import { normalizeWorkspacePath } from "./paths.js";
 import { NATIVE_UUID_RING_MAX } from "./types/conversation.js";
+import { isRecord } from "../shared/json.js";
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -39,10 +40,6 @@ export function isCount(value: unknown): boolean {
 
 function isName(value: unknown): boolean {
   return typeof value === "string" && value.length > 0;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isIsoMs(value: unknown): boolean {

@@ -1,13 +1,12 @@
 import type { ChildProcess } from "node:child_process";
 import { createLineBuffer } from "../../agents/line-buffer.js";
-import { reconnectBackoffMs } from "../../shared/backoff.js";
+import { backoffDelayMs } from "../../shared/backoff.js";
 import { SHORT_KILL_GRACE_MS } from "../../shared/process.js";
 import type { InboundMessage } from "../types.js";
 import type { LarkCli } from "./cli.js";
 import { createDedupe } from "./dedupe.js";
 
 const ONLINE_AFTER_MS = 3000;
-const JITTER_MS = 1000;
 const MAX_STDERR = 2000;
 
 export type ConsumerState = "connecting" | "online" | "error";
@@ -64,9 +63,9 @@ export function createEventConsumer(options: EventConsumerOptions): EventConsume
 
   function schedule(detail: string): void {
     if (stopped) return;
+    const delay = backoffDelayMs(attempts, random);
     attempts += 1;
     options.onState("error", detail);
-    const delay = reconnectBackoffMs(attempts) + Math.floor(random() * JITTER_MS);
     retry = setTimeout(() => {
       retry = undefined;
       launch();

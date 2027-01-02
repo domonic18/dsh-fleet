@@ -4,6 +4,7 @@ import { createServer } from "node:net";
 import { SHORT_KILL_GRACE_MS } from "../shared/process.js";
 import { sshConnectionArgs, sshConnectionEnv } from "./ssh-target.js";
 import type { DeviceRecord } from "./types.js";
+import { SSH_CONNECT_TIMEOUT_S } from "./ssh-target.js";
 
 export interface DeviceTunnel {
   stop(): Promise<void>;
@@ -48,7 +49,7 @@ export function createSshTunnel(options: SshTunnelOptions): DeviceTunnel {
     "-L",
     `127.0.0.1:${options.localPort}:127.0.0.1:${options.remotePort}`,
     "-o", "ExitOnForwardFailure=yes",
-    "-o", "ConnectTimeout=10",
+    "-o", `ConnectTimeout=${SSH_CONNECT_TIMEOUT_S}`,
     "-o", "ServerAliveInterval=15",
     "-o", "ServerAliveCountMax=3",
     ...sshConnectionArgs(options.device),
@@ -87,10 +88,10 @@ export function createSshTunnel(options: SshTunnelOptions): DeviceTunnel {
     }
   });
 
-  function signal(group: boolean, sig: "SIGTERM" | "SIGKILL"): void {
+  function signal(sig: "SIGTERM" | "SIGKILL"): void {
     if (child.pid === undefined) return;
     try {
-      if (group && process.platform !== "win32") process.kill(-child.pid, sig);
+      if (process.platform !== "win32") process.kill(-child.pid, sig);
       else child.kill(sig);
     } catch {
       // 进程已退出
@@ -109,8 +110,8 @@ export function createSshTunnel(options: SshTunnelOptions): DeviceTunnel {
           resolve();
           return;
         }
-        signal(true, "SIGTERM");
-        const killTimer = setTimeout(() => signal(true, "SIGKILL"), graceMs);
+        signal("SIGTERM");
+        const killTimer = setTimeout(() => signal("SIGKILL"), graceMs);
         killTimer.unref();
         child.on("exit", () => {
           clearTimeout(killTimer);

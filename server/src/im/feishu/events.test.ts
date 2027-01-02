@@ -6,6 +6,7 @@ import type { InboundMessage } from "../types.js";
 import type { LarkCli } from "./cli.js";
 import { createEventConsumer, parseInboundEvent } from "./events.js";
 import type { EventConsumerOptions } from "./events.js";
+import { waitUntil } from "../../testing/wait-until.js";
 
 interface FakeChild extends ChildProcess {
   stdout: PassThrough;
@@ -114,7 +115,7 @@ describe("事件消费子进程", () => {
     child.stdout.write(line.slice(0, 20));
     child.stdout.write(line.slice(20));
     child.stdout.write(`${line}not-json\n`);
-    await sleep(30);
+    await waitUntil(() => fx.messages.length === 1 && fx.states.some(([state]) => state === "online"), { description: '消费到入站消息并上线' });
     expect(fx.messages).toHaveLength(1);
     expect(fx.messages[0]?.text).toBe("修一下登录页");
     expect(fx.states.some(([state]) => state === "online")).toBe(true);
@@ -126,7 +127,7 @@ describe("事件消费子进程", () => {
     fx.consumer.start();
     fx.children[0]?.emit("close", 1, null);
     expect(fx.states.some(([state]) => state === "error")).toBe(true);
-    await sleep(2100);
+    await waitUntil(() => fx.children.length === 2, { timeoutMs: 3000, description: '按首次退避拉起第二个子进程' });
     expect(fx.children).toHaveLength(2);
     await fx.consumer.stop();
   }, 10_000);

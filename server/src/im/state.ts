@@ -3,6 +3,7 @@ import { isSafeId } from "../agents/ids.js";
 import { createFsTable } from "../agents/store-fs.js";
 import type { Table } from "../agents/types.js";
 import type { BindingRecord } from "./types.js";
+import { isRecord } from "../shared/json.js";
 
 export interface OutboxRecord {
   id: string;
@@ -21,10 +22,6 @@ export interface ImState {
 
 const MAX_FIELD = 200;
 const MAX_OUTBOX_TEXT = 512 * 1024;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function isField(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= MAX_FIELD;
@@ -52,26 +49,6 @@ export function outboxProblems(raw: unknown): string[] {
   if (typeof raw.nextAt !== "number" || !Number.isFinite(raw.nextAt)) problems.push("nextAt 无效");
   if (!isField(raw.createdAt)) problems.push("createdAt 无效");
   return problems;
-}
-
-// 读全表并校验：损坏的记录跳过，每个坏键只告警一次（读全表是热路径，不能每读一次刷一条日志）
-export function createRecordReader<T>(table: Table<T>, problems: (raw: unknown) => string[], warn?: (message: string) => void): () => T[] {
-  const warned = new Set<string>();
-  return () => {
-    const valid: T[] = [];
-    for (const key of table.keys()) {
-      const record = table.get(key);
-      if (record === undefined) continue;
-      const found = problems(record);
-      if (found.length === 0) {
-        valid.push(record);
-      } else if (!warned.has(key)) {
-        warned.add(key);
-        warn?.(`IM 记录 ${key} 损坏，已跳过：${found.join("；")}`);
-      }
-    }
-    return valid;
-  };
 }
 
 export function createImState(options: { dir: string; warn?: (message: string) => void }): ImState {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TranscriptEvent } from "../types.js";
-import { createTitleTracker, mapClaudeLines, previewFromEvents, trimMappedEvents } from "./claude-jsonl.js";
+import { closeHistoryCursor, createTitleTracker, mapClaudeLines, previewFromEvents, trimMappedEvents } from "./claude-jsonl.js";
+import type { HistoryCursor } from "./claude-jsonl.js";
 import { createTimeline } from "../timeline.js";
 
 const AT = "2026-12-30T08:00:00.000Z";
@@ -11,7 +12,12 @@ const assistant = (uuid: string, blocks: unknown[], ts = AT): string =>
   line({ type: "assistant", uuid, timestamp: ts, message: { role: "assistant", content: blocks } });
 
 function run(lines: string[], closeTail = true) {
-  return mapClaudeLines(lines, { fallbackAt: AT, closeTail });
+  return closeTail ? mapClosed(lines) : mapClaudeLines(lines, { fallbackAt: AT });
+}
+
+function mapClosed(lines: string[], options: { cursor?: HistoryCursor; skipUuids?: ReadonlySet<string> } = {}) {
+  const slice = mapClaudeLines(lines, { ...options, fallbackAt: AT });
+  return { ...slice, events: [...slice.events, ...closeHistoryCursor(slice.cursor, slice.lastAt ?? AT)] };
 }
 
 describe("claude-jsonl 标题优先级", () => {
@@ -50,12 +56,12 @@ describe("mapClaudeLines 物化映射", () => {
     expect(first.cursor.openTools.has("tool-1")).toBe(true);
     expect(first.events.some((e) => e.event.type === "turn-end")).toBe(false);
 
-    const second = mapClaudeLines(
+    const second = mapClosed(
       [
         user("u2", [{ type: "tool_result", tool_use_id: "tool-1", content: "ok done", is_error: false }]),
         user("u3", [{ type: "text", text: "再改一处" }]),
       ],
-      { cursor: first.cursor, fallbackAt: AT, closeTail: true },
+      { cursor: first.cursor },
     );
     const finalTool = second.events.find((e) => e.event.type === "item-final" && e.event.itemId === "tool-1")?.event;
     expect(finalTool).toMatchObject({ patch: { status: "done", output: "ok done" } });
@@ -66,13 +72,13 @@ describe("mapClaudeLines 物化映射", () => {
 
   it("跳过 isMeta/isSidechain/命令包装；未闭合工具收尾置 interrupted 且时间戳用历史时间", () => {
     const t1 = "2026-11-01T01:02:03.000Z";
-    const slice = mapClaudeLines(
+    const slice = mapClosed(
       [
         line({ type: "user", uuid: "m1", isMeta: true, timestamp: t1, message: { content: "内部注入" } }),
         user("u1", "开始", { timestamp: t1 }),
         assistant("a1", [{ type: "tool_use", id: "t1", name: "Bash", input: { command: "sleep 5" } }], t1),
       ],
-      { fallbackAt: AT, closeTail: true },
+      {},
     );
     expect(slice.events[0]?.event).toEqual({ type: "user-message", text: "开始" });
     expect(slice.events.every((e) => e.at === t1)).toBe(true);
@@ -89,7 +95,7 @@ describe("mapClaudeLines 物化映射", () => {
   it("skipUuids 跳过已导入记录，preview 取最后一条正文", () => {
     const l1 = user("skip-me", "旧问题");
     const l2 = assistant("a-new", [{ type: "text", text: "新回答" }]);
-    const slice = mapClaudeLines([l1, l2], { skipUuids: new Set(["skip-me"]), fallbackAt: AT, closeTail: true });
+    const slice = mapClosed([l1, l2], { skipUuids: new Set(["skip-me"]) });
     expect(slice.uuids).toEqual(["a-new"]);
     expect(previewFromEvents(slice.events, "")).toBe("新回答");
   });

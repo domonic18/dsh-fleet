@@ -5,6 +5,7 @@ import { basename, dirname, join } from "node:path";
 import { StatusError } from "../shared/errors.js";
 import { sniffImage } from "./attachments.js";
 import { normalizeWorkspacePath } from "./paths.js";
+import { writeJsonFileAtomicSync } from "../shared/json-file.js";
 
 // 只读文件头：够判定二进制并截出预览上限，再大的文件也不整读
 const HEAD_MAX_BYTES = 1_048_576;
@@ -228,7 +229,7 @@ export function createWorkspaceFiles(deps: { dataDir: string; roots(): string[] 
     const token = `${deletedAt}-${randomUUID()}`;
     mkdirSync(trashDir, { recursive: true });
     move(path, join(trashDir, token), "删除");
-    writeFileSync(metaPath(token), JSON.stringify({ path, deletedAt }));
+    writeJsonFileAtomicSync(metaPath(token), { path, deletedAt });
     purgeTrash(deletedAt);
     return { token, path };
   }

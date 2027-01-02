@@ -3,6 +3,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { describe, expect, it } from "vitest";
 import { HttpError } from "./errors.js";
 import { openFeedStream, openFollowStream, openSse, pumpFollow, streamBroken } from "./sse.js";
+import { waitUntil } from "../testing/wait-until.js";
 
 function listen(handler: (request: IncomingMessage, response: ServerResponse) => void): Promise<{ server: Server; base: URL }> {
   const server = createServer(handler);
@@ -73,7 +74,7 @@ describe("openSse", () => {
     expect(text).toContain('data: {"kind":"first","value":1}\n\n');
     expect(text).toContain('data: {"kind":"second","value":2}\n\n');
     abort.abort();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await waitUntil(() => closed);
     expect(closed).toBe(true);
     await new Promise((resolve) => server.close(() => resolve(null)));
   });
