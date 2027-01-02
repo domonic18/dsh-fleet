@@ -12,7 +12,7 @@ import { SseClient, assert, assertInOrder, json, label, post, raw, timelineItems
 
 async function main(): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), "fleet-smoke-"));
-  const fixture = fileURLToPath(new URL("./fixtures/fake-claude.mjs", import.meta.url));
+  const fixture = fileURLToPath(new URL("./fixtures/claude-fixture.mjs", import.meta.url));
   mkdirSync(join(root, "fake"));
   process.env.FAKE_CLAUDE_DIR = join(root, "fake");
   const service = createAgentsService({

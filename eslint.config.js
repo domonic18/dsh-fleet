@@ -4,6 +4,10 @@ import tseslint from "typescript-eslint";
 const parentBoundaries = ["../", "../../", "../../../"].flatMap((prefix) =>
   ["dsh-client", "engine"].flatMap((layer) => [`${prefix}${layer}`, `${prefix}${layer}/**`]),
 );
+const testingOnlyImports = [
+  { group: ["**/testing/wait-until", "**/testing/wait-until.js"], message: "waitUntil 仅限测试与测试夹具使用" },
+];
+const nonTestIgnores = ["server/src/**/*.test.ts", "server/src/testing/**", "server/src/**/*-fixture.ts", "server/src/**/fixtures/**"];
 
 export default tseslint.config(
   {
@@ -35,9 +39,31 @@ export default tseslint.config(
     },
   },
   {
+    files: ["server/src/**/*.ts"],
+    ignores: nonTestIgnores,
+    rules: {
+      "no-restricted-imports": ["error", { patterns: testingOnlyImports }],
+    },
+  },
+  {
     files: ["server/src/agents/**/*.ts", "server/src/im/**/*.ts"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [{ group: parentBoundaries, message: "agents/im 不得越层依赖 dsh-client 或 engine" }] }],
+    },
+  },
+  {
+    files: ["server/src/agents/**/*.ts", "server/src/im/**/*.ts"],
+    ignores: nonTestIgnores,
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { group: parentBoundaries, message: "agents/im 不得越层依赖 dsh-client 或 engine" },
+            ...testingOnlyImports,
+          ],
+        },
+      ],
     },
   },
   {

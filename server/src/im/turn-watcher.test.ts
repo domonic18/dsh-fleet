@@ -5,6 +5,7 @@ import type { FakeAdapter } from "./im-fixture.js";
 import type { Outbox } from "./outbox.js";
 import { createTurnWatcher } from "./turn-watcher.js";
 import type { TurnWatcher } from "./turn-watcher.js";
+import { waitUntil } from "../testing/wait-until.js";
 
 const WAIT = (ms: number): Promise<void> =>
   new Promise((resolve) => {
@@ -109,7 +110,7 @@ describe("回合观察", () => {
     fx.send(tool("t1", "Bash", "ls -la"));
     fx.advance(10);
     fx.send(tool("t2", "Read", "src/index.ts"));
-    await WAIT(80);
+    await waitUntil(() => status?.updates.length === 1);
     expect(status?.updates).toEqual(["正在执行 Read：src/index.ts"]);
 
     // 下一个间隔：立即更新；同样的内容不再发
@@ -132,7 +133,7 @@ describe("回合观察", () => {
     fx.send(imMessage);
     await WAIT(0);
     fx.send({ type: "item-start", itemId: "t1", kind: "tool", toolName: "Bash", title: "npm test", input: "{\"command\":\"npm test -- --token=secret\"}", status: "running" });
-    await WAIT(80);
+    await waitUntil(() => fx.adapter.statuses[0]?.updates.length === 1);
     expect(fx.adapter.statuses[0]?.updates).toEqual(["正在执行 Bash：npm test"]);
     fx.dispose();
   });

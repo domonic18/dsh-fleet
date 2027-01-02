@@ -1,4 +1,5 @@
 import type { IncomingMessage } from "node:http";
+import { isRecord } from "../shared/json.js";
 import { HttpError } from "./errors.js";
 
 export const BODY_LIMIT_BYTES = 1_000_000;
@@ -29,10 +30,10 @@ export function parseJsonObject(text: string): Record<string, unknown> {
   } catch {
     throw new HttpError(400, "请求体不是合法 JSON");
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+  if (!isRecord(parsed)) {
     throw new HttpError(400, "请求体须为 JSON 对象");
   }
-  return parsed as Record<string, unknown>;
+  return parsed;
 }
 
 // limitBytes：附件上传等大体积路由按需放宽，默认 1MB
@@ -97,4 +98,18 @@ export function optionalFields<T extends object>(record: Record<string, unknown>
     if (value !== undefined) out[key] = value;
   }
   return out;
+}
+
+export const numberValue: ValueReader<number> = (value, key) => {
+  if (value === undefined) return undefined;
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new HttpError(400, `参数须为数字：${key}`);
+  return value;
+};
+
+export function enumValue<T extends string>(allowed: readonly T[]): ValueReader<T> {
+  return (value, key) => {
+    if (value === undefined) return undefined;
+    if (typeof value !== "string" || !allowed.includes(value as T)) throw new HttpError(400, `参数取值无效：${key}`);
+    return value as T;
+  };
 }

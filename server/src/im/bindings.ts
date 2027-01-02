@@ -1,7 +1,9 @@
 import { createHash, randomInt } from "node:crypto";
 import type { Table } from "../agents/types.js";
-import { bindingProblems, createRecordReader } from "./state.js";
+import { createRecordReader } from "../shared/record-table.js";
+import { bindingProblems } from "./state.js";
 import type { BindingRecord, PairTicket } from "./types.js";
+import { createSerialQueue } from "../shared/serial.js";
 
 export const PAIR_TTL_MS = 60 * 60 * 1000;
 const MAX_FAILED_PER_HOUR = 5;
@@ -34,12 +36,7 @@ export function createBindings(deps: { table: Table<BindingRecord>; now(): numbe
   const failures = new Map<string, { count: number; resetAt: number }>();
 
   // 写操作串行：唯一性判定是读-改-写，并发配对不能交错
-  let tail: Promise<unknown> = Promise.resolve();
-  function serial<T>(task: () => Promise<T>): Promise<T> {
-    const run = tail.then(task, task);
-    tail = run.catch(() => undefined);
-    return run;
-  }
+  const serial = createSerialQueue();
 
   function read(key: string): BindingRecord | undefined {
     const record = table.get(key);
@@ -47,7 +44,7 @@ export function createBindings(deps: { table: Table<BindingRecord>; now(): numbe
     return bindingProblems(record).length === 0 ? record : undefined;
   }
 
-  const list = createRecordReader(table, bindingProblems, deps.warn);
+  const list = createRecordReader(table, bindingProblems, deps.warn, "IM");
 
   function prune(now: number): void {
     for (const [key, ticket] of tickets) if (ticket.expiresAt <= now) tickets.delete(key);

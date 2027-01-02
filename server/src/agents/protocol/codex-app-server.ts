@@ -106,7 +106,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   }
 
   // 首回合带思考深度握手；app-server 不认时回退不带重试一次（thread/start 与 thread/resume 同）
-  function openThread(withEffort: boolean): void {
+  function openThread({ withEffort }: { withEffort: boolean }): void {
     const effort = withEffort && typeof options.effort === "string" && options.effort.length > 0 ? options.effort : undefined;
     threadEffortSent = effort !== undefined;
     if (typeof options.sessionRef === "string" && options.sessionRef.length > 0) {
@@ -130,14 +130,14 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
         return;
       }
       sendLine(notification("initialized", {}));
-      openThread(true);
+      openThread({ withEffort: true });
       return;
     }
     if (kind === "thread") {
       if (message.error !== undefined && message.error !== null) {
         if (threadEffortSent && !threadRetried) {
           threadRetried = true;
-          openThread(false);
+          openThread({ withEffort: false });
           return;
         }
         failHandshake(`会话不可用：${rpcErrorMessage(message.error)}。请新建对话。`);

@@ -81,10 +81,7 @@ export function fakeAdapter(): FakeAdapter {
   return adapter;
 }
 
-// 入站链、发件箱、事件链都是异步的：断言前多让几轮宏任务
-export async function flush(): Promise<void> {
-  for (let index = 0; index < 8; index += 1) await settle();
-}
+
 
 export interface ImFixture {
   ctx: SetupCtx;
@@ -94,6 +91,8 @@ export interface ImFixture {
   // 让当前回合的假驱动发一条协议事件
   emit(event: TranscriptEvent): void;
   pair(): Promise<void>;
+  // 先排空 IM 入站串行链，再让出几轮宏任务给发件箱泵与驱动异步事件落库
+  flush(): Promise<void>;
   // 直接改落库记录：绕开配置校验，模拟「绑定之后用户在别处把权限改掉了」
   setPermissionMode(mode: string): Promise<void>;
   // 停掉 IM 服务再按同一状态目录起一遍（模拟重启）
@@ -114,6 +113,10 @@ export async function setupIm(): Promise<ImFixture> {
       return service;
     },
     conversationId: conversation.id,
+    async flush() {
+      await service.idle();
+      for (let index = 0; index < 4; index += 1) await settle();
+    },
     async setPermissionMode(mode) {
       const record = ctx.store.getConversation(conversation.id);
       if (record === undefined) throw new Error("对话不存在");
@@ -133,7 +136,8 @@ export async function setupIm(): Promise<ImFixture> {
       const ticket = await service.beginPair(adapter.id, conversation.id);
       if (!ticket.ok) throw new Error(`配对失败：${ticket.error}`);
       adapter.emit(`pair ${ticket.code}`);
-      await flush();
+      await service.idle();
+      for (let index = 0; index < 4; index += 1) await settle();
     },
   };
 }

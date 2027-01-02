@@ -1,4 +1,5 @@
 import type { ConversationRecord, ItemStatus, TranscriptRecord, UserMessageOrigin, UserMessageOriginDetail } from "./types.js";
+import { isRecord } from "../shared/json.js";
 
 export interface TimelineItem {
   itemId: string;
@@ -41,10 +42,6 @@ const META_KEYS = [
   "resolvedBy",
   "exitCode",
 ];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 // 落库的事件来自各协议驱动，结构只做形状校验：未知状态串原样保留（客户端按字符串渲染）
 function normalizeStatus(status: unknown): ItemStatus {

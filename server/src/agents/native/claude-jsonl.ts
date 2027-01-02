@@ -4,6 +4,7 @@ import { extractDiff } from "../diff.js";
 import { toolTitle } from "../tool-title.js";
 import { summarizeToolResult } from "../protocol/claude-content.js";
 import { normalizePreview } from "../preview.js";
+import { isRecord, parseJsonObjectText } from "../../shared/json.js";
 
 export const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COMMAND_WRAPPER_RE = /^<(local-command-caveat|command-name|command-message|local-command-stdout|bash-stdout|bash-stderr)\b/;
@@ -34,17 +35,8 @@ export interface MappedSlice {
   lastPreview?: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 export function parseJsonLine(line: string): Record<string, unknown> | undefined {
-  try {
-    const value: unknown = JSON.parse(line);
-    return isRecord(value) ? value : undefined;
-  } catch {
-    return undefined;
-  }
+  return parseJsonObjectText(line);
 }
 
 export function normalizeIso(timestamp: unknown): string | undefined {
@@ -126,9 +118,23 @@ function extractToolResults(obj: Record<string, unknown>): { id: string; content
   return results;
 }
 
+export function closeHistoryCursor(cursor: HistoryCursor, at: string): MappedEvent[] {
+  const out: MappedEvent[] = [];
+  for (const id of cursor.openTools) {
+    out.push({ at, event: { type: "item-final", itemId: id, patch: { status: "interrupted" } } });
+  }
+  cursor.openTools.clear();
+  if (cursor.openTurn) {
+    out.push({ at, event: { type: "turn-end", status: "ok" } });
+    cursor.openTurn = false;
+  }
+  return out;
+}
+
+// 只映射给定完整行，不收敛回合尾态（跨块续传依赖 cursor 保留未闭合回合）；导入收尾由 closeHistoryCursor 单独调用
 export function mapClaudeLines(
   lines: readonly string[],
-  options: { cursor?: HistoryCursor; skipUuids?: ReadonlySet<string>; fallbackAt: string; closeTail: boolean; tracker?: TitleTracker },
+  options: { cursor?: HistoryCursor; skipUuids?: ReadonlySet<string>; fallbackAt: string; tracker?: TitleTracker },
 ): MappedSlice {
   const cursor: HistoryCursor = {
     openTurn: options.cursor?.openTurn ?? false,
@@ -144,14 +150,7 @@ export function mapClaudeLines(
     events.push({ at, event });
   };
   const closeTurn = (at: string): void => {
-    for (const id of cursor.openTools) {
-      push(at, { type: "item-final", itemId: id, patch: { status: "interrupted" } });
-    }
-    cursor.openTools.clear();
-    if (cursor.openTurn) {
-      push(at, { type: "turn-end", status: "ok" });
-      cursor.openTurn = false;
-    }
+    for (const item of closeHistoryCursor(cursor, at)) events.push(item);
   };
 
   for (const line of lines) {
@@ -221,8 +220,6 @@ export function mapClaudeLines(
       }
     }
   }
-
-  if (options.closeTail) closeTurn(lastAt);
 
   const slice: MappedSlice = { events, uuids, cursor, lastAt };
   const first = events[0];

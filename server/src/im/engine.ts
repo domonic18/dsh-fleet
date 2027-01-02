@@ -41,6 +41,8 @@ export interface ImEngineDeps {
 
 export interface ImEngine {
   start(): Promise<void>;
+  // 等待当前已入队的入站链任务全部落地（测试与停机排空用；链内不可调防自等）
+  idle(): Promise<void>;
   dispose(): Promise<void>;
   channels(): ChannelStatus[];
   listBindings(): BindingView[];
@@ -205,6 +207,9 @@ export function createImEngine(deps: ImEngineDeps): ImEngine {
   }
 
   return {
+    async idle() {
+      while (chains.size > 0) await Promise.all([...chains.values()]);
+    },
     async start() {
       for (const binding of bindings.list()) ensureWatcher(binding);
       for (const adapter of adapters) {

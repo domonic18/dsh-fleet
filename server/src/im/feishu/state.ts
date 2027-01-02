@@ -1,5 +1,6 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { writeJsonFileAtomicSync } from "../../shared/json-file.js";
 import type { Region } from "./register.js";
 
 // 通道状态（不含密钥）：密钥只住在 lark-cli 的 fleet-<appId> profile 里
@@ -54,9 +55,7 @@ export function readState(dir: string, warn?: (text: string) => void): FeishuSta
 }
 
 export function writeState(dir: string, state: FeishuState): void {
-  const path = join(dir, "feishu.json");
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(state, null, 2), { encoding: "utf8", mode: 0o600 });
+  writeJsonFileAtomicSync(join(dir, "feishu.json"), state, { mode: 0o600, pretty: true });
 }
 
 export function clearState(dir: string): void {

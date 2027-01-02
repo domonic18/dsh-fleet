@@ -5,6 +5,7 @@ import { MAX_MODEL } from "./limits.js";
 import { createFsTable } from "./store-fs.js";
 import type { FsStoreOptions } from "./store-fs.js";
 import type { AgentEntry, AgentKind } from "./types.js";
+import { isRecord } from "../shared/json.js";
 
 const MAX_LABEL = 100;
 const MAX_COMMAND = 500;
@@ -31,10 +32,6 @@ export interface AgentDirectory {
   get(id: string): AgentEntry | undefined;
   save(entry: AgentEntry): Promise<void>;
   remove(id: string): Promise<boolean>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function optionalText(value: unknown, name: string, max: number): { value?: string; problem?: string } {

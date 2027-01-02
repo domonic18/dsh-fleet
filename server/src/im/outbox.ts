@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Table } from "../agents/types.js";
-import { createRecordReader, outboxProblems } from "./state.js";
+import { createRecordReader } from "../shared/record-table.js";
+import { outboxProblems } from "./state.js";
 import type { OutboxRecord } from "./state.js";
 
 const MAX_ATTEMPTS = 8;
@@ -30,7 +31,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
   let timer: NodeJS.Timeout | undefined;
   let current: Promise<void> = Promise.resolve();
 
-  const records = createRecordReader(table, outboxProblems, options.warn);
+  const records = createRecordReader(table, outboxProblems, options.warn, "IM");
 
   function schedule(at: number): void {
     if (stopped) return;

@@ -1,4 +1,4 @@
-import { reconnectBackoffMs } from "../shared/backoff.js";
+import { backoffDelayMs } from "../shared/backoff.js";
 import { StatusError } from "../shared/errors.js";
 import { PACKAGE_VERSION } from "../shared/version.js";
 import { createHttpChannel } from "./channel.js";
@@ -10,7 +10,6 @@ import type { AddDeviceInput, DeviceRegistry, UpdateDeviceInput } from "./regist
 import { DEFAULT_RUNNER_PORT } from "./types.js";
 import type { DeviceRecord, DeviceStatus, DeviceView } from "./types.js";
 
-const JITTER_MS = 1000;
 // 连续这么多次都没连上过就停在 error，不再无限重试（认证被拒 / 转发被禁等永久性失败要看得见）
 const MAX_TUNNEL_ATTEMPTS = 5;
 
@@ -101,7 +100,7 @@ export function createDeviceManager(options: DeviceManagerOptions) {
       rt.detail = `多次重连失败，已停止自动重连${reason === undefined ? "" : `：${reason}`}`;
       return;
     }
-    const delay = reconnectBackoffMs(rt.attempts) + Math.floor(random() * JITTER_MS);
+    const delay = backoffDelayMs(rt.attempts, random);
     rt.attempts += 1;
     rt.cancelReconnect?.();
     rt.cancelReconnect = schedule(() => {

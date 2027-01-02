@@ -1,10 +1,9 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { SHORT_KILL_GRACE_MS } from "../../shared/process.js";
+import { runCommand } from "../../shared/run-command.js";
 
 export const LARK_CLI = "lark-cli";
 
-const OUTPUT_LIMIT = 64 * 1024;
 const TIMEOUT_MS = 15_000;
 
 export interface CliResult {
@@ -32,43 +31,11 @@ export function createLarkCli(options: LarkCliOptions = {}): LarkCli {
   const prefix = options.prefix ?? [];
 
   function run(args: string[], options: { input?: string; timeoutMs?: number } = {}): Promise<CliResult> {
-    return new Promise((resolve) => {
-      const child = spawn(command, [...prefix, ...args], {
-        env: process.env,
-        stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
-      });
-      let stdout = "";
-      let stderr = "";
-      let done = false;
-      const finish = (code: number | null): void => {
-        if (done) return;
-        done = true;
-        clearTimeout(timeout);
-        resolve({ code, stdout, stderr });
-      };
-      const timeout = setTimeout(() => {
-        child.kill("SIGTERM");
-        setTimeout(() => child.kill("SIGKILL"), SHORT_KILL_GRACE_MS).unref();
-        finish(null);
-      }, options.timeoutMs ?? TIMEOUT_MS);
-      timeout.unref();
-      child.stdout?.setEncoding("utf8");
-      child.stderr?.setEncoding("utf8");
-      child.stdout?.on("data", (chunk: string) => {
-        if (stdout.length < OUTPUT_LIMIT) stdout += chunk;
-      });
-      child.stderr?.on("data", (chunk: string) => {
-        if (stderr.length < OUTPUT_LIMIT) stderr += chunk;
-      });
-      child.on("error", (error) => {
-        stderr += String(error);
-        finish(null);
-      });
-      child.on("close", (code) => finish(code));
-      if (options.input !== undefined) {
-        child.stdin?.on("error", () => undefined);
-        child.stdin?.end(options.input);
-      }
+    return runCommand(command, [...prefix, ...args], {
+      env: process.env,
+      defaultTimeoutMs: TIMEOUT_MS,
+      ...(options.input !== undefined ? { input: options.input } : {}),
+      ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
     });
   }
 

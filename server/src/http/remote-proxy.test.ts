@@ -24,7 +24,7 @@ import { sendJson } from "./errors.js";
 import { createRemoteProxy, ENTITY_ID_ROUTES } from "./remote-proxy.js";
 import { createRouteHandler } from "./route.js";
 
-const fixture = fileURLToPath(new URL("../../../scripts/fixtures/fake-claude.mjs", import.meta.url));
+const fixture = fileURLToPath(new URL("../../../scripts/fixtures/claude-fixture.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "fleet-proxy-"));
 const localRoot = mkdtempSync(join(tmpdir(), "fleet-proxy-local-"));
 

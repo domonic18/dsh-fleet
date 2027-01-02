@@ -1,17 +1,20 @@
 import type { DeviceManager } from "../devices/manager.js";
 import { readSshConfig } from "../devices/ssh-config.js";
 import type { SshConfigEntry } from "../devices/ssh-config.js";
-import { optionalString, readJsonBody, requireString } from "./body.js";
+import { enumValue, numberValue, optionalString, readJsonBody, requireString } from "./body.js";
 import { StatusError } from "../shared/errors.js";
 import type { DeviceAuthMethod } from "../devices/types.js";
 import { sendJson } from "./errors.js";
 import { createRouteHandler } from "./route.js";
 import type { RouteHandler } from "./route.js";
 
+const authMethodValue = enumValue<DeviceAuthMethod>(["agent", "identity", "password"]);
+
 // 端口只认 JSON 数字：Number("22") / Number(true) 这类隐式转换会把错类型悄悄放进来
 function optionalPort(value: unknown): number {
-  if (typeof value !== "number" || !Number.isInteger(value)) throw new StatusError(400, "端口须为整数");
-  return value;
+  const n = numberValue(value, "port");
+  if (n === undefined || !Number.isInteger(n)) throw new StatusError(400, "端口须为整数");
+  return n;
 }
 
 export function createDevicesRoutes(devices: DeviceManager, configReader: () => Promise<SshConfigEntry[]> = readSshConfig): RouteHandler {
@@ -26,7 +29,7 @@ export function createDevicesRoutes(devices: DeviceManager, configReader: () => 
       const username = optionalString(body, "username");
       const identityFile = optionalString(body, "identityFile");
       const password = optionalString(body, "password");
-      const authMethod = optionalString(body, "authMethod");
+      const authMethod = authMethodValue(body.authMethod, "authMethod");
       const port = body.port === undefined ? undefined : optionalPort(body.port);
       const device = await devices.add({
         sshHost: requireString(body, "sshHost"),
@@ -34,7 +37,7 @@ export function createDevicesRoutes(devices: DeviceManager, configReader: () => 
         ...(remoteDir === undefined ? {} : { remoteDir }),
         ...(username === undefined ? {} : { username }),
         ...(port === undefined ? {} : { port }),
-        ...(authMethod === undefined ? {} : { authMethod: authMethod as DeviceAuthMethod }),
+        ...(authMethod === undefined ? {} : { authMethod }),
         ...(identityFile === undefined ? {} : { identityFile }),
         ...(password === undefined ? {} : { password }),
       });
@@ -47,7 +50,7 @@ export function createDevicesRoutes(devices: DeviceManager, configReader: () => 
       const username = optional("username");
       const identityFile = optional("identityFile");
       const password = optional("password");
-      const authMethod = optionalString(body, "authMethod");
+      const authMethod = authMethodValue(body.authMethod, "authMethod");
       const port = body.port === undefined ? undefined : body.port === null ? null : optionalPort(body.port);
       const device = await devices.update(requireString(body, "id"), {
         ...(body.name === undefined ? {} : { name: requireString(body, "name") }),
@@ -55,7 +58,7 @@ export function createDevicesRoutes(devices: DeviceManager, configReader: () => 
         ...(body.remoteDir === undefined ? {} : { remoteDir: requireString(body, "remoteDir") }),
         ...(username === undefined ? {} : { username }),
         ...(port === undefined ? {} : { port }),
-        ...(authMethod === undefined ? {} : { authMethod: authMethod as DeviceAuthMethod }),
+        ...(authMethod === undefined ? {} : { authMethod }),
         ...(identityFile === undefined ? {} : { identityFile }),
         ...(password === undefined ? {} : { password }),
       });

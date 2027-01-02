@@ -1,3 +1,4 @@
+import { parseJsonObjectText } from "../../shared/json.js";
 export type JsonMessage = Record<string, unknown>;
 
 export type ClassifiedMessage =
@@ -9,13 +10,7 @@ export type ClassifiedMessage =
 export function parseJsonLine(line: string): JsonMessage | undefined {
   if (typeof line !== "string") return undefined;
   const trimmed = line.trim();
-  if (trimmed.length === 0) return undefined;
-  try {
-    const value: unknown = JSON.parse(trimmed);
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as JsonMessage) : undefined;
-  } catch {
-    return undefined;
-  }
+  return trimmed.length === 0 ? undefined : parseJsonObjectText(trimmed);
 }
 
 export function classifyMessage(message: JsonMessage): ClassifiedMessage {

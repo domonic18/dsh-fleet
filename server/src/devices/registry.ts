@@ -3,6 +3,7 @@ import type { Table } from "../agents/types.js";
 import { StatusError } from "../shared/errors.js";
 import { deviceProblems, parseSshDestination } from "./types.js";
 import type { DeviceAuthMethod, DeviceRecord } from "./types.js";
+import { createSerialQueue } from "../shared/serial.js";
 
 export interface AddDeviceInput {
   name?: string;
@@ -45,12 +46,7 @@ export function createDeviceRegistry(options: { table: Table<DeviceRecord>; newI
   const now = options.now ?? ((): Date => new Date());
 
   // 写操作串行：重复判定是读-改-写，并发请求不能交错
-  let tail: Promise<unknown> = Promise.resolve();
-  function serial<T>(task: () => Promise<T>): Promise<T> {
-    const run = tail.then(task, task);
-    tail = run.catch(() => undefined);
-    return run;
-  }
+  const serial = createSerialQueue();
 
   // 落盘记录也要过校验：手工改坏的记录绝不能流到 ssh argv
   function problems(record: DeviceRecord): string[] {
