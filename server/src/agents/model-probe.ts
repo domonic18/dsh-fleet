@@ -1,4 +1,5 @@
 import { buildDriverArgs } from "./args.js";
+import { kindSpec } from "./kinds.js";
 import { createLineBuffer } from "./line-buffer.js";
 import { codexInitializeParams } from "./protocol/codex-helpers.js";
 import { classifyMessage, notification, parseJsonLine, request, rpcErrorMessage } from "./protocol/jsonrpc.js";
@@ -55,7 +56,7 @@ export function createModelProbe(options: ModelProbeOptions = {}): ModelProbe {
     return new Promise((resolve, reject) => {
       let child: ProbeProcess;
       try {
-        child = spawnFn(entry.command, buildDriverArgs("codex", entry));
+        child = spawnFn(entry.command, buildDriverArgs(entry.kind, entry));
       } catch (error) {
         reject(error instanceof Error ? error : new Error(String(error)));
         return;
@@ -120,7 +121,10 @@ export function createModelProbe(options: ModelProbeOptions = {}): ModelProbe {
 
   // TTL 缓存 + 单飞；失败不缓存，下一次调用重试
   async function listModels(entry: AgentEntry): Promise<AgentModel[]> {
-    const key = JSON.stringify([entry.command, entry.args]);
+    // model/list 目前仅 codex-app-server 家族实现：kind 配了 models:"probe" 但协议不符时明确报错（由上层回退静态目录）
+    const spec = kindSpec(entry.kind);
+    if (spec.models !== "probe" || spec.protocol !== "codex-app-server") throw new Error(`kind ${entry.kind} 不支持动态模型探测`);
+    const key = JSON.stringify([entry.kind, entry.command, entry.args]);
     const cached = cache.get(key);
     if (cached !== undefined && now() - cached.at < TTL_MS) return cached.models;
     const pending = inflight.get(key);

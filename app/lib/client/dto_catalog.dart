@@ -18,6 +18,7 @@ class CatalogItem {
     required this.permissionModes,
     this.efforts = const [],
     this.installable = false,
+    this.attachments = true,
     this.models,
     this.defaultModel,
     this.defaultPermissionMode,
@@ -36,6 +37,7 @@ class CatalogItem {
     permissionModes: (json['permissionModes'] as List).cast<String>(),
     efforts: (json['efforts'] as List?)?.cast<String>() ?? const [],
     installable: json['installable'] as bool? ?? false,
+    attachments: json['attachments'] as bool? ?? true,
     models: json['models'] == null ? null : (json['models'] as List).cast<String>(),
     defaultModel: json['defaultModel'] as String?,
     defaultPermissionMode: json['defaultPermissionMode'] as String?,
@@ -53,6 +55,8 @@ class CatalogItem {
 
   // 服务端有钉版本 npm 一键安装通道（claude-code / codex）
   final bool installable;
+  // 服务端 kind 表的附件支持能力位（默认 true 兼容缺字段的测试夹具）
+  final bool attachments;
   final List<String> permissionModes;
   final List<String> efforts;
   final List<String>? models;

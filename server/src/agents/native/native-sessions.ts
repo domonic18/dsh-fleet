@@ -1,18 +1,10 @@
-import { statSync } from "node:fs";
-import { homedir } from "node:os";
 import type { EventLog } from "../event-log.js";
-import type { AgentsStore, ConversationRecord, ConversationResult, NativeSourceMeta, ResolvedAgent } from "../types.js";
-import { NATIVE_UUID_RING_MAX } from "../types/conversation.js";
-import type { MappedEvent, NativeSessionSummary } from "./claude-jsonl.js";
-import { SESSION_ID_RE, closeHistoryCursor, createTitleTracker, mapClaudeLines, previewFromEvents, trimMappedEvents } from "./claude-jsonl.js";
-import type { FoundNativeSession } from "./claude-fs.js";
-import { claudeProjectRoots, findWorkspaceSessionFile, isPathUnderRoots, readCompleteLinesFrom, scanWorkspaceSessions, streamCompleteLines } from "./claude-fs.js";
-import { firstLine } from "../text.js";
+import type { AgentsStore, AgentKind, ConversationRecord, ConversationResult, ResolvedAgent } from "../types.js";
+import type { NativeSessionSummary } from "./claude-jsonl.js";
+import { createClaudeNativeProvider } from "./claude-provider.js";
+import type { NativeImportData, NativeSourceProvider } from "./provider.js";
 
 const MAX_LIST_ITEMS = 50;
-const MAX_INITIAL_EVENTS = 1500;
-const MAX_SYNC_BYTES = 4 * 1024 * 1024;
-const STREAM_CHUNK_BYTES = 4 * 1024 * 1024;
 
 export interface NativeSessionService {
   list(workspaceId: string): Promise<NativeSessionSummary[]>;
@@ -29,43 +21,30 @@ export interface NativeServiceDeps {
   newId(): string;
   env?: NodeJS.ProcessEnv;
   home?: string;
+  // 测试/多源扩展注入点；缺省用 Claude 原生历史 provider（env/home 传给默认 provider）
+  provider?: NativeSourceProvider;
 }
 
-function mergeUuids(previous: readonly string[], next: readonly string[]): string[] {
-  const merged: string[] = [];
-  const seen = new Set<string>();
-  for (const id of [...previous, ...next]) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    merged.push(id);
-  }
-  return merged.slice(-NATIVE_UUID_RING_MAX);
-}
-
-function nativeSummary(found: FoundNativeSession): NativeSessionSummary {
-  return { sessionId: found.sessionId, title: found.title, preview: found.preview, updatedAt: found.updatedAt };
-}
 
 export function createNativeSessionService(deps: NativeServiceDeps): NativeSessionService {
   const { store, log } = deps;
-  const roots = (): string[] => claudeProjectRoots(deps.env ?? process.env, deps.home ?? homedir());
+  const provider = deps.provider ?? createClaudeNativeProvider({ ...(deps.env !== undefined ? { env: deps.env } : {}), ...(deps.home !== undefined ? { home: deps.home } : {}) });
   const importing = new Set<string>();
   const syncing = new Set<string>();
   const inFlight = new Map<string, Promise<ConversationResult>>();
 
-  // fleet 自己在 --resume 里跑完一个回合也会写同一个原生 JSONL：turn-end 时把水位推到当前文件末尾跳过自己写的内容
+  // fleet 自己在 --resume 里跑完一个回合也会写同一个原生文件：turn-end 时把水位推到当前位置跳过自己写的内容
   const unsubscribe = log.onTranscript((conversationId, record) => {
     if (record.event.type !== "turn-end" || importing.has(conversationId)) return;
     if (store.getConversation(conversationId)?.nativeSource === undefined) return;
     void log
       .enqueue(conversationId, async () => {
         const current = store.getConversation(conversationId);
-        const meta = current?.nativeSource;
-        if (current === undefined || meta === undefined) return;
+        if (current === undefined || current.nativeSource === undefined) return;
+        const nextMeta = provider.advanceOwnTurnOffset(current.nativeSource);
+        if (nextMeta === undefined) return;
         try {
-          const size = statSync(meta.path).size;
-          if (size <= meta.offset) return;
-          await store.putConversation({ ...current, nativeSource: { ...meta, offset: size, openTurn: false, openTools: [] } });
+          await store.putConversation({ ...current, nativeSource: nextMeta });
         } catch {
           /* 文件暂时不可读时保持原水位，下次靠 uuid 环防重 */
         }
@@ -82,91 +61,33 @@ export function createNativeSessionService(deps: NativeServiceDeps): NativeSessi
         .filter((item) => item.workspaceId === workspaceId && item.deletedAt === undefined && item.agentSessionRef !== undefined)
         .map((item) => item.agentSessionRef as string),
     );
-    return scanWorkspaceSessions(roots(), workspace.path)
-      .filter((item) => !managed.has(item.sessionId))
-      .slice(0, MAX_LIST_ITEMS)
-      .map(nativeSummary);
+    return (await provider.scan(workspace.path)).filter((item) => !managed.has(item.sessionId)).slice(0, MAX_LIST_ITEMS);
   }
 
-  function resolveClaudeAgentId(): string {
-    if (deps.resolveAgent("claude-code") !== undefined) return "claude-code";
-    const existing = store.listConversations().find((item) => item.kind === "claude-code");
-    return existing?.agentId ?? "claude-code";
+  function resolveNativeAgentId(kind: AgentKind): string {
+    if (deps.resolveAgent(kind) !== undefined) return kind;
+    const existing = store.listConversations().find((item) => item.kind === kind);
+    return existing?.agentId ?? kind;
   }
 
-  async function importInitial(conversationId: string, workspaceId: string, sessionId: string, file: string): Promise<ConversationResult> {
-    const fallbackAt = deps.iso();
-    const tracker = createTitleTracker();
-    let cursor = { openTurn: false, openTools: new Set<string>() };
-    const groups: MappedEvent[][] = [];
-    let currentGroup: MappedEvent[] = [];
-    let keptCount = 0;
-    let droppedTurns = 0;
-    let ringUuids: string[] = [];
-    let lastIso = fallbackAt;
-
-    const endGroup = (): void => {
-      if (currentGroup.length === 0) return;
-      groups.push(currentGroup);
-      keptCount += currentGroup.length;
-      currentGroup = [];
-    };
-    const prune = (): void => {
-      while (groups.length > 1 && keptCount - (groups[0]?.length ?? 0) >= MAX_INITIAL_EVENTS * 2) {
-        const removed = groups.shift();
-        if (removed === undefined) break;
-        keptCount -= removed.length;
-        droppedTurns += 1;
-      }
-    };
-
-    const consumedOffset = await streamCompleteLines(file, STREAM_CHUNK_BYTES, (lines) => {
-      const slice = mapClaudeLines(lines, { cursor, fallbackAt, tracker });
-      cursor = slice.cursor;
-      ringUuids = mergeUuids(ringUuids, slice.uuids);
-      lastIso = slice.lastAt ?? lastIso;
-      for (const item of slice.events) {
-        if (item.event.type === "user-message" && currentGroup.length > 0) endGroup();
-        currentGroup.push(item);
-      }
-      prune();
-    });
-    currentGroup.push(...closeHistoryCursor(cursor, lastIso));
-    endGroup();
-    const all = groups.flat();
-    const trimmed = trimMappedEvents(all, MAX_INITIAL_EVENTS);
-    const kept = trimmed.kept;
-    const truncated = droppedTurns > 0 || trimmed.dropped;
-    const firstKeptAt = kept[0]?.at ?? lastIso;
-    const items: { at: string; event: MappedEvent["event"] }[] = [];
-    if (truncated) {
-      items.push({
-        at: firstKeptAt,
-        event: { type: "item-start", itemId: "native-import-trim", kind: "notice", status: "done", text: "已导入该会话最近部分，更早的历史未导入" },
-      });
-    }
-    items.push(...kept.map((item) => ({ at: item.at, event: item.event })));
-
-    const preview = previewFromEvents(kept, "");
-    const createdAt = kept[0]?.at ?? lastIso;
-    const updatedAt = kept[kept.length - 1]?.at ?? lastIso;
+  async function importInitial(conversationId: string, workspaceId: string, sessionId: string, data: NativeImportData): Promise<ConversationResult> {
     const record: ConversationRecord = {
       id: conversationId,
       workspaceId,
-      agentId: resolveClaudeAgentId(),
-      kind: "claude-code",
-      title: firstLine(tracker.title() ?? "Claude 会话", 80),
-      createdAt,
-      updatedAt,
+      agentId: resolveNativeAgentId(provider.agentKind),
+      kind: provider.agentKind,
+      title: data.title,
+      createdAt: data.createdAt,
+      updatedAt: data.updatedAt,
       status: "idle",
       agentSessionRef: sessionId,
-      lastSeenAt: updatedAt,
-      ...(preview.length > 0 ? { preview } : {}),
-      nativeSource: { path: file, offset: consumedOffset, uuids: ringUuids, openTurn: false, openTools: [] },
+      lastSeenAt: data.updatedAt,
+      ...(data.preview !== undefined && data.preview.length > 0 ? { preview: data.preview } : {}),
+      nativeSource: data.nextMeta,
     };
     importing.add(conversationId);
     try {
-      await log.appendImported(conversationId, items, () => record);
+      await log.appendImported(conversationId, data.events, () => record);
     } finally {
       importing.delete(conversationId);
     }
@@ -184,30 +105,18 @@ export function createNativeSessionService(deps: NativeServiceDeps): NativeSessi
         const current = store.getConversation(conversationId);
         const meta = current?.nativeSource;
         if (current === undefined || meta === undefined || current.status !== "idle") return;
-        if (!isPathUnderRoots(meta.path, roots())) return;
-        const { lines, nextOffset } = readCompleteLinesFrom(meta.path, meta.offset, MAX_SYNC_BYTES);
-        if (lines.length === 0 && nextOffset === meta.offset) return;
-        const slice = mapClaudeLines(lines, {
-          cursor: { openTurn: meta.openTurn ?? false, openTools: new Set(meta.openTools ?? []) },
-          skipUuids: new Set(meta.uuids),
-          fallbackAt: deps.iso(),
-        });
-        const nextMeta: NativeSourceMeta = {
-          ...meta,
-          offset: nextOffset,
-          uuids: mergeUuids(meta.uuids, slice.uuids),
-          openTurn: slice.cursor.openTurn,
-          openTools: [...slice.cursor.openTools],
-        };
-        const preview = slice.events.length > 0 ? previewFromEvents(slice.events, current.preview ?? "") : current.preview;
-        const nextUpdatedAt = slice.lastAt !== undefined && slice.events.length > 0 && slice.lastAt > current.updatedAt ? slice.lastAt : current.updatedAt;
+        if (!provider.isAllowedPath(meta.path)) return;
+        const delta = await provider.readDelta(meta, deps.iso());
+        if (delta === undefined) return;
+        const nextUpdatedAt =
+          delta.lastEventAt !== undefined && delta.events.length > 0 && delta.lastEventAt > current.updatedAt ? delta.lastEventAt : current.updatedAt;
         importing.add(conversationId);
         try {
-          await log.appendImportedInChain(conversationId, slice.events, () => ({
+          await log.appendImportedInChain(conversationId, delta.events, () => ({
             ...current,
-            nativeSource: nextMeta,
+            nativeSource: delta.nextMeta,
             updatedAt: nextUpdatedAt,
-            ...(preview !== undefined && preview.length > 0 ? { preview } : {}),
+            ...(delta.preview !== undefined && delta.preview.length > 0 ? { preview: delta.preview } : {}),
           }));
         } finally {
           importing.delete(conversationId);
@@ -219,7 +128,7 @@ export function createNativeSessionService(deps: NativeServiceDeps): NativeSessi
   }
 
   function importSession(input: { workspaceId: string; sessionId: string }): Promise<ConversationResult> {
-    if (!SESSION_ID_RE.test(input.sessionId)) return Promise.resolve({ ok: false, error: "sessionId 不合法" });
+    if (!provider.isValidSessionId(input.sessionId)) return Promise.resolve({ ok: false, error: "sessionId 不合法" });
     const key = `${input.workspaceId}:${input.sessionId}`;
     const running = inFlight.get(key);
     if (running !== undefined) return running;
@@ -241,10 +150,10 @@ export function createNativeSessionService(deps: NativeServiceDeps): NativeSessi
       const current = store.getConversation(existing.id);
       return current === undefined ? { ok: false, error: "对话不存在", notFound: true } : { ok: true, conversation: current };
     }
-    const file = findWorkspaceSessionFile(roots(), workspace.path, input.sessionId);
-    if (file === undefined) return { ok: false, error: "未找到该 Claude 历史会话", notFound: true };
-    const id = deps.newId();
-    return importInitial(id, input.workspaceId, input.sessionId, file);
+    const file = provider.locate(workspace.path, input.sessionId);
+    if (file === undefined) return { ok: false, error: `未找到该 ${provider.label} 历史会话`, notFound: true };
+    const data = await provider.readInitial({ path: file, sessionId: input.sessionId, fallbackAt: deps.iso() });
+    return importInitial(deps.newId(), input.workspaceId, input.sessionId, data);
   }
 
   function dispose(): void {

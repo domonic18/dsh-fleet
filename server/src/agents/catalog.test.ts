@@ -46,6 +46,7 @@ describe("buildCatalog", () => {
     const items = buildCatalog(normalizeAgents(undefined), probe());
     expect(items.map((item) => item.id)).toEqual(["claude-code", "codex"]);
     expect(items[0]).toEqual({
+      attachments: true,
       id: "claude-code",
       kind: "claude-code",
       label: "Claude Code",

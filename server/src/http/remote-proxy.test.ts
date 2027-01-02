@@ -19,9 +19,9 @@ import { scopeId } from "../devices/scoped-id.js";
 import type { DeviceView } from "../devices/types.js";
 import { StatusError } from "../shared/errors.js";
 import { createFleetServer, listen } from "../server.js";
-import { createAgentsRoutes } from "./agents-routes.js";
 import { sendJson } from "./errors.js";
-import { createRemoteProxy, ENTITY_ID_ROUTES } from "./remote-proxy.js";
+import { createRemoteProxy } from "./remote-proxy.js";
+import { AGENT_ROUTE_REMOTE_POLICY } from "./remote-policy.js";
 import { createRouteHandler } from "./route.js";
 
 const fixture = fileURLToPath(new URL("../../../scripts/fixtures/claude-fixture.mjs", import.meta.url));
@@ -254,9 +254,9 @@ describe("远程聚合代理全回路", () => {
     expect(started.json).toMatchObject({ error: "远程 Agent 目录只读" });
   });
 
-  it("ENTITY_ID_ROUTES 里的路由都真实存在（改路由名时这里会红）", () => {
-    const keys = createAgentsRoutes(localService).keys;
-    expect([...ENTITY_ID_ROUTES].sort()).toEqual([
+  it("标记 entityId 的路由正好是带业务主键 id 的 6 条（改路由名时这里会红）", () => {
+    const entityRoutes = Object.entries(AGENT_ROUTE_REMOTE_POLICY).filter(([, r]) => r.entityId === true).map(([key]) => key);
+    expect(entityRoutes.sort()).toEqual([
       "GET /api/agents/workspace/memory",
       "POST /api/agents/directory/remove",
       "POST /api/agents/directory/save",
@@ -264,7 +264,7 @@ describe("远程聚合代理全回路", () => {
       "POST /api/agents/workspace/remove",
       "POST /api/agents/workspace/update",
     ]);
-    for (const route of ENTITY_ID_ROUTES) expect(keys).toContain(route);
+    const keys = Object.keys(AGENT_ROUTE_REMOTE_POLICY);
     expect(keys).toContain("POST /api/agents/attachment/remove");
   });
 });

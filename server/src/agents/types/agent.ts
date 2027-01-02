@@ -21,6 +21,8 @@ export interface CatalogItem {
   label: string;
   available: boolean;
   installable: boolean;
+  // 镜像 kindSpec(kind).attachments：客户端据此开关附件入口，不再按 kind 名硬编码
+  attachments?: boolean;
   permissionModes: string[];
   efforts: string[];
   models?: string[];

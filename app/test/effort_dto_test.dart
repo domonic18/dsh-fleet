@@ -30,6 +30,7 @@ void main() {
     expect(item.efforts, ['low', 'high']);
     expect(item.defaultEffort, 'low');
     expect(item.version, '2.1.123');
+    expect(item.attachments, isTrue);
 
     final legacy = CatalogItem.fromJson({
       'id': 'x',
@@ -41,6 +42,15 @@ void main() {
     expect(legacy.efforts, isEmpty);
     expect(legacy.defaultEffort, isNull);
     expect(legacy.version, isNull);
+    final noAttach = CatalogItem.fromJson({
+      'id': 'c',
+      'kind': 'codex',
+      'label': 'Codex',
+      'available': true,
+      'permissionModes': [],
+      'attachments': false,
+    });
+    expect(noAttach.attachments, isFalse);
 
     final entry = AgentEntry.fromJson({
       'id': 'claude-code',
