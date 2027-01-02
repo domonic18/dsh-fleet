@@ -5,6 +5,7 @@ import '../../client/dto.dart';
 import '../../state/app_state.dart';
 import '../../state/detail_panel.dart';
 import '../../state/dsh_state.dart';
+import '../../state/create_session_core.dart';
 import '../../state/file_preview.dart';
 import '../../state/prefs.dart';
 import '../../state/session_selection.dart';
@@ -52,31 +53,20 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     if (request == null) return;
     if (!mounted) return;
     await guardApi(context, () async {
-      switch (request.target) {
-        case DshTarget():
-          final workspace = appState.workspaces.byId(request.workspaceId);
-          final notifier = ref.read(dshStateProvider.notifier);
-          final session = await notifier.createSession(cwd: workspace?.path);
-          final model = request.dshModel;
-          if (model != null) await notifier.selectModel(session.sessionId, model);
-          if (!mounted) return;
-          ref
-              .read(sessionSelectionProvider.notifier)
-              .selectSession(session.sessionId, workspaceId: request.workspaceId);
-        case AgentTarget(:final agentId):
-          final conversation = await ref
-              .read(appStateProvider.notifier)
-              .createConversation(
-                workspaceId: request.workspaceId,
-                agentId: agentId,
-                model: request.model,
-                permissionMode: request.permissionMode,
-                effort: request.effort,
-              );
-          if (!mounted) return;
-          ref
-              .read(sessionSelectionProvider.notifier)
-              .selectConversation(conversation.id, workspaceId: conversation.workspaceId);
+      final dsh = ref.read(dshStateProvider.notifier);
+      final created = await createSessionCore(
+        request: request,
+        workspacePath: appState.workspaces.byId(request.workspaceId)?.path,
+        createDshSession: dsh.createSession,
+        selectDshModel: dsh.selectModel,
+        createAgentConversation: ref.read(appStateProvider.notifier).createConversation,
+      );
+      if (!mounted) return;
+      final selection = ref.read(sessionSelectionProvider.notifier);
+      if (created.isDsh) {
+        selection.selectSession(created.id, workspaceId: created.workspaceId);
+      } else {
+        selection.selectConversation(created.id, workspaceId: created.workspaceId);
       }
     });
   }

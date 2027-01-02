@@ -6,6 +6,7 @@ import type { PromptInput } from "../attachments.js";
 import { normalizePermissionOptions } from "./acp-content.js";
 import { createAcpItems } from "./acp-items.js";
 import { notification, request, rpcErrorMessage, successResponse } from "./jsonrpc.js";
+import { createPendingRpc } from "./pending-rpc.js";
 import type { JsonMessage } from "./jsonrpc.js";
 import { cancelPending, createJsonRpcLineHandler, createLineWriter, createPromptQueue, emitTurnEnd } from "./shared.js";
 
@@ -22,12 +23,11 @@ interface ProtocolOptions extends ProtocolStartOptions {
 // ACP: JSON-RPC 2.0 会话协议；session/update 通知流式输出，session/request_permission 反向请求权限。
 export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
   const { write, emit, meta } = hooks;
-  let nextId = 1;
   let options: ProtocolOptions = { cwd: "" };
   let sessionId: string | undefined;
   let turnActive = false;
   let cancelRequested = false;
-  const pendingRequests = new Map<number, { kind: string; params?: unknown }>();
+  const rpc = createPendingRpc();
   const pendingPermissions = new Map<string, PendingPermission>();
 
   const items = createAcpItems({ emit, delta: hooks.delta });
@@ -48,7 +48,7 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
 
   function failHandshake(message: string): void {
     prompts.close();
-    const itemId = `acp-error-${String(nextId++)}`;
+    const itemId = `acp-error-${String(rpc.allocId())}`;
     items.startItem(itemId, "error", { text: truncate(message, 2000), status: "failed" });
     if (turnActive) closeTurn("error", truncate(message, 2000));
   }
@@ -61,8 +61,7 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
     for (const image of attachments) {
       if (image.kind === "image" && image.data !== undefined) prompt.push({ type: "image", data: image.data, mimeType: image.mimeType });
     }
-    const id = nextId++;
-    pendingRequests.set(id, { kind: "prompt" });
+    const id = rpc.send("prompt");
     sendLine(request(id, "session/prompt", { sessionId, prompt }));
   }
 
@@ -98,8 +97,7 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
     sessionId = readyId;
     meta({ sessionRef: sessionId });
     if (typeof options.permissionMode === "string" && options.permissionMode.length > 0) {
-      const id = nextId++;
-      pendingRequests.set(id, { kind: "other" });
+      const id = rpc.send("other");
       sendLine(request(id, "session/set_mode", { sessionId, modeId: options.permissionMode }));
     }
     prompts.open();
@@ -107,8 +105,7 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
   }
 
   function handleResponse(message: JsonMessage): void {
-    const pending = pendingRequests.get(message.id as number);
-    pendingRequests.delete(message.id as number);
+    const pending = rpc.take(message.id);
     const kind = pending?.kind ?? "other";
     const failed = message.error !== undefined && message.error !== null;
     if (kind === "initialize") {
@@ -118,21 +115,18 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
       }
       if (typeof options.sessionRef === "string" && options.sessionRef.length > 0) {
         const params = { sessionId: options.sessionRef, cwd: options.cwd, mcpServers: [] };
-        const id = nextId++;
-        pendingRequests.set(id, { kind: "resume", params });
+        const id = rpc.send("resume", params);
         sendLine(request(id, "session/resume", params));
       } else {
-        const id = nextId++;
-        pendingRequests.set(id, { kind: "new" });
+        const id = rpc.send("new");
         sendLine(request(id, "session/new", { cwd: options.cwd, mcpServers: [] }));
       }
       return;
     }
     if (kind === "resume") {
       if (failed) {
-        const id = nextId++;
         const params = pending?.params ?? { sessionId: options.sessionRef, cwd: options.cwd, mcpServers: [] };
-        pendingRequests.set(id, { kind: "load" });
+        const id = rpc.send("load");
         sendLine(request(id, "session/load", params));
         return;
       }
@@ -148,7 +142,7 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
     if (kind === "prompt") {
       if (failed) {
         const reason = rpcErrorMessage(message.error);
-        const itemId = `acp-error-${String(nextId++)}`;
+        const itemId = `acp-error-${String(rpc.allocId())}`;
         items.startItem(itemId, "error", { text: truncate(`执行失败：${reason}`, 2000), status: "failed" });
         closeTurn("error", truncate(`执行失败：${reason}`, 2000));
         return;
@@ -173,16 +167,14 @@ export function createAcpProtocol(hooks: ProtocolHooks): Protocol {
 
   function start(opts: ProtocolStartOptions): void {
     options = opts ?? {};
-    nextId = 1;
+    rpc.reset();
     sessionId = undefined;
     turnActive = false;
     cancelRequested = false;
-    pendingRequests.clear();
     prompts.close();
     pendingPermissions.clear();
     items.reset();
-    const id = nextId++;
-    pendingRequests.set(id, { kind: "initialize" });
+    const id = rpc.send("initialize");
     sendLine(
       request(id, "initialize", {
         protocolVersion: 1,

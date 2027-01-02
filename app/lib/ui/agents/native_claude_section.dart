@@ -1,30 +1,27 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../client/agents_api.dart';
+import '../../client/agents_api.dart' as agents_api;
 import '../../client/dto.dart';
 import '../../client/dto_native.dart';
-import '../../state/app_state.dart';
+import '../../state/native_claude_state.dart';
 import '../common/guard.dart';
 
-typedef NativeSessionImporter = Future<ConversationRecord> Function({
-  required String workspaceId,
-  required String sessionId,
-});
+export '../../state/native_claude_state.dart' show NativeSessionImporter;
 
 /// 会话列表底部的「Claude Code 历史」区：只列尚未被本工作区对话持有的原生会话，点击物化导入后选中
 class NativeClaudeSection extends ConsumerStatefulWidget {
   const NativeClaudeSection({
     required this.workspace,
     required this.onSelectConversation,
-    this.fetcher = fetchNativeClaudeSessions,
-    this.importer = importNativeClaudeSession,
+    this.fetcher = _defaultFetch,
+    this.importer = _defaultImport,
     super.key,
   });
 
   final WorkspaceRecord workspace;
   final void Function(String id) onSelectConversation;
-  final Future<List<NativeClaudeSession>> Function(String workspaceId) fetcher;
+  final NativeSessionFetcher fetcher;
   final NativeSessionImporter importer;
 
   @override
@@ -32,49 +29,26 @@ class NativeClaudeSection extends ConsumerStatefulWidget {
 }
 
 class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
-  List<NativeClaudeSession> _items = const [];
-  bool _loading = false;
   bool _expanded = true;
-  String? _busyId;
 
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    if (_loading) return;
-    setState(() => _loading = true);
-    try {
-      final items = await widget.fetcher(widget.workspace.id);
-      if (mounted) setState(() => _items = items);
-    } on Object {
-      // 扫描失败不打断会话列：保留已加载项，下次展开/刷新再试
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
+  NativeClaudeQuery get _query =>
+      (workspaceId: widget.workspace.id, fetcher: widget.fetcher, importer: widget.importer);
 
   Future<void> _import(NativeClaudeSession item) async {
-    if (_busyId != null) return;
-    setState(() => _busyId = item.sessionId);
-    ConversationRecord? imported;
+    var importedId = '';
     final ok = await guardApi(context, () async {
-      imported = await widget.importer(workspaceId: widget.workspace.id, sessionId: item.sessionId);
+      final imported = await ref.read(nativeClaudeListProvider(_query).notifier).importSession(item);
+      importedId = imported.id;
     });
-    if (ok && imported != null && mounted) {
-      await _load();
-      await ref.read(appStateProvider.notifier).refresh();
-      if (mounted) widget.onSelectConversation(imported!.id);
-    }
-    if (mounted) setState(() => _busyId = null);
+    if (ok && importedId.isNotEmpty && mounted) widget.onSelectConversation(importedId);
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.workspace.deviceId != null) return const SizedBox.shrink();
-    if (_items.isEmpty && !_loading) return const SizedBox.shrink();
+    final list = ref.watch(nativeClaudeListProvider(_query));
+    final items = list.items;
+    if (items.isEmpty && !list.loading) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.labelSmall?.copyWith(fontSize: 11, color: scheme.onSurfaceVariant);
@@ -99,7 +73,7 @@ class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          _items.isEmpty ? 'Claude Code 历史' : 'Claude Code 历史 · ${_items.length}',
+                          items.isEmpty ? 'Claude Code 历史' : 'Claude Code 历史 · ${items.length}',
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -114,7 +88,7 @@ class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
               ),
               IconButton(
                 tooltip: '刷新历史会话',
-                onPressed: _loading ? null : _load,
+                onPressed: list.loading ? null : () => ref.read(nativeClaudeListProvider(_query).notifier).load(),
                 icon: const Icon(Icons.refresh_rounded, size: 15),
                 color: scheme.onSurfaceVariant,
                 visualDensity: VisualDensity.compact,
@@ -125,13 +99,13 @@ class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
           ),
         ),
         if (_expanded)
-          for (final item in _items)
+          for (final item in items)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
               child: InkWell(
                 key: ValueKey('native-claude-${item.sessionId}'),
                 borderRadius: BorderRadius.circular(6),
-                onTap: _busyId == null ? () => _import(item) : null,
+                onTap: list.busyId == null ? () => _import(item) : null,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   child: Row(
@@ -154,7 +128,7 @@ class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      if (_busyId == item.sessionId)
+                      if (list.busyId == item.sessionId)
                         const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                       else
                         Icon(Icons.download_rounded, size: 14, color: scheme.onSurfaceVariant),
@@ -167,3 +141,9 @@ class _NativeClaudeSectionState extends ConsumerState<NativeClaudeSection> {
     );
   }
 }
+
+Future<List<NativeClaudeSession>> _defaultFetch(String workspaceId) =>
+    agents_api.fetchNativeClaudeSessions(workspaceId);
+
+Future<ConversationRecord> _defaultImport({required String workspaceId, required String sessionId}) =>
+    agents_api.importNativeClaudeSession(workspaceId: workspaceId, sessionId: sessionId);

@@ -6,6 +6,8 @@ import '../../client/dto_devices.dart';
 import '../../state/app_state.dart';
 import '../../state/conversation.dart';
 import '../../state/devices_state.dart';
+import '../../state/create_session_core.dart';
+import '../../state/new_session_request.dart';
 import '../../state/dsh_state.dart';
 import '../../state/session_selection.dart';
 import '../../state/shell_nav.dart';
@@ -14,6 +16,7 @@ import '../common/page_frame.dart';
 import '../devices/device_actions.dart';
 import '../devices/device_dialogs.dart';
 import 'bot_actions.dart';
+import 'new_chat_capsule.dart';
 import 'list_groups.dart';
 
 /// 全页新建对话（设计图 06，仿 orca）：首条任务输入 + Agent 胶囊 + 主机选择器 + 机器人 / 工作目录选择。
@@ -126,17 +129,24 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
     try {
       // 失败时留在本页（输入不丢），只有成功才返回工作台
       final ok = await guardApi(context, () async {
-        if (dsh) {
-          final notifier = ref.read(dshStateProvider.notifier);
-          final session = await notifier.createSession(cwd: workspace.path);
-          ref.read(sessionSelectionProvider.notifier).selectSession(session.sessionId, workspaceId: workspace.id);
-          if (text.isNotEmpty) await ref.read(dshSessionProvider(session.sessionId).notifier).prompt(text);
+        final dshNotifier = ref.read(dshStateProvider.notifier);
+        final created = await createSessionCore(
+          request: CreateConversationRequest(
+            workspaceId: workspace.id,
+            target: dsh ? const DshTarget() : AgentTarget(agentId),
+          ),
+          workspacePath: workspace.path,
+          createDshSession: dshNotifier.createSession,
+          selectDshModel: dshNotifier.selectModel,
+          createAgentConversation: ref.read(appStateProvider.notifier).createConversation,
+        );
+        final selection = ref.read(sessionSelectionProvider.notifier);
+        if (created.isDsh) {
+          selection.selectSession(created.id, workspaceId: created.workspaceId);
+          if (text.isNotEmpty) await ref.read(dshSessionProvider(created.id).notifier).prompt(text);
         } else {
-          final conversation = await ref
-              .read(appStateProvider.notifier)
-              .createConversation(workspaceId: workspace.id, agentId: agentId);
-          ref.read(sessionSelectionProvider.notifier).selectConversation(conversation.id, workspaceId: workspace.id);
-          if (text.isNotEmpty) await ref.read(conversationProvider(conversation.id).notifier).prompt(text);
+          selection.selectConversation(created.id, workspaceId: created.workspaceId);
+          if (text.isNotEmpty) await ref.read(conversationProvider(created.id).notifier).prompt(text);
         }
       });
       if (ok && mounted) Navigator.of(context).pop();
@@ -192,7 +202,7 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
                       Row(
                         children: [
                           const Spacer(),
-                          _Capsule(
+                          NewChatCapsule(
                             label: dsh
                                 ? 'DSH'
                                 : agents.where((agent) => agent.id == agentId).firstOrNull?.label ?? '选择 Agent',
@@ -227,7 +237,7 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    _Capsule(
+                    NewChatCapsule(
                       icon: Icons.computer_outlined,
                       label: device == null ? '这台电脑' : device.name,
                       items: [
@@ -255,7 +265,7 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
                       },
                     ),
                     const SizedBox(width: 10),
-                    _Capsule(
+                    NewChatCapsule(
                       icon: Icons.folder_outlined,
                       label: workspace == null ? '机器人 / 工作目录' : workspace.name,
                       items: [
@@ -298,44 +308,6 @@ class _NewChatPageState extends ConsumerState<NewChatPage> {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Capsule extends StatelessWidget {
-  const _Capsule({required this.label, required this.items, required this.onSelected, this.icon});
-
-  final String label;
-  final IconData? icon;
-  final List<PopupMenuEntry<String>> items;
-  final void Function(String value) onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return PopupMenuButton<String>(
-      onSelected: onSelected,
-      itemBuilder: (context) => items,
-      child: Container(
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[Icon(icon, size: 15, color: scheme.onSurfaceVariant), const SizedBox(width: 6)],
-            Flexible(
-              child: Text(label, style: Theme.of(context).textTheme.bodySmall, overflow: TextOverflow.ellipsis),
-            ),
-            const SizedBox(width: 4),
-            Icon(Icons.arrow_drop_down, size: 16, color: scheme.onSurfaceVariant),
-          ],
         ),
       ),
     );
