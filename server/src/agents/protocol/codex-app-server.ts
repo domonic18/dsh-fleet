@@ -11,6 +11,7 @@ import {
   normalizeQuestions,
 } from "./codex-helpers.js";
 import { createCodexItems } from "./codex-items.js";
+import { createPendingRpc } from "./pending-rpc.js";
 import { notification, request, rpcErrorMessage, successResponse } from "./jsonrpc.js";
 import type { JsonMessage } from "./jsonrpc.js";
 import { cancelPending, createJsonRpcLineHandler, createLineWriter, createPromptQueue, emitTurnEnd } from "./shared.js";
@@ -32,7 +33,6 @@ interface ProtocolOptions extends ProtocolStartOptions {
 // Codex app-server：stdio JSON-RPC，线程(thread)持久，turn 内发 item 通知、服务端反向请求审批/提问。
 export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   const { write, emit, delta, meta } = hooks;
-  let nextId = 1;
   let options: ProtocolOptions = { cwd: "" };
   let threadId: string | undefined;
   let threadEffortSent = false;
@@ -40,7 +40,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   let turnActive = false;
   let cancelRequested = false;
   let interruptSent = false;
-  const pendingRequests = new Map<number, { kind: string; params?: unknown }>();
+  const rpc = createPendingRpc();
   const pendingUserRequests = new Map<string, PendingUserRequest>();
   const items = createCodexItems({ emit, delta });
   const sendLine = createLineWriter(write);
@@ -54,7 +54,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
 
   function failHandshake(message: string): void {
     prompts.close();
-    const itemId = `codex-error-${String(nextId++)}`;
+    const itemId = `codex-error-${String(rpc.allocId())}`;
     startErrorItem(itemId, truncate(message, 2000));
     if (turnActive) closeTurn("error", truncate(message, 2000));
   }
@@ -86,22 +86,19 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   function sendTurnStart(text: string): void {
     turnActive = true;
     interruptSent = false;
-    const id = nextId++;
-    pendingRequests.set(id, { kind: "turn" });
+    const id = rpc.send("turn");
     sendLine(request(id, "turn/start", { threadId, input: [{ type: "text", text }] }));
   }
 
   function sendInterrupt(): void {
     if (threadId === undefined || interruptSent) return;
     interruptSent = true;
-    const id = nextId++;
-    pendingRequests.set(id, { kind: "interrupt" });
+    const id = rpc.send("interrupt");
     sendLine(request(id, "turn/interrupt", { threadId }));
   }
 
   function sendThreadRequest(method: string, params: unknown): void {
-    const id = nextId++;
-    pendingRequests.set(id, { kind: "thread" });
+    const id = rpc.send("thread");
     sendLine(request(id, method, params));
   }
 
@@ -121,8 +118,7 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
   }
 
   function handleResponse(message: JsonMessage): void {
-    const pending = pendingRequests.get(message.id as number);
-    pendingRequests.delete(message.id as number);
+    const pending = rpc.take(message.id);
     const kind = pending?.kind ?? "other";
     if (kind === "initialize") {
       if (message.error !== undefined && message.error !== null) {
@@ -240,19 +236,16 @@ export function createCodexProtocol(hooks: ProtocolHooks): Protocol {
 
   function start(opts: ProtocolStartOptions): void {
     options = opts ?? {};
-    nextId = 1;
     threadId = undefined;
     threadEffortSent = false;
     threadRetried = false;
     turnActive = false;
     cancelRequested = false;
     interruptSent = false;
-    pendingRequests.clear();
     prompts.close();
     pendingUserRequests.clear();
     items.reset();
-    const id = nextId++;
-    pendingRequests.set(id, { kind: "initialize" });
+    const id = rpc.send("initialize");
     sendLine(request(id, "initialize", codexInitializeParams()));
   }
 
