@@ -121,8 +121,8 @@ class _ConversationViewState extends ConsumerState<ConversationView> with Sessio
         onMode: (agent, anchor) => pickConversationMode(context, ref, conversation, agent, anchor),
         onEffort: (agent, anchor) => pickConversationEffort(context, ref, conversation, agent, anchor),
         onRemovePending: _removePending,
-        onAttach: agent?.kind == 'codex' ? null : _attach,
-        onPasteFiles: agent?.kind == 'codex' ? null : _pasteFiles,
+        onAttach: agent?.attachments == false ? null : _attach,
+        onPasteFiles: agent?.attachments == false ? null : _pasteFiles,
         onWithdrawQueue: () =>
             guardApi(context, () => ref.read(conversationProvider(widget.conversationId).notifier).clearQueue()),
       ),

@@ -27,6 +27,7 @@ export function buildCatalog(entries: readonly AgentEntry[], probe: Probe): Cata
       label: entry.label,
       available,
       installable: isInstallable(entry.kind),
+      attachments: kindSpec(entry.kind).attachments,
       permissionModes: [...kindSpec(entry.kind).permissionModes],
       efforts: [...kindSpec(entry.kind).efforts],
     };

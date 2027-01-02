@@ -17,6 +17,8 @@ export interface AgentKindSpec {
   defaultCommand?: string;
   permissionModes: readonly string[];
   efforts: readonly string[];
+  // IM 远程入口权限约束：forbiddenModes 禁止绑定/发送（跳过审批的危险档），safeMode 是「跟随 Agent 默认」绑定时的显式安全落点
+  imPolicy: { forbiddenModes: readonly string[]; safeMode?: string };
   // claude-stream 家族的 CLI 开关：--permission-prompt-tool stdio 与 --add-dir（附件暂存目录）
   streamFlags?: { permissionPromptTool: boolean; extraDirs: boolean };
 }
@@ -31,6 +33,7 @@ export const AGENT_KIND_SPECS: Record<AgentKind, AgentKindSpec> = {
     versionProbe: true,
     defaultCommand: "claude",
     permissionModes: ["default", "acceptEdits", "plan", "bypassPermissions"],
+    imPolicy: { forbiddenModes: ["bypassPermissions"], safeMode: "default" },
     // 思考深度：claude CLI `--effort` 实证五档
     efforts: ["low", "medium", "high", "xhigh", "max"],
     streamFlags: { permissionPromptTool: true, extraDirs: true },
@@ -43,6 +46,7 @@ export const AGENT_KIND_SPECS: Record<AgentKind, AgentKindSpec> = {
     versionProbe: true,
     defaultCommand: "codex",
     permissionModes: ["read-only", "auto", "full-access"],
+    imPolicy: { forbiddenModes: ["full-access"], safeMode: "auto" },
     // codex 走 thread config model_reasoning_effort（0.180.0 协议枚举）
     efforts: ["minimal", "low", "medium", "high", "xhigh"],
   },
@@ -54,6 +58,7 @@ export const AGENT_KIND_SPECS: Record<AgentKind, AgentKindSpec> = {
     versionProbe: false,
     defaultCommand: "node",
     permissionModes: ["default", "acceptEdits", "plan", "bypassPermissions"],
+    imPolicy: { forbiddenModes: ["bypassPermissions"], safeMode: "default" },
     efforts: [],
     streamFlags: { permissionPromptTool: false, extraDirs: false },
   },
@@ -64,6 +69,7 @@ export const AGENT_KIND_SPECS: Record<AgentKind, AgentKindSpec> = {
     attachments: true,
     versionProbe: false,
     permissionModes: [],
+    imPolicy: { forbiddenModes: [] },
     efforts: [],
   },
 };

@@ -25,7 +25,7 @@ export interface ConversationSnapshot {
   lastSeq: number;
 }
 
-const META_KEYS = [
+export const META_KEYS = [
   "text",
   "title",
   "detail",

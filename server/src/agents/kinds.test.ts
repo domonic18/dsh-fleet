@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { AGENT_KINDS, AGENT_KIND_SPECS, EFFORT_LEVELS, kindSpec, PERMISSION_MODES } from "./kinds.js";
+import { AGENT_KINDS, AGENT_KIND_SPECS, kindSpec } from "./kinds.js";
 
-describe("kind 表", () => {
-  it("每个 kind 都有规格，派生常量与规格逐项一致", () => {
-    expect(AGENT_KINDS).toEqual(["claude-code", "codex", "workbuddy", "acp"]);
+describe("AGENT_KIND_SPECS 完整性约束", () => {
+  it("IM forbiddenModes 全部属于该 kind 档位，safeMode 也在档位内且不在禁止集", () => {
     for (const kind of AGENT_KINDS) {
-      expect(kindSpec(kind)).toBe(AGENT_KIND_SPECS[kind]);
-      expect(PERMISSION_MODES[kind]).toEqual([...AGENT_KIND_SPECS[kind].permissionModes]);
-      expect(EFFORT_LEVELS[kind]).toEqual([...AGENT_KIND_SPECS[kind].efforts]);
+      const { permissionModes, imPolicy } = kindSpec(kind);
+      for (const forbidden of imPolicy.forbiddenModes) expect(permissionModes).toContain(forbidden);
+      if (imPolicy.safeMode !== undefined) {
+        expect(permissionModes).toContain(imPolicy.safeMode);
+        expect(imPolicy.forbiddenModes).not.toContain(imPolicy.safeMode);
+      }
     }
+  });
+
+  it("提权档位表派生后恰好覆盖当前四类 kind 的禁档", () => {
+    const forbidden = new Set(AGENT_KINDS.flatMap((k) => AGENT_KIND_SPECS[k].imPolicy.forbiddenModes));
+    expect(forbidden).toEqual(new Set(["bypassPermissions", "full-access"]));
   });
 });

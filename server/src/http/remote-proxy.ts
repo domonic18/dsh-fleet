@@ -10,20 +10,11 @@ import { scopeConversation, scopeWorkspace } from "../devices/remote-state.js";
 import { unscopeId } from "../devices/scoped-id.js";
 import type { DeviceView } from "../devices/types.js";
 import { BODY_LIMIT_BYTES, parseJsonObject, readBodyText } from "./body.js";
+import { agentRemoteRule } from "./remote-policy.js";
 import { HttpError, sendJson } from "./errors.js";
 import type { RouteHandler } from "./route.js";
 
 const ID_FIELDS = ["conversationId", "workspaceId", "agentId"] as const;
-// `id` 的含义按路由而异：机器人 / 工作区是实体 id（带设备前缀），附件是设备内局部 id（不带）
-export const ENTITY_ID_ROUTES = new Set([
-  "POST /api/agents/workspace/remove",
-  "POST /api/agents/workspace/update",
-  "GET /api/agents/workspace/memory",
-  "POST /api/agents/workspace/memory/write",
-  "POST /api/agents/directory/save",
-  "POST /api/agents/directory/remove",
-]);
-const READONLY_DIRECTORY = new Set(["/api/agents/directory/save", "/api/agents/directory/remove", "/api/agents/install/start"]);
 // 转发请求的套接字空闲超时：远端 git / 大目录树可能跑上几秒，healthz 轮询用的 5s 默认值不够
 const FORWARD_TIMEOUT_MS = 60_000;
 
@@ -53,25 +44,25 @@ function unscopeFields(fields: readonly string[], record: Record<string, unknown
   return { deviceId: owners.values().next().value, changed };
 }
 
-function scopedFields(method: string, pathname: string): readonly string[] {
-  return ENTITY_ID_ROUTES.has(`${method} ${pathname}`) ? [...ID_FIELDS, "id"] : ID_FIELDS;
+function scopedFields(entityId: boolean): readonly string[] {
+  return entityId ? [...ID_FIELDS, "id"] : ID_FIELDS;
 }
 
-function unscopeBody(method: string, pathname: string, body: Record<string, unknown>): Unscoped & { body: Record<string, unknown> } {
+function unscopeBody(entityId: boolean, body: Record<string, unknown>): Unscoped & { body: Record<string, unknown> } {
   const result = { ...body };
   // 归属字段是代理自己的协议，不转发给远端；带过这些字段就不能再转发原文
   const stripped = "deviceId" in result || "localOnly" in result;
   delete result.deviceId;
   delete result.localOnly;
-  const unscoped = unscopeFields(scopedFields(method, pathname), result);
+  const unscoped = unscopeFields(scopedFields(entityId), result);
   return { deviceId: unscoped.deviceId, changed: stripped || unscoped.changed, body: result };
 }
 
-function unscopeQuery(method: string, pathname: string, query: URLSearchParams): Unscoped & { params: URLSearchParams } {
+function unscopeQuery(entityId: boolean, query: URLSearchParams): Unscoped & { params: URLSearchParams } {
   const params = new URLSearchParams(query);
   params.delete("deviceId");
   params.delete("localOnly");
-  const fields = scopedFields(method, pathname);
+  const fields = scopedFields(entityId);
   const record: Record<string, unknown> = {};
   for (const key of fields) {
     const value = params.get(key);
@@ -226,40 +217,47 @@ export function createRemoteProxy(options: RemoteProxyOptions): RouteHandler {
     keys: localRoutes.keys,
     async handle(request, response, pathname, query) {
       const method = request.method ?? "GET";
-      if (pathname === "/api/agents/state" && method === "GET") {
+      const rule = agentRemoteRule(method, pathname);
+      if (rule === undefined) {
+        await localRoutes.handle(request, response, pathname, query);
+        return;
+      }
+      if (rule.mode === "aggregate" && method === "GET") {
         sendJson(response, 200, await remoteState.state());
         return;
       }
       if (method === "GET") {
-        const { deviceId: scoped, params } = unscopeQuery(method, pathname, query);
-        // 路径映射只用于图片预览：附件按对话归属走，别的 GET 没有路径可映射
-        const mapped = pathname === "/api/agents/fs/file" && query.get("localOnly") !== "1" ? pathDevice(query.get("path") ?? "") : undefined;
-        const resolved = target(query.get("deviceId") ?? undefined, scoped, mapped);
-        if (pathname === "/api/agents/events") {
-          if (resolved !== undefined) return proxySse(resolved, params, request, response);
-        } else if (pathname === "/api/agents/attachment" || pathname === "/api/agents/fs/file") {
-          if (resolved !== undefined) return proxyBinary(resolved, pathname, params, request, response);
-        } else if (pathname === "/api/agents/conversation" || pathname === "/api/agents/workspace/memory" || pathname === "/api/agents/install/status") {
-          if (resolved !== undefined) {
-            if (READONLY_DIRECTORY.has(pathname)) throw new HttpError(400, "远程 Agent 目录只读");
+        const { deviceId: scoped, params } = unscopeQuery(rule.entityId === true, query);
+        const mapped = rule.pathMapped === true && query.get("localOnly") !== "1" ? pathDevice(query.get("path") ?? "") : undefined;
+        const resolved = rule.mode === "local" ? undefined : target(query.get("deviceId") ?? undefined, scoped, mapped);
+        if (resolved !== undefined) {
+          if (rule.mode === "forward-sse") return proxySse(resolved, params, request, response);
+          if (rule.mode === "forward-binary") return proxyBinary(resolved, pathname, params, request, response);
+          if (rule.mode === "forward-json") {
             const result = await forwardJson(resolved, "GET", `${pathname}?${params.toString()}`);
             sendJson(response, result.status, result.payload);
             return;
           }
         }
-        return localRoutes.handle(request, response, pathname, query);
+        await localRoutes.handle(request, response, pathname, query);
+        return;
       }
-      if (method !== "POST") return localRoutes.handle(request, response, pathname, query);
+      if (method !== "POST") {
+        await localRoutes.handle(request, response, pathname, query);
+        return;
+      }
 
-      const raw = await readBodyText(request, pathname === "/api/agents/attachment/upload" ? ATTACHMENT_LIMITS.uploadBodyBytes : BODY_LIMIT_BYTES);
+      const raw = await readBodyText(request, rule.uploadBody === true ? ATTACHMENT_LIMITS.uploadBodyBytes : BODY_LIMIT_BYTES);
       const body = parseJsonObject(raw);
-      // localOnly：调用方声明这是本机路径，跳过 id 前缀与路径映射（远端与本机同路径时路径映射无法区分）
       const localOnly = body.localOnly === true;
-      const unscoped = unscopeBody(method, pathname, body);
-      const mappable = !localOnly && typeof body.path === "string" && (pathname.startsWith("/api/agents/fs/") || pathname.startsWith("/api/agents/git/"));
-      const resolved = target(typeof body.deviceId === "string" ? body.deviceId : undefined, unscoped.deviceId, mappable ? pathDevice(body.path as string) : undefined);
-      if (resolved === undefined) return localRoutes.handle(replayRequest(raw, request), response, pathname, query);
-      if (READONLY_DIRECTORY.has(pathname)) throw new HttpError(400, "远程 Agent 目录只读");
+      const unscoped = unscopeBody(rule.entityId === true, body);
+      const mappable = !localOnly && rule.pathMapped === true && typeof body.path === "string";
+      const resolved = rule.mode === "local" ? undefined : target(typeof body.deviceId === "string" ? body.deviceId : undefined, unscoped.deviceId, mappable ? pathDevice(body.path as string) : undefined);
+      if (resolved === undefined || rule.mode !== "forward-json") {
+        await localRoutes.handle(replayRequest(raw, request), response, pathname, query);
+        return;
+      }
+      if (rule.readonlyRemote === true) throw new HttpError(400, "远程 Agent 目录只读");
       const result = await forwardJson(resolved, "POST", pathname, unscoped.changed ? JSON.stringify(unscoped.body) : raw);
       sendJson(response, result.status, result.payload);
     },

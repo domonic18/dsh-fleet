@@ -18,7 +18,7 @@ export type Handler = (call: Call) => Promise<void>;
 // 键是「方法 + 空格 + 路径」，如 "POST /api/agents/workspace/add"
 export type RouteTable = readonly (readonly [string, Handler])[];
 
-// 路由表 → RouteHandler：命中 delegate 的路径先转交子路由，其余按「方法 + 路径」查表
+// keys 含 delegate 子路由全部键，供代理核对归属策略；命中 delegate 的路径先转交子路由，其余按「方法 + 路径」查表
 export function createRouteHandler(
   routes: RouteTable,
   delegate?: { matches(pathname: string): boolean; handler: RouteHandler },
@@ -26,7 +26,7 @@ export function createRouteHandler(
   const table = new Map(routes);
   if (table.size !== routes.length) throw new Error("路由表里有重复的「方法 + 路径」");
   return {
-    keys: [...table.keys()],
+    keys: [...new Set([...table.keys(), ...(delegate?.handler.keys ?? [])])],
     async handle(request, response, pathname, query) {
       if (delegate?.matches(pathname) === true) {
         await delegate.handler.handle(request, response, pathname, query);
